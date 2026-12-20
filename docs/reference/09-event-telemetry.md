@@ -244,14 +244,14 @@ Dispatched after each step of the amend lifecycle: an `aapp amend` action's plan
 | `commit` | string | the plans commit's short SHA (on `land`, the commit that records the landing) |
 
 ### 15. `pre-group` and `post-group`
-Dispatched around the `aapp group` words without lifecycle events of their own (`info`, `next`, `check`, `spec`, `list`, `add`, `order`, `remove`): `pre-group` is a gate (a refusing handler stops the word before any write), `post-group` an observer after it succeeded. The log records the event `group` with the word as its name. `group draft`, `start` and `done` keep their own events (`post-refine` of kind `draft`, `pre-start` / `post-start`, `pre-done` / `post-done`).
+Dispatched around the `aapp group` words without lifecycle events of their own (`info`, `next`, `check`, `spec`, `refresh`, `list`, `add`, `order`, `remove`): `pre-group` is a gate (a refusing handler stops the word before any write), `post-group` an observer after it succeeded. The log records the event `group` with the word as its name. `group draft`, `start` and `done` keep their own events (`post-refine` of kind `draft`, `pre-start` / `post-start`, `pre-done` / `post-done`).
 
 | Field | Type | Holds |
 | :--- | :--- | :--- |
 | `command` | string | `"group"` |
 | `event` | string | the word (`"info"`, `"add"`, …) |
 | `args` | list | the word's arguments as given |
-| `group`, `plan_id`, `position`, `r_num`, `text` | string | `post-group` for `add`: the group, the plan added, its position (`"top"`, `"before P-12"`, …), the R-line a strict-mode addition wrote (`""` when none) and its text; `order` carries `group`, `plan_id`, `position`, `remove` `group`, `plan_id` |
+| `group`, `plan_id`, `position`, `r_num`, `text` | string | `post-group` for `add`: the group, the plan added, its position (`"top"`, `"before P-12"`, …), the R-line a strict-mode addition wrote (`""` when none) and its text; `order` carries `group`, `plan_id`, `position`, `remove` `group`, `plan_id`, `refresh` `group`, `commit` (`""` when nothing changed) |
 
 **Settings on this page:** [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins)
 

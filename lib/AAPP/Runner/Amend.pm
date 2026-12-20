@@ -49,9 +49,6 @@ our %SPECS = (
     status    => { verb => 'amend status',    targets => [$PLAN] },
 );
 
-# The lock that keeps a ledger's numbering and its commit together.
-our $LOCK_PREFIX = 'amend';
-
 # aapp.amendmentApprovalRequired: 'false' approves a free file request when it is made.
 our $APPROVAL_KEY = 'aapp.amendmentApprovalRequired';
 
@@ -103,7 +100,7 @@ sub run
         my ( $clean, $msg ) = AAPP::Plan::refuse_uncommitted( $c->{lf}, 'Amend' );
         return _fail($msg) if $clean != RETURN_OK;
     }
-    my $lock = "$LOCK_PREFIX/" . File::Basename::basename( $c->{lf}, '.md' );
+    my $lock = AAPP::Plan::ledger_lock( $c->{lf} );
     my ( $locked, $msg ) = AAPP::Paths::lock_acquire( $lock, undef, "$c->{ledger}'s amendments" );
     if ( $locked != RETURN_OK ) {
         return _fail($msg);

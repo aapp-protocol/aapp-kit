@@ -51,6 +51,27 @@ sub test_correction_line_round_trip
     return 1;
 }
 
+sub test_refresh_line_round_trip
+{
+    my ($self) = @_;
+    my @lines = (
+        '- **U1** 2026-12-20 · `ARCHITECTURE.md` · § ## Modules · changed by P-9 (`8e6e9dc1`) — open',
+        '- **U12** 2026-12-20 · `.agents/CODEMAP.md` · § ### 🧪 Runner (`lib/x.pm`) · removed by P-9 (`8e6e9dc1`) — refreshed',
+        '- **U3** 2026-12-20 · `ARCHITECTURE.md` · § ## One · Two — Three · changed by P-10 (`8e6e9dc1`) — open',
+    );
+    my @want = ( '1|ARCHITECTURE.md|## Modules|changed|P-9|8e6e9dc1|open', '12|.agents/CODEMAP.md|### 🧪 Runner (`lib/x.pm`)|removed|P-9|8e6e9dc1|refreshed', '3|ARCHITECTURE.md|## One · Two — Three|changed|P-10|8e6e9dc1|open' );
+    foreach my $i ( 0 .. $#lines ) {
+        my $u = AAPP::Doc::Ledger::refresh_parse( $lines[$i] );
+        $self->eq_or_die( $u ? join( '|', @{$u}{qw(n file heading change by commit state)} ) : 'none', $want[$i], "line $i parses" );
+        $self->eq_or_die( AAPP::Doc::Ledger::refresh_render($u), $lines[$i], "line $i renders back unchanged" );
+    }
+    foreach my $bad ( '- **R1** 2026-12-20 · `ARCHITECTURE.md` · § ## M · changed by P-9 (`8e6e9dc1`) — open', '- **U1** 2026-12-20 · `ARCHITECTURE.md` · § ## M — open', '- **U1** 2026-12-20 · `ARCHITECTURE.md` · § ## M · changed by P-9 (`8e6e9dc1`)' ) {
+        $self->true_or_die( !defined AAPP::Doc::Ledger::refresh_parse($bad), 'no refresh line', $bad );
+    }
+    $self->eq_or_die( join( ',', AAPP::Doc::Ledger::ledger_number( 'U4', 'U' ), AAPP::Doc::Ledger::ledger_number( '1..2', 'U' ) ), '4', 'the series is U, without ranges' );
+    return 1;
+}
+
 sub test_correction_count_mismatch_fails
 {
     my ($self) = @_;

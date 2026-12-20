@@ -1,10 +1,10 @@
-# group [ info ] <gid> [ verbose ] | group next <gid> | group check <gid> | group spec <gid> | group list [ all ] | group add <gid> <pid> ( top | last | before <id> | after <id> ) "<text>" | group order <gid> <pid> ( top | last | before <id> | after <id> ) | group remove <gid> <pid> | group landing <gid> ( feature | parent ) | group merge <gid> | group draft <slug> | group start <gid> [ base <branch> ] | group done <gid>
+# group [ info ] <gid> [ verbose ] | group next <gid> | group check <gid> | group spec <gid> | group list [ all ] | group add <gid> <pid> ( top | last | before <id> | after <id> ) "<text>" | group order <gid> <pid> ( top | last | before <id> | after <id> ) | group remove <gid> <pid> | group landing <gid> ( feature | parent ) | group merge <gid> | group refresh <gid> | group draft <slug> | group start <gid> [ base <branch> ] | group done <gid>
 
 ## Ingress
 - `<gid>`: a group plan in `.plans/current/` (`P-204`, `204`, slug or file name); a group id given first runs `info`
 - `info <gid> [ verbose ]`: the Member Execution Pipeline board, its header naming the landing mode and its branch, the members in `## 3. Members & Order` order; `verbose` adds each member's description
 - `next <gid>`: the first member not started and not blocked
-- `check <gid>`: the group's integrity: `* **Members:**` against §3, orphans, dangling leases, readiness for `done` (drift read on the landing branch), a `feature` group in development without its feature branch
+- `check <gid>`: the group's integrity: `* **Members:**` against §3, orphans, dangling leases, readiness for `done` (sections whose base no longer matches the parent or the `agents` branch, open refresh lines), a `feature` group in development without its feature branch
 - `spec <gid>`: the specification, everything above `<!-- AAPP-GROUP-SPEC:END -->`, then the ledger's decisions
 - `list [ all ]`: the groups in `current/`, each with its landing mode; `all` adds `done/` and `release/*/plans/`
 - `add <gid> <pid> <position> "<text>"`: an existing plan (never a slug) joins the group at a position (`top`, `last`, `before <id>`, `after <id>`); the text is its §3 description, one line, without ` — `
@@ -12,6 +12,7 @@
 - `remove <gid> <pid>`: a member not started leaves the group
 - `landing <gid> ( feature | parent )`: where the group's members start and land, its `* **Landing:**` field: `feature` (the template's default) its feature branch, `parent` the group's parent, no feature branch cut; a group without the field reads `feature`
 - `merge <gid>`: brings the parent into a `feature` group's feature branch, in `.workspace/P<n>` (made when missing, the kit linked into it); a conflict waits there; run again once the files are resolved and staged, it concludes the merge
+- `refresh <gid>`: brings the group's sections and `### Remove` lines that its files changed since up to date: each is merged from the commit its base line names, its Decisions line and new base line written, the open refresh lines (`U<n>`) closed, in one plans commit. What a merge cannot decide waits in the group plan, uncommitted; run again once it is settled
 - `draft <slug>`: a new group plan from the kit's group template
 - `start <gid> [ base <branch> ]`: cuts the feature branch from the parent branch (the current branch, or `base`); no worktree; a `parent` group cuts no branch and records the parent only
 - `done <gid>`: every member archived, the requests returned to their plans, the gate on the feature branch, the sections applied, the feature branch merged into the parent
@@ -21,6 +22,7 @@
 - Inside a Git repository with the planning worktree mounted
 - `add`, `order`, `remove`: the group not archived; `add` and `remove`: the plan not started
 - `landing`: the group 🟣 Under Review or 📝 Refining (by name)
+- `refresh`: the group ⚡ In Development, a checkout bound to it or to a member, the group plan unchanged but for its stale sections
 - `merge`: the group ⚡ In Development (by name), landing `feature`, its feature branch and parent found, the feature branch checked out nowhere but `.workspace/P<n>`, no uncommitted change there
 
 ## Failure modes
@@ -30,15 +32,20 @@ Every refusal comes before any change (exit 1):
 - `<gid>` names no plan, or a plan that is no group plan -> `start` and `done` name `aapp plan start <pid>` / `aapp plan done <pid>`
 - `landing`: no value, more than one, or another value -> names `feature` and `parent`; the group frozen or later -> names the way back (its Status to 📝 Refining, then `landing` again)
 - `merge`: a group not in development, a `parent` group, the feature branch or parent missing, the feature branch checked out elsewhere (naming the `git switch` there), uncommitted changes in `.workspace/P<n>` -> nothing changed; a conflict -> the merge stays in `.workspace/P<n>`, the files named with the next steps; a run while files are still unmerged -> names them
+- `refresh`: before start -> names `aapp plan commit`; a checkout not bound to the group; the ledger lock held; an uncommitted change outside the entries stale in the committed plan -> its place named, nothing written
+- `refresh`, waiting (exit 1, nothing committed, the merged texts left in the group plan): conflict markers; a section gone from the file, or a `new` one there now; an unreachable base commit; a changed section of a `### Remove` line -> each named with what to do. Deleting an entry's base line settles it by hand, deleting the entry drops it
+- `done`: an open refresh line or a stale section -> names `aapp group refresh <gid>`; uncommitted changes of `.agents/CODEMAP.md`
 - a vetoing `pre-group` handler (the words without events of their own)
 
 ## Effects (happy path)
-- The words without events of their own (`info`, `next`, `check`, `spec`, `list`, `add`, `order`, `remove`, `landing`, `merge`) run between `pre-group` (a gate) and `post-group` (an observer), payload `{ command: "group", event: <word>, args }`, and a `group` log event (event: the word); `post-group` for `add` also carries `group`, `plan_id`, `position`, `r_num` (empty unless recorded) and `text`; for `landing`, `group` and `landing`; for `merge`, `group`, `parent` and `feature`
+- The words without events of their own (`info`, `next`, `check`, `spec`, `list`, `add`, `order`, `remove`, `landing`, `merge`, `refresh`) run between `pre-group` (a gate) and `post-group` (an observer), payload `{ command: "group", event: <word>, args }`, and a `group` log event (event: the word); `post-group` for `add` also carries `group`, `plan_id`, `position`, `r_num` (empty unless recorded) and `text`; for `landing`, `group` and `landing`; for `merge`, `group`, `parent` and `feature`; for `refresh`, `group` and `commit`
 - `landing` writes the field under the plan's lock (inserted after `Feature Branch` when missing) and commits the group plan alone; the value already set changes nothing and says so
 - `draft`, `start` and `done` keep their own events (`post-refine` kind `draft`; `pre-start`, `on-start`, `post-start`; `pre-done`, `post-done`)
 - Output: steps print at level 1 as they run; `info`, `list` and `spec` return their board, rows and specification as the result's view, `check` its findings (`  [<kind>] <text>`), the renderer printing the view and then the final message; under `json`, the document. `check` with findings ends with `RETURN_WARN`, exit 0
 - `merge` merges with no hooks and git's own message; the parent already there changes nothing and says so; a step names each member in development with its `aapp plan rebase <id>`; the message names the feature branch's new tip
-- Commit subjects: `group(draft): scaffold P-<n> <slug>`, `group(start): <gid> on <branch>`, `group(done): archive <gid> to done/`, `group(add): <pid> to <gid>`, `group(remove): <pid> from <gid>`, `group(order): <pid> in <gid>`, `group(landing): <gid> <value>`
+- `done`, once landed: every other group in development gets an open `U<n>` line under `### Refreshes` for each section it holds that is stale now and that this landing changed (`ARCHITECTURE.md` for the groups of the same parent), in one commit per group; what cannot be written is a notice
+- `refresh` result: `group`, `refreshed` (`[{ file, heading }]`), `closed` (`["U<n>"]`), `commit` (`""` when nothing changed); waiting: `group` and `waiting` (`[{ file, heading }]`) in the error document
+- Commit subjects: `group(draft): scaffold P-<n> <slug>`, `group(start): <gid> on <branch>`, `group(done): archive <gid> to done/`, `group(add): <pid> to <gid>`, `group(remove): <pid> from <gid>`, `group(order): <pid> in <gid>`, `group(landing): <gid> <value>`, `group(refresh): <gid> <n> section(s)…`, `group(refresh): U<n>… for <gid>, <landed gid> landed`
 
 ## Exit
 - 0 on success (a warning included); 1 on a refusal
@@ -57,6 +64,7 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_check_orphans` -> a plan naming the group but not in its roster, and a member not naming it back
 - `t/verb/group.t::test_check_dangling_leases` -> an archived member's open file request is reported; an open member's is not
 - `t/verb/group.t::test_check_pre_done_readiness` -> open members and drifted sections are reported
+- `t/verb/group.t::test_check_reports_refresh_and_stale_base` -> `group check` reports open refresh lines (kind `refresh`) and sections (kind `drift`) whose base no longer matches the parent, which its feature branch does not hold yet (P-175)
 - `t/verb/group.t::test_info_shows_landing_branch` -> the board header names the landing mode and its branch: `feature/<slug>` or the parent; the JSON gives `landing` and `landing_branch`
 - `t/verb/group.t::test_check_parent_group_has_no_branch_finding` -> `group check` reports a `feature` group in development without its feature branch, and no missing feature branch for a `parent` group
 - `t/verb/group.t::test_list_shows_landing` -> `group list` shows each group's landing mode (`feature` for a group without the field); the JSON carries `landing`
@@ -108,4 +116,26 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_short_start_parent_group` -> `aapp start <gid>` on a `parent` group cuts no branch, as `group start` does (P-206)
 - `t/verb/group.t::test_merge_clean_brings_parent` -> the feature branch holds the parent after `group merge`; `.workspace/P<n>` has the kit links; the members in development are named; a second run says nothing to merge
 - `t/verb/group.t::test_merge_conflict_kept_then_finished` -> a conflict leaves the merge in `.workspace/P<n>` and names its files; a run with files still unmerged is refused naming them; after `git add`, a run commits the merge
+- `t/verb/group.t::test_refresh_line_makes_missing_ledger` -> a refresh line written to a group plan without an Amendments Ledger makes the section and `### Refreshes`, numbered `U1`; the next is `U2`; a decision never adds `### Refreshes`
 - `t/verb/group.t::test_merge_refusals` -> not a group, not in development, a `parent` group, uncommitted changes in the worktree: refused, nothing changed
+- `t/verb/group.t::test_done_writes_refresh_lines` -> a landed group's `done` writes a `U<n>` line into another group in development for each held section it changed, also one inside a replaced section, `removed by` when it is gone, each with its file's own commit, in one commit; a group not in development gets none (P-175)
+- `t/verb/group.t::test_done_refresh_lines_same_parent_only` -> a changed `ARCHITECTURE.md` section gives no line to a group with another parent branch; a changed `.agents/CODEMAP.md` section does (P-175)
+- `t/verb/group.t::test_done_no_line_for_older_drift` -> sections stale before the landing get no line (P-175)
+- `t/verb/group.t::test_done_refresh_lines_once` -> a section with an open line gets no second one; a removal both groups make gets none (P-175)
+- `t/verb/group.t::test_done_stands_when_other_group_is_busy` -> a group plan with uncommitted changes, or a held ledger lock, gives a notice; the landed `done` succeeds (P-175)
+- `t/verb/group.t::test_done_failed_leaves_no_refresh_line` -> a `done` refused by its `pre-done` gate writes no line into another group (P-175)
+- `t/verb/group.t::test_done_refused_while_refresh_open` -> a group's `done` refuses while it has an open `U<n>` line or a stale section, naming `aapp group refresh <gid>` (P-175)
+- `t/verb/group.t::test_done_refused_on_uncommitted_codemap` -> uncommitted changes of `.agents/CODEMAP.md` refuse the `done`, nothing landed (P-175)
+- `t/verb/group.t::test_done_codemap_nothing_to_commit` -> a CODEMAP removal already gone lands without a commit and without an error (P-175)
+- `t/verb/group.t::test_refresh_clean_merge` -> with the kit's hooks installed, `group refresh` merges a cleanly changed section, writes its new base line and Decisions line and closes the `U<n>` line, in one plans commit (P-175)
+- `t/verb/group.t::test_refresh_without_line` -> a stale section no landing announced is refreshed the same way, its Decisions line naming the branch and commit (P-175)
+- `t/verb/group.t::test_refresh_conflict_then_resolved` -> a conflict leaves its markers in the group plan, nothing committed, a clean section merged beside it; `refresh` refuses while markers are left, and commits both once they are resolved (P-175)
+- `t/verb/group.t::test_refresh_parent_moves_meanwhile` -> the parent changing the section again between two runs is merged in, not skipped; nothing is merged on top of markers (P-175)
+- `t/verb/group.t::test_refresh_removed_section` -> a section removed from the file is named, nothing committed; its base line deleted it is stamped `new`, the entry deleted it leaves the plan with its Decisions line, and either way the `U<n>` line closes (P-175)
+- `t/verb/group.t::test_refresh_stale_removal_confirmed` -> a `### Remove` line whose section changed is named and not stamped; its base line deleted confirms it, the line deleted keeps the section (P-175)
+- `t/verb/group.t::test_refresh_unreachable_base_refused` -> a base commit git cannot find refuses, naming the section; with the base line deleted, `refresh` stamps and commits it (P-175)
+- `t/verb/group.t::test_refresh_other_edit_refused` -> an edited section that is not stale in the committed plan is refused, also with its base line deleted; so is an edit of the header, §1, §3 or §5; nothing written (P-175)
+- `t/verb/group.t::test_refresh_closes_settled_lines` -> an open line whose section matches again, or is no longer held, is closed with nothing to merge (P-175)
+- `t/verb/group.t::test_refresh_owner_and_lock` -> `refresh` refuses from a checkout not bound to the group, and while the group's ledger lock is held (P-175)
+- `t/verb/group.t::test_refresh_before_start_refused` -> a group not in development is refused, naming `aapp plan commit` (P-175)
+- `t/verb/group.t::test_refresh_json_and_events` -> the JSON fields, the error document with `waiting`, and the `pre-group` / `post-group` payload of `refresh` (P-175)

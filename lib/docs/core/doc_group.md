@@ -17,6 +17,14 @@ module adds what a group plan holds.
   `add_member($pid, $file, $where, $anchor, $text)`, `reorder_member($pid, $where, $anchor)` and
   `remove_member($pid)` (`$where`: `top`, `last`, `before`, `after`) renumber the lines and sync the
   item, returning `(RETURN_OK, '')` or `(RETURN_FAIL, $message)` with the document unchanged.
+- **Architecture & Codemap (P-175):** `docs_sections($file)` gives the fenced sections under `### <file>`,
+  each `{ heading, lines, base }`; `docs_removals` the `### Remove` lines (`` - `<file>` · § <heading> ``), each
+  `{ file, heading, base }`, and the lines there it cannot read. `base` is the base line's value (`new`, or
+  `<commit> <checksum>`, read by `base_parse`), `''` without a readable one. `set_docs_base($file, $heading,
+  $base)` and `set_docs_section($file, $heading, \@lines)` write one entry, the rest byte-identical.
+  `docs_split` gives the entries keyed by file and heading (`{ type, file, heading, text, base }`) and
+  the lines around them; `parts_beside_docs` the document's parts as text, that section reduced to those
+  lines: the design lock and `aapp group refresh` compare two states of a plan entry by entry.
 - **Specification:** everything above `<!-- AAPP-GROUP-SPEC:END -->`. `render_spec` gives it with
   `## Approved Decisions` and the ledger's decision lines (`decision_lines`) after it, never a request
   line or the change log; `spec_data` the same as `goal`, `shared_decisions`, `members`,
@@ -42,6 +50,10 @@ Run: `aapp test doc_group`
 - `t/core/doc_group.t::test_fixed_forms_without_regex` -> member lines, the Members field and decision lines parse on their separators; a member line renders back unchanged; other lines are no member line
 - `t/core/doc_group.t::test_block_order_rules` -> a standard group passes; out of order, twice, a wrong number, a number on an unnumbered default section, a numbered own section and a missing section are refused; a heading inside a fence is text
 - `t/core/doc_group.t::test_nested_fences` -> a four-backtick fence holding a three-backtick block stays one fence in a group's Architecture & Codemap
+- `t/core/doc_group.t::test_docs_sections_by_file` -> `docs_sections` gives each fenced section under its file with its heading, text and base; `No changes.` gives none; a base line that does not parse counts as none
+- `t/core/doc_group.t::test_docs_removals_parse` -> `docs_removals` reads each `### Remove` line with its file, its heading (backticks and ` · ` in it kept) and its base; an unknown file or a line without a heading is given as unreadable
+- `t/core/doc_group.t::test_set_docs_base_writes_above` -> `set_docs_base` writes or replaces the base line above a section and above a removal line, the rest byte-identical; an entry not there answers 0
+- `t/core/doc_group.t::test_set_docs_section_replaces_fence_body` -> `set_docs_section` writes the text inside the fence, the rest byte-identical; a text holding the fence's own marker stays one section
 - `t/core/doc_group.t::test_render_spec_stops_at_delimiter` -> `render_spec` holds nothing after `<!-- AAPP-GROUP-SPEC:END -->`; a plan without it is refused, the delimiter named
 - `t/core/doc_group.t::test_render_spec_appends_decisions` -> the D lines follow the spec; R lines and the change log never; `spec_data` gives the same
 - `t/core/doc_group.t::test_plan_kind` -> `AAPP::State::plan_kind` gives `group` for a group title, `mini` for a mini plan file name (issue fix, amendment), `plan` otherwise; a direct call on fixture files

@@ -1271,8 +1271,8 @@ sub archived_file
 
 # Usage     : my $ok = _ledger_ready($doc, $which)
 # Purpose   : A ledger document has its sections: a group plan the Amendments Ledger with Scope Requests
-#             and Decisions (the section before its Change Log); with 'amends', or for any other plan,
-#             '### Amendments' at the end of its Blast Radius section. Nothing changes when they are there.
+#             and Decisions (the section before its Change Log), and Refreshes for 'refreshes' only; with
+#             'amends', or for any other plan, '### Amendments' at the end of its Blast Radius section.
 # Returns   : The section key the ledger line goes in, or undef when the plan has no place for it.
 sub _ledger_ready
 {
@@ -1283,6 +1283,7 @@ sub _ledger_ready
             $doc->add_section_before( $AAPP::State::LEDGER_HEADING, 'Change Log', '', '---', '' );
         }
         $doc->add_sub( $key, $_ ) for ( $AAPP::State::REQUESTS_HEADING, $AAPP::State::DECISIONS_HEADING );
+        $doc->add_sub( $key, $AAPP::State::REFRESHES_HEADING ) if ( $which // '' ) eq 'refreshes';
         return $key;
     }
     my ($key) = grep { $doc->sub_block( $_, ( AAPP::Doc::heading($AAPP::State::AMENDS_HEADING) )[1] ) } $doc->sections();
@@ -1315,13 +1316,18 @@ sub ledger_ensure
     return defined $ready ? ( RETURN_OK, '' ) : ( RETURN_ERROR, "$name has no place for its ledger sections." );
 }
 
-# Usage     : my ( $rc, $message ) = ledger_append($ledger_file, 'requests' | 'decisions' | 'amends', $line)
+# Usage     : my ( $rc, $message ) = ledger_append($ledger_file, 'requests' | 'decisions' | 'refreshes' | 'amends', $line)
 # Purpose   : Adds a line at the end of a ledger section, the section made first when missing.
 # Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub ledger_append
 {
     my ( $lf, $which, $line ) = @_;
-    my %h3 = ( requests => $AAPP::State::REQUESTS_HEADING, decisions => $AAPP::State::DECISIONS_HEADING, amends => $AAPP::State::AMENDS_HEADING );
+    my %h3 = (
+        requests  => $AAPP::State::REQUESTS_HEADING,
+        decisions => $AAPP::State::DECISIONS_HEADING,
+        refreshes => $AAPP::State::REFRESHES_HEADING,
+        amends    => $AAPP::State::AMENDS_HEADING
+    );
     my $ok;
     my ( $rc, $why ) = plan_edit(
         $lf,
@@ -1336,15 +1342,25 @@ sub ledger_append
     return $ok ? ( RETURN_OK, '' ) : ( RETURN_ERROR, "Cannot add the line to the $which of " . File::Basename::basename($lf) . '.' );
 }
 
-# Usage     : my $n = ledger_next($ledger_file, 'R' | 'D' | 'DEV' | 'C')
-# Purpose   : The next number of a ledger's requests, decisions, deviations or corrections (an archived
-#             plan's C lines, counted in that one file).
+# Usage     : my $name = ledger_lock($ledger_file)
+# Purpose   : The lock (AAPP::Paths::lock_acquire) that keeps a ledger's numbering and its commit together.
+# Returns   : The lock's name.
+sub ledger_lock
+{
+    my ($lf) = @_;
+    return 'amend/' . File::Basename::basename( $lf, '.md' );
+}
+
+# Usage     : my $n = ledger_next($ledger_file, 'R' | 'D' | 'U' | 'DEV' | 'C')
+# Purpose   : The next number of a ledger's requests, decisions, refresh lines, deviations or corrections
+#             (an archived plan's C lines, counted in that one file).
 # Returns   : The number.
 sub ledger_next
 {
     my ( $lf, $kind ) = @_;
     my @nums = $kind eq 'R' ? map { $_->{n} } AAPP::State::amend_requests($lf)
         : $kind eq 'D' ? map { $_->{k} } AAPP::State::amend_decisions($lf)
+        : $kind eq 'U' ? map { $_->{n} } AAPP::State::amend_refreshes($lf)
         : $kind eq 'C' ? map { $_->{n} } AAPP::State::amend_corrections($lf)
         :                map { $_->{n} } AAPP::State::amend_deviations($lf);
     my ($max) = sort { $b <=> $a } @nums;
@@ -1369,7 +1385,25 @@ sub request_set_state
     return $ok ? ( RETURN_OK, '' ) : ( RETURN_ERROR, "R$n could not be set $state in $name." );
 }
 
-# Usage     : my ( $rc, $message ) = target_line_add($plan_file, '- [x] `a.pm` -> R3 (by P-12)')
+# Usage     : my ( $rc, $message ) = refresh_close($group_file, 1, 2)
+# Purpose   : Sets refresh lines of a group's ledger 'refreshed', by their numbers.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) when one is not there.
+sub refresh_close
+{
+    my ( $gf, @ns ) = @_;
+    my %line = map { ( $_->{n} => $_ ) } AAPP::State::amend_refreshes($gf);
+    foreach my $n (@ns) {
+        my $u = $line{$n} // return ( RETURN_ERROR, "U$n is not in " . File::Basename::basename($gf) . '.' );
+        my $new = AAPP::Doc::Ledger::refresh_render( { %{$u}, state => 'refreshed' } );
+        my $ok;
+        my ( $rc, $why ) = plan_edit( $gf, sub { $ok = $_[0]->replace_line( $u->{line}, $new ) } );
+        return ( RETURN_ERROR, $why ) if $rc != RETURN_OK;
+        return ( RETURN_ERROR, "U$n could not be closed in " . File::Basename::basename($gf) . '.' ) if !$ok;
+    }
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my ( $rc, $message ) = target_line_add($plan_file,'- [x] `a.pm` -> R3 (by P-12)')
 # Purpose   : Adds a line to §4's '### 📂 Target Files', after its last entry.
 # Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message) (also when the plan has no such list).
 sub target_line_add
@@ -2659,29 +2693,65 @@ sub _group_start_commit
 }
 
 # Usage     : my ( $rc, $message ) = group_stamp($group_file)
-# Purpose   : Base lines for the group's sections without one, from ARCHITECTURE.md on the group's
-#             parent branch (the development branch before start) and from .agents/CODEMAP.md as it is now.
+# Purpose   : Base lines for the group's sections and removals without one, from the files as committed
+#             (group_docs_sources).
 # Returns   : AAPP::GroupDocs::group_docs_stamp's (rc, message).
 sub group_stamp
 {
     my ($gf) = @_;
     require AAPP::GroupDocs;
+    my $sources = group_docs_sources($gf);
+    foreach my $key (@AAPP::Doc::Group::DOCS_FILES) {
+        my ( $rc, $why ) = AAPP::GroupDocs::group_docs_stamp( $gf, $key, @{ $sources->{$key} }{qw(text commit)} );
+        return ( $rc, $why ) if $rc != RETURN_OK;
+    }
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my $sources = group_docs_sources($group_file)
+# Purpose   : The files a group's sections belong to, as committed: ARCHITECTURE.md on the group's parent
+#             branch (the development branch before start), .agents/CODEMAP.md at the tip of the kit's
+#             agents branch. A file not there is an empty text.
+# Returns   : Hash ref of file => { text, commit, branch }.
+sub group_docs_sources
+{
+    my ($gf) = @_;
     my $parent = AAPP::State::plan_base_branch($gf) // AAPP::State::dev_branch() // '';
     my $ref    = $parent ne '' ? AAPP::State::branch_ref($parent) : undef;
-    my ( $fh, $arch ) = File::Temp::tempfile( 'aapp-arch-XXXXXX', TMPDIR => 1 );
-    binmode( $fh, ':encoding(UTF-8)' );
-    if ( defined $ref ) {
-        my ( undef, $blobs ) = AAPP::Git::History::show_many( ["$ref:ARCHITECTURE.md"] );
-        print {$fh} $blobs->{"$ref:ARCHITECTURE.md"} // '';
-    }
-    close($fh);
-    my ( $rc, $why ) = AAPP::GroupDocs::group_docs_stamp( $gf, 'ARCHITECTURE.md', $arch );
-    unlink($arch);
-    if ( $rc == RETURN_OK ) {
-        my $map = AAPP::Paths::resolve()->{primary_root} . '/.agents/CODEMAP.md';
-        ( $rc, $why ) = AAPP::GroupDocs::group_docs_stamp( $gf, '.agents/CODEMAP.md', -f $map ? $map : File::Spec->devnull );
-    }
-    return ( $rc, $why );
+    my $agents = AAPP::Paths::resolve()->{primary_root} . '/.agents';
+    my ( undef, $arch_at ) = defined $ref ? AAPP::Git::Refs::rev("$ref^{commit}") : ( RETURN_FAIL, '' );
+    my ( undef, $map_at )  = AAPP::Git::Refs::rev( 'HEAD^{commit}', { dir => $agents } );
+    return {
+        'ARCHITECTURE.md'    => { text => group_docs_text( 'ARCHITECTURE.md',    $arch_at ) // '', commit => $arch_at, branch => $parent },
+        '.agents/CODEMAP.md' => { text => group_docs_text( '.agents/CODEMAP.md', $map_at ) // '',  commit => $map_at,  branch => AAPP::Paths::branch_of($agents) // 'agents' },
+    };
+}
+
+# Usage     : my $text = group_docs_text('.agents/CODEMAP.md', $commit)
+# Purpose   : One of the files of group_docs_sources at a commit of its own repository or branch.
+# Returns   : The text, or undef when the commit or the file is not there.
+sub group_docs_text
+{
+    my ( $key, $commit ) = @_;
+    return if $commit eq '';
+    my $in_agents = $key =~ m{\A\.agents/};
+    my $name      = "$commit:" . ( $key =~ s{\A\.agents/}{}r );
+    my %opt       = $in_agents ? ( dir => AAPP::Paths::resolve()->{primary_root} . '/.agents' ) : ();
+    my ( undef, $blobs ) = AAPP::Git::History::show_many( [$name], \%opt );
+    return $blobs->{$name};
+}
+
+# Usage     : my ($rc, $doc) = committed_plan($plan_file)
+# Purpose   : A plan of current/ as last committed in .plans.
+# Returns   : (RETURN_OK, the document); (RETURN_NOT_FOUND, $message) for a plan never committed;
+#             (RETURN_FAIL, $message) for a text the reader refuses.
+sub committed_plan
+{
+    my ($pf) = @_;
+    my $name = 'HEAD:current/' . File::Basename::basename($pf);
+    my ( undef, $blobs ) = AAPP::Git::History::show_many( [$name], { dir => AAPP::State::plans_root() } );
+    return ( RETURN_NOT_FOUND, "$pf is not committed." ) if !defined $blobs->{$name};
+    return AAPP::Doc::Head->from_text( $blobs->{$name}, $pf );
 }
 
 # Usage     : my ( $rc, $message ) = group_done_check($group_file, 'P-9')
@@ -2721,7 +2791,7 @@ sub group_done_check
             return ( RETURN_FAIL, "The plan's worktree $wt_rel has uncommitted changes; commit or discard them first." );
         }
     }
-    return _group_drift_check( $gf, $gid, $pref );
+    return _group_drift_check( $gf, $gid );
 }
 
 # Usage     : my ( $rc, $message ) = _parent_group_done_check($group_file, 'P-9', 'develop', $ref)
@@ -2740,24 +2810,30 @@ sub _parent_group_done_check
         return ( RETURN_FAIL,
             "Group $gid: '$br' or $wt_rel already exists; remove it ('git worktree remove $wt_rel', 'git branch -D $br'), then run 'aapp group done $gid' again." );
     }
-    return _group_drift_check( $gf, $gid, $pref );
+    return _group_drift_check( $gf, $gid );
 }
 
-# Usage     : my ( $rc, $message ) = _group_drift_check($group_file, 'P-9', $ref)
-# Purpose   : The group's sections apply at the ref given (group_docs_drift); each one that does not
-#             is a line of the refusal.
+# Usage     : my ( $rc, $message ) = _group_drift_check($group_file, 'P-9')
+# Purpose   : The group has no open refresh line, .agents/CODEMAP.md no uncommitted change, and the group's
+#             sections apply on its parent and its agents branch (group_docs_drift); each fault is a line of
+#             the refusal.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub _group_drift_check
 {
-    my ( $gf, $gid, $pref ) = @_;
-    my ( $d_rc, $drift ) = group_docs_drift( $gf, $pref );
-    if ( $d_rc != RETURN_OK ) {
-        return ( RETURN_FAIL, "Group $gid: $drift" );
+    my ( $gf, $gid ) = @_;
+    my @bad;
+    my @open = map {"U$_->{n}"} grep { $_->{open} } AAPP::State::amend_refreshes($gf);
+    push @bad, "Group $gid has open refresh lines (" . join( ', ', @open ) . "); run 'aapp group refresh $gid'." if @open;
+    my $agents = AAPP::Paths::resolve()->{primary_root} . '/.agents';
+    my ( $h_rc, $edited ) = AAPP::Git::Index::has_changes( { dir => $agents, paths => ['CODEMAP.md'] } );
+    if ( $h_rc != RETURN_OK ) {
+        push @bad, 'Cannot read the state of .agents/CODEMAP.md: ' . AAPP::Git::last_error();
+    } elsif ($edited) {
+        push @bad, '.agents/CODEMAP.md has uncommitted changes; commit or undo them in .agents first.';
     }
-    if ( @{$drift} ) {
-        return ( RETURN_FAIL, join( "\n", @{$drift} ) );
-    }
-    return ( RETURN_OK, '' );
+    my ( $d_rc, $drift ) = group_docs_drift($gf);
+    push @bad, $d_rc == RETURN_OK ? @{$drift} : "Group $gid: $drift";
+    return @bad ? ( RETURN_FAIL, join( "\n", @bad ) ) : ( RETURN_OK, '' );
 }
 
 # Usage     : my $branch = group_docs_branch($group_file, 'P-9')
@@ -2773,31 +2849,24 @@ sub group_docs_branch
     return render_template( AAPP::Config::get('aapp.planBranch') // DEFAULT_PLAN_BRANCH, $gid, $slug, $repo );
 }
 
-# Usage     : my ($rc, $drift) = group_docs_drift($group_file, 'feature/x')
-# Purpose   : The group's Architecture & Codemap sections checked against ARCHITECTURE.md at the ref
-#             given and the checkout's .agents/CODEMAP.md (AAPP::GroupDocs::group_docs_check), each
-#             section the files changed named; nothing is written.
-# Returns   : (RETURN_OK, \@messages), none when every section applies; (RETURN_FAIL, $message) when
-#             CODEMAP.md cannot be copied for the check.
+# Usage     : my ($rc, $drift) = group_docs_drift($group_file)
+# Purpose   : The group's Architecture & Codemap, as committed (a draft never committed: as it is), checked
+#             against the files of group_docs_sources (AAPP::GroupDocs::group_docs_check); nothing is written.
+# Returns   : (RETURN_OK, \@messages), none when every section applies; (RETURN_FAIL, $message) when the
+#             group plan cannot be read.
 sub group_docs_drift
 {
-    my ( $gf, $ref ) = @_;
+    my ($gf) = @_;
     require AAPP::GroupDocs;
-    my $prim = AAPP::Paths::resolve()->{primary_root};
-    my $tmp  = File::Temp::tempdir( 'aapp-group-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    my ( undef, $blobs ) = AAPP::Git::History::show_many( ["$ref:ARCHITECTURE.md"] );
-    _write_raw( "$tmp/arch", $blobs->{"$ref:ARCHITECTURE.md"} // '' );
-    my $map = "$prim/.agents/CODEMAP.md";
-    if ( -f $map ? !File::Copy::copy( $map, "$tmp/map" ) : !_write_raw( "$tmp/map", '' ) ) {
-        File::Path::remove_tree($tmp);
-        return ( RETURN_FAIL, "could not copy .agents/CODEMAP.md for the check: $!" );
+    my ( $rc, $doc ) = committed_plan($gf);
+    ( $rc, $doc ) = AAPP::Doc::Head->plan_read($gf) if $rc == RETURN_NOT_FOUND;
+    return ( RETURN_FAIL, $doc ) if $rc != RETURN_OK;
+    my $sources = group_docs_sources($gf);
+    my ( @drift, %seen );
+    foreach my $key (@AAPP::Doc::Group::DOCS_FILES) {
+        my ( undef, $message ) = AAPP::GroupDocs::group_docs_check( $doc, $key, $sources->{$key}{text} );
+        push @drift, grep { !$seen{$_}++ } split( /\n/, $message );
     }
-    my @drift;
-    foreach my $pair ( [ 'ARCHITECTURE.md', "$tmp/arch" ], [ '.agents/CODEMAP.md', "$tmp/map" ] ) {
-        my ( undef, $message ) = AAPP::GroupDocs::group_docs_check( $gf, @{$pair} );
-        push @drift, grep { $_ ne '' } split( /\n\s*/, $message );
-    }
-    File::Path::remove_tree($tmp);
     return ( RETURN_OK, \@drift );
 }
 
@@ -2999,8 +3068,8 @@ sub group_done_docs
 }
 
 # Usage     : my ( $rc, $message ) = group_done_codemap($group_file, 'P-9')
-# Purpose   : After the merge, the group's CODEMAP.md sections land in .agents in one commit; each
-#             section is a step line.
+# Purpose   : After the merge, the group's CODEMAP.md sections and removals land in .agents in one commit,
+#             none when the file already holds them; each is a step line.
 # Returns   : (RETURN_OK, ''), or (rc, message).
 sub group_done_codemap
 {
@@ -3015,12 +3084,100 @@ sub group_done_codemap
         return ( RETURN_OK, '' );
     }
     AAPP::Logger::print_msg( RETURN_OK, ".agents/CODEMAP.md $_", 1 ) foreach @{$report};
-    my ($staged) = AAPP::Git::Index::stage( ['CODEMAP.md'], { dir => $agents } );
-    my ($committed) = $staged == RETURN_OK ? AAPP::Git::Index::commit( "rules(agents): codemap sections of group $gid", { dir => $agents } ) : (RETURN_FAIL);
+    my %map = ( dir => $agents, paths => ['CODEMAP.md'] );
+    my ( $c_rc, $changed ) = AAPP::Git::Index::has_changes( \%map );
+    if ( $c_rc == RETURN_OK && !$changed ) {
+        return ( RETURN_OK, '' );
+    }
+    my ($staged) = AAPP::Git::Index::stage( $map{paths}, { dir => $agents } );
+    my ($committed) = $staged == RETURN_OK ? AAPP::Git::Index::commit( "rules(agents): codemap sections of group $gid", \%map ) : (RETURN_FAIL);
     if ( $committed != RETURN_OK ) {
         return ( RETURN_FAIL, "Could not commit .agents/CODEMAP.md for $gid; commit it by hand." );
     }
     return ( RETURN_OK, '' );
+}
+
+# Usage     : group_docs_notify('P-9', 'develop', \%old_tip, \%new_tip)
+# Purpose   : After a group landed: every other group in flight gets a refresh line for each section it
+#             holds that is stale now and that this landing changed, from each file's tip before and after.
+#             ARCHITECTURE.md counts for the groups of the same parent. Each outcome is a step line.
+# Returns   : 1; what cannot be written is a warning step, the landing stands.
+sub group_docs_notify
+{
+    my ( $gid, $parent, $old_tip, $new_tip ) = @_;
+    require AAPP::GroupDocs;
+    my ( %before, %after );
+    foreach my $file (@AAPP::Doc::Group::DOCS_FILES) {
+        $before{$file} = group_docs_text( $file, $old_tip->{$file} // '' ) // '';
+        $after{$file} = { text => group_docs_text( $file, $new_tip->{$file} // '' ) // '' };
+    }
+    foreach my $gf ( grep { AAPP::State::is_group_plan($_) && AAPP::State::is_in_flight($_) } current_files() ) {
+        my $id = id_of($gf);
+        next if $id eq $gid;
+        my ( $rc, $doc ) = committed_plan($gf);
+        next if $rc == RETURN_NOT_FOUND;
+        if ( $rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( RETURN_WARN, "Group $id: its sections could not be compared with the landed ones: $doc", 1 );
+            next;
+        }
+        my $same = ( AAPP::State::integrate_target($gf) // '' ) eq $parent;
+        my @lines;
+        foreach my $e ( AAPP::GroupDocs::stale_sections( $doc, \%after ) ) {
+            my $file = $e->{file};
+            next if $file eq 'ARCHITECTURE.md' && !$same;
+            my ( $was, $is ) = map { AAPP::GroupDocs::section_text( $e, $_ ) // '' } $before{$file}, $after{$file}{text};
+            next if $was eq $is;
+            my $dir = $file eq 'ARCHITECTURE.md' ? undef : AAPP::Paths::resolve()->{primary_root} . '/.agents';
+            push @lines, { file => $file, heading => $e->{heading}, change => $e->{why} eq 'gone' ? 'removed' : 'changed', by => $gid, commit => short_sha( $new_tip->{$file}, $dir ) };
+        }
+        next if !@lines;
+        my ( $w_rc, $w_why ) = _refresh_lines_add( $gf, $id, @lines );
+        AAPP::Logger::print_msg( $w_rc == RETURN_OK ? RETURN_OK : RETURN_WARN, $w_why, 1 ) if $w_why ne '';
+    }
+    return 1;
+}
+
+# Usage     : my ($rc, $message) = _refresh_lines_add($group_file, 'P-12', { file, heading, change, by, commit }, ...)
+# Purpose   : Appends open refresh lines to a group's ledger in one plans commit, under its ledger lock; a
+#             section with an open line gets no second one.
+# Returns   : (RETURN_OK, $message), '' when every section has its line; (RETURN_FAIL, $message), the group
+#             plan as it was.
+sub _refresh_lines_add
+{
+    my ( $gf, $gid, @lines ) = @_;
+    my $name = File::Basename::basename($gf);
+    my $todo = "its sections changed by $lines[0]{by} (" . join( ', ', map { $_->{heading} } @lines ) . ") got no refresh line; run 'aapp group refresh $gid'.";
+    my $lock = ledger_lock($gf);
+    my ( $l_rc, $l_why ) = AAPP::Paths::lock_acquire( $lock, undef, "${gid}'s amendments" );
+    return ( RETURN_FAIL, "Group $gid: $l_why\n   $todo" ) if $l_rc != RETURN_OK;
+    my $done = sub { AAPP::Paths::lock_release($lock); return @_ };
+
+    my ( $c_rc, $edited ) = AAPP::Git::Index::has_changes( { dir => AAPP::State::plans_root(), paths => ["current/$name"] } );
+    return $done->( RETURN_FAIL, "Group $gid: its plan has uncommitted changes; $todo" ) if $c_rc != RETURN_OK || $edited;
+    AAPP::State::forget($gf);
+    my %open = map { ( "$_->{file}\0$_->{heading}" => 1 ) } grep { $_->{open} } AAPP::State::amend_refreshes($gf);
+    @lines = grep { !$open{"$_->{file}\0$_->{heading}"} } @lines;
+    return $done->( RETURN_OK, '' ) if !@lines;
+
+    my $before = snapshot($gf) // return $done->( RETURN_FAIL, "Group $gid: cannot read its plan; $todo" );
+    my ( $rc, $why ) = ( RETURN_OK, '' );
+    my @added;
+    foreach my $u (@lines) {
+        my $n = ledger_next( $gf, 'U' );
+        ( $rc, $why ) = ledger_append( $gf, 'refreshes', AAPP::Doc::Ledger::refresh_render( { %{$u}, n => $n, date => today(), state => 'open' } ) );
+        last if $rc != RETURN_OK;
+        push @added, "U$n";
+    }
+    require AAPP::CommitEngine;
+    my $count   = @added > 3 ? "$added[0]..$added[-1]" : join( ', ', @added );
+    my $subject = "group(refresh): $count for $gid, $lines[0]{by} landed";
+    ( $rc, $why ) = AAPP::CommitEngine::plans_commit( $subject, "current/$name" ) if $rc == RETURN_OK;
+    if ( $rc != RETURN_OK ) {
+        AAPP::Git::Index::unstage( ["current/$name"], { dir => AAPP::State::plans_root() } );
+        my ( $r_rc, $r_why ) = plan_rollback( $gf, $before );
+        return $done->( RETURN_FAIL, "Group $gid: $todo\n   $why" . ( $r_rc == RETURN_OK ? '' : "\n   $r_why" ) );
+    }
+    return $done->( RETURN_OK, "Group $gid holds sections $lines[0]{by} changed (" . join( ', ', @added ) . "); run 'aapp group refresh $gid' there." );
 }
 
 # Usage     : my ( $rc, $message ) = member_group_check($plan_file, 'Start Refusal', $in_worktree)
@@ -3521,8 +3678,11 @@ sub ig_run
     AAPP::Logger::print_msg( RETURN_OK, "[Integrate] $br integrated into $t ($ig->{mode}, " . short_sha($t) . ').', 1 );
     @{$ig}{qw(codemap_failed codemap_why)} = ( 0, '' );
     if ( AAPP::State::is_group_plan($pf) ) {
+        my $agents  = AAPP::Paths::resolve()->{primary_root} . '/.agents';
+        my %old_tip = ( 'ARCHITECTURE.md' => $ig->{parent_old}, '.agents/CODEMAP.md' => full_sha( 'HEAD', $agents ) );
         my ( $m_rc, $m_why ) = group_done_codemap( $pf, $pid );
         @{$ig}{qw(codemap_failed codemap_why)} = ( 1, $m_why ) if $m_rc != RETURN_OK;
+        group_docs_notify( $pid, $t, \%old_tip, { 'ARCHITECTURE.md' => full_sha("refs/heads/$t"), '.agents/CODEMAP.md' => full_sha( 'HEAD', $agents ) } );
     }
     if ( $ig->{noclean} || ( AAPP::Config::get('aapp.integrateCleanup') // '' ) eq 'false' ) {
         AAPP::Logger::print_msg( RETURN_OK, '[Cleanup] Worktree and branch kept (cleanup off).', 1 );

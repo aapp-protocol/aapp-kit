@@ -25,9 +25,9 @@ our @OPEN_STATES = qw(pending approved committed);
 
 # Usage     : AAPP::Runner::Group::Check->run($gid)
 # Purpose   : The group's integrity: '* **Members:**' against §3, plans naming the group outside its roster
-#             and members not naming it back, open file requests of archived members, and readiness for
-#             'done' (members not done, sections the landing branch changed), and a 'feature' group in
-#             development without its feature branch. Each finding is a warning, a line of the view.
+#             and members not naming it back, open file requests of archived members, a 'feature' group
+#             without its branch, and readiness for 'done' (open members, changed sections, open refresh
+#             lines). Each finding is a warning, a line of the view.
 # Returns   : The result: group and findings ({ kind, text }), RETURN_WARN when there are findings; a
 #             refusal on error.
 sub run
@@ -78,12 +78,14 @@ sub run
             $add->( 'branch', 'its feature branch ' . ( defined $lb ? "'$lb' does not exist" : 'is not recorded' ) );
         }
     }
-    my $ref = defined $lb ? AAPP::State::branch_ref($lb) // 'HEAD' : 'HEAD';
-    my ( $d_rc, $drift ) = AAPP::Plan::group_docs_drift( $file, $ref );
+    my ( $d_rc, $drift ) = AAPP::Plan::group_docs_drift($file);
     if ( $d_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($drift);
     }
     $add->( 'drift', $_ ) foreach @{$drift};
+    foreach my $u ( grep { $_->{open} } AAPP::State::amend_refreshes($file) ) {
+        $add->( 'refresh', "U$u->{n} is open: `$u->{file}` § $u->{heading}, $u->{change} by $u->{by}; run 'aapp group refresh $gid'" );
+    }
 
     my %data;
     AAPP::JSON::set_key( \%data, 'group',    $gid );

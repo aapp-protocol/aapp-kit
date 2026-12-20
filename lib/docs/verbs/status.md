@@ -38,6 +38,7 @@
 - Issues pillar (P-78): once an open issue names a branch, each facts line has `(branch: <name>)` and the issues of the current branch (in a plan's worktree: of the plan's parent branch) come first, as in `aapp issue list`; an issue whose branch exists neither here nor on a remote is reported, with the development branch its fix will land on
 - where a tracker keeps the issues (P-74): the briefing first brings them up to date through the `aapp-issue-tracker` provider's `issue.list`, at most once per `aapp.issueSyncWindow` minutes (default 15) counted from the last attempt, successful or not; a failing provider warns and changes nothing. Not done by `short`, nor while a plugin step runs
 - an issue the tracker reports closed is closed here by the sync, at once (#142); a plan that waited on it is unblocked or named under Plans by the rule below
+- a group's open refresh lines (P-175), under it in Plans: `<k> section(s) to refresh (U<n>, …): aapp group refresh <id>`; JSON `refreshes`, their number (`null` for a plan that is no group). The Next Action does not change
 - a plan left blocked on a closed issue is unblocked once the fix commit is reachable from its parent branch (P-78): the plan lands in one `plans` commit `issue(unblock): fix reached the parent branch`, and the Plans pillar says `<plan> no longer waits for #<n>`; a plan still waiting gets a line naming the commit, the branch it was fixed on, the parent branch it is not in yet and `aapp plan unblock <plan> <num>`. Not done by `short`, nor while a plugin step runs
 - a plan with its own worktree shows it next to its status, from the header's `* **Worktree:**`: `• P-51: P51-….md  (⚡ In Development → ../repo-P51)` (P-54)
 - a started group's line names its landing branch after the status label (P-206): ` · on <branch>`, its feature branch, or its parent under `* **Landing:** parent`; the JSON plan record carries `landing` (`feature` or `parent`, `null` for a plan)
@@ -62,6 +63,7 @@ Run: `aapp test verb status`
 - `t/verb/status.t::test_no_adoption_output_when_none_open` -> nothing printed when no open adoption tasks (P-63)
 - `t/verb/status.t::test_members_listed_under_group` -> a group's members are listed, indented, on the lines after it (P-64)
 - `t/verb/status.t::test_status_group_shows_landing_branch` -> a started group's line names its landing branch: its feature branch, or its parent for a `parent` group (P-206)
+- `t/verb/status.t::test_status_shows_open_refresh` -> a group's open refresh lines are shown under it, naming `aapp group refresh <gid>`; the JSON record has `refreshes`, their number, `null` for a plan (P-175)
 - `t/verb/status.t::test_issues_pillar_layout` -> the fixture's Issues pillar in the issue layout: facts lines, symptoms wrapped at 8 spaces (P-93)
 - `t/verb/status.t::test_briefing_lines_within_width` -> at a width of 60, no header, plan, notice or next-action line is longer (P-92)
 - `t/verb/status.t::test_pickup_records` -> pickup records split title and text, list the named files that exist, and a missing file is a warning on stderr (P-92)

@@ -6,14 +6,18 @@ use utf8;
 use 5.026;
 
 use Exporter qw(import);
+use File::Temp ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Git ();
+
+# The most conflicts git merge-file's exit code counts; above it the code is a failure.
+use constant MERGE_FILE_MAX => 127;
 
 # Moving a work tree: stash, merge, squash, rebase. A merge, squash or rebase that conflicts is undone,
 # so no operation is left in progress; only a merge asked to 'keep' its conflict stays, to be resolved
 # and concluded with merge_continue. Contract: lib/docs/core/git.md.
 
-our @EXPORT_OK = qw(stash_push stash_apply stash_drop merge merging merge_continue squash rebase checkout reset_hard reset_soft conflicted_paths);
+our @EXPORT_OK = qw(stash_push stash_apply stash_drop merge merge_file merging merge_continue squash rebase checkout reset_hard reset_soft conflicted_paths);
 
 # Usage     : my @entries = stash_entries($opt)
 # Purpose   : The stash list: each entry's position, commit id and subject.
@@ -149,6 +153,33 @@ sub merge
     AAPP::Git::run_git( { dir => $opt->{dir} }, 'merge', '--abort' ) if _in_merge($opt) && !( $opt->{keep} && @{$conflicts} );
     AAPP::Git::set_error($error);
     return ( RETURN_FAIL, $conflicts );
+}
+
+# Usage     : my ($rc, $merged) = merge_file($ours, $base, $theirs, { labels => ['P-9', 'base', 'develop'] })
+# Purpose   : Merges three texts with git merge-file, no repository file touched; a conflict stays in the
+#             text between markers that carry the labels (ours, base, theirs).
+# Returns   : ($rc, hash ref { text, conflicts => <number> }); RETURN_FAIL, '' and 0 when git cannot merge.
+sub merge_file
+{
+    AAPP::Git::list_only();
+    my ( $ours, $base, $theirs, $opt ) = @_;
+    my $dir = File::Temp->newdir( 'aapp-merge-XXXXXX', TMPDIR => 1 );
+    my @files;
+    foreach my $side ( [ 'ours', $ours ], [ 'base', $base ], [ 'theirs', $theirs ] ) {
+        my $file = "$dir/$side->[0]";
+        push @files, $file;
+        my $open = open( my $fh, '>:encoding(UTF-8)', $file );
+        if ( !$open || !print( {$fh} $side->[1] ) || !close($fh) ) {
+            AAPP::Git::set_error("cannot write $file: $!");
+            return ( RETURN_FAIL, { text => '', conflicts => 0 } );
+        }
+    }
+    my @labels = map { ( '-L', $_ ) } @{ $opt->{labels} // [] };
+    my ( $code, $out ) = AAPP::Git::run_git( { config => { 'merge.conflictStyle' => 'merge' } }, 'merge-file', '-p', @labels, @files );
+    if ( $code < 0 || $code > MERGE_FILE_MAX ) {
+        return ( RETURN_FAIL, { text => '', conflicts => 0 } );
+    }
+    return ( RETURN_OK, { text => $out, conflicts => $code } );
 }
 
 # Usage     : my $yes = _in_merge($opt)

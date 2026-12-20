@@ -58,6 +58,7 @@
 - `stash_push($message, \%opt)` -> string: the stash commit id, the newest entry when it carries the message; `''` when there was nothing to set aside, even if an older entry carries the message. `paths` limits it; untracked files go too.
 - `stash_apply($commit, \%opt)` (`index` restores the index) -> `''`; `stash_drop($commit, \%opt)` -> `''`: the entry is found by its commit id, never by position; no such entry fails, unless `missing_ok`.
 - `merge($branch, \%opt)` (`ff_only`, `env`, `show`, `keep`) -> array ref of the conflicting paths (`[]` on success); `keep` leaves a conflicted merge in progress, to be resolved there.
+- `merge_file($ours, $base, $theirs, \%opt)` (`labels`: the three sides' names) -> hash ref `{ text, conflicts }`: three texts merged by `git merge-file`, no repository file touched; conflicts stay in the text between their markers and are an answer (`RETURN_OK`); only a git error fails (P-175).
 - `merging(\%opt)` -> `1`/`0`: a merge is in progress; `merge_continue(\%opt)` -> `''`: concludes it with its prepared message (`hooks`).
 - `checkout($rev, \%opt)` (`force`; `show`) -> `''`: a branch or commit checked out; undef with `force` puts the work tree back as `HEAD` holds it.
 - `squash($branch, $message, \%opt)` -> string: the one commit holding `$branch`'s changes on the current branch.
@@ -101,6 +102,7 @@ Run: `aapp test git`
 - `t/core/git/index.t::test_commit_without_hooks` -> a commit with hooks off runs no hook; with hooks on, the hook sees `env` and its refusal on stdout reaches `last_error`; `short` returns the short id; `sign => 0` commits where signing is on but cannot work; nothing to commit fails, or is done with `nothing_ok`; `nothing_ok` with `show` dies; `id => 0` returns no id
 - `t/core/git/index.t::test_staged_and_changed_paths` -> staged and changed paths are listed in one call each, renames and deletions included
 - `t/core/git/tree.t::test_stash_by_id` -> a named stash is pushed and applied back by its id, not by position; on a clean tree the answer is empty, even when an older entry carries the message
+- `t/core/git/tree.t::test_merge_file_clean_and_conflict` -> `merge_file` merges three texts, clean or with labelled conflict markers, and tells clean, conflict and a git error apart
 - `t/core/git/tree.t::test_squash_merge_rebase` -> squash, merge and rebase land the expected commits; a conflict returns failure and leaves no operation in progress
 - `t/core/git/worktree.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
 - `t/core/git/worktree.t::test_kit_mounts_apart` -> `mount_orphan` creates and mounts an orphan branch on both git paths; `worktree_remove` refuses a kit mount, named relative to `dir` from another folder or through a link too; `mount_orphan` refuses a code branch; `worktree_list` tells the two kinds apart; a mount says how it was made (new orphan, already mounted, local branch)

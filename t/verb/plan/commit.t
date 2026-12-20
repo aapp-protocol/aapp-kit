@@ -362,4 +362,43 @@ sub test_shared_decisions_still_locked
     return 1;
 }
 
+sub test_group_base_lines_record_their_commit
+{
+    my ($self) = @_;
+    AAPP::Tests::write_text( 'ARCHITECTURE.md',    "# Architecture\n\n## Parent Section\nold\n" );
+    AAPP::Tests::write_text( '.agents/CODEMAP.md', "# Codemap\n\n## Map Section\nold\n\n## Old Map\ngoes\n" );
+    foreach my $at ( [ '.', 'ARCHITECTURE.md' ], [ '.agents', 'CODEMAP.md' ] ) {
+        $self->ok_cmd( 'git', '-C', $at->[0], 'add', $at->[1] );
+        $self->ok_cmd( 'git', '-C', $at->[0], 'commit', '-qm', "docs: $at->[1]", '--no-verify' );
+    }
+    my ( $gid, $file, $branch ) = $self->group_drafted( 'bases', 'unfrozen' );
+    $self->ok_cmd( 'git', 'config', 'aapp.devBranch', $branch );
+    my ( undef, $parent ) = AAPP::Git::Refs::rev($branch);
+    my ( undef, $agents ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.agents' } );
+
+    # Uncommitted edits of both files are no base.
+    AAPP::Tests::write_text( 'ARCHITECTURE.md',    "# Architecture\n\n## Parent Section\nedited\n" );
+    AAPP::Tests::write_text( '.agents/CODEMAP.md', "# Codemap\n\n## Map Section\nedited\n\n## Old Map\nedited\n" );
+    my $docs = join( "\n",
+        '### ARCHITECTURE.md', '````markdown', '## Parent Section', 'new', '````', '',
+        '### .agents/CODEMAP.md', '````markdown', '## Map Section', 'new', '````', '',
+        '### Remove', '- `.agents/CODEMAP.md` · § ## Old Map', '' );
+    my $drafted = AAPP::Tests::read_text($file);
+    $drafted =~ s/^### ARCHITECTURE\.md\n.*?(?=^<!-- AAPP-GROUP-SPEC:END -->)/$docs/ms or die "no docs section in the template\n";
+    AAPP::Tests::plan_hand_edit( $file, $drafted =~ s/## Old Map/## Nowhere/r );
+    my ( undef, $before ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
+    my $r = $self->verb_call( 'plan', 'commit', $gid, 'the sections' );
+    $self->true_or_die( $r->{exit} != 0 && index( $r->{out} . $r->{err}, "'## Nowhere' is not in the file" ) >= 0, 'a removal of a missing heading refuses, naming it', $r->{out} . $r->{err} );
+    $self->eq_or_die( ( AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } ) )[1], $before, 'nothing committed' );
+
+    AAPP::Tests::plan_hand_edit( $file, $drafted );
+    $r = $self->verb_call( 'plan', 'commit', $gid, 'the sections' );
+    $self->eq_or_die( $r->{exit}, 0, 'the sections commit', $r->{out} . $r->{err} );
+    my $sum = sub { return $self->lib_call( 'group_docs', 'checksum', $_[0] )->{ret}[0] };
+    my @want = ( "$parent " . $sum->("## Parent Section\nold\n"), "$agents " . $sum->("## Map Section\nold\n"), "$agents " . $sum->("## Old Map\ngoes\n") );
+    my @bases = AAPP::Tests::read_text($file) =~ /^<!-- aapp-base: (.*) -->$/mg;
+    $self->eq_or_die( join( "\n", @bases ), join( "\n", @want ), 'each base line records its own branch\'s commit and the committed text' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;

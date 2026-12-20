@@ -371,6 +371,7 @@ sub group_members
 our $LEDGER_HEADING    = '## 📋 Amendments Ledger';
 our $REQUESTS_HEADING  = '### Scope Requests';
 our $DECISIONS_HEADING = '### Decisions';
+our $REFRESHES_HEADING = '### Refreshes';
 our $AMENDS_HEADING    = '### Amendments';
 
 # A request state that holds its file against every other plan.
@@ -479,6 +480,21 @@ sub amend_decisions
     foreach my $line ( _subsection_lines( $gf, $LEDGER_HEADING, $DECISIONS_HEADING ) ) {
         my $d = AAPP::Doc::Ledger::decision_parse($line) // next;
         push @out, { %{$d}, line => $line };
+    }
+    return @out;
+}
+
+# Usage     : my @refreshes = amend_refreshes($group_file)
+# Purpose   : A group ledger's refresh lines (AAPP::Doc::Ledger::refresh_parse), each with the line itself
+#             and whether it is open.
+# Returns   : List of hash refs (n, date, file, heading, change, by, commit, state, open, line).
+sub amend_refreshes
+{
+    my ($gf) = @_;
+    my @out;
+    foreach my $line ( _subsection_lines( $gf, $LEDGER_HEADING, $REFRESHES_HEADING ) ) {
+        my $u = AAPP::Doc::Ledger::refresh_parse($line) // next;
+        push @out, { %{$u}, open => $u->{state} eq 'open' ? 1 : 0, line => $line };
     }
     return @out;
 }

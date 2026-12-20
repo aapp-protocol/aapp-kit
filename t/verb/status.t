@@ -523,6 +523,22 @@ sub test_status_group_shows_landing_branch
     return 1;
 }
 
+sub test_status_shows_open_refresh
+{
+    my ($self) = @_;
+    $self->fresh_repo('open-refresh');
+    my ( $gid, $file ) = $self->group_drafted( 'holder', 'unfrozen' );
+    my $lone = drafted( $self, 'lone' );
+    my $u = sub { return "- **U$_[0]** 2026-12-01 · `ARCHITECTURE.md` · § ## Part $_[0] · changed by P-900 (`1234567`) — $_[1]" };
+    $self->perl_call( {}, 'AAPP::Plan', 'ledger_append', $file, 'refreshes', $u->(@$_) ) for [ 1, 'refreshed' ], [ 2, 'open' ], [ 3, 'open' ];
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: refresh lines' );
+    $self->match_or_die( $self->verb_call('status')->{out}, qr/\Q$gid\E: [^•]*2 section\(s\) to refresh \(U2, U3\): aapp group refresh \Q$gid\E/, 'the open lines under their group, with the command' );
+    my %record = map { ( $_->{id} => $_ ) } @{ status_json($self)->{plans}{items} };
+    $self->eq_or_die( $record{$gid}{refreshes}, 2, 'the number of open lines' );
+    $self->true_or_die( exists $record{$lone}{refreshes} && !defined $record{$lone}{refreshes}, 'null for a plan that is no group' );
+    return 1;
+}
+
 # Usage     : my $id = drafted($self, 'slug')
 # Purpose   : A plan drafted in the current test repository.
 # Returns   : Its id.

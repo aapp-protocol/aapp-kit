@@ -839,6 +839,88 @@ sub test_spec_delimiter_passes_fence_lock
     return 1;
 }
 
+# Usage     : my $base = docs_group($self)
+# Purpose   : Commits g.md, a group in development: '## Sec One' in both files, '## Map Two' in CODEMAP.md
+#             and two '### Remove' lines.
+# Returns   : The commit, for plans_commit.
+sub docs_group
+{
+    my ($self) = @_;
+    my $base = 'a' x 40 . ' ' . 'b' x 64;
+    plan_full(
+        'g.md',
+        AAPP::Tests::plan_fixture(
+            '🧩 Group Plan P-2: Grp',
+            [ 'Plan ID' => 'P-2', Status => '⚡ In Development' ],
+            [ '## 1. Goal', 'Group goal.' ],
+            [   '## Architecture & Codemap',
+                '### ARCHITECTURE.md',    "<!-- aapp-base: $base -->", '````markdown', '## Sec One', 'arch text', '````', '',
+                '### .agents/CODEMAP.md', '<!-- aapp-base: new -->',   '````markdown', '## Sec One', 'map text',  '````', '', '````markdown', '## Map Two', 'map two', '````', '',
+                '### Remove', "<!-- aapp-base: $base -->", '- `ARCHITECTURE.md` · § ## 🧪 Old Part', '- `.agents/CODEMAP.md` · § ## Old Map', '', '<!-- AAPP-GROUP-SPEC:END -->'
+            ],
+            [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'ARCHITECTURE.md' } ), $AAPP::Doc::Targets::OOB_HEADING ],
+            [ '## 📋 Amendments Ledger', '### Scope Requests', '', '### Decisions' ],
+            [ 'Change Log', AAPP::Tests::field_line( '2026-10-17', 'Initial entry.' ) ]
+        )
+    );
+    $self->ok_cmd( 'git', 'add', '.plans/current/g.md' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'group in development' );
+    return $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
+}
+
+# Usage     : decided('Sec One')
+# Purpose   : The edit of plans_commit that adds a Decisions line naming a heading to g.md.
+# Returns   : Array ref [ file, regex, replacement ].
+sub decided
+{
+    my ($heading) = @_;
+    return [ 'g.md', qr/^### Decisions$/m, "### Decisions\n- **D1** 2026-10-17 · § $heading · reason" ];
+}
+
+sub test_remove_lines_lock
+{
+    my ($self) = @_;
+    my $base   = docs_group($self);
+    my $drop   = [ 'g.md', qr/^- `ARCHITECTURE\.md` · § ## 🧪 Old Part\n/m, '' ];
+    my $change = [ 'g.md', qr/^(- `ARCHITECTURE\.md` · § )## 🧪 Old Part$/m, '- `ARCHITECTURE.md` · § ## 🧪 Other Part' ];
+    my $add    = [ 'g.md', qr/^### Remove$/m, "### Remove\n- `ARCHITECTURE.md` · § ## Third" ];
+    plans_commit( $self, $base, 'a removal line deleted', 'BLOCK', $drop );
+    plans_commit( $self, $base, 'a removal line deleted with its decision', 'PASS', $drop, decided('🧪 Old Part') );
+    plans_commit( $self, $base, 'a removal line changed, one heading decided', 'BLOCK', $change, decided('🧪 Old Part') );
+    plans_commit( $self, $base, 'a removal line added', 'BLOCK', $add );
+    plans_commit( $self, $base, 'a removal line added with its decision', 'PASS', $add, decided('Third') );
+    plans_commit( $self, $base, 'a base line changed', 'PASS', [ 'g.md', qr/^<!-- aapp-base: a{40} b{64} -->(?=\n-)/m, '<!-- aapp-base: ' . 'c' x 40 . ' ' . 'd' x 64 . ' -->' ] );
+    my $fence = [ 'g.md', qr/^````markdown\n## Map Two\nmap two\n````\n/m, '' ];
+    plans_commit( $self, $base, 'a section deleted', 'BLOCK', $fence );
+    plans_commit( $self, $base, 'a section deleted with its decision', 'PASS', $fence, decided('Map Two') );
+    return 1;
+}
+
+sub test_lock_keys_sections_by_file
+{
+    my ($self) = @_;
+    my $base = docs_group($self);
+    my $edit = [ 'g.md', qr/^arch text$/m, 'arch text, changed' ];
+    plans_commit( $self, $base, 'the first of two equal headings changed', 'BLOCK', $edit );
+    plans_commit( $self, $base, 'the same with its decision', 'PASS', $edit, decided('Sec One') );
+    return 1;
+}
+
+sub test_no_changes_line_follows_entries
+{
+    my ($self) = @_;
+    my $base = docs_group($self);
+    my $last = [ 'g.md', qr/^<!-- aapp-base: a{40} b{64} -->\n````markdown\n## Sec One\narch text\n````$/m, 'No changes.' ];
+    plans_commit( $self, $base, 'the last section replaced by No changes.', 'BLOCK', $last );
+    plans_commit( $self, $base, 'the same with its decision', 'PASS', $last, decided('Sec One') );
+    plans_commit( $self, $base, 'other text in its place', 'BLOCK', [ @{$last}[ 0, 1 ], 'Nothing here.' ], decided('Sec One') );
+    plans_commit( $self, $base, 'the Remove list going with its lines', 'PASS',
+        [ 'g.md', qr/^### Remove\n.*?(?=^<!-- AAPP-GROUP-SPEC)/ms, '' ],
+        [ 'g.md', qr/^### Decisions$/m, "### Decisions\n- **D1** 2026-10-17 · § 🧪 Old Part · reason\n- **D2** 2026-10-17 · § Old Map · reason" ] );
+    plans_commit( $self, $base, 'a line the list cannot hold', 'BLOCK', [ 'g.md', qr/^### Remove$/m, "### Remove\n- `README.md` · § ## Third" ], decided('Third') );
+    return 1;
+}
+
 sub test_active_plan_buffer
 {
     my ($self) = @_;

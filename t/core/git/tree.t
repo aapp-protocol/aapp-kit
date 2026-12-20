@@ -75,6 +75,24 @@ sub test_stash_by_id
     return 1;
 }
 
+sub test_merge_file_clean_and_conflict
+{
+    my ($self) = @_;
+    require AAPP::Git::Tree;
+    my $base   = "## Modüle 🧩\none\ntwo\nthree\nfour\nfive\n";
+    my %labels = ( labels => [ 'P-9', 'base', 'develop' ] );
+    my ( $rc, $m ) = AAPP::Git::Tree::merge_file( $base =~ s/one/mine/r, $base, $base =~ s/five/theirs/r, \%labels );
+    $self->eq_or_die( "$rc $m->{conflicts}", RETURN_OK . ' 0', 'changes apart merge clean' );
+    $self->eq_or_die( $m->{text}, "## Modüle 🧩\nmine\ntwo\nthree\nfour\ntheirs\n", 'both are in the text, non-ASCII intact' );
+    ( $rc, $m ) = AAPP::Git::Tree::merge_file( $base =~ s/two/mine/r, $base, $base =~ s/two/theirs/r, \%labels );
+    $self->eq_or_die( "$rc $m->{conflicts}", RETURN_OK . ' 1', 'a conflict is an answer, not a failure' );
+    $self->match_or_die( $m->{text}, qr/^<<<<<<< P-9\nmine\n=======\ntheirs\n>>>>>>> develop$/m, 'its markers name the sides' );
+    ( $rc, $m ) = AAPP::Git::Tree::merge_file( "a\0b\n", "x\0y\n", "c\0d\n", \%labels );
+    $self->eq_or_die( "$rc $m->{text}", RETURN_FAIL . ' ', 'a text git cannot merge fails' );
+    $self->true_or_die( AAPP::Git::last_error() ne '', 'with git\'s message' );
+    return 1;
+}
+
 sub test_squash_merge_rebase
 {
     my ($self) = @_;

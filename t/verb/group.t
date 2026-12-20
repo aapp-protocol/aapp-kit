@@ -218,13 +218,13 @@ sub test_next_none_left
     return 1;
 }
 
-# Usage     : my %kinds = findings($self, @args)
-# Purpose   : The findings of 'group check P-10 json', by kind, each kind's texts joined by ' | '.
+# Usage     : my %kinds = findings($self, [$gid])
+# Purpose   : The findings of 'group check <gid> json' (P-10 by default), by kind, each kind's texts joined by ' | '.
 # Returns   : The hash.
 sub findings
 {
-    my ($self) = @_;
-    my $r = group( $self, 'check', 'P-10', 'json' );
+    my ( $self, $gid ) = @_;
+    my $r = group( $self, 'check', $gid // 'P-10', 'json' );
     my ( undef, $doc ) = AAPP::JSON::decode( $r->{out} );
     die "check gave no document: $r->{all}\n" if ref($doc) ne 'HASH';
     my %kinds;
@@ -267,7 +267,7 @@ sub test_check_dangling_leases
 sub test_check_pre_done_readiness
 {
     my ($self) = @_;
-    seed_group( $self, {}, { arch => [ '### ARCHITECTURE.md', '<!-- aapp-base: 0000 -->', '````markdown', '## Gone Section', 'text', '````', '', '### .agents/CODEMAP.md', 'No changes.' ] } );
+    seed_group( $self, {}, { arch => [ '### ARCHITECTURE.md', '<!-- aapp-base: ' . ( 'a' x 40 ) . ' ' . ( '0' x 64 ) . ' -->', '````markdown', '## Gone Section', 'text', '````', '', '### .agents/CODEMAP.md', 'No changes.' ] } );
     my %f = findings($self);
     $self->eq_or_die( $f{open}, 'P-3 is not done (In Development) | P-4 is not done (BLOCKED) | P-5 is not done (Under Review)', 'the members not done' );
     $self->match_or_die( $f{drift} // '', qr/ARCHITECTURE\.md: '## Gone Section' is no longer in the file/, 'a section the file no longer holds' );
@@ -828,8 +828,8 @@ sub test_template_delimiter_and_commands
     $self->eq_or_die( $r->{exit}, 0, 'group draft runs', $r->{all} );
     my ($file) = glob('.plans/current/P*-spec-shape.md');
     my $text = AAPP::Tests::read_text($file);
-    $self->match_or_die( $text, qr/^## Architecture & Codemap\n.*?^### \.agents\/CODEMAP\.md\nNo changes\.\n\n<!-- AAPP-GROUP-SPEC:END -->\n\n---\n\n## 💥 4\./ms, 'the delimiter right after Architecture & Codemap' );
-    foreach my $command ( 'aapp group start', 'aapp group add', 'aapp group done', 'aapp group spec' ) {
+    $self->match_or_die( $text, qr/^## Architecture & Codemap\n.*?^### \.agents\/CODEMAP\.md\nNo changes\.\n\n### Remove\n\*[^\n]+\*\n\n<!-- AAPP-GROUP-SPEC:END -->\n\n---\n\n## 💥 4\./ms, 'an empty Remove list, then the delimiter, close Architecture & Codemap' );
+    foreach my $command ( 'aapp group start', 'aapp group add', 'aapp group done', 'aapp group spec', 'aapp group refresh' ) {
         $self->true_or_die( index( $text, $command ) >= 0, "the comment names '$command'", $text );
     }
     $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, qr/^group\(draft\): scaffold P-[0-9]+ spec-shape$/, 'its commit subject' );
@@ -1180,6 +1180,27 @@ sub test_merge_conflict_kept_then_finished
     return 1;
 }
 
+sub test_refresh_line_makes_missing_ledger
+{
+    my ($self) = @_;
+    seed_group($self);
+    my $read = sub { return AAPP::Tests::plan_text($GROUP) };
+    AAPP::Tests::plan_hand_edit( $GROUP, $read->() =~ s/^## 📋 Amendments Ledger\n.*?(?=^## )//msr );
+    require AAPP::Doc::Ledger;
+    my $line = sub { return AAPP::Doc::Ledger::refresh_render( { n => $_[0], date => '2026-12-20', file => 'ARCHITECTURE.md', heading => '## Modules', change => 'changed', by => 'P-9', commit => '8e6e9dc1', state => 'open' } ) };
+    my $next = sub { return $self->perl_call( {}, 'AAPP::Plan', 'ledger_next', $GROUP, 'U' )->{ret}[0] };
+    $self->eq_or_die( $next->(), 1, 'the first number' );
+    $self->perl_call( {}, 'AAPP::Plan', 'ledger_append', $GROUP, 'refreshes', $line->(1) );
+    $self->match_or_die( $read->(), qr/^## 📋 Amendments Ledger\n.*^### Refreshes\n- \*\*U1\*\* [^\n]* — open\n/ms, 'the ledger and its Refreshes are made' );
+    $self->eq_or_die( $next->(), 2, 'the next number' );
+    $self->perl_call( {}, 'AAPP::Plan', 'refresh_close', $GROUP, 1 );
+    $self->match_or_die( $read->(), qr/^- \*\*U1\*\* [^\n]* — refreshed$/m, 'a line is closed by its number' );
+    AAPP::Tests::plan_hand_edit( $GROUP, $read->() =~ s/^### Refreshes\n[^\n]*\n//mr );
+    $self->perl_call( {}, 'AAPP::Plan', 'ledger_append', $GROUP, 'decisions', '- **D9** 2026-12-20 · § Goal · a reason' );
+    $self->true_or_die( index( $read->(), '### Refreshes' ) < 0, 'a decision never adds Refreshes' );
+    return 1;
+}
+
 sub test_merge_refusals
 {
     my ($self) = @_;
@@ -1211,6 +1232,590 @@ sub test_merge_refusals
     return 1;
 }
 
+# ------------------------------------------------------------------------------
+# Sections held by groups in development, and their refresh
+# ------------------------------------------------------------------------------
+
+# The files the groups of these tests take sections from.
+our $ARCH = "# Architecture\n\n## Shared Part\nline one\nline two\nline three\nline four\nline five\n\n### Inner\ninner\n\n## 🧪 Old Part\nold\n\n## Quiet\nquiet\nquiet two\nquiet three\nquiet four\n";
+our $MAP  = "# Codemap\n\n## Map Part\nmap\n\n## Old Map\nold map\n";
+
+# Usage     : docs_files($self)
+# Purpose   : ARCHITECTURE.md committed on the branch the repository is on (its development branch) and
+#             .agents/CODEMAP.md on the agents branch; plan worktrees on.
+# Returns   : 1
+sub docs_files
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode',    'microcommits' );
+    $self->ok_cmd( 'git', 'config', 'aapp.devBranch',     branch_here($self) );
+    AAPP::Tests::write_text( 'CHANGELOG.md', "# Changelog\n\n## [Unreleased]\n" ) if !-e 'CHANGELOG.md';
+    $self->ok_cmd( 'git', 'add', 'CHANGELOG.md' );
+    arch_commit( $self, $ARCH );
+    map_commit( $self, $MAP );
+    return 1;
+}
+
+# Usage     : arch_commit($self, $text)  /  map_commit($self, $text)
+# Purpose   : ARCHITECTURE.md committed on the branch the repository is on, or CODEMAP.md in .agents.
+# Returns   : The short id of the commit.
+sub arch_commit { my ( $self, $text ) = @_; return file_commit( $self, '.',       'ARCHITECTURE.md', $text ); }
+sub map_commit  { my ( $self, $text ) = @_; return file_commit( $self, '.agents', 'CODEMAP.md',      $text ); }
+
+sub file_commit
+{
+    my ( $self, $dir, $file, $text ) = @_;
+    AAPP::Tests::write_text( "$dir/$file", $text );
+    $self->ok_cmd( 'git', '-C', $dir, 'add', $file );
+    $self->ok_cmd( 'git', '-C', $dir, 'commit', '-qm', "fixture: $file", '--no-verify' );
+    return short_id( $self, $dir );
+}
+
+sub short_id { my ( $self, $dir, $ref ) = @_; return $self->ok_cmd( 'git', '-C', $dir, 'rev-parse', '--short', $ref // 'HEAD' )->{out} =~ s/\s+\z//r; }
+
+# Usage     : my ($gid, $file) = docs_group($self, 'holder', { arch => [$section, ...], map => [...], remove => [...] }, %opt)
+# Purpose   : A group holding these sections and '### Remove' lines, stamped by 'aapp plan commit' and
+#             started on the branch the repository is on, bound to this checkout ('parent' lands there;
+#             'base' another parent; 'frozen' is not started).
+# Returns   : Its id and its file; dies when a step fails.
+sub docs_group
+{
+    my ( $self, $slug, $docs, %opt ) = @_;
+    my $must = sub { my ( $what, $r ) = @_; die AAPP::Tests::where() . ": $what of $slug exited $r->{exit}\n" . AAPP::Tests::output_text($r) if $r->{exit} != 0; return 1 };
+    my ( $gid, $file ) = $self->group_drafted( $slug, 'unfrozen' );
+    my $part = sub { my @s = @{ $_[0] // [] }; return @s ? join( '', map {"````markdown\n$_````\n\n"} @s ) : "No changes.\n\n" };
+    my $text = "### ARCHITECTURE.md\n" . $part->( $docs->{arch} ) . "### .agents/CODEMAP.md\n" . $part->( $docs->{map} );
+    $text .= join( "\n", '### Remove', @{ $docs->{remove} }, '', '' ) if $docs->{remove};
+    AAPP::Tests::plan_hand_edit( $file, AAPP::Tests::read_text($file) =~ s/^### ARCHITECTURE\.md\n.*?(?=^<!-- AAPP-GROUP-SPEC:END -->)/$text/msr );
+    $must->( 'plan commit', $self->verb_call( 'plan', 'commit', $gid, 'the sections' ) );
+    $must->( 'landing', $self->verb_call( 'group', 'landing', $gid, 'parent' ) ) if $opt{parent};
+    $must->( 'freeze',  $self->verb_call( 'plan', 'freeze', $gid ) );
+    if ( !$opt{frozen} ) {
+        $must->( 'start', $self->verb_call( 'group', 'start', $gid, 'base', $opt{base} // branch_here($self) ) );
+        $must->( 'binding', $self->verb_call( 'plan', 'active', $gid ) );
+    }
+    return ( $gid, $file );
+}
+
+# Usage     : my ($gid, $file) = lander($self [, \%docs])
+# Purpose   : A group landing on its parent that replaces '## Shared Part' (its subsection too) and
+#             '## Map Part' and removes '## 🧪 Old Part', bound to this checkout.
+# Returns   : Its id and its file.
+sub lander
+{
+    my ( $self, $docs ) = @_;
+    $docs //= {
+        arch   => [ ( $ARCH =~ /^(## Shared Part\n.*?)(?=^## )/ms )[0] =~ s/^line one$/line one, landed/mr =~ s/^inner$/inner, landed/mr ],
+        map    => ["## Map Part\nmap, landed\n\n"],
+        remove => ['- `ARCHITECTURE.md` · § ## Old Part'],
+    };
+    return docs_group( $self, 'lander', $docs, parent => 1 );
+}
+
+# Usage     : my @lines = u_lines($file)
+# Purpose   : The refresh lines of a group plan, without their dates.
+# Returns   : The lines.
+sub u_lines { my ($file) = @_; return map { s/^(- \*\*U[0-9]+\*\* )[0-9-]+ · /$1/r } grep {/^- \*\*U[0-9]+\*\*/} split( /\n/, AAPP::Tests::read_text($file) ); }
+
+sub test_done_writes_refresh_lines
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( undef, $hf ) = docs_group( $self, 'holder',
+        { arch => [ "### Inner\ninner, ours\n\n", "## 🧪 Old Part\nold, ours\n\n", "## Quiet\nquiet, ours\n" ], map => ["## Map Part\nmap, ours\n\n"] } );
+    my ( undef, $ff ) = docs_group( $self, 'icy', { arch => ["### Inner\ninner, theirs\n\n"] }, frozen => 1 );
+    my ( $gid, $file ) = lander($self);
+    my $before = scalar( subjects($self) );
+    my $r      = group( $self, 'done', $gid );
+    $self->eq_or_die( $r->{exit}, 0, 'landed', $r->{all} );
+    my ( $arch, $map ) = ( short_id( $self, '.' ), short_id( $self, '.agents' ) );
+    $self->eq_or_die(
+        join( "\n", u_lines($hf) ),
+        join( "\n",
+            "- **U1** `ARCHITECTURE.md` · § ### Inner · changed by $gid (`$arch`) — open",
+            "- **U2** `ARCHITECTURE.md` · § ## 🧪 Old Part · removed by $gid (`$arch`) — open",
+            "- **U3** `.agents/CODEMAP.md` · § ## Map Part · changed by $gid (`$map`) — open" ),
+        'a line per held section the landing changed, with its file\'s commit', $r->{all}
+    );
+    $self->eq_or_die( join( "\n", u_lines($ff) ), '', 'a group not in development gets none' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'committed' );
+    $self->eq_or_die( scalar( grep {/^group\(refresh\): U1, U2, U3 /} subjects($self) ), 1, 'in one commit' );
+    $self->match_or_die( $r->{all}, qr/aapp group refresh P-[0-9]+/, 'the group to refresh is named' );
+    return 1;
+}
+
+sub test_done_refresh_lines_same_parent_only
+{
+    my ($self) = @_;
+    docs_files($self);
+    $self->ok_cmd( 'git', 'branch', 'other' );
+    my ( undef, $hf ) = docs_group( $self, 'holder', { arch => ["### Inner\ninner, ours\n\n"], map => ["## Map Part\nmap, ours\n\n"] }, base => 'other' );
+    my ($gid) = lander($self);
+    my $r = group( $self, 'done', $gid );
+    $self->eq_or_die( $r->{exit}, 0, 'landed', $r->{all} );
+    $self->match_or_die( join( "\n", u_lines($hf) ), qr/\A- \*\*U1\*\* `\.agents\/CODEMAP\.md` · § ## Map Part[^\n]*\z/, 'the codemap section only: its parent did not move', $r->{all} );
+    return 1;
+}
+
+sub test_done_no_line_for_older_drift
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( undef, $hf ) = docs_group( $self, 'holder', { arch => ["## Quiet\nquiet, ours\n"], map => ["## Map Part\nmap, ours\n\n"] } );
+    arch_commit( $self, $ARCH =~ s/^quiet$/quiet, edited by someone/mr );
+    map_commit( $self, $MAP =~ s/^map$/map, edited by someone/mr );
+    my ($gid) = lander( $self, { arch => [ ( $ARCH =~ /^(## Shared Part\n.*?)(?=^## )/ms )[0] =~ s/^line one$/line one, landed/mr ] } );
+    my $r = group( $self, 'done', $gid );
+    $self->eq_or_die( $r->{exit}, 0, 'landed', $r->{all} );
+    $self->eq_or_die( join( "\n", u_lines($hf) ), '', 'sections stale before the landing get no line' );
+    return 1;
+}
+
+sub test_done_refresh_lines_once
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( undef, $hf ) = docs_group( $self, 'holder', { arch => ["### Inner\ninner, ours\n\n"], remove => ['- `ARCHITECTURE.md` · § ## Old Part'] } );
+    my $open = '- **U4** 2026-12-01 · `ARCHITECTURE.md` · § ### Inner · changed by P-900 (`1234567`) — open';
+    $self->perl_call( {}, 'AAPP::Plan', 'ledger_append', $hf, 'refreshes', $open );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: an open refresh line' );
+    my ($gid) = lander($self);
+    my $r = group( $self, 'done', $gid );
+    $self->eq_or_die( $r->{exit}, 0, 'landed', $r->{all} );
+    $self->eq_or_die( join( "\n", u_lines($hf) ), $open =~ s/2026-12-01 · //r, 'no second line for an open one, none for a removal both make' );
+    return 1;
+}
+
+# Usage     : my $lock = held_lock($self, $group_file)
+# Purpose   : The ledger lock of a group plan, held by a live process that is not the command's.
+# Returns   : The lock's path.
+sub held_lock
+{
+    my ( $self, $file ) = @_;
+    my $name = ( $file =~ m{([^/]+)\.md\z} )[0];
+    my $lock = $self->perl_call( {}, 'AAPP::Paths', 'lock_path', "amend/$name" )->{ret}[0];
+    File::Path::make_path($lock);
+    AAPP::Tests::write_text( "$lock/pid", getppid() . "\n" );
+    $self->ok_cmd( 'git', 'config', 'aapp.lockWait', '0' );
+    return $lock;
+}
+
+sub test_done_stands_when_other_group_is_busy
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $h1, $edited ) = docs_group( $self, 'edited', { arch => ["### Inner\ninner, ours\n\n"] } );
+    my ( $h2, $locked ) = docs_group( $self, 'locked', { arch => ["### Inner\ninner, theirs\n\n"] } );
+    my ($gid) = lander($self);
+    my $text = AAPP::Tests::read_text($edited) . "an uncommitted line\n";
+    AAPP::Tests::plan_hand_edit( $edited, $text );
+    held_lock( $self, $locked );
+    my $r = group( $self, 'done', $gid );
+    $self->eq_or_die( $r->{exit}, 0, 'the landing stands', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/\Q$h1\E[^\n]*uncommitted/, 'the group with uncommitted changes is told' );
+    $self->match_or_die( $r->{all}, qr/\Q$h2\E[^\n]*lock/, 'the locked one too' );
+    $self->eq_or_die( AAPP::Tests::read_text($edited), $text, 'the edit untouched' );
+    $self->eq_or_die( join( "\n", u_lines($locked) ), '', 'no line under a held lock' );
+    return 1;
+}
+
+sub test_done_failed_leaves_no_refresh_line
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( undef, $hf ) = docs_group( $self, 'holder', { arch => ["### Inner\ninner, ours\n\n"] } );
+    my ($gid) = lander($self);
+    my $before = AAPP::Tests::read_text($hf);
+    register( $self, 'pre-done', 'gate', 1 );
+    my $r = group( $self, 'done', $gid );
+    $self->true_or_die( $r->{exit} != 0, 'the gate refuses', $r->{all} );
+    $self->eq_or_die( AAPP::Tests::read_text($hf), $before, 'the other group plan is untouched' );
+    return 1;
+}
+
+sub test_done_refused_while_refresh_open
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = lander($self);
+    $self->perl_call( {}, 'AAPP::Plan', 'ledger_append', $file, 'refreshes', '- **U1** 2026-12-01 · `ARCHITECTURE.md` · § ## Quiet · changed by P-900 (`1234567`) — open' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: an open refresh line' );
+    my $at = short_id( $self, '.' );
+    my $r = group( $self, 'done', $gid );
+    $self->true_or_die( $r->{exit} != 0, 'an open refresh line refuses', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/U1.*aapp group refresh \Q$gid\E/s, 'naming it and the command' );
+    $self->perl_call( {}, 'AAPP::Plan', 'refresh_close', $file, 1 );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: the refresh line closed' );
+    $at = arch_commit( $self, $ARCH =~ s/^line five$/line five, meanwhile/mr );
+    $r = group( $self, 'done', $gid );
+    $self->true_or_die( $r->{exit} != 0, 'a stale section refuses', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/'## Shared Part' changed in the file.*aapp group refresh \Q$gid\E/, 'naming it and the command' );
+    $self->eq_or_die( short_id( $self, '.' ), $at, 'nothing landed' );
+    return 1;
+}
+
+sub test_done_refused_on_uncommitted_codemap
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ($gid) = lander($self);
+    my $at = short_id( $self, '.' );
+    AAPP::Tests::write_text( '.agents/CODEMAP.md', "$MAP\nan edit\n" );
+    my $r = group( $self, 'done', $gid );
+    $self->true_or_die( $r->{exit} != 0, 'refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/\.agents\/CODEMAP\.md has uncommitted changes/, 'naming the file' );
+    $self->eq_or_die( short_id( $self, '.' ), $at, 'nothing landed' );
+    $self->eq_or_die( AAPP::Tests::read_text('.agents/CODEMAP.md'), "$MAP\nan edit\n", 'the edit untouched' );
+    return 1;
+}
+
+sub test_done_codemap_nothing_to_commit
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ($gid) = lander( $self, { remove => ['- `.agents/CODEMAP.md` · § ## Old Map'] } );
+    my $at = map_commit( $self, $MAP =~ s/^## Old Map\nold map\n//mr );
+    my $r  = group( $self, 'done', $gid );
+    $self->eq_or_die( $r->{exit}, 0, 'landed', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/already gone: ## Old Map/, 'the removal is told as gone' );
+    $self->true_or_die( $r->{all} !~ /by hand/, 'no error', $r->{all} );
+    $self->eq_or_die( short_id( $self, '.agents' ), $at, 'no commit on the agents branch' );
+    return 1;
+}
+
+# Usage     : my $text = arch_part('Shared Part', 'line one' => 'line one, ours', ...)
+# Purpose   : A level-2 section of $ARCH with whole lines replaced.
+# Returns   : The section's text.
+sub arch_part
+{
+    my ( $name, %swap ) = @_;
+    my ($text) = $ARCH =~ /^(## (?:🧪 )?\Q$name\E\n.*?)(?=^## |\z)/ms;
+    return swapped( $text, %swap );
+}
+
+sub swapped { my ( $text, %swap ) = @_; foreach my $l ( keys %swap ) { $text =~ s/^\Q$l\E$/$swap{$l}/m or die "no line '$l'\n" } return $text; }
+
+# Usage     : hand_edit($file, qr/.../, $new)
+# Purpose   : One edit of a plan by hand, uncommitted.
+# Returns   : The plan's new text; dies when the pattern is not there.
+sub hand_edit
+{
+    my ( $file, $from, $to ) = @_;
+    my $text = AAPP::Tests::read_text($file);
+    $text =~ s/$from/$to/ or die AAPP::Tests::where() . ": no match of $from\n";
+    AAPP::Tests::plan_hand_edit( $file, $text );
+    return $text;
+}
+
+# Usage     : u_open($self, $file, 'ARCHITECTURE.md', '## Quiet', ...)
+# Purpose   : Committed open refresh lines of a group, one per file and heading, changed by P-900.
+# Returns   : 1
+sub u_open
+{
+    my ( $self, $file, @pairs ) = @_;
+    while ( my ( $doc, $heading ) = splice( @pairs, 0, 2 ) ) {
+        my $n = $self->perl_call( {}, 'AAPP::Plan', 'ledger_next', $file, 'U' )->{ret}[0];
+        $self->perl_call( {}, 'AAPP::Plan', 'ledger_append', $file, 'refreshes', "- **U$n** 2026-12-01 · `$doc` · § $heading · changed by P-900 (`1234567`) — open" );
+    }
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: open refresh lines' );
+    return 1;
+}
+
+# Usage     : my @decisions = d_lines($file)
+# Purpose   : The decision lines of a group plan, without their dates.
+# Returns   : The lines.
+sub d_lines { my ($file) = @_; return map { s/^(- \*\*D[0-9]+\*\* )[0-9-]+ · /$1/r } grep {/^- \*\*D[0-9]+\*\*/} split( /\n/, AAPP::Tests::read_text($file) ); }
+
+sub plans_tip { my ($self) = @_; return short_id( $self, '.plans' ); }
+sub plans_dirty { my ($self) = @_; return $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}; }
+
+# Usage     : my $r = refreshed($self, $gid, 'label')  /  my $r = waits($self, $gid, 'label', qr/.../)
+# Purpose   : 'aapp group refresh' that commits (one commit, nothing left uncommitted), or that refuses with
+#             the pattern and commits nothing.
+# Returns   : The call's result.
+sub refreshed
+{
+    my ( $self, $gid, $label ) = @_;
+    my $count = scalar( subjects($self) );
+    my $r     = group( $self, 'refresh', $gid );
+    $self->eq_or_die( $r->{exit}, 0, "$label: refreshed", $r->{all} );
+    $self->eq_or_die( scalar( subjects($self) ), $count + 1, "$label: in one commit" );
+    $self->eq_or_die( plans_dirty($self), '', "$label: nothing left uncommitted" );
+    return $r;
+}
+
+sub waits
+{
+    my ( $self, $gid, $label, $pattern ) = @_;
+    my $tip = plans_tip($self);
+    my $r   = group( $self, 'refresh', $gid );
+    $self->true_or_die( $r->{exit} != 0, "$label: refused", $r->{all} );
+    $self->match_or_die( $r->{all}, $pattern, "$label: told" );
+    $self->eq_or_die( plans_tip($self), $tip, "$label: nothing committed" );
+    return $r;
+}
+
+sub test_check_reports_refresh_and_stale_base
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = docs_group( $self, 'holder', { arch => ["## Quiet\nquiet, ours\n"] } );
+    my %f = findings( $self, $gid );
+    $self->eq_or_die( ( $f{drift} // '' ) . ( $f{refresh} // '' ), '', 'neither before the parent moves' );
+    arch_commit( $self, swapped( $ARCH, 'quiet' => 'quiet, theirs' ) );
+    u_open( $self, $file, '.agents/CODEMAP.md' => '## Map Part' );
+    %f = findings( $self, $gid );
+    $self->match_or_die( $f{drift} // '', qr/'## Quiet' changed in the file.*aapp group refresh \Q$gid\E/, 'a change of the parent its feature branch does not hold yet' );
+    $self->eq_or_die( $f{refresh}, "U1 is open: `.agents/CODEMAP.md` § ## Map Part, changed by P-900; run 'aapp group refresh $gid'", 'the open refresh line' );
+    return 1;
+}
+
+sub test_refresh_clean_merge
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $hid, $hf ) = docs_group( $self, 'holder', { arch => [ arch_part( 'Shared Part', 'line five' => 'line five, ours' ) ] } );
+    my ($gid) = lander($self);
+    my $r = group( $self, 'done', $gid );
+    $self->eq_or_die( $r->{exit}, 0, 'another group landed', $r->{all} );
+    $self->verb_call( 'plan', 'active', $hid );
+    $self->ok_cmd( 'git', 'config', 'core.hooksPath', Cwd::getcwd() . '/.githooks' );
+    my $before = AAPP::Tests::read_text($hf);
+    hand_edit( $hf, qr/^line five, ours$/m, 'line five, smuggled' );
+    my $direct = $self->run_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'a design edit' );
+    $self->match_or_die( $direct->{out} . $direct->{err}, qr/Design Lock/, 'the installed hooks refuse a design edit without its decision' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'reset', '-q' );
+    AAPP::Tests::plan_hand_edit( $hf, $before );
+
+    refreshed( $self, $hid, 'a section changed elsewhere' );
+    my $text = AAPP::Tests::read_text($hf);
+    $self->match_or_die( $text, qr/^line one, landed\nline two\nline three\nline four\nline five, ours\n\n### Inner\ninner, landed\n/m, 'both changes are in the section' );
+    my $full = $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r;
+    $self->match_or_die( $text, qr/^<!-- aapp-base: $full [0-9a-f]{64} -->\n````markdown\n## Shared Part$/m, 'its base line is the parent as it is now' );
+    $self->eq_or_die( join( '|', d_lines($hf) ), "- **D1** § Shared Part · refreshed: changed by $gid", 'one Decisions line, naming who changed it' );
+    $self->match_or_die( join( '|', u_lines($hf) ), qr/\A- \*\*U1\*\* [^|]* — refreshed\z/, 'the refresh line closed' );
+    $self->true_or_die( index( group( $self, 'check', $hid )->{all}, '[drift]' ) < 0, 'no section is stale any more' );
+    return 1;
+}
+
+sub test_refresh_without_line
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = docs_group( $self, 'holder', { arch => [ arch_part( 'Old Part', 'old' => 'old' ) . "ours\n" ], map => ["## Map Part\nmap\nsecond, ours\n\n"] } );
+    my $at = arch_commit( $self, $ARCH =~ s/^## 🧪 Old Part$/## 🧪 Old Part\nabove, theirs/mr );
+    refreshed( $self, $gid, 'a section no landing announced' );
+    my $branch = branch_here($self);
+    $self->eq_or_die( join( '|', d_lines($file) ), "- **D1** § 🧪 Old Part · refreshed from $branch (`$at`)", 'its Decisions line names the branch and the commit' );
+    $self->match_or_die( AAPP::Tests::read_text($file), qr/^## 🧪 Old Part\nabove, theirs\nold\n\nours$/m, 'merged' );
+    return 1;
+}
+
+# Usage     : my ($gid, $file) = conflict_scene($self)
+# Purpose   : A group holding '## Shared Part' and '## Quiet', both changed on the parent: the first in the
+#             line the group changed, the second elsewhere.
+# Returns   : Its id and its file.
+sub conflict_scene
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = docs_group( $self, 'holder', { arch => [ arch_part( 'Shared Part', 'line one' => 'line one, ours' ), arch_part( 'Quiet', 'quiet' => 'quiet, ours' ) ] } );
+    arch_commit( $self, swapped( $ARCH, 'line one' => 'line one, theirs', 'quiet four' => 'quiet four, theirs' ) );
+    return ( $gid, $file );
+}
+
+my $CONFLICT = qr/^<<<<<<< [^\n]*\nline one, ours\n(?:\|\|\|\|\|\|\| .*?)?=======\nline one, theirs\n>>>>>>> [^\n]*$/ms;
+
+sub test_refresh_conflict_then_resolved
+{
+    my ($self) = @_;
+    my ( $gid, $file ) = conflict_scene($self);
+    waits( $self, $gid, 'a conflict', qr/'## Shared Part' has conflict markers/ );
+    my $text = AAPP::Tests::read_text($file);
+    $self->match_or_die( $text, $CONFLICT, 'the markers are in the group plan' );
+    $self->match_or_die( $text, qr/^quiet, ours\nquiet two\nquiet three\nquiet four, theirs$/m, 'the clean section merged beside it' );
+    waits( $self, $gid, 'markers left', qr/'## Shared Part' has conflict markers/ );
+    $self->eq_or_die( AAPP::Tests::read_text($file), $text, 'and the plan unchanged by it' );
+    hand_edit( $file, $CONFLICT, 'line one, ours and theirs' );
+    refreshed( $self, $gid, 'the conflict settled' );
+    $self->eq_or_die( join( '|', map {/§ ([^·]*) ·/} d_lines($file) ), 'Shared Part|Quiet', 'a Decisions line for each' );
+    return 1;
+}
+
+sub test_refresh_parent_moves_meanwhile
+{
+    my ($self) = @_;
+    my ( $gid, $file ) = conflict_scene($self);
+    waits( $self, $gid, 'a conflict', qr/'## Shared Part'/ );
+    my $text = AAPP::Tests::read_text($file);
+    arch_commit( $self, swapped( $ARCH, 'line one' => 'line one, theirs', 'quiet four' => 'quiet four, theirs', 'line four' => 'line four, later' ) );
+    waits( $self, $gid, 'the parent moved, markers left', qr/'## Shared Part' has conflict markers/ );
+    $self->eq_or_die( AAPP::Tests::read_text($file), $text, 'nothing is merged on top of markers' );
+    hand_edit( $file, $CONFLICT, 'line one, settled' );
+    refreshed( $self, $gid, 'settled after the parent moved' );
+    $self->match_or_die( AAPP::Tests::read_text($file), qr/^line one, settled\nline two\nline three\nline four, later\n/m, 'the later change is merged in too' );
+    return 1;
+}
+
+sub test_refresh_removed_section
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = docs_group( $self, 'holder', { arch => [ "## 🧪 Old Part\nold, ours\n\n", "## Quiet\nquiet, ours\n" ] } );
+    arch_commit( $self, $ARCH =~ s/^## 🧪 Old Part\n.*\z//msr );
+    u_open( $self, $file, 'ARCHITECTURE.md' => '## 🧪 Old Part', 'ARCHITECTURE.md' => '## Quiet' );
+    my $before = AAPP::Tests::read_text($file);
+    my $r = waits( $self, $gid, 'sections removed from the file', qr/'## 🧪 Old Part' is no longer in the file.*'## Quiet' is no longer in the file/s );
+    $self->eq_or_die( AAPP::Tests::read_text($file), $before, 'the plan unchanged' );
+    hand_edit( $file, qr/^<!-- aapp-base: [^\n]*\n(?=````markdown\n## 🧪 Old Part$)/m, '' );
+    hand_edit( $file, qr/^<!-- aapp-base: [^\n]*\n````markdown\n## Quiet\n.*?^````\n/ms, '' );
+    refreshed( $self, $gid, 'one kept, one dropped' );
+    my $text = AAPP::Tests::read_text($file);
+    $self->match_or_die( $text, qr/^<!-- aapp-base: new -->\n````markdown\n## 🧪 Old Part$/m, 'the kept one is a new section' );
+    $self->eq_or_die( join( '|', map {/§ (.*)/} d_lines($file) ), 'Quiet · refreshed: changed by P-900', 'the dropped one has its Decisions line' );
+    $self->eq_or_die( scalar( grep {/ — refreshed$/} u_lines($file) ), 2, 'both refresh lines closed' );
+    return 1;
+}
+
+sub test_refresh_stale_removal_confirmed
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = docs_group( $self, 'holder', { remove => [ '- `ARCHITECTURE.md` · § ## 🧪 Old Part', '- `ARCHITECTURE.md` · § ## Quiet' ] } );
+    my $full = sub { return $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r };
+    my $was  = $full->();
+    arch_commit( $self, swapped( $ARCH, 'old' => 'old, rewritten', 'quiet' => 'quiet, rewritten' ) );
+    waits( $self, $gid, 'changed sections to be removed', qr/'## 🧪 Old Part' is to be removed, but changed.*'## Quiet' is to be removed/s );
+    $self->eq_or_die( plans_dirty($self), '', 'nothing stamped' );
+    hand_edit( $file, qr/^<!-- aapp-base: [^\n]*\n(?=- `ARCHITECTURE\.md` · § ## 🧪 Old Part$)/m, '' );
+    hand_edit( $file, qr/^<!-- aapp-base: [^\n]*\n- `ARCHITECTURE\.md` · § ## Quiet\n/m, '' );
+    refreshed( $self, $gid, 'one confirmed, one kept' );
+    my ( $text, $now ) = ( AAPP::Tests::read_text($file), $full->() );
+    $self->match_or_die( $text, qr/^<!-- aapp-base: $now [0-9a-f]{64} -->\n- `ARCHITECTURE\.md` · § ## 🧪 Old Part$/m, 'the confirmed removal has its new base line' );
+    $self->eq_or_die( join( '|', map {/§ ([^·]*) ·/} d_lines($file) ), 'Quiet', 'the deleted line has its Decisions line' );
+    return 1;
+}
+
+sub test_refresh_unreachable_base_refused
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = docs_group( $self, 'holder', { arch => [ arch_part( 'Shared Part', 'line five' => 'line five, ours' ) ] } );
+    my $gone = 'd' x 40;
+    hand_edit( $file, qr/^(<!-- aapp-base: )[0-9a-f]{40} (?=[0-9a-f]{64} -->$)/m, "<!-- aapp-base: $gone " );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: a base commit git cannot find' );
+    arch_commit( $self, swapped( $ARCH, 'line one' => 'line one, theirs' ) );
+    waits( $self, $gid, 'an unreachable base', qr/'## Shared Part' changed, and the text at its base commit cannot be read/ );
+    hand_edit( $file, qr/^<!-- aapp-base: $gone [^\n]*\n/m, '' );
+    refreshed( $self, $gid, 'the base line deleted' );
+    $self->match_or_die( AAPP::Tests::read_text($file), qr/^<!-- aapp-base: (?!$gone)[0-9a-f]{40} [0-9a-f]{64} -->\n````markdown\n## Shared Part$/m, 'stamped anew' );
+    return 1;
+}
+
+sub test_refresh_other_edit_refused
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = docs_group( $self, 'holder', { arch => [ arch_part( 'Shared Part', 'line five' => 'line five, ours' ), "## Quiet\nquiet, ours\n" ] } );
+    arch_commit( $self, swapped( $ARCH, 'line one' => 'line one, theirs' ) );
+    my $committed = AAPP::Tests::read_text($file);
+    my $quiet     = qr/^<!-- aapp-base: [^\n]*\n(````markdown\n## Quiet\nquiet, ours)$/m;
+    my @edits     = (
+        [ 'another section',                qr/^quiet, ours$/m,                  'quiet, edited',                     qr/'## Quiet' of ARCHITECTURE\.md/ ],
+        [ 'its base line deleted',          $quiet,                              "````markdown\n## Quiet\nquiet, ours",   qr/'## Quiet' of ARCHITECTURE\.md/ ],
+        [ 'its text and base line changed', $quiet,                              "````markdown\n## Quiet\nquiet, edited", qr/'## Quiet' of ARCHITECTURE\.md/ ],
+        [ 'a new removal', qr/(?=^<!-- AAPP-GROUP-SPEC:END -->)/m, "### Remove\n- `ARCHITECTURE.md` · § ## 🧪 Old Part\n", qr/'## 🧪 Old Part' of/ ],
+        [ 'the header',                     qr/^\* \*\*Landing:\*\* feature$/m,  '* **Landing:** parent',             qr/the header/ ],
+        [ 'the goal',                       qr/^(## 1\. Goal)$/m,                "## 1. Goal\nanother goal",          qr/## 1\. Goal/ ],
+        [ 'the members',                    qr/^(## 3\. Members & Order[^\n]*)$/m, "## 3. Members & Order\nanother line", qr/## 3\. Members/ ],
+        [ 'the questions',                  qr/^\* \[x\] \*\*Question 1:\*\*/m,  '* [ ] **Question 1:**',             qr/Open Questions/ ],
+    );
+    foreach my $e (@edits) {
+        AAPP::Tests::plan_hand_edit( $file, $committed );
+        my $edited = hand_edit( $file, $e->[1], $e->[2] );
+        waits( $self, $gid, $e->[0], $e->[3] );
+        $self->eq_or_die( AAPP::Tests::read_text($file), $edited, "$e->[0]: nothing written" );
+    }
+    return 1;
+}
+
+sub test_refresh_closes_settled_lines
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = docs_group( $self, 'holder', { arch => ["## Quiet\nquiet, ours\n"] } );
+    my $r = group( $self, 'refresh', $gid );
+    $self->eq_or_die( $r->{exit}, 0, 'nothing stale: no refusal', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/nothing to refresh/, 'told' );
+    u_open( $self, $file, 'ARCHITECTURE.md' => '## Quiet', '.agents/CODEMAP.md' => '## Map Part' );
+    refreshed( $self, $gid, 'lines already settled' );
+    $self->eq_or_die( scalar( grep {/ — refreshed$/} u_lines($file) ), 2, 'a section that matches again, and one no longer held, are closed' );
+    $self->eq_or_die( join( '|', d_lines($file) ), '', 'no Decisions line' );
+    return 1;
+}
+
+sub test_refresh_owner_and_lock
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ( $gid, $file ) = docs_group( $self, 'holder', { arch => [ arch_part( 'Shared Part', 'line five' => 'line five, ours' ) ] } );
+    arch_commit( $self, swapped( $ARCH, 'line one' => 'line one, theirs' ) );
+    my $bound = AAPP::Tests::read_text('.git/aapp_active_plan');
+    unlink('.git/aapp_active_plan');
+    waits( $self, $gid, 'a checkout not bound to the group', qr/only a checkout bound to a plan of group \Q$gid\E/ );
+    AAPP::Tests::write_text( '.git/aapp_active_plan', $bound );
+    my $lock = held_lock( $self, $file );
+    waits( $self, $gid, 'a held ledger lock', qr/lock is still held/ );
+    $self->eq_or_die( plans_dirty($self), '', 'nothing written' );
+    File::Path::remove_tree($lock);
+    refreshed( $self, $gid, 'the lock released' );
+    return 1;
+}
+
+sub test_refresh_before_start_refused
+{
+    my ($self) = @_;
+    docs_files($self);
+    my ($gid) = docs_group( $self, 'icy', { arch => ["## Quiet\nquiet, ours\n"] }, frozen => 1 );
+    waits( $self, $gid, 'a frozen group', qr/Frozen.*aapp plan commit \Q$gid\E/s );
+    return 1;
+}
+
+sub test_refresh_json_and_events
+{
+    my ($self) = @_;
+    $self->enable_log( Cwd::getcwd() );
+    my ( $gid, $file ) = conflict_scene($self);
+    u_open( $self, $file, 'ARCHITECTURE.md' => '## Quiet' );
+    my $pre  = register( $self, 'pre-group',  'gate' );
+    my $post = register( $self, 'post-group', 'notify' );
+    my $read = sub { my ( undef, $d ) = AAPP::JSON::decode( $_[0] ); return $d };
+    my $list = sub { return join( '|', map {"$_->{file} $_->{heading}"} @{ $_[0] } ) };
+
+    my $r = $self->verb_call( 'group', 'refresh', $gid, 'json' );
+    $self->true_or_die( $r->{exit} != 0, 'waiting: refused' );
+    my $d = $read->( $r->{out} =~ /\S/ ? $r->{out} : $r->{err} );
+    $self->eq_or_die( $list->( $d->{waiting} ), 'ARCHITECTURE.md ## Shared Part', 'the error document names what waits', $r->{out} . $r->{err} );
+    $self->true_or_die( !-e $post, 'no post-group for a refusal' );
+
+    hand_edit( $file, $CONFLICT, 'line one, settled' );
+    $r = $self->verb_call( 'group', 'refresh', $gid, 'json' );
+    $self->eq_or_die( $r->{exit}, 0, 'settled', $r->{out} . $r->{err} );
+    $d = $read->( $r->{out} );
+    $self->eq_or_die( $d->{group}, $gid, 'the group' );
+    $self->eq_or_die( $list->( $d->{refreshed} ), 'ARCHITECTURE.md ## Shared Part|ARCHITECTURE.md ## Quiet', 'the sections refreshed' );
+    $self->eq_or_die( join( '|', @{ $d->{closed} } ), 'U1', 'the lines closed' );
+    $self->eq_or_die( $d->{commit}, plans_tip($self), 'the commit' );
+    my $payload = AAPP::Tests::read_text($post);
+    $self->true_or_die( AAPP::Tests::json_holds( AAPP::Tests::read_text($pre), '"event": "refresh"' ), 'pre-group carries the word' );
+    $self->true_or_die( AAPP::Tests::json_holds( $payload, '"group": "' . $gid . '"' ) && AAPP::Tests::json_holds( $payload, '"commit": "' . $d->{commit} . '"' ), 'post-group carries the group and the commit', $payload );
+    $self->event_or_die( $r, 'group', 'refresh' );
+
+    $d = $read->( $self->verb_call( 'group', 'refresh', $gid, 'json' )->{out} );
+    $self->eq_or_die( $d->{commit} . scalar( @{ $d->{refreshed} } ), '0', 'nothing to do: an empty commit and no section' );
+    return 1;
+}
 
 AAPP::Tests::run_file(__FILE__) unless caller;
 

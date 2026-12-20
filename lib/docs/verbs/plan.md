@@ -195,6 +195,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/commit.t::test_shared_decisions_still_locked` -> #220: its `## 2. Shared Decisions` is still refused, the section named (P-153)
 - `t/verb/plan/commit.t::test_commit_refuses_vetoing_pre_refine` -> a non-zero `pre-refine` hook aborts before committing
 - `t/verb/plan/commit.t::test_commit_stages_only_plan_and_stamps_group` -> commits `plan(refine): <id> <msg>` leaving other staged `.plans/` paths untouched, emits `refine.refine`, and stamps group `Architecture & Codemap` base lines
+- `t/verb/plan/commit.t::test_group_base_lines_record_their_commit` -> a group's `ARCHITECTURE.md` sections are stamped with a commit of the parent branch, its `.agents/CODEMAP.md` sections and removals with one of the `agents` branch, uncommitted edits of the files left out; a removal of a missing heading refuses, nothing committed (P-175)
 - `t/verb/plan/commit.t::test_commit_owner_check_across_worktrees` -> an in-development plan refuses `commit` from main checkout naming `aapp issue log` and commits from its bound worktree
 - `t/verb/plan/commit.t::test_plan_commit_records_hash` -> a hand edit committed with `aapp plan commit` (the approved channel) has its committed text recorded: no write outside save is left
 - `t/verb/plan/commit.t::test_refine_round_keeps_checklist` -> a commit changing §2 of a plan in Refining keeps the scratch file and its notes as they were

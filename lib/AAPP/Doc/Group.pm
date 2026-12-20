@@ -40,6 +40,13 @@ our %CHAPTERS = (
 our $SPEC_END  = '<!-- AAPP-GROUP-SPEC:END -->';
 our @POSITIONS = ( 'top', 'last', 'before', 'after' );
 
+# '## Architecture & Codemap': the files whose sections a group takes over or removes, the subsection of
+# the removals, and the base line above an entry.
+our @DOCS_FILES  = ( 'ARCHITECTURE.md', '.agents/CODEMAP.md' );
+our $REMOVE_NAME = 'Remove';
+our $BASE_OPEN   = '<!-- aapp-base: ';
+our $BASE_CLOSE  = ' -->';
+
 # The values of a group's '* **Landing:**' field: where its members start and land.
 our @LANDINGS = ( 'feature', 'parent' );
 
@@ -261,6 +268,187 @@ sub remove_member
     $self->_renumber();
     $self->sync_members();
     return ( RETURN_OK, '' );
+}
+
+# ------------------------------------------------------------------------------
+# Architecture & Codemap
+# ------------------------------------------------------------------------------
+
+# Usage     : my ($commit, $checksum) = base_parse($base)
+# Purpose   : A base line's value '<commit> <checksum>': a full or shortened commit id and a sha256.
+# Returns   : Both, or () for 'new' and any other text.
+sub base_parse
+{
+    my ($base) = @_;
+    my ( $commit, $sum, $more ) = split( / /, $base );
+    return () if !defined $sum || defined $more || length($commit) < 7 || length($sum) != 64 || "$commit$sum" =~ /[^0-9a-f]/;
+    return ( $commit, $sum );
+}
+
+# Usage     : my ($file, $heading) = removal_parse('- `ARCHITECTURE.md` · § ## Old Part')
+# Purpose   : A line of the '### Remove' list on its first separator: a file of @DOCS_FILES in backticks,
+#             then the heading with its '#' marks, whatever signs it holds.
+# Returns   : Both, or () for any other line.
+sub removal_parse
+{
+    my ($line) = @_;
+    my $bare = AAPP::Doc::bare($line) =~ s/\s+\z//r;
+    my $cut  = index( $bare, '` · § ' );
+    return () if substr( $bare, 0, 3 ) ne '- `' || $cut < 4;
+    my $file    = substr( $bare, 3, $cut - 3 );
+    my $heading = substr( $bare, $cut + 6 );
+    return () if !defined( ( AAPP::Doc::heading($heading) )[0] ) || !grep { $_ eq $file } @DOCS_FILES;
+    return ( $file, $heading );
+}
+
+# Usage     : my @entries = $doc->_docs_entries()
+# Purpose   : The entries of '## Architecture & Codemap': each fenced section under its '### <file>' and
+#             each line under '### Remove', with the base line above it. Under '### Remove' blank lines,
+#             comments, rules, emphasised text and 'No changes.' are no entries.
+# Returns   : ({ type ('section', 'removal' or 'unread'), file, heading, base, base_at, at }, ...): the
+#             positions are the section list's, base_at undef without a base line.
+sub _docs_entries
+{
+    my ($self) = @_;
+    my $list = $self->section_list('Architecture & Codemap') // return ();
+    my ( $under, $base, $base_at ) = ( '', '' );
+    my @entries;
+    foreach my $i ( 1 .. $#{$list} ) {
+        my $item = $list->[$i];
+        my $entry;
+        if ( ref($item) ) {
+            my $first = AAPP::Doc::bare( $item->{lines}[1] // '' );
+            $entry = $under eq $REMOVE_NAME ? { type => 'unread', file => '', heading => AAPP::Doc::bare( $item->{lines}[0] ) } : { type => 'section', file => $under, heading => $first };
+        } else {
+            my $line = AAPP::Doc::bare($item) =~ s/\s+\z//r;
+            my ( $level, $name ) = AAPP::Doc::heading($line);
+            if ( defined $level && $level == 3 ) {
+                ( $under, $base, $base_at ) = ( $name, '', undef );
+            } elsif ( index( $line, $BASE_OPEN ) == 0 && substr( $line, -length($BASE_CLOSE) ) eq $BASE_CLOSE ) {
+                $base    = substr( $line, length($BASE_OPEN), -length($BASE_CLOSE) );
+                $base    = '' if $base ne 'new' && !base_parse($base);
+                $base_at = $i;
+            } elsif ( $under eq $REMOVE_NAME && $line =~ /\S/ && $line !~ /^(?:<!--|---\z|\*[^ ]|No changes\.\z)/ ) {
+                my ( $file, $heading ) = removal_parse($line);
+                $entry = defined $file ? { type => 'removal', file => $file, heading => $heading } : { type => 'unread', file => '', heading => $line };
+            }
+        }
+        next if !$entry;
+        push @entries, { %{$entry}, base => $base, base_at => $base_at, at => $i };
+        ( $base, $base_at ) = ( '', undef );
+    }
+    return @entries;
+}
+
+# Usage     : my @sections = $doc->docs_sections('ARCHITECTURE.md')
+# Purpose   : The fenced sections a group takes over in a file, in their order.
+# Returns   : ({ heading, lines, base }, ...): the lines inside the fence without their endings, its
+#             heading line the first; base '<commit> <checksum>', 'new', or '' without a readable base line.
+sub docs_sections
+{
+    my ( $self, $file ) = @_;
+    my $list = $self->section_list('Architecture & Codemap') // return ();
+    my @sections;
+    foreach my $e ( grep { $_->{type} eq 'section' && $_->{file} eq $file } $self->_docs_entries() ) {
+        my @lines = map { AAPP::Doc::bare($_) } @{ $list->[ $e->{at} ]{lines} };
+        push @sections, { heading => $e->{heading}, lines => [ @lines[ 1 .. $#lines - 1 ] ], base => $e->{base} };
+    }
+    return @sections;
+}
+
+# Usage     : my ($removals, $unread) = $doc->docs_removals()
+# Purpose   : The '### Remove' list: the sections a group removes, and the lines there it cannot read.
+# Returns   : (array ref of { file, heading, base }, array ref of lines).
+sub docs_removals
+{
+    my ($self) = @_;
+    my @entries  = $self->_docs_entries();
+    my @removals = map { +{ file => $_->{file}, heading => $_->{heading}, base => $_->{base} } } grep { $_->{type} eq 'removal' } @entries;
+    return ( \@removals, [ map { $_->{heading} } grep { $_->{type} eq 'unread' } @entries ] );
+}
+
+# Usage     : my ($entries, $outside) = $doc->docs_split()
+# Purpose   : '## Architecture & Codemap' as its entries and the text around them. Base lines, the
+#             specification delimiter, 'No changes.', the '### Remove' heading and blank lines are neither.
+# Returns   : (hash ref of "<file>\0<heading>" => { type, file, heading, text, base }, array ref of lines);
+#             the texts of two entries under one key are joined.
+sub docs_split
+{
+    my ($self) = @_;
+    my $list = $self->section_list('Architecture & Codemap') // return ( {}, [] );
+    my %at = map { $_->{at} => $_ } grep { $_->{type} ne 'unread' } $self->_docs_entries();
+    my ( %entries, @outside );
+    foreach my $i ( 1 .. $#{$list} ) {
+        my @lines = map { AAPP::Doc::bare($_) } $self->_flatten( $list->[$i] );
+        if ( my $e = $at{$i} ) {
+            my $key  = "$e->{file}\0$e->{heading}";
+            my $text = join( "\n", $e->{type} eq 'section' ? @lines[ 1 .. $#lines - 1 ] : @lines );
+            $text = "$entries{$key}{text}\n$text" if $entries{$key};
+            $entries{$key} = { type => $e->{type}, file => $e->{file}, heading => $e->{heading}, base => $e->{base}, text => $text };
+            next;
+        }
+        foreach my $line ( grep {/\S/} @lines ) {
+            next if index( $line, $BASE_OPEN ) == 0 || $line eq $SPEC_END || $line =~ /\ANo changes\.\s*\z/;
+            my ( $level, $name ) = AAPP::Doc::heading($line);
+            next if defined $level && $level == 3 && $name eq $REMOVE_NAME;
+            push @outside, $line;
+        }
+    }
+    return ( \%entries, \@outside );
+}
+
+# Usage     : my @parts = $doc->parts_beside_docs()
+# Purpose   : The document's parts as text, to compare two states of it: the title with the header, then
+#             each section; '## Architecture & Codemap' holds its lines outside the entries only (docs_split).
+# Returns   : ([ 'the header' or the heading line, $text ], ...) in their order.
+sub parts_beside_docs
+{
+    my ($self) = @_;
+    my ( $head, @sections ) = @{ $self->{blocks} };
+    my @texts = map { [ AAPP::Doc::bare( $_->[0] ), join( '', $self->_flatten($_) ) ] } @sections;
+    my $docs  = $self->section_list('Architecture & Codemap');
+    foreach my $i ( 0 .. $#sections ) {
+        next if !$docs || $sections[$i] != $docs;
+        $texts[$i][1] = join( "\n", @{ ( $self->docs_split() )[1] } );
+    }
+    my @lines = $self->lines();
+    my $count = 0;
+    $count += scalar( $self->_flatten($_) ) for @sections;
+    return ( [ 'the header', join( '', @lines[ 0 .. $#lines - $count ] ) ], @texts );
+}
+
+# Usage     : my $ok = $doc->set_docs_base('ARCHITECTURE.md', '## Modules', 'new')
+# Purpose   : Writes the base line above a section or a '### Remove' line, in place of the one it has.
+# Returns   : 1, or 0 when the group holds no such entry.
+sub set_docs_base
+{
+    my ( $self, $file, $heading, $base ) = @_;
+    my ($e) = grep { $_->{type} ne 'unread' && $_->{file} eq $file && $_->{heading} eq $heading } $self->_docs_entries();
+    return 0 if !$e;
+    my $list = $self->section_list('Architecture & Codemap');
+    my ( $at, $n ) = defined $e->{base_at} ? ( $e->{base_at}, 1 ) : ( $e->{at}, 0 );
+    AAPP::Doc::replace( $list, undef, $at, $n, $BASE_OPEN . $base . $BASE_CLOSE . $self->{eol} );
+    return 1;
+}
+
+# Usage     : my $ok = $doc->set_docs_section('ARCHITECTURE.md', '## Modules', \@lines)
+# Purpose   : Writes a section's text inside its fence; the fence grows when a line of the text would
+#             close it.
+# Returns   : 1, or 0 when the group holds no such section.
+sub set_docs_section
+{
+    my ( $self, $file, $heading, $lines ) = @_;
+    my ($e) = grep { $_->{type} eq 'section' && $_->{file} eq $file && $_->{heading} eq $heading } $self->_docs_entries();
+    return 0 if !$e;
+    my $item = $self->section_list('Architecture & Codemap')->[ $e->{at} ];
+    my ( $open, $close ) = @{ $item->{lines} }[ 0, -1 ];
+    my $char  = substr( $open, 0, 1 );
+    my $width = sub { return length( ( $_[0] =~ /^\s*(\Q$char\E*)/ )[0] ) };
+    my ($longest) = sort { $b <=> $a } 0, map { $width->($_) } @{$lines};
+    my $grow = $longest - $width->($open) + 1;
+    ( $open, $close ) = map { $char x $grow . $_ } $open, $close if $longest >= $AAPP::Doc::FENCE_MIN && $grow > 0;
+    $item->{lines} = [ $open, ( map { AAPP::Doc::bare($_) . $self->{eol} } @{$lines} ), $close ];
+    return 1;
 }
 
 # ------------------------------------------------------------------------------

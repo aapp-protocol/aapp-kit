@@ -609,6 +609,8 @@ sub _build_plan_record
         $requests    = \%n;
         $must_rebase = [];
     }
+    # The open refresh lines of a group's ledger (P-175)
+    my $refreshes = $type eq 'group' ? [ map {"U$_->{n}"} grep { $_->{open} } AAPP::State::amend_refreshes($pf) ] : undef;
     # A pending file request a held file keeps waiting, with its holder (read now, never written; P-130)
     my @waits;
     foreach my $r ( grep { $_->{state} eq 'pending' && $_->{path} ne '' } @reqs ) {
@@ -635,6 +637,7 @@ sub _build_plan_record
         members        => [],
         requests       => $requests,
         must_rebase    => $must_rebase,
+        refreshes      => $refreshes,
         waits          => \@waits,
         progress       => $progress,
     };
@@ -1022,8 +1025,8 @@ sub _plans_board_view
 }
 
 # Usage     : my @lines = _plan_board_lines($ctx, $plans)
-# Purpose   : One line per plan (members indented), its pending requests and waits, then the corrections
-#             to archived plans.
+# Purpose   : One line per plan (members indented), its pending requests, waits and open refresh lines,
+#             then the corrections to archived plans.
 # Returns   : List of lines.
 sub _plan_board_lines
 {
@@ -1055,6 +1058,9 @@ sub _plan_board_lines
             foreach my $w ( @{ $p->{waits} // [] } ) {
                 push @out, AAPP::Text::out_wrap( $w, 10, 12, $width );
             }
+        }
+        if ( my @open = @{ $p->{refreshes} // [] } ) {
+            push @out, AAPP::Text::out_wrap( scalar(@open) . ' section(s) to refresh (' . join( ', ', @open ) . "): aapp group refresh $p->{id}", 10, 12, $width );
         }
     }
     my @corrections = @{ $plans->{corrections} // [] };
@@ -1185,6 +1191,7 @@ sub _plan_data
         members        => [ map { _plan_data($_) } @{ $p->{member_records} // [] } ],
         requests       => $req,
         must_rebase    => $must_rebase,
+        refreshes      => ( defined $p->{refreshes} ? _num( scalar @{ $p->{refreshes} } ) : undef ),
         progress       => $prog,
     );
 }

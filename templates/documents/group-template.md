@@ -28,13 +28,16 @@
 *Which members can run in parallel and which wait for others. Each member is one numbered line (its order, `**P-<id>**`, its file in backticks in brackets, then `: ` and its text), written with the `* **Members:**` line by `aapp group add`, `order` and `remove`. What development finds outside a member's Target Files goes through the group's `## 📋 Amendments Ledger` (`aapp amend <action> <member-id> …`).*
 
 ## Architecture & Codemap
-*Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile. Write `No changes.` under a file that keeps its content.*
+*Every changed section of `ARCHITECTURE.md` and `.agents/CODEMAP.md`, written out whole in a ```` fence, under the exact heading it has (or will have) in the file. Members do not edit these files; read the sections here as the target architecture. At the group's `done` a section replaces the file's section with the same heading, or is added at the end. `aapp plan commit` records a base line above each fence: `done` refuses a section the file changed meanwhile, and `aapp group refresh <gid>` takes the change in while the group is in development. Write `No changes.` under a file that keeps its content.*
 
 ### ARCHITECTURE.md
 No changes.
 
 ### .agents/CODEMAP.md
 No changes.
+
+### Remove
+*Sections the group deletes, one line each: `` - `ARCHITECTURE.md` · § ## <heading> ``. `done` deletes the section with its subsections. A rename is the old heading here → the new section under its file. Leave the list empty when nothing goes.*
 
 <!-- AAPP-GROUP-SPEC:END -->
 

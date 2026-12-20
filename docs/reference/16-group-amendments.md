@@ -82,6 +82,34 @@ The group plan's `## Architecture & Codemap` and shared decisions are every memb
 
 Members re-read the group plan at start and at every session start or resume.
 
+### Removed sections
+A group deletes a section of `ARCHITECTURE.md` or `.agents/CODEMAP.md` by naming it under `### Remove`, the last subsection of `## Architecture & Codemap`, one line each:
+```markdown
+### Remove
+- `ARCHITECTURE.md` · § ## Plan State: Derived, Not Maintained
+```
+- The heading is written with its `#` marks; the file's heading line equal to it is matched, else the one of the same level and name (glyph and number left out). Two such headings, or none, are refused.
+- `aapp plan commit` writes a base line above each removal, as above each section; a line it cannot read is refused, naming it.
+- The group's `done` deletes the section with its subsections. A section already gone is a notice; one changed since its base line is refused.
+- A rename is the old heading under `### Remove` and the new section under its file.
+- A heading is taken over or removed, never both, and never inside another entry of the group.
+
+### Sections changed elsewhere
+From its start to its `done`, a group holds every section it takes over or removes. Each base line records the commit it was read from: `ARCHITECTURE.md` at the group's parent branch, `.agents/CODEMAP.md` at the tip of the `agents` branch.
+- A section is **stale** when the file at the parent no longer matches its base line. `aapp group check <gid>` reports it (`drift`), and the group's `done` refuses it.
+- When another group's `done` changes a held section, the kit writes a refresh line into this group's ledger, under `### Refreshes`:
+  ```markdown
+  - **U1** 2026-12-01 · `ARCHITECTURE.md` · § ## Plan Groups · changed by P-210 (`1a2b3c4`) — open
+  ```
+  `removed by` when the section is gone. A section with an open line gets no second one.
+- `aapp group refresh <gid>`, from a checkout bound to the group or a member, takes the changes in:
+  - each stale section is merged three-way (its base text, the parent's, the group's) and gets a new base line;
+  - a conflict leaves its markers in the group plan and nothing is committed: resolve them and run `refresh` again;
+  - a section the file lost, a `new` heading the file now has, an unreachable base or a changed section of a `### Remove` line is named for the person: update the section and delete its base line, or delete the entry (for a removal, deleting its base line confirms it);
+  - once all are settled, one plans commit holds the texts, their base lines, a Decisions line per entry changed and the closed `U<n>` lines (`— refreshed`).
+- `refresh` refuses any other edit of the group plan, before anything is written: a design change goes through `aapp amend decision`. Before start, delete the base line and run `aapp plan commit` instead.
+- The design lock compares each section and each `### Remove` line by file and heading: one changes, appears or goes only with a Decisions line naming its heading.
+
 ---
 
 ## 4. A deviation
@@ -148,6 +176,7 @@ A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. A small
 ## 8. Seeing requests
 
 - `aapp status`: under the plan, `<k> request(s) wait for approval: aapp amend status <id>`; waiting approvals come first in Next Action. JSON: `requests`, `must_rebase` ([08. JSON Output Schemas](08-output-json.md)).
+- `aapp status`: under a group, `<k> section(s) to refresh (U<n>, …): aapp group refresh <id>`. JSON: `refreshes`.
 - `aapp amend status <pid> [ json ]` (any plan, in any status) or `aapp plan status <id>`: every `R<n>` with its state, and a group's `Decisions`; for an archived plan, its corrections.
 - `aapp status`: under the board, `🔧 Corrections to archived plans:`, each one waiting for approval (`aapp amend approve <pid> <k>`, also a Next Action) or in work in its mini plan. JSON: `corrections`.
 
@@ -156,7 +185,7 @@ A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. A small
 ## 9. Settings and rules
 
 - `aapp.amendmentApprovalRequired` (`true` by default): with `false`, a file request is `approved (auto)` when made, and a heading correction is recorded with `aapp amend decision <pid> heading "<heading>" "<reason>"`.
-- A group's `done` is refused while any member is still in `current/`, or while any request is `pending`, `approved`, or `committed`.
+- A group's `done` is refused while any member is still in `current/`, while any request is `pending`, `approved`, or `committed`, while a refresh line is open or a section stale, or while `.agents/CODEMAP.md` has uncommitted changes.
 - The write guard and the pre-commit hook enforce the approval: before it, the file is outside the requester's plan; after the amendment commit, it is again.
 
 **Settings on this page:** [Groups & Amendments](03-configuration-matrix.md#groups--amendments)

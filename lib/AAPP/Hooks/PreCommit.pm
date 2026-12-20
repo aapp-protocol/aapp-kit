@@ -202,31 +202,24 @@ sub _lock_amendments_only
     return 1;
 }
 
-# Usage     : my ($fences, $outside) = _lock_group_fences($group_doc)
-# Purpose   : A group plan's Architecture & Codemap: each fence item's body by its first non-blank line,
-#             and the non-blank lines outside fence items (base lines and the spec delimiter left out).
-# Returns   : (hash ref of heading => body, string of content outside fence items).
-sub _lock_group_fences
+# Usage     : my ($changed, $outside) = _lock_group_docs($head_doc, $idx_doc)
+# Purpose   : A group plan's Architecture & Codemap per entry (AAPP::Doc::Group::docs_split): each fenced
+#             section and each '### Remove' line, by its file and heading; base lines are no entry's text.
+# Returns   : (array ref of the headings whose entry changed, appeared or went; 1 when the text outside the
+#             entries changed, else 0).
+sub _lock_group_docs
 {
-    my ($doc) = @_;
-    my %fences;
-    my $outside = '';
-    my $list    = $doc->section_list('Architecture & Codemap') or return ( {}, '' );
-    foreach my $item ( @{$list}[ 1 .. $#{$list} ] ) {
-        if ( ref($item) eq 'HASH' && $item->{kind} eq 'fence' ) {
-            my @lines = map { AAPP::Doc::bare($_) } @{ $item->{lines} };
-            my @body  = @lines[ 1 .. $#lines - 1 ];
-            my ($heading) = grep {/\S/} @body;
-            $fences{ $heading // '' } = join( "\n", @body );
-            next;
-        }
-        foreach my $line ( map { AAPP::Doc::bare($_) } $doc->_flatten($item) ) {
-            next if index( $line, '<!--' ) == 0 && index( $line =~ s/^<!--\s*//r, 'aapp-base:' ) == 0;
-            next if $line eq $AAPP::Doc::Group::SPEC_END;
-            $outside .= "\n$line" if $line =~ /\S/;
-        }
+    my ( $head_doc, $idx_doc ) = @_;
+    return ( [], 1 ) if ( $idx_doc->type() // '' ) ne 'group';
+    my ( $head, $h_out ) = $head_doc->docs_split();
+    my ( $idx,  $i_out ) = $idx_doc->docs_split();
+    my %all = ( %{$head}, %{$idx} );
+    my %changed;
+    foreach my $key ( keys %all ) {
+        my ( $was, $is ) = map { $_->{$key} ? "$_->{$key}{type}\n$_->{$key}{text}" : '' } $head, $idx;
+        $changed{ $all{$key}{heading} } = 1 if $was ne $is;
     }
-    return ( \%fences, $outside );
+    return ( [ sort keys %changed ], join( "\n", @{$h_out} ) ne join( "\n", @{$i_out} ) ? 1 : 0 );
 }
 
 # Usage     : my $decisions = decide_boundary($plan_text, \@staged, { granted => [...], mini => [...], kit_mount => 1 })
@@ -769,23 +762,15 @@ sub run
 
         # Group plan Architecture & Codemap check
         if ($is_group) {
-            my ( $h_fences, $h_out ) = _lock_group_fences($head_doc);
-            my ( $i_fences, $i_out ) = _lock_group_fences($idx_doc);
-            if ( $h_out ne $i_out ) {
+            my ( $changed_sec, $outside ) = _lock_group_docs( $head_doc, $idx_doc );
+            if ($outside) {
                 $design_violation = ( $design_violation ne '' ? "$design_violation and " : '' ) . "the group's ## Architecture & Codemap (text outside its sections)";
             } else {
-                my %all_keys = map { $_ => 1 } ( keys %$h_fences, keys %$i_fences );
-                my @changed_sec;
-                foreach my $k ( keys %all_keys ) {
-                    if ( ( $h_fences->{$k} // '' ) ne ( $i_fences->{$k} // '' ) ) {
-                        push @changed_sec, $k;
-                    }
-                }
-                if (@changed_sec) {
+                if ( @{$changed_sec} ) {
                     # Each changed section needs its Decisions line added to the group's own ledger (P-130)
                     my $approved_decisions = join( "\n", @added_d ) . "\n";
                     my @missing;
-                    foreach my $cs (@changed_sec) {
+                    foreach my $cs ( @{$changed_sec} ) {
                         my $clean_cs = $cs =~ s/^#+\s*//r;
                         if ( index( $approved_decisions, $clean_cs ) < 0 ) {
                             push @missing, $clean_cs;

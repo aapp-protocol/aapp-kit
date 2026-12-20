@@ -301,6 +301,93 @@ sub test_nested_fences
     return 1;
 }
 
+# Usage     : my $text = docs_group()
+# Purpose   : The fixture group with a section of each file taken over and two sections listed for removal.
+# Returns   : The text.
+sub docs_group
+{
+    my $docs = <<'END';
+### ARCHITECTURE.md
+<!-- aapp-base: 1111111111111111111111111111111111111111 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -->
+````markdown
+## Modules
+the modules
+````
+
+````markdown
+## 🧪 Added
+new text
+````
+
+### .agents/CODEMAP.md
+No changes.
+
+### Remove
+*The sections this group removes.*
+<!-- aapp-base: 2222222222222222222222222222222222222222 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -->
+- `ARCHITECTURE.md` · § ## Old · Part
+- `.agents/CODEMAP.md` · § ### 🧪 Runner (`lib/x.pm`)
+
+END
+    return $GROUP =~ s/### ARCHITECTURE\.md\nNo changes\.\n\n### \.agents\/CODEMAP\.md\nNo changes\.\n\n/$docs/r;
+}
+
+sub test_docs_sections_by_file
+{
+    my ($self) = @_;
+    my $doc = group_doc( docs_group() );
+    my @s   = $doc->docs_sections('ARCHITECTURE.md');
+    $self->eq_or_die( join( '|', map { $_->{heading} } @s ), '## Modules|## 🧪 Added', 'the sections under their file' );
+    $self->eq_or_die( join( '/', @{ $s[0]{lines} } ), '## Modules/the modules', 'a section\'s text, without its fence' );
+    $self->eq_or_die( $s[0]{base}, ( '1' x 40 ) . ' ' . ( 'a' x 64 ), 'its base' );
+    $self->eq_or_die( $s[1]{base}, '', 'a section without a base line has none' );
+    $self->eq_or_die( scalar( $doc->docs_sections('.agents/CODEMAP.md') ), 0, 'No changes. gives no section' );
+    my $old = group_doc( docs_group() =~ s/1{40} a{64}/@{[ 'a' x 64 ]}/r );
+    $self->eq_or_die( ( $old->docs_sections('ARCHITECTURE.md') )[0]{base}, '', 'a base line that does not parse counts as none' );
+    return 1;
+}
+
+sub test_docs_removals_parse
+{
+    my ($self) = @_;
+    my ( $removals, $unread ) = group_doc( docs_group() )->docs_removals();
+    $self->eq_or_die( join( '|', map {"$_->{file}=$_->{heading}"} @{$removals} ), 'ARCHITECTURE.md=## Old · Part|.agents/CODEMAP.md=### 🧪 Runner (`lib/x.pm`)', 'each line\'s file and heading, its separators and backticks kept' );
+    $self->eq_or_die( join( '|', map { $_->{base} } @{$removals} ), ( '2' x 40 ) . ' ' . ( 'b' x 64 ) . '|', 'the base line above each' );
+    $self->eq_or_die( scalar( @{$unread} ), 0, 'the explanation is no unreadable line' );
+    foreach my $line ( '- `CODEMAP.md` · § ## Old', '- `ARCHITECTURE.md` · § Old', '- `ARCHITECTURE.md` · `## Old`', '- ARCHITECTURE.md ## Old', 'ARCHITECTURE.md' ) {
+        ( $removals, $unread ) = group_doc( docs_group() =~ s/^- `ARCHITECTURE\.md` · § ## Old · Part$/$line/mr )->docs_removals();
+        $self->eq_or_die( scalar( @{$removals} ) . ' ' . join( '|', @{$unread} ), "1 $line", "given as unreadable: $line" );
+    }
+    return 1;
+}
+
+sub test_set_docs_base_writes_above
+{
+    my ($self) = @_;
+    my $doc  = group_doc( docs_group() );
+    my $base = ( '3' x 40 ) . ' ' . ( 'c' x 64 );
+    $self->true_or_die( $doc->set_docs_base( 'ARCHITECTURE.md', '## Modules', $base ), 'a base line replaced' );
+    $self->true_or_die( $doc->set_docs_base( 'ARCHITECTURE.md', '## 🧪 Added', 'new' ), 'one added above a section' );
+    $self->true_or_die( $doc->set_docs_base( '.agents/CODEMAP.md', '### 🧪 Runner (`lib/x.pm`)', $base ), 'and above a removal line' );
+    $self->true_or_die( !$doc->set_docs_base( 'ARCHITECTURE.md', '## Elsewhere', $base ), 'an entry not there is told' );
+    my $want = docs_group() =~ s/1{40} a{64}/$base/r =~ s/(````markdown\n## 🧪 Added)/<!-- aapp-base: new -->\n$1/r =~ s/(- `\.agents\/CODEMAP\.md` · § )/<!-- aapp-base: $base -->\n$1/r;
+    $self->eq_or_die( $doc->text(), $want, 'the rest byte-identical' );
+    return 1;
+}
+
+sub test_set_docs_section_replaces_fence_body
+{
+    my ($self) = @_;
+    my $doc = group_doc( docs_group() );
+    $self->true_or_die( $doc->set_docs_section( 'ARCHITECTURE.md', '## Modules', [ '## Modules', 'merged', '' ] ), 'the section is written' );
+    $self->eq_or_die( $doc->text(), docs_group() =~ s/the modules\n/merged\n\n/r, 'inside its fence, the rest byte-identical' );
+    $doc->set_docs_section( 'ARCHITECTURE.md', '## Modules', [ '## Modules', '````', 'x', '````' ] );
+    my $again = group_doc( $doc->text() );
+    $self->eq_or_die( join( '/', @{ ( $again->docs_sections('ARCHITECTURE.md') )[0]{lines} } ), '## Modules/````/x/````', 'a text holding the fence\'s own marker stays one section' );
+    $self->true_or_die( !$doc->set_docs_section( 'ARCHITECTURE.md', '## Elsewhere', ['x'] ), 'a section not there is told' );
+    return 1;
+}
+
 sub test_render_spec_stops_at_delimiter
 {
     my ($self) = @_;

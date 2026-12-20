@@ -11,7 +11,10 @@ use AAPP::Doc ();
 # index and substr.
 
 # The ledger series a number may name, and whether a series takes ranges and 'all'.
-our %LEDGER_SERIES = ( R => { ranges => 1 }, C => { ranges => 0 } );
+our %LEDGER_SERIES = ( R => { ranges => 1 }, C => { ranges => 0 }, U => { ranges => 0 } );
+
+# What a landing did to a section a refresh line names.
+our @REFRESH_CHANGES = ( 'changed', 'removed' );
 
 # Usage     : my $r = request_parse('- **R73** 2026-11-01 · P-125 · `t/x.t` · reason · land now — pending')
 # Purpose   : An amendment request: the state after its last ' — ', the target (a backticked path,
@@ -110,6 +113,49 @@ sub correction_render
     my ($c) = @_;
     my @files = @{ $c->{files} };
     return "- **C$c->{n}** $c->{date} · $c->{requester} · files " . scalar(@files) . ' · ' . join( ', ', map {"`$_`"} @files ) . " · $c->{reason} — $c->{state}";
+}
+
+# Usage     : my $u = refresh_parse('- **U1** 2026-12-20 · `ARCHITECTURE.md` · § ## Modules · changed by P-9 (`8e6e9dc1`) — open')
+# Purpose   : A group ledger's refresh line: the file from the left, the state (last ' — ') and the cause
+#             (last ' · ') from the right, so the heading between them may hold both signs.
+# Returns   : { n, date, file, heading, change ('changed' or 'removed'), by, commit, state }, or undef.
+sub refresh_parse
+{
+    my ($line) = @_;
+    my $bare  = AAPP::Doc::bare($line);
+    my $dash  = rindex( $bare, ' — ' );
+    my $stars = index( $bare, '** ', 5 );
+    return if substr( $bare, 0, 5 ) ne '- **U' || $stars < 6 || $dash < $stars;
+    my $n = substr( $bare, 5, $stars - 5 );
+    return if $n =~ /[^0-9]/;
+    my $state = substr( $bare, $dash + 3 ) =~ s/\s+\z//r;
+    my $body  = substr( $bare, $stars + 3, $dash - $stars - 3 );
+    my $cut   = rindex( $body, ' · ' );
+    my ( $date, $file, $heading ) = split( / · /, substr( $body, 0, $cut < 0 ? 0 : $cut ), 3 );
+    return if !defined $heading || $date =~ /\s/ || substr( $heading, 0, 2 ) ne '§ ' || $state eq '';
+    return if length($file) < 3 || substr( $file, 0, 1 ) ne '`' || substr( $file, -1 ) ne '`';
+    my ( $change, $by, $who, $commit, $more ) = split( / /, substr( $body, $cut + 3 ) );
+    return if !defined $commit || defined $more || $by ne 'by' || !grep { $_ eq $change } @REFRESH_CHANGES;
+    return if substr( $commit, 0, 2 ) ne '(`' || substr( $commit, -2 ) ne '`)';
+    return {
+        n       => $n + 0,
+        date    => $date,
+        file    => substr( $file, 1, -1 ),
+        heading => substr( $heading, 2 ),
+        change  => $change,
+        by      => $who,
+        commit  => substr( $commit, 2, -2 ),
+        state   => $state
+    };
+}
+
+# Usage     : my $line = refresh_render(\%u)
+# Purpose   : A refresh line (without its ending), the form refresh_parse reads back.
+# Returns   : The line.
+sub refresh_render
+{
+    my ($u) = @_;
+    return "- **U$u->{n}** $u->{date} · `$u->{file}` · § $u->{heading} · $u->{change} by $u->{by} (`$u->{commit}`) — $u->{state}";
 }
 
 # Usage     : my @request_numbers = ledger_number($given, 'R')
