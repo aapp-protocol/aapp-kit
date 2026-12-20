@@ -105,6 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- the write guard reads its payload as bytes and decodes UTF-8 itself, so a payload holding a bare Latin-1 byte is decided instead of crashing (`#313`)
 - a fence in a plan document ends only on its own closing marker and is held as one item, so no reader scans for fences again (`P-228`)
 - note stage keeps its observed result in a variable of its own, so loading Note::Stage no longer warns (`#311`)
 - The hooks' hints name 'aapp plan active clear' and 'aapp plan active <id>'. (`#304`)

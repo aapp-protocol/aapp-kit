@@ -188,7 +188,10 @@ sub run
     if ( @args ) {
         $target_file = $args[0];
     } elsif ( !AAPP::Logger::terminal() ) {
+        # Bytes first: a payload whose text is all Latin-1 may arrive unencoded; utf8::decode keeps those bytes.
+        binmode( STDIN, ':raw' );
         $raw_input = do { local $/; <STDIN> };
+        utf8::decode($raw_input) if defined $raw_input;
         if ( defined $raw_input && $raw_input ne '' ) {
             my ( $rc, $d ) = AAPP::JSON::decode($raw_input);
             if ( $rc == 1 && ref($d) eq 'HASH' ) {

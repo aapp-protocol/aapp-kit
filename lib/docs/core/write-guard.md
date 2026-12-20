@@ -13,6 +13,7 @@ Run: `aapp test write-guard`
 - `t/core/write-guard.t::test_fails_open_on_bad_input` -> with no plans, garbage, empty or non-file payloads, and `SKIP_BLAST_RADIUS=1`, the guard allows; self-protection still holds
 - `t/core/write-guard.t::test_deny_payload_schema` -> a denial prints the decision with `hookSpecificOutput` for PreToolUse and names the violation on stderr
 - `t/core/write-guard.t::test_large_payload_denied` -> a payload over 300 KB is still denied with exit 2
+- `t/core/write-guard.t::test_latin1_byte_payload_decides` -> a payload holding a bare Latin-1 byte (not UTF-8) is read and decided, not a crash
 - `t/core/write-guard.t::test_external_paths_and_precedence` -> agent memory, scratch and `aapp.allowPath` paths are allowed; other external paths are denied; self-protection and the hard-deny list win over the allowlist; traversal is closed; MultiEdit is enforced
 - `t/core/write-guard.t::test_glob_targets` -> `*`, `**`, `?`, bracket classes and directory prefixes match as globs, in targets and Out of Bounds
 - `t/core/write-guard.t::test_parser_boundaries` -> quoted and foreign-section paths are denied; Required Test Files are allowed

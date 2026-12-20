@@ -375,6 +375,19 @@ sub test_large_payload_denied
     return 1;
 }
 
+sub test_latin1_byte_payload_decides
+{
+    my ($self) = @_;
+    forbidden_plan();
+    my $file = "$self->{scratch}/latin1.json";
+    open( my $fh, '>:raw', $file ) or die "cannot write $file: $!\n";
+    print {$fh} payload( 'Write', Cwd::getcwd() . '/src/forbidden.py', "a \xA7 b" );
+    close($fh);
+    my $r = $self->run_cmd( 'sh', '-c', '"$0" < "$1"', guard_path($self), $file );
+    $self->eq_or_die( $r->{exit}, 2, "a bare Latin-1 byte is decided, not a crash: $r->{err}" );
+    return 1;
+}
+
 sub test_external_paths_and_precedence
 {
     my ($self) = @_;
