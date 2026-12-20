@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #313 | `Medium` | `CORE` | 2026-12-20 | 2026-12-20 | `7b798d74` | the write guard reads its payload as bytes and decodes UTF-8 itself, so a payload holding a bare Latin-1 byte is decided instead of crashing |  |
 | #196 | `Medium` | `CORE` | 2026-10-27 | 2026-12-20 |  | Duplicate of #310 |  |
 | #248 | `Medium` | `CORE` | 2026-11-19 | 2026-12-20 | `717c4f8b` | [P-175](P175-group-docs-removals-and-overlap.md) - Group Docs Removals And Overlap |  |
 | #292 | `High` | `CORE` | 2026-11-25 | 2026-12-18 | `080c1150` | [P-228](P228-fence-items-in-the-document.md) - Fence Items In The Document |  |
