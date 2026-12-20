@@ -37,6 +37,7 @@ Plain Perl: a ledger file is read with the built-in `open` and `<$fh>`, line by 
     - `append($file, $heading, \%cells)`: when the table ends the file, one `print` through `open '>>'`; otherwise the file is rewritten as below.
     - `replace($file, $heading, $row, \%cells)`, `remove($file, $heading, $row)`: the file rewritten through a temporary file renamed over it.
     - Cells are rendered in header order; `|` in a cell is escaped; a missing cell is empty.
+- **Locked writes** (group §2): every row and line write takes the lock its type module names (`AAPP::Paths::lock_acquire`), reads the file fresh, applies its one change and releases the lock, also when it dies; a lock still held at the wait limit is refused with the lock's message. Reads never lock. The lock names `ledger/issues`, `ledger/plans` and `ledger/pickup` are constants in `AAPP::Constants`.
 - **Fail closed:** `die "System: ..."` on an I/O error; `die "AAPP: ..."` on a missing table or column, or a malformed row.
 - **Cells:** `cell_text` (backticks and a link's text removed), `cell_link` (a link's target), `cell_render` (escape).
 - **List sections** (the queues): a section is the lines under a heading up to the next heading.
@@ -65,6 +66,7 @@ Plain Perl: a ledger file is read with the built-in `open` and `<$fh>`, line by 
 - [ ] Task 1.1: `lib/AAPP/Ledger.pm`: rows, row by row, find, column (§2.1).
 - [ ] Task 1.2: One-row writes (append at the end, replace, remove) and cell rendering; `|` escaping kept byte for byte with today's rows.
 - [ ] Task 1.3: List sections: lines, one-line writes (§2.1).
+- [ ] Task 1.3a: Locked writes (§2.1): the lock names in `AAPP::Constants`; tests that a write applies to a fresh read, releases its lock when it dies, and is refused while another process holds the lock.
 - [ ] Task 1.4: Contract `lib/docs/core/ledger.md` and tests `t/core/ledger.t` on fixture text of each of the five ledgers and both queues.
 
 ### Phase 2: The source scan
@@ -94,6 +96,7 @@ Plain Perl: a ledger file is read with the built-in `open` and `<$fh>`, line by 
 - [ ] `NEW FILE` -> `t/core/ledger_calls.t` -> The source scan (§2.2).
 - [ ] `NEW FILE` -> `lib/docs/core/ledger_calls.md` -> Its contract.
 - [ ] `lib/AAPP/Tests.pm` -> `%LIBRARIES` registers the base and the five type modules.
+- [ ] `lib/AAPP/Constants.pm` -> The three ledger lock names.
 - [ ] `lib/AAPP/Paths.pm` -> The ledger paths (§2.3).
 - [ ] `lib/docs/core/paths.md` -> Their contract lines.
 - [ ] `t/core/paths.t` -> Their tests.
