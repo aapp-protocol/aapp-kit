@@ -125,93 +125,93 @@ Under `## Architecture & Codemap`, after the file subsections and before `<!-- A
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
 
 Task 1.1
-- [ ] `t/core/doc_group.t::test_docs_sections_by_file` -> `docs_sections` gives each fenced section under its file with its heading and base; `No changes.` gives none
-- [ ] `t/core/doc_group.t::test_docs_removals_parse` -> `docs_removals` reads each `### Remove` line with its file, its heading (backticks and ` · ` in it kept) and its base; an unknown file or a line without a heading is given as unreadable
-- [ ] `t/core/doc_group.t::test_set_docs_base_writes_above` -> `set_docs_base` writes or replaces the base line above a section and above a removal line; a save keeps the rest byte-identical
-- [ ] `t/core/doc_group.t::test_set_docs_section_replaces_fence_body` -> `set_docs_section` writes the text inside the fence; fence, base line and other sections stay byte-identical
+- [x] `t/core/doc_group.t::test_docs_sections_by_file` -> `docs_sections` gives each fenced section under its file with its heading and base; `No changes.` gives none
+- [x] `t/core/doc_group.t::test_docs_removals_parse` -> `docs_removals` reads each `### Remove` line with its file, its heading (backticks and ` · ` in it kept) and its base; an unknown file or a line without a heading is given as unreadable
+- [x] `t/core/doc_group.t::test_set_docs_base_writes_above` -> `set_docs_base` writes or replaces the base line above a section and above a removal line; a save keeps the rest byte-identical
+- [x] `t/core/doc_group.t::test_set_docs_section_replaces_fence_body` -> `set_docs_section` writes the text inside the fence; fence, base line and other sections stay byte-identical
 
 Task 1.2
-- [ ] `t/core/doc_ledger.t::test_refresh_line_round_trip` -> a `U<n>` line, open, refreshed, `changed by` and `removed by`, a heading holding backticks, ` · ` and ` — `, parses and renders back unchanged
-- [ ] `t/verb/group.t::test_refresh_line_makes_missing_ledger` -> a refresh line written to a group plan without an Amendments Ledger makes the section and `### Refreshes`, numbered `U1`; the next is `U2`; a request or a decision never adds `### Refreshes`
+- [x] `t/core/doc_ledger.t::test_refresh_line_round_trip` -> a `U<n>` line, open, refreshed, `changed by` and `removed by`, a heading holding backticks, ` · ` and ` — `, parses and renders back unchanged
+- [x] `t/verb/group.t::test_refresh_line_makes_missing_ledger` -> a refresh line written to a group plan without an Amendments Ledger makes the section and `### Refreshes`, numbered `U1`; the next is `U2`; a request or a decision never adds `### Refreshes`
 
 Task 1.3
-- [ ] `t/core/git/tree.t::test_merge_file_clean_and_conflict` -> `merge_file` merges three texts, clean or with labelled conflict markers, and tells clean, conflict and a git error apart
+- [x] `t/core/git/tree.t::test_merge_file_clean_and_conflict` -> `merge_file` merges three texts, clean or with labelled conflict markers, and tells clean, conflict and a git error apart
 
 Task 1.4
-- [ ] `t/core/group_docs.t::test_base_line_records_commit` -> stamping records `<commit> <checksum>` above a taken-over section and `new` above an added one
-- [ ] `t/core/group_docs.t::test_removal_stamped_and_applied` -> a removal is stamped, then deleted with its subsections at apply, reported `removed:`
-- [ ] `t/core/group_docs.t::test_removal_refused_when_changed` -> a removal whose section changed since its base refuses
-- [ ] `t/core/group_docs.t::test_removal_absent_is_notice` -> a removal whose section is already gone is a notice
-- [ ] `t/core/group_docs.t::test_removal_of_missing_heading_refused` -> stamping a removal of a heading the file lacks, or holds twice, refuses
-- [ ] `t/core/group_docs.t::test_removal_matched_by_name` -> a removal finds the exact heading line first, else the one of the same level and name; `## X` never finds `### X`; a heading the plan takes over is never matched
-- [ ] `t/core/group_docs.t::test_unreadable_removal_refused` -> stamping refuses a `### Remove` line with an unknown file, naming the line
-- [ ] `t/core/group_docs.t::test_rename_by_glyph_or_number` -> the old heading removed and the new one added in one plan apply in order, and applying again changes nothing
-- [ ] `t/core/group_docs.t::test_removals_only_file_applied` -> a file marked `No changes.` with a `### Remove` line is applied
-- [ ] `t/core/group_docs.t::test_one_section_one_fate` -> stamping refuses the same heading line taken over and removed, a removal inside a taken-over section, a taken-over section inside a removed one, and one inside another
-- [ ] `t/core/group_docs.t::test_unparsed_base_line_restamped` -> a base line that does not parse counts as none and is replaced at stamping
-- [ ] `t/core/group_docs.t::test_held_headings` -> the held sections of a group are its sections and its removals, keyed by file, level and name
-- [ ] `t/core/group_docs.t::test_refusal_names_command_by_status` -> a stale section names `aapp group refresh <gid>` in development and `aapp plan commit` before start; a section without a base line gives one message
+- [x] `t/core/group_docs.t::test_base_line_records_commit` -> stamping records `<commit> <checksum>` above a taken-over section and `new` above an added one
+- [x] `t/core/group_docs.t::test_removal_stamped_and_applied` -> a removal is stamped, then deleted with its subsections at apply, reported `removed:`
+- [x] `t/core/group_docs.t::test_removal_refused_when_changed` -> a removal whose section changed since its base refuses
+- [x] `t/core/group_docs.t::test_removal_absent_is_notice` -> a removal whose section is already gone is a notice
+- [x] `t/core/group_docs.t::test_removal_of_missing_heading_refused` -> stamping a removal of a heading the file lacks, or holds twice, refuses
+- [x] `t/core/group_docs.t::test_removal_matched_by_name` -> a removal finds the exact heading line first, else the one of the same level and name; `## X` never finds `### X`; a heading the plan takes over is never matched
+- [x] `t/core/group_docs.t::test_unreadable_removal_refused` -> stamping refuses a `### Remove` line with an unknown file, naming the line
+- [x] `t/core/group_docs.t::test_rename_by_glyph_or_number` -> the old heading removed and the new one added in one plan apply in order, and applying again changes nothing
+- [x] `t/core/group_docs.t::test_removals_only_file_applied` -> a file marked `No changes.` with a `### Remove` line is applied
+- [x] `t/core/group_docs.t::test_one_section_one_fate` -> stamping refuses the same heading line taken over and removed, a removal inside a taken-over section, a taken-over section inside a removed one, and one inside another
+- [x] `t/core/group_docs.t::test_unparsed_base_line_restamped` -> a base line that does not parse counts as none and is replaced at stamping
+- [x] `t/core/group_docs.t::test_held_headings` -> the held sections of a group are its sections and its removals, keyed by file, level and name
+- [x] `t/core/group_docs.t::test_refusal_names_command_by_status` -> a stale section names `aapp group refresh <gid>` in development and `aapp plan commit` before start; a section without a base line gives one message
 
 Task 1.5
-- [ ] `t/core/pre-commit.t::test_remove_lines_lock` -> in a group in development a `### Remove` line changes or goes only with a Decisions line naming its heading; a deleted fenced section too
-- [ ] `t/core/pre-commit.t::test_lock_keys_sections_by_file` -> the same heading under both files is compared per file
-- [ ] `t/core/pre-commit.t::test_no_changes_line_follows_entries` -> `No changes.` replacing a deleted last section passes with its Decisions line; other text outside the entries is refused
+- [x] `t/core/pre-commit.t::test_remove_lines_lock` -> in a group in development a `### Remove` line changes or goes only with a Decisions line naming its heading; a deleted fenced section too
+- [x] `t/core/pre-commit.t::test_lock_keys_sections_by_file` -> the same heading under both files is compared per file
+- [x] `t/core/pre-commit.t::test_no_changes_line_follows_entries` -> `No changes.` replacing a deleted last section passes with its Decisions line; other text outside the entries is refused
 
 Task 2.1
-- [ ] `t/verb/plan/commit.t::test_group_base_lines_record_their_commit` -> `plan commit` stamps `ARCHITECTURE.md` sections with a commit of the parent branch and `.agents/CODEMAP.md` sections with a commit of the `agents` branch, an uncommitted edit of the file left out; a removal of a missing heading refuses, nothing committed
+- [x] `t/verb/plan/commit.t::test_group_base_lines_record_their_commit` -> `plan commit` stamps `ARCHITECTURE.md` sections with a commit of the parent branch and `.agents/CODEMAP.md` sections with a commit of the `agents` branch, an uncommitted edit of the file left out; a removal of a missing heading refuses, nothing committed
 
 Task 2.2
-- [ ] `t/verb/group.t::test_done_writes_refresh_lines` -> a landed group's `done` writes a `U<n>` line into another group in development whose held section it changed, also one inside a replaced or removed section; `removed by` when it is gone; each with its file's own commit; a group not in development gets none
-- [ ] `t/verb/group.t::test_done_refresh_lines_same_parent_only` -> a changed `ARCHITECTURE.md` section gives no line to a group with another parent branch; a changed `.agents/CODEMAP.md` section does
-- [ ] `t/verb/group.t::test_done_no_line_for_older_drift` -> a section stale before the landing, or CODEMAP sections that did not apply, give no line
-- [ ] `t/verb/group.t::test_done_refresh_lines_once` -> a section with an open line gets no second one; a removal both groups make gets none
-- [ ] `t/verb/group.t::test_done_stands_when_other_group_is_busy` -> a group plan with uncommitted changes or a held ledger lock gives a notice; the landed `done` succeeds
-- [ ] `t/verb/group.t::test_done_failed_leaves_no_refresh_line` -> a `done` refused by its `pre-done` gate writes no line into another group
-- [ ] `t/verb/group.t::test_done_refused_while_refresh_open` -> a group's `done` refuses while it has an open `U<n>` line or a stale section, naming `aapp group refresh <gid>`
-- [ ] `t/verb/group.t::test_done_refused_on_uncommitted_codemap` -> uncommitted changes of `.agents/CODEMAP.md` refuse the `done`, nothing landed
-- [ ] `t/verb/group.t::test_done_codemap_nothing_to_commit` -> a CODEMAP removal already gone lands without a commit and without an error
+- [x] `t/verb/group.t::test_done_writes_refresh_lines` -> a landed group's `done` writes a `U<n>` line into another group in development whose held section it changed, also one inside a replaced or removed section; `removed by` when it is gone; each with its file's own commit; a group not in development gets none
+- [x] `t/verb/group.t::test_done_refresh_lines_same_parent_only` -> a changed `ARCHITECTURE.md` section gives no line to a group with another parent branch; a changed `.agents/CODEMAP.md` section does
+- [x] `t/verb/group.t::test_done_no_line_for_older_drift` -> a section stale before the landing, or CODEMAP sections that did not apply, give no line
+- [x] `t/verb/group.t::test_done_refresh_lines_once` -> a section with an open line gets no second one; a removal both groups make gets none
+- [x] `t/verb/group.t::test_done_stands_when_other_group_is_busy` -> a group plan with uncommitted changes or a held ledger lock gives a notice; the landed `done` succeeds
+- [x] `t/verb/group.t::test_done_failed_leaves_no_refresh_line` -> a `done` refused by its `pre-done` gate writes no line into another group
+- [x] `t/verb/group.t::test_done_refused_while_refresh_open` -> a group's `done` refuses while it has an open `U<n>` line or a stale section, naming `aapp group refresh <gid>`
+- [x] `t/verb/group.t::test_done_refused_on_uncommitted_codemap` -> uncommitted changes of `.agents/CODEMAP.md` refuse the `done`, nothing landed
+- [x] `t/verb/group.t::test_done_codemap_nothing_to_commit` -> a CODEMAP removal already gone lands without a commit and without an error
 
 Task 2.3
-- [ ] `t/verb/group.t::test_refresh_clean_merge` -> with the kit's hooks installed, `group refresh` merges a cleanly changed section, writes its new base line and Decisions line and closes the `U<n>` line, in one plans commit
-- [ ] `t/verb/group.t::test_refresh_without_line` -> a stale section no landing announced is refreshed the same way, its Decisions line naming the branch and commit
-- [ ] `t/verb/group.t::test_refresh_conflict_then_resolved` -> a conflict leaves its markers in the group plan, nothing committed, a clean section merged beside it; `refresh` refuses while markers are left, and commits both once they are resolved
-- [ ] `t/verb/group.t::test_refresh_parent_moves_meanwhile` -> the parent changing the section again between two runs is merged in, not skipped; with conflict markers still left, nothing is merged on top of them
-- [ ] `t/verb/group.t::test_refresh_removed_section` -> a section removed from the file is named, nothing committed; kept (its base line deleted) it is stamped `new`, deleted it leaves the plan with its Decisions line, and either way the `U<n>` line closes
-- [ ] `t/verb/group.t::test_refresh_stale_removal_confirmed` -> a `### Remove` line whose section changed is named and not stamped; its base line deleted confirms it, the line deleted keeps the section
-- [ ] `t/verb/group.t::test_refresh_unreachable_base_refused` -> a base commit git cannot find refuses, naming the section; with the base line deleted, `refresh` stamps and commits it
-- [ ] `t/verb/group.t::test_refresh_other_edit_refused` -> an edited section that is not stale in the committed plan is refused, also with its base line deleted; so is an edit of the header, §1, §3 or §5; nothing written
-- [ ] `t/verb/group.t::test_refresh_closes_settled_lines` -> an open line whose section matches again, or is no longer held, is closed with nothing to merge
-- [ ] `t/verb/group.t::test_refresh_owner_and_lock` -> `refresh` refuses from a checkout not bound to the group, and while the group's ledger lock is held
-- [ ] `t/verb/group.t::test_refresh_before_start_refused` -> a group not in development is refused, naming `aapp plan commit`
-- [ ] `t/verb/group.t::test_refresh_json_and_events` -> the JSON fields, the error document with `waiting`, and the `pre-group` / `post-group` payload of `refresh`
+- [x] `t/verb/group.t::test_refresh_clean_merge` -> with the kit's hooks installed, `group refresh` merges a cleanly changed section, writes its new base line and Decisions line and closes the `U<n>` line, in one plans commit
+- [x] `t/verb/group.t::test_refresh_without_line` -> a stale section no landing announced is refreshed the same way, its Decisions line naming the branch and commit
+- [x] `t/verb/group.t::test_refresh_conflict_then_resolved` -> a conflict leaves its markers in the group plan, nothing committed, a clean section merged beside it; `refresh` refuses while markers are left, and commits both once they are resolved
+- [x] `t/verb/group.t::test_refresh_parent_moves_meanwhile` -> the parent changing the section again between two runs is merged in, not skipped; with conflict markers still left, nothing is merged on top of them
+- [x] `t/verb/group.t::test_refresh_removed_section` -> a section removed from the file is named, nothing committed; kept (its base line deleted) it is stamped `new`, deleted it leaves the plan with its Decisions line, and either way the `U<n>` line closes
+- [x] `t/verb/group.t::test_refresh_stale_removal_confirmed` -> a `### Remove` line whose section changed is named and not stamped; its base line deleted confirms it, the line deleted keeps the section
+- [x] `t/verb/group.t::test_refresh_unreachable_base_refused` -> a base commit git cannot find refuses, naming the section; with the base line deleted, `refresh` stamps and commits it
+- [x] `t/verb/group.t::test_refresh_other_edit_refused` -> an edited section that is not stale in the committed plan is refused, also with its base line deleted; so is an edit of the header, §1, §3 or §5; nothing written
+- [x] `t/verb/group.t::test_refresh_closes_settled_lines` -> an open line whose section matches again, or is no longer held, is closed with nothing to merge
+- [x] `t/verb/group.t::test_refresh_owner_and_lock` -> `refresh` refuses from a checkout not bound to the group, and while the group's ledger lock is held
+- [x] `t/verb/group.t::test_refresh_before_start_refused` -> a group not in development is refused, naming `aapp plan commit`
+- [x] `t/verb/group.t::test_refresh_json_and_events` -> the JSON fields, the error document with `waiting`, and the `pre-group` / `post-group` payload of `refresh`
 
 Task 2.4
-- [ ] `t/verb/group.t::test_check_reports_refresh_and_stale_base` -> `group check` reports open refresh lines (kind `refresh`) and sections (kind `drift`) whose base no longer matches the parent, which its feature branch does not hold yet
+- [x] `t/verb/group.t::test_check_reports_refresh_and_stale_base` -> `group check` reports open refresh lines (kind `refresh`) and sections (kind `drift`) whose base no longer matches the parent, which its feature branch does not hold yet
 
 Task 2.5
-- [ ] `t/verb/status.t::test_status_shows_open_refresh` -> `aapp status` shows a group's open refresh line under it, naming `aapp group refresh <gid>`; the JSON record has `refreshes`, `null` for a plan
+- [x] `t/verb/status.t::test_status_shows_open_refresh` -> `aapp status` shows a group's open refresh line under it, naming `aapp group refresh <gid>`; the JSON record has `refreshes`, `null` for a plan
 
 Altered: the tests of `t/core/group_docs.t` and `t/verb/group.t` whose base lines hold a checksum alone (the commit is added); `t/core/group_docs.t::test_changed_section_refuses` (the refusal names `aapp group refresh`); `t/verb/group.t::test_template_delimiter_and_commands` (`### Remove` before the delimiter). Checked unchanged: the other tests of `t/core/group_docs.t`, `t/core/doc_group.t` and `t/verb/group.t`; `t/verb/amend.t::test_amend_decision_stamps_its_section`; `t/core/pre-commit.t`'s design-lock tests (the Architecture & Codemap fences).
 
 ### Phase 1: Libraries
-- [ ] Task 1.1: `AAPP::Doc::Group`: `docs_sections`, `docs_removals`, `set_docs_section`, `set_docs_base` (§2.3). Tests: Required Tests, Task 1.1; contract `lib/docs/core/doc_group.md`.
-- [ ] Task 1.2: `AAPP::Doc::Ledger`: `refresh_parse`, `refresh_render`, `U` in `%LEDGER_SERIES`; `AAPP::State::amend_refreshes`; `U` in `AAPP::Plan`'s `ledger_append` and `ledger_next`, and a line closed (§2.2). Tests: Required Tests, Task 1.2; contracts `lib/docs/core/doc_ledger.md`, `lib/docs/verbs/group.md`.
-- [ ] Task 1.3: `AAPP::Git::Tree::merge_file`. Tests: Required Tests, Task 1.3; contract `lib/docs/core/git.md`.
-- [ ] Task 1.4: `AAPP::GroupDocs` through `AAPP::Doc::Group` (§2.3), its plan readers removed; the `<commit> <checksum>` base line; removals stamped, checked and applied (§2.1); the held sections, the stale rule and one section's three-way merge (§2.2). Tests: Required Tests, Task 1.4; contract `lib/docs/core/group_docs.md`.
-- [ ] Task 1.5: `AAPP::Hooks::PreCommit`: the design lock per entry, `### Remove` lines included (§2.2). Tests: Required Tests, Task 1.5; contract `lib/docs/core/pre-commit.md`.
+- [x] Task 1.1: `AAPP::Doc::Group`: `docs_sections`, `docs_removals`, `set_docs_section`, `set_docs_base` (§2.3). Tests: Required Tests, Task 1.1; contract `lib/docs/core/doc_group.md`.
+- [x] Task 1.2: `AAPP::Doc::Ledger`: `refresh_parse`, `refresh_render`, `U` in `%LEDGER_SERIES`; `AAPP::State::amend_refreshes`; `U` in `AAPP::Plan`'s `ledger_append` and `ledger_next`, and a line closed (§2.2). Tests: Required Tests, Task 1.2; contracts `lib/docs/core/doc_ledger.md`, `lib/docs/verbs/group.md`.
+- [x] Task 1.3: `AAPP::Git::Tree::merge_file`. Tests: Required Tests, Task 1.3; contract `lib/docs/core/git.md`.
+- [x] Task 1.4: `AAPP::GroupDocs` through `AAPP::Doc::Group` (§2.3), its plan readers removed; the `<commit> <checksum>` base line; removals stamped, checked and applied (§2.1); the held sections, the stale rule and one section's three-way merge (§2.2). Tests: Required Tests, Task 1.4; contract `lib/docs/core/group_docs.md`.
+- [x] Task 1.5: `AAPP::Hooks::PreCommit`: the design lock per entry, `### Remove` lines included (§2.2). Tests: Required Tests, Task 1.5; contract `lib/docs/core/pre-commit.md`.
 
 ### Phase 2: Commands, one task each
-- [ ] Task 2.1: `aapp plan commit`: `AAPP::Plan::group_stamp` stamps removals and the commit, `.agents/CODEMAP.md` from the `agents` branch. Tests: Required Tests, Task 2.1; contract `lib/docs/verbs/plan.md`.
-- [ ] Task 2.2: `aapp group done`: `AAPP::Plan::group_done_docs` / `group_done_codemap` apply removals; `ig_run` writes the refresh lines into the other groups in development once landed; `group_done_check` refuses on its own open lines, stale sections and an uncommitted `.agents/CODEMAP.md`. Tests: Required Tests, Task 2.2; contract `lib/docs/verbs/group.md`.
-- [ ] Task 2.3: `aapp group refresh <gid>` (`lib/AAPP/Runner/Group/Refresh.pm`, the word in `Runner/Group.pm`'s `@WORDS` and `@NOUN_EVENTS`). Tests: Required Tests, Task 2.3; contract `lib/docs/verbs/group.md`.
-- [ ] Task 2.4: `aapp group check`: open refresh lines and stale bases, read against the group's parent. Tests: Required Tests, Task 2.4; contract `lib/docs/verbs/group.md`.
-- [ ] Task 2.5: `aapp status`: open refresh lines under their group, `refreshes` in its JSON. Tests: Required Tests, Task 2.5; contract `lib/docs/verbs/status.md`.
-- [ ] Task 2.6: `templates/documents/group-template.md`: an empty `### Remove` with a one-line explanation under `## Architecture & Codemap`, before `<!-- AAPP-GROUP-SPEC:END -->`; its base line text names `aapp group refresh`.
+- [x] Task 2.1: `aapp plan commit`: `AAPP::Plan::group_stamp` stamps removals and the commit, `.agents/CODEMAP.md` from the `agents` branch. Tests: Required Tests, Task 2.1; contract `lib/docs/verbs/plan.md`.
+- [x] Task 2.2: `aapp group done`: `AAPP::Plan::group_done_docs` / `group_done_codemap` apply removals; `ig_run` writes the refresh lines into the other groups in development once landed; `group_done_check` refuses on its own open lines, stale sections and an uncommitted `.agents/CODEMAP.md`. Tests: Required Tests, Task 2.2; contract `lib/docs/verbs/group.md`.
+- [x] Task 2.3: `aapp group refresh <gid>` (`lib/AAPP/Runner/Group/Refresh.pm`, the word in `Runner/Group.pm`'s `@WORDS` and `@NOUN_EVENTS`). Tests: Required Tests, Task 2.3; contract `lib/docs/verbs/group.md`.
+- [x] Task 2.4: `aapp group check`: open refresh lines and stale bases, read against the group's parent. Tests: Required Tests, Task 2.4; contract `lib/docs/verbs/group.md`.
+- [x] Task 2.5: `aapp status`: open refresh lines under their group, `refreshes` in its JSON. Tests: Required Tests, Task 2.5; contract `lib/docs/verbs/status.md`.
+- [x] Task 2.6: `templates/documents/group-template.md`: an empty `### Remove` with a one-line explanation under `## Architecture & Codemap`, before `<!-- AAPP-GROUP-SPEC:END -->`; its base line text names `aapp group refresh`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: `docs/reference/16-group-amendments.md` (`### Remove`, held sections, refresh lines), `docs/reference/02-cli-commands-and-verbs.md` (`aapp group refresh`), `docs/reference/08-output-json.md` (its JSON, the `refresh` finding, `plan.refreshes`), `docs/reference/09-event-telemetry.md` (`refresh` among the `pre-group` / `post-group` words), `CHEATSHEET.md`, `templates/skills/aapp-done/SKILL.md` (a stale section: `aapp group refresh` in place of `aapp amend decision`).
-- [ ] Task 3.2: `ARCHITECTURE.md` (*Plan Groups*) and `.agents/CODEMAP.md` (`AAPP::GroupDocs`, `AAPP::Doc::Group`, `AAPP::Doc::Ledger`, `AAPP::Git::Tree`, `AAPP::Hooks::PreCommit`).
-- [ ] Task 3.3: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: `docs/reference/16-group-amendments.md` (`### Remove`, held sections, refresh lines), `docs/reference/02-cli-commands-and-verbs.md` (`aapp group refresh`), `docs/reference/08-output-json.md` (its JSON, the `refresh` finding, `plan.refreshes`), `docs/reference/09-event-telemetry.md` (`refresh` among the `pre-group` / `post-group` words), `CHEATSHEET.md`, `templates/skills/aapp-done/SKILL.md` (a stale section: `aapp group refresh` in place of `aapp amend decision`).
+- [x] Task 3.2: `ARCHITECTURE.md` (*Plan Groups*) and `.agents/CODEMAP.md` (`AAPP::GroupDocs`, `AAPP::Doc::Group`, `AAPP::Doc::Ledger`, `AAPP::Git::Tree`, `AAPP::Hooks::PreCommit`).
+- [x] Task 3.3: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
@@ -283,6 +283,7 @@ Altered: the tests of `t/core/group_docs.t` and `t/verb/group.t` whose base line
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-20:** Implemented; R1: `aapp amend` takes the ledger lock through `AAPP::Plan::ledger_lock`.
 * **2026-12-20:** Plan activated into ⚡ In Development via start.
 * **2026-12-20:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-12-20:** Q5 decided; `refresh` looks for conflict markers before any merge and refuses every edit outside the stale sections; `### Refreshes` is made with its first line only.
