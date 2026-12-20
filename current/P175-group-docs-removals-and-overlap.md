@@ -6,7 +6,7 @@
 * **Changelog:** Changed: a group plan names the ARCHITECTURE.md and CODEMAP.md sections it removes, and a group whose sections another group's landing changed is told to refresh them
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -264,6 +264,7 @@ Altered: the tests of `t/core/group_docs.t` and `t/verb/group.t` whose base line
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-20:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-12-20:** Q5 decided; `refresh` looks for conflict markers before any merge and refuses every edit outside the stale sections; `### Refreshes` is made with its first line only.
 * **2026-12-20:** Second check, from a design audit: stale is read from the committed plan; stale removals are confirmed by hand; settled refresh lines always close; landings compare sections before and after; the design lock works per entry and joins the targets; headings written with `§`; CODEMAP read from the `agents` branch everywhere; locks, JSON fields and tests added.
 * **2026-12-20:** Checked against develop after P-227: refresh commits through Decisions lines and leaves a conflict uncommitted (Q5); refresh lines written after the landing; CODEMAP bases on the `agents` branch; `check` reads the parent; the plan commit module leaves the targets, the done skill joins them.
