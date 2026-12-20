@@ -16,4 +16,5 @@
 - [ ] #313 -> the write guard crashes now and then on a tool payload with a non-ASCII character (Malformed UTF-8 in JSON decode) and so blocks an allowed edit (queued 2026-12-20)
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
 - [ ] #303 -> A failed plans commit rolls the file back but leaves it staged in .plans (queued 2026-12-20)
+- [ ] #251 -> no lock serialises verbs writing in .plans: a draft during a long done can rewrite ISSUES.md, the archive ledger, plans_road_map.md or pickup.md from a stale read and lose the other's change (queued 2026-12-20)
 ### Low
