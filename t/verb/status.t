@@ -584,8 +584,8 @@ sub seed_corrections
     AAPP::Tests::plan_write(
         '.plans/done/P152-old.md',
         AAPP::Tests::plan_fixture(
-            'Plan P-152: Old', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-152', Status => '✅ Done', Base => 'main' ],
-            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `src/a.py` -> shipped' ]
+            'Plan P-152: Old', [ 'Target Issue' => 'none', 'Plan ID' => 'P-152', Status => '✅ Done', Base => 'main' ],
+            [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, '- [x] `src/a.py` -> shipped' ]
         )
     );
     AAPP::Tests::write_text( '.plans/pickup.md', "# Pickup\n" );

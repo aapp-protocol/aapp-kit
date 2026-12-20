@@ -167,7 +167,7 @@ sub tail
         return "$location/" . ( @shas ? ' ' . substr( $shas[-1], 0, 8 ) : '' );
     }
     if ( $name eq 'BLOCKED' ) {
-        my ($ids) = AAPP::Doc::Plan::blocked_on_parse( AAPP::State::plan_field( $file, 'Blocked On' ) // '' );
+        my ($ids) = AAPP::Doc::Head::blocked_on_parse( AAPP::State::plan_field( $file, 'Blocked On' ) // '' );
         return 'blocked on ' . join( ', ', @{ $ids // [] } );
     }
     return "$location/";

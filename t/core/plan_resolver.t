@@ -33,9 +33,9 @@ sub fixture
 }
 
 # Usage     : my $text = loose_plan('🗺️ Plan P-9: x', [ 'Plan ID', 'P-9' ], [ 'Status', '…' ], [ 'lib/x.sh', 'why' ])
-# Purpose   : A plan as older or hand-written plans read: a title (or none, when undef), field lines and,
-#             when a path is given, a Target Files list with no section heading, each line rendered by
-#             AAPP::Doc::Plan.
+# Purpose   : A hand-written plan: a title (or none, when undef), field lines, the plan template's protocol
+#             lines after a title and, when a path is given, a Target Files list with no section heading,
+#             each line rendered by AAPP::Doc::Targets.
 # Returns   : The text.
 sub loose_plan
 {
@@ -43,10 +43,14 @@ sub loose_plan
     my @lines = defined $title ? ("# $title") : ();
     foreach my $item (@rest) {
         if ( $item->[0] =~ m{[./]} ) {
-            push @lines, '', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => $item->[0], why => $item->[1] } );
+            push @lines, '', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => $item->[0], why => $item->[1] } );
         } else {
             push @lines, AAPP::Tests::field_line( @{$item} );
         }
+    }
+    if ( defined $title ) {
+        my $at = ( grep { $lines[$_] eq '' } 0 .. $#lines )[0] // scalar(@lines);
+        splice( @lines, $at, 0, AAPP::Tests::protocol_seed('plan') );
     }
     return join( '', map {"$_\n"} @lines );
 }
@@ -162,7 +166,7 @@ sub test_get_plan_id
 sub test_mini_plans_are_not_plans
 {
     my ($self) = @_;
-    AAPP::Tests::plan_hand_edit( '.plans/current/fix-98.md', loose_plan( undef, [ 'Plan ID', '#98' ], [ 'Target Issue / Milestone', '#98' ], [ 'Status', '⚡ In Development' ] ) );
+    AAPP::Tests::plan_hand_edit( '.plans/current/fix-98.md', loose_plan( undef, [ 'Plan ID', '#98' ], [ 'Target Issue', '#98' ], [ 'Status', '⚡ In Development' ] ) );
     $self->true_or_die( ( resolve( $self, 'fix' ) // '' ) ne '.plans/current/fix-98.md', 'the resolver does not pick fix-98.md' );
     my $r = health_call( $self, 'check_pair4_plan_id_integrity', $self->{dir} );
     $self->true_or_die( $r->{ret}[1] !~ /fix-98/, 'pair 4 does not name fix-98.md' );
@@ -305,7 +309,7 @@ sub test_pair5_self_protection
         AAPP::Tests::plan_fixture(
             '🗺️ Plan P-99: Bad Target Test',
             [ 'Plan ID' => 'P-99', Status => '🟣 Under Review' ],
-            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => '.agents/skills/aapp-freeze/SKILL.md', why => 'Attempted direct skill edit.' } ) ]
+            [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => '.agents/skills/aapp-freeze/SKILL.md', why => 'Attempted direct skill edit.' } ) ]
         )
     );
     $self->true_or_die( violations( $self, 'check_pair5_target_files_self_protection', $self->{dir} ) > 0, 'a self-protected target is refused' );
@@ -346,8 +350,8 @@ sub test_pair7_shared_docs_exempt
             AAPP::Tests::plan_fixture(
                 "🗺️ Plan P-$n: Pair 7 fixture",
                 [ 'Plan ID' => "P-$n", Status => '⚡ In Development' ],
-                [   'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING,
-                    map { AAPP::Doc::Plan::target_render( { path => $_->[0], why => $_->[1] } ) } [ $code, 'Code.' ], [ 'CHANGELOG.md', 'Record.' ], [ '.agents/CODEMAP.md', 'Map.' ]
+                [   'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING,
+                    map { AAPP::Doc::Targets::target_render( { path => $_->[0], why => $_->[1] } ) } [ $code, 'Code.' ], [ 'CHANGELOG.md', 'Record.' ], [ '.agents/CODEMAP.md', 'Map.' ]
                 ]
             )
         );
@@ -408,7 +412,7 @@ sub test_release_bundles_resolved_and_seeded
 {
     my ($self) = @_;
     File::Path::make_path('.plans/release/v1.0.0/plans');
-    AAPP::Tests::write_text( '.plans/release/v1.0.0/plans/P99-release-test.md', "# Plan P-99: Release Test\n* **Plan ID:** P-99\n* **Status:** ✅ Done\n" );
+    AAPP::Tests::write_text( '.plans/release/v1.0.0/plans/P99-release-test.md', loose_plan( '🗺️ Plan P-99: Release Test', [ 'Plan ID', 'P-99' ], [ 'Status', '✅ Done' ] ) );
     AAPP::Tests::write_text( '.plans/release/v1.0.0/000-issues-archive.md', <<'EOF' );
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

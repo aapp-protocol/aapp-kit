@@ -199,7 +199,7 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 | `id` | string or `null` | `"P-88"` |
 | `file` | string | its file in `.plans/current/` |
 | `title` | string | its title |
-| `kind` | string | `plan` or `group` |
+| `type` | string | `plan` or `group` |
 | `status` | string or `null` | `under-review`, `refining`, `frozen`, `in-development`, `blocked`, … |
 | `status_label` | string | the status as named, without its emoji (`"In Development"`) |
 | `group` | string or `null` | the group it belongs to |

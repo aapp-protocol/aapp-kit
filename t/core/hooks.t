@@ -734,7 +734,7 @@ sub test_pre_hooks_abort_with_no_change
                     [ 'Plan ID' => 'P-90', Status => '🟣 Under Review', Commits => 'none', Changelog => 'Added: pre gate test' ],
                     [ 'Technical Blueprint',  'Design details.' ],
                     [ 'Implementation Steps', '- [ ] Step 1' ],
-                    [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'main.py' } ) ],
+                    [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'main.py' } ) ],
                     [ 'Open Questions', '* [x] Question 1 resolved' ],
                     ['Change Log']
                 )
@@ -1003,7 +1003,7 @@ sub lent_project
             $self->init_project();
             $self->hookless();
             $self->hookless('.plans');
-            AAPP::Tests::plan_hand_edit( $LENT_PLAN, "# 🗺️ Plan P-7: Lent\n* **Plan ID:** P-7\n* **Status:** 🟣 Under Review\n* **Base:** none\n* **Commits:** none\n\n## 1. Context & Architectural Goal\n- goal\n" );
+            AAPP::Tests::plan_hand_edit( $LENT_PLAN, "# 🗺️ Plan P-7: Lent\n* **Plan ID:** P-7\n* **Status:** 🟣 Under Review\n* **Base:** none\n* **Commits:** none\n<!-- AAPP-PROTOCOL:START v0.9.0 -->\n<!-- AAPP-PROTOCOL:END -->\n\n## 1. Context & Architectural Goal\n- goal\n" );
             $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/P7-lent.md' );
             $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'test: lent plan' );
             return $code->($dir);
@@ -1042,7 +1042,7 @@ sub verb_code
 {
     my ($extra) = @_;
     $extra //= '';
-    return "(AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Base', 'verb'); 1 }))[0] == RETURN_OK or die \"edit\\n\";"
+    return "(AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Base', 'verb'); 1 }))[0] == RETURN_OK or die \"edit\\n\";"
         . " my \$e = AAPP::Plan::lease_of('$LENT_PLAN'); print \"verb=\$\$ id=\$e->{id} token=\$e->{token}\\n\";"
         . " require AAPP::HookDispatcher; my \$rc = AAPP::HookDispatcher::dispatch_hook('on-refine', '{}');"
         . " print \"hook=\$rc env=\" . (defined \$ENV{AAPP_LOCK_LEASES} ? 'leaked' : 'clean') . \"\\n\"; $extra"
@@ -1112,7 +1112,7 @@ sub test_third_process_waits_during_hook
             }
             my $until = time() + 20;
             select( undef, undef, undef, 0.05 ) while !-e $ready && time() < $until;
-            my $third = both( $self->run_cmd( $self->kit_command("my (\$rc, \$why) = AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Commits', 'third'); 1 }); print \"rc=\$rc\\n\$why\\n\";") ) );
+            my $third = both( $self->run_cmd( $self->kit_command("my (\$rc, \$why) = AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Commits', 'third'); 1 }); print \"rc=\$rc\\n\$why\\n\";") ) );
             waitpid( $verb, 0 );
             $self->true_or_die( index( $third->{out}, 'rc=' . AAPP::Constants::RETURN_FAIL() ) >= 0, 'a process outside the hook cannot write while it runs', $third->{all} );
             $self->true_or_die( index( $third->{all}, "is held by PID $verb" ) >= 0, 'it waited for the verb', $third->{all} );
@@ -1144,7 +1144,7 @@ sub test_hook_child_writes_lent_file
         $self, 'child',
         sub {
             $self->ok_cmd( 'git', 'config', 'aapp.lockWait', '1' );
-            lent_handler( $self, child_line( $self, "(AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Commits', 'child'); 1 }))[0] == RETURN_OK or exit 3; (AAPP::CommitEngine::plans_commit('test: child', 'current/P7-lent.md'))[0] == RETURN_OK or exit 4;" ) );
+            lent_handler( $self, child_line( $self, "(AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Commits', 'child'); 1 }))[0] == RETURN_OK or exit 3; (AAPP::CommitEngine::plans_commit('test: child', 'current/P7-lent.md'))[0] == RETURN_OK or exit 4;" ) );
             my $r = run_verb( $self, "my (\$held) = AAPP::LockBroker::check(AAPP::Plan::lease_list(), '$LENT_PLAN', \$e->{token}); print \"held=\$held\\n\";" );
             $self->true_or_die( $r->{out} =~ /hook=0/, 'the aapp the hook runs writes and commits the lent file without waiting', $r->{all} );
             $self->true_or_die( $r->{out} =~ /held=1/, 'the verb still holds its lease after the child\'s commit', $r->{all} );
@@ -1162,7 +1162,7 @@ sub test_hook_direct_edit_then_aapp_accepted
         $self, 'direct',
         sub {
             my $plan = Cwd::getcwd() . "/$LENT_PLAN";
-            lent_handler( $self, "printf -- '- added by the hook\\n' >> '$plan'\n" . child_line( $self, "(AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Commits', 'child'); 1 }))[0] == RETURN_OK or exit 3;" ) );
+            lent_handler( $self, "printf -- '- added by the hook\\n' >> '$plan'\n" . child_line( $self, "(AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Commits', 'child'); 1 }))[0] == RETURN_OK or exit 3;" ) );
             my $r = run_verb($self);
             $self->true_or_die( $r->{out} =~ /hook=0/, 'the hook\'s direct edit is no foreign write to the aapp it runs', $r->{all} );
             my $text = AAPP::Tests::read_text($LENT_PLAN);
@@ -1178,9 +1178,9 @@ sub test_stale_envelope_refused
     lent_project(
         $self, 'stale',
         sub {
-            my $r = both( $self->run_cmd( $self->kit_command( "AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Base', 'gone'); 1 }); print AAPP::Plan::lease_records_json(AAPP::Plan::lease_records()), \"\\n\"; AAPP::CommitEngine::plans_commit('test: released', 'current/P7-lent.md');" ) ) );
+            my $r = both( $self->run_cmd( $self->kit_command( "AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Base', 'gone'); 1 }); print AAPP::Plan::lease_records_json(AAPP::Plan::lease_records()), \"\\n\"; AAPP::CommitEngine::plans_commit('test: released', 'current/P7-lent.md');" ) ) );
             my $released = ( split( /\n/, $r->{out} ) )[0];
-            my $child    = "my (\$rc, \$why) = AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_field('Commits', 'late'); 1 }); print \"rc=\$rc\\n\$why\\n\";";
+            my $child    = "my (\$rc, \$why) = AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Commits', 'late'); 1 }); print \"rc=\$rc\\n\$why\\n\";";
             my $late     = do { local $ENV{AAPP_LOCK_LEASES} = $released; both( $self->run_cmd( $self->kit_command($child) ) ) };
             $self->true_or_die( index( $late->{out}, 'rc=' . AAPP::Constants::RETURN_FAIL() ) >= 0 && index( $late->{all}, 'has ended' ) >= 0, 'a lease the verb released is refused, never locked anew', $late->{all} );
             $self->eq_or_die( AAPP::Tests::read_text('.git/aapp-locker/plans'), '', 'no lock is taken' );

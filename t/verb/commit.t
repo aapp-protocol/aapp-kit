@@ -30,24 +30,24 @@ sub seed_plan
     my $cm           = $opt{commit_mode}    // 'atomic';
     my $clm          = $opt{changelog_mode} // 'plan';
     my $cl           = exists $opt{changelog} ? $opt{changelog} : 'Added: demo feature';
-    my @radius       = ( $AAPP::Doc::Plan::TARGETS_HEADING, map { AAPP::Doc::Plan::target_render( { path => $_, why => 'demo' } ) } 'src/a.py', 'src/b.py' );
+    my @radius       = ( $AAPP::Doc::Targets::TARGETS_HEADING, map { AAPP::Doc::Targets::target_render( { path => $_, why => 'demo' } ) } 'src/a.py', 'src/b.py' );
     push @radius, '', '### Amendments', map { request($_) } @{ $opt{amends} } if $opt{amends};
+    my $mini         = substr( $id, 0, 1 ) eq '#' ? 'miniplan' : index( $id, 'amend-' ) == 0 ? 'amendment' : '';
+    my $title        = $mini eq 'miniplan' ? "🩹 Issue Fix $id" : $mini eq 'amendment' ? "🧩 Amendment $id: Demo" : "$title_prefix $id: Demo";
     my $body = AAPP::Tests::plan_fixture(
-        "$title_prefix $id: Demo",
-        [   Created                    => '2026-11-15',
-            'Last Refined'             => '2026-11-15',
-            ( $opt{is_group} ? () : ( 'Target Issue / Milestone' => $issue ) ),
-            'Plan ID'        => $id,
-            Changelog        => $cl,
-            'Commit Mode'    => $cm,
-            'Changelog Mode' => $clm,
-            Status           => $status,
-            Base             => $opt{base} || 'none',
+        $title,
+        [   ( $mini ? () : ( Created => '2026-11-15', 'Last Refined' => '2026-11-15' ) ),
+            ( $opt{is_group} || $mini eq 'amendment' ? () : ( 'Target Issue' => $issue ) ),
+            'Plan ID' => $id,
+            ( $mini eq 'amendment' ? ( Amendment => 'R1 of P-10' ) : ( Changelog => $cl ) ),
+            ( $mini ? () : ( 'Commit Mode' => $cm, 'Changelog Mode' => $clm ) ),
+            Status => $status,
+            Base   => $opt{base} || 'none',
             ( $opt{group} ? ( Group => $opt{group} ) : () ),
             Commits => $opt{commits} // 'none',
             @{ $opt{fields} // [] },
         ],
-        ( $opt{is_group} ? () : [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ] ),
+        ( $opt{is_group} || $mini ? () : [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ] ),
         [ 'Technical Blueprint', 'Demo.' ],
         [ 'Blast Radius', @radius ],
         ( $opt{requests} ? [ '## 📋 Amendments Ledger', '### Scope Requests', map { request($_) } @{ $opt{requests} } ] : () ),
@@ -62,7 +62,7 @@ sub seed_plan
 # Usage     : my @commits = commits_of($file)
 # Purpose   : A plan's Commits entries, through AAPP::Doc::Plan (none when the field says none).
 # Returns   : The { sha, branch, quoted } hashes.
-sub commits_of { my ($file) = @_; return AAPP::Doc::Plan::commits_parse( AAPP::Tests::plan_value( $file, 'Commits' ) // '' ); }
+sub commits_of { my ($file) = @_; return AAPP::Doc::Head::commits_parse( AAPP::Tests::plan_value( $file, 'Commits' ) // '' ); }
 
 # Usage     : my $state = req_state($file, 1)
 # Purpose   : The state of request R<n> in a plan, through its parser.
@@ -72,7 +72,7 @@ sub req_state { my ( $file, $n ) = @_; my ($r) = grep { $_->{n} == $n } AAPP::Te
 # Usage     : my @n = owner_records($file)
 # Purpose   : The request numbers an owner plan records as landed under its '### Amendments'.
 # Returns   : The numbers.
-sub owner_records { my ($file) = @_; return map { $_->{n} } grep {defined} map { AAPP::Doc::Plan::owner_record_parse($_) } split( /\n/, AAPP::Tests::plan_text($file) ); }
+sub owner_records { my ($file) = @_; return map { $_->{n} } grep {defined} map { AAPP::Doc::Ledger::owner_record_parse($_) } split( /\n/, AAPP::Tests::plan_text($file) ); }
 
 # Usage     : my $line = request([ 1, 'P-2', 'src/x.py', 'need x', 'approved (human)', 1 ])
 # Purpose   : An amendment request line, rendered by AAPP::Doc::Plan (dated 2026-11-15; land now when a
@@ -82,7 +82,7 @@ sub request
 {
     my ($r) = @_;
     my ( $n, $requester, $path, $summary, $state, $land ) = @{$r};
-    return AAPP::Doc::Plan::request_render(
+    return AAPP::Doc::Ledger::request_render(
         { n => $n, date => '2026-11-15', requester => $requester, path => $path, heading => '', summary => $summary, state => $state, land_now => $land ? 1 : 0 } );
 }
 
@@ -650,7 +650,7 @@ sub test_amend_land_now_lands_through_its_mini_plan
     $self->true_or_die( !-f '.plans/current/amend-P10-R1.md', 'mini-plan file removed after landing' );
     $self->match_or_die( req_state( $pg, 1 ), qr/^closed · landed/, 'group ledger R1 closed landed' );
     my $p2 = '.plans/current/P2-m.md';
-    $self->true_or_die( index( AAPP::Tests::plan_text($p2), AAPP::Doc::Plan::target_render( { done => 1, path => 'src/land.py', why => 'R1 (by P-2)' } ) ) >= 0, 'its requester records file -> R1 (by P-2)' );
+    $self->true_or_die( index( AAPP::Tests::plan_text($p2), AAPP::Doc::Targets::target_render( { done => 1, path => 'src/land.py', why => 'R1 (by P-2)' } ) ) >= 0, 'its requester records file -> R1 (by P-2)' );
     $self->true_or_die( ( grep { $_ == 1 } owner_records($p2) ), 'its requester records R1 under ### Amendments' );
     $self->true_or_die( !( grep { $_ == 1 } owner_records($pg) ), 'the group plan records none' );
     my ( undef, $feat_msg ) = AAPP::Git::run_git( {}, 'log', '-1', '--format=%B', 'feature/g10' );
@@ -784,8 +784,8 @@ sub seed_correction
     AAPP::Tests::plan_write(
         $DONE,
         AAPP::Tests::plan_fixture(
-            'Plan P-152: Old', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-152', Status => '✅ Done', Base => 'main' ],
-            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `src/fix.py` -> shipped' ]
+            'Plan P-152: Old', [ 'Target Issue' => 'none', 'Plan ID' => 'P-152', Status => '✅ Done', Base => 'main' ],
+            [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, '- [x] `src/fix.py` -> shipped' ]
         )
     );
     $self->git_or_die( 'stage done',  AAPP::Git::Index::stage( ['done/P152-old.md'], { dir => '.plans' } ) );
@@ -804,7 +804,7 @@ sub seed_correction
 # Returns   : The state; '' when there is no C1.
 sub c_state
 {
-    my ($c) = grep { $_->{n} == 1 } grep {defined} map { AAPP::Doc::Plan::correction_parse($_) } split( /\n/, AAPP::Tests::read_text($DONE) );
+    my ($c) = grep { $_->{n} == 1 } grep {defined} map { AAPP::Doc::Ledger::correction_parse($_) } split( /\n/, AAPP::Tests::read_text($DONE) );
     return $c ? $c->{state} : '';
 }
 

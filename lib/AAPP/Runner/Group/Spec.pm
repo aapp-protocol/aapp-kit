@@ -36,11 +36,11 @@ sub run
     }
     my ( $s_rc, $text ) = $doc->render_spec();
     if ( $s_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal( ( $doc->field('Plan ID') // '' ) . ": $text" );
+        return AAPP::Runner::refusal( ( $doc->header('Plan ID') // '' ) . ": $text" );
     }
     my ( undef, $spec ) = $doc->spec_data();
     my %data;
-    AAPP::JSON::set_key( \%data, 'group', $doc->field('Plan ID') // '' );
+    AAPP::JSON::set_key( \%data, 'group', $doc->header('Plan ID') // '' );
     foreach my $key (qw(goal shared_decisions members architecture_and_codemap)) {
         AAPP::JSON::set_key( \%data, $key, $spec->{$key} );
     }

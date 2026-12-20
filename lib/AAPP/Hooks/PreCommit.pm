@@ -15,6 +15,8 @@ use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Doc::Plan ();
 use AAPP::Doc::Group ();
+use AAPP::Doc::Ledger ();
+use AAPP::Doc::Targets ();
 use AAPP::Text ();
 use AAPP::JSON ();
 use AAPP::Logger ();
@@ -80,7 +82,7 @@ sub _changelog_diffs
 }
 
 # Usage     : my $text = _section_text($doc, 'Blast Radius')
-# Purpose   : A section of a plan document (AAPP::Doc::Plan, found by name): its heading and lines,
+# Purpose   : A section of a plan document (found by name): its heading and lines,
 #             without endings, joined by newlines.
 # Returns   : The text ('' when the plan has no such section).
 sub _section_text
@@ -152,7 +154,7 @@ sub _split_amendments
             push @rest, $doc->_flatten($item);
             next;
         }
-        my $end = AAPP::Doc::Plan::_content_end($sub);
+        my $end = AAPP::Doc::content_end($sub);
         foreach my $i ( 1 .. $#{$sub} ) {
             if ( $i < $end && !ref( $sub->[$i] ) ) {
                 push @am, $sub->[$i];
@@ -185,13 +187,13 @@ sub _lock_amendments_only
         }
     }
     return 0 if $hi != @h;
-    my %record = map { my $r = AAPP::Doc::Plan::owner_record_parse($_); $r ? ( "$r->{n}|$r->{path}|$r->{requester}" => 1 ) : () } @i_am;
+    my %record = map { my $r = AAPP::Doc::Ledger::owner_record_parse($_); $r ? ( "$r->{n}|$r->{path}|$r->{requester}" => 1 ) : () } @i_am;
     foreach my $line ( grep { $_ !~ /^\s*$/ } @added ) {
-        my $t = AAPP::Doc::Plan::owner_target_parse($line);
+        my $t = AAPP::Doc::Targets::owner_target_parse($line);
         return 0 if !$t || !$record{"$t->{n}|$t->{path}|$t->{requester}"};
     }
     foreach my $line ( grep { $_ !~ /^\s*$/ } @i_am ) {
-        return 0 if !defined AAPP::Doc::Plan::deviation_parse($line) && !defined AAPP::State::parse_request($line) && !defined AAPP::Doc::Plan::owner_record_parse($line);
+        return 0 if !defined AAPP::Doc::Ledger::deviation_parse($line) && !defined AAPP::State::parse_request($line) && !defined AAPP::Doc::Ledger::owner_record_parse($line);
     }
     my %now = map { $_ => 1 } @i_am;
     foreach my $line ( grep { $_ !~ /^\s*$/ && !defined AAPP::State::parse_request($_) } @h_am ) {
@@ -719,12 +721,13 @@ sub run
         my @head_lines = split( /\n/, $head_content );
         my $head_line  = AAPP::Config::status_line_of_lines(@head_lines);
         my $head_st    = defined $head_line ? ( AAPP::Config::plan_state_for_status_line($head_line) // '' ) : '';
-        my $head_doc   = AAPP::Doc::Plan->from_text( $head_content, '' );
+        my ( $h_rc, $head_doc ) = AAPP::Doc::Plan->from_text( $head_content, '' );
+        next if $h_rc != RETURN_OK;
         if ( $head_st eq 'blocked' ) {
-            my $bon = $head_doc->field('Blocked On') // '';
-            my ( undef, $was ) = AAPP::Doc::Plan::blocked_on_parse($bon);
+            my $bon = $head_doc->header('Blocked On') // '';
+            my ( undef, $was ) = AAPP::Doc::Head::blocked_on_parse($bon);
             $was //= '';
-            my $ws  = $was ne '' ? ( AAPP::Config::plan_state_for_status_line("**Status:** $was") // '' ) : '';
+            my $ws  = $was ne '' ? ( AAPP::Config::plan_state_for_status($was) // '' ) : '';
             $head_st = $ws if $ws ne '';
         }
         next unless $head_st eq 'frozen' || $head_st eq 'in-development' || $head_st eq 'done';
@@ -732,8 +735,9 @@ sub run
         my $idx_content = $plan_blobs->{":$staged"};
         next unless defined $idx_content && $idx_content ne '';
 
-        my $idx_doc  = AAPP::Doc::Plan->from_text( $idx_content,  '' );
-        my $is_group = ( $head_doc->kind() // '' ) eq 'group' ? 1 : 0;
+        my ( $i_rc, $idx_doc ) = AAPP::Doc::Plan->from_text( $idx_content, '' );
+        next if $i_rc != RETURN_OK;
+        my $is_group = ( $head_doc->type() // '' ) eq 'group' ? 1 : 0;
         my $key2     = $is_group ? 'Shared Decisions' : 'Technical Blueprint';
         my $head_sec2 = _section_text( $head_doc, $key2 );
         my $idx_sec2  = _section_text( $idx_doc,  $key2 );
@@ -742,13 +746,13 @@ sub run
 
         # The Decisions lines this commit adds to a group plan's own ledger (P-130)
         my %h_lines = map { $_ => 1 } map { AAPP::Doc::bare($_) } $head_doc->lines();
-        my @added_d = $is_group ? grep { !$h_lines{$_} && defined AAPP::Doc::Plan::decision_parse($_) } map { AAPP::Doc::bare($_) } $idx_doc->lines() : ();
+        my @added_d = $is_group ? grep { !$h_lines{$_} && defined AAPP::Doc::Ledger::decision_parse($_) } map { AAPP::Doc::bare($_) } $idx_doc->lines() : ();
 
         # A group plan's §2 changes with a Decisions line naming its heading
         my $sec2_ok = $head_sec2 eq $idx_sec2;
         if ( !$sec2_ok && $is_group ) {
             my $h2 = $key2;
-            $sec2_ok = grep { my $d = AAPP::Doc::Plan::decision_parse($_); ( AAPP::Doc::heading( '## ' . $d->{heading} ) )[1] eq $h2 } @added_d;
+            $sec2_ok = grep { my $d = AAPP::Doc::Ledger::decision_parse($_); ( AAPP::Doc::heading( '## ' . $d->{heading} ) )[1] eq $h2 } @added_d;
         }
         my $design_violation = '';
         if ( !$sec2_ok ) {

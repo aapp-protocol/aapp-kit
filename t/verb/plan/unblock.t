@@ -33,10 +33,10 @@ sub fixture
         '.plans/current/P1-demo.md',
         AAPP::Tests::plan_fixture(
             'Plan P-1: Demo',
-            [   'Target Issue / Milestone' => 'none',
+            [   'Target Issue' => 'none',
                 'Plan ID'                  => 'P-1',
                 Status                     => AAPP::Config::plan_status_render('blocked'),
-                'Blocked On'               => AAPP::Doc::Plan::blocked_on_render( [ '#2', '#3' ], '🔷 Frozen', '' ),
+                'Blocked On'               => AAPP::Doc::Head::blocked_on_render( [ '#2', '#3' ], '🔷 Frozen', '' ),
                 Base                       => 'none'
             ]
         )

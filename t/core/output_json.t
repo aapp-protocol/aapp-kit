@@ -338,7 +338,7 @@ sub test_group_nests_members
     my ( $gid, $mid ) = split( ' ', AAPP::Tests::read_text('ids.txt') );
     my $items = doc( $self, 'status.json' )->{plans}{items};
     my ($g)   = grep { $_->{id} eq $gid } @{$items};
-    $self->eq_or_die( $g->{kind}, 'group', 'the group' );
+    $self->eq_or_die( $g->{type}, 'group', 'the group' );
     $self->eq_or_die( join( ',', map { $_->{id} } @{ $g->{members} } ), $mid, 'its members' );
     $self->eq_or_die( $g->{members}[0]{group}, $gid, 'a member names its group' );
     $self->eq_or_die( $g->{requests}{pending}, 0, "the group's ledger counts its requests" );
@@ -485,7 +485,7 @@ sub test_json_group_landing
     $self->eq_or_die( $self->verb_call( 'plan', 'freeze', $pid )->{exit}, 0, 'frozen' );
     $self->eq_or_die( $self->verb_call( 'group', 'start', $pid, 'base', $parent )->{exit}, 0, 'started' );
     my ( undef, $doc ) = AAPP::JSON::decode( $self->verb_call( 'status', 'json' )->{out} );
-    my %g = map { ( $_->{id} => $_ ) } grep { $_->{kind} eq 'group' } @{ $doc->{plans}{items} };
+    my %g = map { ( $_->{id} => $_ ) } grep { $_->{type} eq 'group' } @{ $doc->{plans}{items} };
     $self->eq_or_die( $g{$fid}{landing}, 'feature', 'a feature group carries landing feature' );
     $self->eq_or_die( $g{$pid}{landing}, 'parent',  'a parent group carries landing parent' );
     $self->true_or_die( exists $g{$pid}{feature_branch} && !defined $g{$pid}{feature_branch}, 'feature_branch is null for a parent group' );
@@ -499,8 +499,8 @@ sub test_json_open_corrections
     AAPP::Tests::plan_write(
         '.plans/done/P152-old.md',
         AAPP::Tests::plan_fixture(
-            'Plan P-152: Old', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-152', Status => '✅ Done', Base => 'main' ],
-            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `src/a.py` -> shipped' ]
+            'Plan P-152: Old', [ 'Target Issue' => 'none', 'Plan ID' => 'P-152', Status => '✅ Done', Base => 'main' ],
+            [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, '- [x] `src/a.py` -> shipped' ]
         )
     );
     $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );

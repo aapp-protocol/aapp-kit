@@ -127,9 +127,9 @@ sub targets_to
     my $sub = $doc->sub_block( 'Blast Radius', 'Target Files' ) or return 1;
     my %to = ( 'src/path/to/file.ext' => $paths, 'src/path/to/new_file.ext' => [ $new // () ] );
     foreach my $i ( reverse 1 .. $#{$sub} ) {
-        my $e = AAPP::Doc::Plan::target_parse( $sub->[$i] ) // next;
+        my $e = AAPP::Doc::Targets::target_parse( $sub->[$i] ) // next;
         next if !$to{ $e->{path} };
-        my @rows = map { AAPP::Doc::Plan::target_render( { %{$e}, path => $_, why => $why // $e->{why} } ) . "\n" } @{ $to{ $e->{path} } };
+        my @rows = map { AAPP::Doc::Targets::target_render( { %{$e}, path => $_, why => $why // $e->{why} } ) . "\n" } @{ $to{ $e->{path} } };
         AAPP::Doc::replace( $sub, undef, $i, 1, @rows );
     }
     return 1;
@@ -410,9 +410,9 @@ AAPP::Tests::register_action(
                     sub {
                         my ($doc) = @_;
                         my @r = (
-                            [ 'Scope Requests', AAPP::Doc::Plan::request_render( { %req, n => 1, path => 'src/a.sh', summary => 'needs a · b', state => 'pending' } ) ],
-                            [ 'Scope Requests', AAPP::Doc::Plan::request_render( { %req, n => 2, heading => 'Lifecycle', summary => 'text', state => 'applied' } ) ],
-                            [ 'Decisions', AAPP::Doc::Plan::decision_render( { k => 1, date => '2026-10-17', heading => 'Lifecycle', r => 2, reason => 'landing changed' } ) ],
+                            [ 'Scope Requests', AAPP::Doc::Ledger::request_render( { %req, n => 1, path => 'src/a.sh', summary => 'needs a · b', state => 'pending' } ) ],
+                            [ 'Scope Requests', AAPP::Doc::Ledger::request_render( { %req, n => 2, heading => 'Lifecycle', summary => 'text', state => 'applied' } ) ],
+                            [ 'Decisions', AAPP::Doc::Ledger::decision_render( { k => 1, date => '2026-10-17', heading => 'Lifecycle', r => 2, reason => 'landing changed' } ) ],
                         );
                         $doc->sub_append( 'Amendments Ledger', @{$_} ) or die "no ledger sub-block '$_->[0]'\n" foreach @r;
                         return 1;
@@ -425,7 +425,7 @@ AAPP::Tests::register_action(
                         my ($doc) = @_;
                         $doc->add_sub( 'Blast Radius', '### Amendments' );
                         return $doc->sub_append( 'Blast Radius', 'Amendments',
-                            AAPP::Doc::Plan::deviation_render( { n => 1, date => '2026-10-18', path => 'src/b.sh', why => 'kept the old reader' } ) );
+                            AAPP::Doc::Ledger::deviation_render( { n => 1, date => '2026-10-18', path => 'src/b.sh', why => 'kept the old reader' } ) );
                     }
                 );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'ledger fixture' );

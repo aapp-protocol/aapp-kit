@@ -833,7 +833,7 @@ act(
     sub {
         my ($self) = @_;
         my $r = verb_ok( $self, 'group', 'start', $GROUP, 'base', $MODULE );
-        $self->event_or_die( $r, 'start', 'start', id => $GROUP, kind => 'group', base_branch => $MODULE );
+        $self->event_or_die( $r, 'start', 'start', id => $GROUP, type => 'group', base_branch => $MODULE );
         return $r;
     }
 );
@@ -1355,7 +1355,7 @@ sub test_group_done_gates_merges_and_writes_docs
     $self->true_or_die( index( $f->{changelog}, "Seed K 56 (`$GROUP`)" ) >= 0 && index( $f->{changelog}, '(`P-57`)' ) >= 0, 'the umbrella changelog entry', $f->{changelog} );
     $self->event_or_die( $r, 'hook',  'dispatch', step => 'pre-done', called => 1, status => 'ok' );
     $self->event_or_die( $r, 'group', 'docs', group_id => $GROUP, action => 'apply' );
-    $self->event_or_die( $r, 'done',  'done', id => $GROUP, kind => 'group', parent_branch => $MODULE, worktree_removed => 1 );
+    $self->event_or_die( $r, 'done',  'done', id => $GROUP, type => 'group', parent_branch => $MODULE, worktree_removed => 1 );
     return 1;
 }
 
@@ -1792,12 +1792,12 @@ sub parent_scene
             ".plans/current/P$m->[0]-$m->[1].md",
             AAPP::Tests::plan_fixture(
                 "Plan P-$m->[0]: " . ucfirst( $m->[1] ),
-                [   'Target Issue / Milestone' => 'none', 'Plan ID' => "P-$m->[0]", Changelog => "Added: $m->[1] work", 'Commit Mode' => 'microcommits',
+                [   'Target Issue' => 'none', 'Plan ID' => "P-$m->[0]", Changelog => "Added: $m->[1] work", 'Commit Mode' => 'microcommits',
                     'Changelog Mode' => 'plan', Status => '🔷 Frozen', Base => 'none', Group => $gid
                 ],
                 [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ],
                 [ 'Technical Blueprint', 'Member text.' ],
-                [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => $m->[2], why => 'the work' } ) ]
+                [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => $m->[2], why => 'the work' } ) ]
             )
         );
     }

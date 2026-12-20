@@ -326,4 +326,4 @@ Run: `aapp test verb issue`
 - `t/verb/issue.t::test_collision_refuse_setting` -> `aapp.fixCollision refuse` refuses on active plan collision; `force` allows it through (P-82)
 - `t/verb/issue.t::test_blocked_plan_is_no_collision` -> plan a hotfix blocks listing the hotfix's file neither warns nor refuses, while an unrelated fix collides with a halted (`was ⚡`) plan (P-82)
 - `t/verb/issue.t::test_protected_file_refused` -> `fix <n> file` of a protected file is refused with nothing written (P-82)
-- `t/verb/issue.t::test_close_runs_pre_done_after_rebase` -> `aapp issue close` fires `pre-done` with `type: "fix"` and `files` after rebase; a veto leaves the issue open and parent branch untouched
+- `t/verb/issue.t::test_close_runs_pre_done_after_rebase` -> `aapp issue close` fires `pre-done` with `type: "miniplan"` and `files` after rebase; a veto leaves the issue open and parent branch untouched

@@ -5,9 +5,10 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Doc       ();
-use AAPP::Doc::Plan ();
-use AAPP::Tests     ();
+use AAPP::Doc         ();
+use AAPP::Doc::Head   ();
+use AAPP::Doc::Targets ();
+use AAPP::Tests       ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/commit.t
 
@@ -19,7 +20,7 @@ sub fixture
     return 1;
 }
 
-# Usage     : my $text = demo_plan(status => '🔷 Frozen', fields => [ Members => 'P-2' ], own => [ [ '## Architecture & Codemap', '### P-2' ] ], order => [ … ])
+# Usage     : my $text = demo_plan(status => '🔷 Frozen', fields => [ Worktree => '.workspace/P1 (plan/P1-demo)' ], own => [ [ '## Architecture & Codemap', '### P-2' ] ], order => [ … ])
 # Purpose   : The standard demo plan P-1, built through AAPP::Doc::Plan: extra fields, the plan's own
 #             sections after §1, and the default sections in the order given (their standard order else).
 # Returns   : The text.
@@ -30,7 +31,7 @@ sub demo_plan
         'Context & Architectural Goal' => ['Demo goal.'],
         'Technical Blueprint'          => ['Demo text.'],
         'Implementation Steps'         => ['- [ ] Task 1: demo'],
-        'Blast Radius'                 => [ $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/a.py', why => 'demo' } ) ],
+        'Blast Radius'                 => [ $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'src/a.py', why => 'demo' } ) ],
         'Change Log'                   => [ AAPP::Tests::field_line( '2026-11-15', 'Drafted.' ) ],
         '## 7. Own Notes'              => ['- note'],
     );
@@ -39,7 +40,7 @@ sub demo_plan
         'Plan P-1: Demo',
         [   Created                    => '2026-11-15',
             'Last Refined'             => '2026-11-15',
-            'Target Issue / Milestone' => 'none',
+            'Target Issue' => 'none',
             'Plan ID'                  => 'P-1',
             Changelog                  => 'Added: demo',
             'Commit Mode'              => 'atomic',
@@ -50,7 +51,7 @@ sub demo_plan
             Commits                    => 'none',
             @{ $opt{fields} // [] },
         ],
-        [ "$AAPP::Doc::Plan::PROTOCOL_START v0.9.0 -->", $AAPP::Doc::Plan::PROTOCOL_END ],
+        [ "$AAPP::Doc::Head::PROTOCOL_START v0.9.0 -->", $AAPP::Doc::Head::PROTOCOL_END ],
         [ 'Context & Architectural Goal', @{ $section{'Context & Architectural Goal'} } ],
         @{ $opt{own} // [] },
         ( map { [ $_, @{ $section{$_} // [] } ] } @order ),
@@ -115,14 +116,10 @@ sub test_commit_refuses_plan_out_of_order
 {
     my ($self) = @_;
     my $pf = seed_plan( $self, 'P1-demo.md' );
-    my $swapped = AAPP::Doc::Plan->from_text( demo_plan(), $pf );
-    my ( $head, $at ) = ( $swapped->{blocks}[0], $swapped->{head} );
-    AAPP::Doc::replace( $head, undef, $at->{'Plan ID'}, 2, @{$head}[ $at->{Changelog}, $at->{'Plan ID'} ] );
     my @cases = (
         [ 'a default section moved', demo_plan( order => [ 'Implementation Steps', 'Technical Blueprint', 'Blast Radius', 'Change Log' ] ),
             qr/'Technical Blueprint' is out of order|'Implementation Steps' is out of order/ ],
         [ 'a numbered own section', demo_plan( order => [ 'Technical Blueprint', 'Implementation Steps', 'Blast Radius', '## 7. Own Notes', 'Change Log' ] ), qr/'Own Notes' carries the number 7/ ],
-        [ 'a kit field out of place', $swapped->text(), qr/the field '[^']+' is out of order/ ],
     );
     foreach my $c (@cases) {
         my ( $what, $text, $re ) = @{$c};
@@ -181,7 +178,7 @@ sub test_commit_refuses_vetoing_pre_refine
 sub test_commit_stages_only_plan_and_stamps_group
 {
     my ($self) = @_;
-    my $pf = seed_plan( $self, 'P1-group.md', fields => [ Members => 'P-2' ], own => [ [ '## Architecture & Codemap', '### P-2' ] ] );
+    my $pf = seed_plan( $self, 'P1-group.md', own => [ [ '## Architecture & Codemap', '### P-2' ] ] );
     AAPP::Tests::write_text( '.plans/pickup.md', "- [ ] Idea: keep unstaged\n" );
     $self->git_or_die( 'stage other', AAPP::Git::Index::stage( ['pickup.md'], { dir => '.plans' } ) );
     AAPP::Tests::plan_change( $pf, sub { return $_[0]->change_log_add( '2026-11-15', 'refined.' ); } );
@@ -330,7 +327,7 @@ sub group_in_development
             [ '## 2. Shared Decisions',  '- one decision' ],
             [ '## 3. Members & Order',   '1. **P-11** (`P11-a.md`): the first', '2. **P-12** (`P12-b.md`): the second' ],
             [ '## Architecture & Codemap', '### ARCHITECTURE.md', 'No changes.', '', '### .agents/CODEMAP.md', 'No changes.' ],
-            [ 'Blast Radius',            $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'ARCHITECTURE.md' } ) ],
+            [ 'Blast Radius',            $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'ARCHITECTURE.md' } ) ],
             [ '## 📋 Amendments Ledger', '### Scope Requests', '', '### Decisions' ],
             [ 'Change Log',              AAPP::Tests::field_line( '2026-11-15', 'Group drafted.' ) ]
         )

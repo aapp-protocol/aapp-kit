@@ -278,8 +278,8 @@ AAPP::Tests::register_action(
                 my $closed = frozen_plan( $self, 'closed-block', ['src/closed_block.py'] );
                 my $cf     = AAPP::T::Actions::E0::plan_file($closed);
                 AAPP::Tests::plan_change( $cf, sub {
-                    $_[0]->set_field( 'Status', AAPP::Config::plan_status_render('blocked') );
-                    return $_[0]->set_field( 'Blocked On', AAPP::Doc::Plan::blocked_on_render( ['#79'], '🔷 Frozen', '' ) );
+                    $_[0]->set_header( 'Status', AAPP::Config::plan_status_render('blocked') );
+                    return $_[0]->set_header( 'Blocked On', AAPP::Doc::Head::blocked_on_render( ['#79'], '🔷 Frozen', '' ) );
                 } );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "block $closed on closed #79" );
                 $c{closed_block} = start_case( $self, $closed );
@@ -407,7 +407,7 @@ AAPP::Tests::register_action(
                 $f{worktree} = { id => $wt->{id}, slug => $wt->{file} =~ s{.*/P[0-9]+-}{}r =~ s/\.md\z//r, text => AAPP::Tests::plan_text( $wt->{file} ), link => -l "$dir/.plans" ? 1 : 0, buffer => -d $dir ? buffer( $self, $dir ) : undef };
 
                 my $blk = ready_plan( $self, 'fs-blocked', 'l05.py' );
-                AAPP::Tests::plan_change( $blk->{file}, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#10 (was 🟣 Under Review)' ); } );
+                AAPP::Tests::plan_change( $blk->{file}, sub { $_[0]->set_header( 'Status', '🟥 BLOCKED' ); $_[0]->set_header( 'Blocked On', '#10 (was 🟣 Under Review)' ); } );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fs blocked fixture' );
                 my $blk_before = AAPP::Tests::plan_text( $blk->{file} );
                 $r{blocked} = $self->verb_call( 'freeze-start', $blk->{id} );

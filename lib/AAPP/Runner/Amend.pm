@@ -10,7 +10,7 @@ use File::Spec     ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL DEFAULT_AMENDMENT_APPROVAL DEFAULT_CHANGELOG_MAX_LEN);
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
-use AAPP::Doc::Plan    ();
+use AAPP::Doc::Ledger  ();
 use AAPP::Governance   ();
 use AAPP::Issue        ();
 use AAPP::JSON         ();
@@ -35,7 +35,7 @@ my $PLAN = { name => 'pid', count => 'one', check => sub { return defined AAPP::
 
 # A ledger number: a request '73', 'R73', 'r73', a range '73..75' or 'all'; on an archived plan a
 # correction '1', 'C1' or 'c1'. Which series it names follows the plan.
-my $CHECK_NUMBER = sub { return scalar( AAPP::Doc::Plan::ledger_number( $_[0], 'R' ) ) || scalar( AAPP::Doc::Plan::ledger_number( $_[0], 'C' ) ) };
+my $CHECK_NUMBER = sub { return scalar( AAPP::Doc::Ledger::ledger_number( $_[0], 'R' ) ) || scalar( AAPP::Doc::Ledger::ledger_number( $_[0], 'C' ) ) };
 
 # The allow-list of each action (P-204 §2): its targets, keywords, tokens and texts.
 our %SPECS = (
@@ -301,7 +301,7 @@ sub deviation
         return _fail($why) if $passed != RETURN_OK;
     }
     my $k    = AAPP::Plan::ledger_next( $c->{lf}, 'DEV' );
-    my $line = AAPP::Doc::Plan::deviation_render( { n => $k, date => AAPP::Plan::today(), path => $path, why => $reason } );
+    my $line = AAPP::Doc::Ledger::deviation_render( { n => $k, date => AAPP::Plan::today(), path => $path, why => $reason } );
     my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $c->{lf}, 'amends', $line );
     if ( $a_rc != RETURN_OK ) {
         return _fail("$a_why\nCould not write $c->{rel}.");
@@ -378,10 +378,10 @@ sub request
     }
     my $n    = AAPP::Plan::ledger_next( $c->{lf}, 'R' );
     my %r    = ( n => $n, date => AAPP::Plan::today(), requester => $requester, path => $file // '', heading => $heading // '', summary => $reason, land_now => defined $file && $land ? 1 : 0, state => 'pending' );
-    my @held = AAPP::State::request_holders( AAPP::State::parse_request( AAPP::Doc::Plan::request_render( \%r ) ) );
+    my @held = AAPP::State::request_holders( AAPP::State::parse_request( AAPP::Doc::Ledger::request_render( \%r ) ) );
     my $auto = defined $file && !$required && !$land && !@held;
     $r{state} = $auto ? 'approved (auto)' : 'pending';
-    my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $c->{lf}, $c->{in_group} ? 'requests' : 'amends', AAPP::Doc::Plan::request_render( \%r ) );
+    my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $c->{lf}, $c->{in_group} ? 'requests' : 'amends', AAPP::Doc::Ledger::request_render( \%r ) );
     if ( $a_rc != RETURN_OK ) {
         return _fail("$a_why\nCould not write $c->{rel}.");
     }
@@ -396,7 +396,7 @@ sub request
 
 # Usage     : my ($rc, @requests) = _numbered($c, @tokens)
 # Purpose   : The pending requests a list names: '73', 'R73', 'r73', '73..78', 'all' (every pending one),
-#             each form read by AAPP::Doc::Plan::ledger_number.
+#             each form read by AAPP::Doc::Ledger::ledger_number.
 # Returns   : (RETURN_OK, request hash refs), or (RETURN_FAIL, $message).
 sub _numbered
 {
@@ -404,7 +404,7 @@ sub _numbered
     my %by = map { $_->{n} => $_ } AAPP::State::amend_requests( $c->{lf} );
     my ( @nums, %seen );
     foreach my $t (@tokens) {
-        my @n = AAPP::Doc::Plan::ledger_number( $t, 'R' );
+        my @n = AAPP::Doc::Ledger::ledger_number( $t, 'R' );
         if ( !@n ) {
             return ( RETURN_FAIL, "'$t' names no request (73, R73, 73..78 or all)$SEE" );
         }
@@ -550,9 +550,9 @@ sub _open_land_now
     my ( $c, $r, $parent ) = @_;
     my $m    = AAPP::MiniPlan::amendment( $c->{ledger}, $r->{n} );
     my @head = (
-        "# 🧩 Amendment $m->{label}: $r->{summary}",
-        AAPP::Doc::Plan::field_render( 'Plan ID',   $m->{binding} ),
-        AAPP::Doc::Plan::field_render( 'Amendment', "R$r->{n} of $c->{ledger} (by $r->{requester})" ),
+        "🧩 Amendment $m->{label}: $r->{summary}",
+        'Plan ID'   => $m->{binding},
+        'Amendment' => "R$r->{n} of $c->{ledger} (by $r->{requester})",
     );
     my $note = "Temporary mini plan (P-130): deleted when R$r->{n} lands on $parent; $c->{ledger}'s ledger is the record.";
     return AAPP::MiniPlan::open_plan( AAPP::State::plans_root(), $m, $parent, 'Amendment', \@head, $note, "$r->{path}\tR$r->{n}" );
@@ -595,7 +595,7 @@ sub _one_request
 {
     my ($c) = @_;
     my $given = $c->{parsed}{targets}[1];
-    my @n     = AAPP::Doc::Plan::ledger_number( $given, 'R' );
+    my @n     = AAPP::Doc::Ledger::ledger_number( $given, 'R' );
     if ( @n != 1 || $n[0] eq 'all' ) {
         return ( RETURN_FAIL, "'$given' names more than one request; $c->{action} takes one$SEE" );
     }
@@ -745,7 +745,7 @@ sub archived
     my $restore;
     ( $ok, $restore ) = _queue_keep();
     return _fail($restore) if $ok != RETURN_OK;
-    my $line = AAPP::Doc::Plan::correction_render( { n => $k, date => AAPP::Plan::today(), requester => $requester, files => \@files, reason => $reason, state => 'requested' } );
+    my $line = AAPP::Doc::Ledger::correction_render( { n => $k, date => AAPP::Plan::today(), requester => $requester, files => \@files, reason => $reason, state => 'requested' } );
     my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $c->{lf}, 'amends', $line );
     if ( $a_rc != RETURN_OK ) {
         $restore->();
@@ -774,7 +774,7 @@ sub _one_correction
     my ($c) = @_;
     my $given = $c->{parsed}{targets}[1];
     my @given = ref($given) eq 'ARRAY' ? @{$given} : ($given);
-    my @n     = @given == 1 ? AAPP::Doc::Plan::ledger_number( $given[0], 'C' ) : ();
+    my @n     = @given == 1 ? AAPP::Doc::Ledger::ledger_number( $given[0], 'C' ) : ();
     if ( @n != 1 ) {
         return ( RETURN_FAIL, "'@given' names no correction of $c->{id}; $c->{action} takes one: 1, C1 or c1$SEE" );
     }
@@ -791,7 +791,7 @@ sub _one_correction
 sub _correction_state
 {
     my ( $c, $cl, $state ) = @_;
-    return _set_line( $c->{lf}, $cl->{line}, AAPP::Doc::Plan::correction_render( { %{$cl}, state => $state } ) );
+    return _set_line( $c->{lf}, $cl->{line}, AAPP::Doc::Ledger::correction_render( { %{$cl}, state => $state } ) );
 }
 
 # Usage     : correction_approve($c)   # aapp amend approve <pid> <n>, <pid> archived
@@ -821,9 +821,9 @@ sub correction_approve
     }
     my $m    = AAPP::MiniPlan::amendment( $c->{id}, "C$k" );
     my @head = (
-        "# 🧩 Amendment $m->{label}: $cl->{reason}",
-        AAPP::Doc::Plan::field_render( 'Plan ID',   $m->{binding} ),
-        AAPP::Doc::Plan::field_render( 'Amendment', "C$k of $c->{id} (by $cl->{requester})" ),
+        "🧩 Amendment $m->{label}: $cl->{reason}",
+        'Plan ID'   => $m->{binding},
+        'Amendment' => "C$k of $c->{id} (by $cl->{requester})",
     );
     my $note = "Temporary mini plan (P-208): deleted when C$k lands on $dev; $c->{id}'s C$k line is the record.";
     my ( $o_rc, $wt ) = AAPP::MiniPlan::open_plan( AAPP::State::plans_root(), $m, $dev, 'Amendment', \@head, $note, map {"$_\tC$k"} @{ $cl->{files} } );
@@ -1003,7 +1003,7 @@ sub decision
     my $edited = AAPP::Plan::snapshot( $c->{lf} ) // return _fail("Could not read $c->{rel}.");
     my $k      = AAPP::Plan::ledger_next( $c->{lf}, 'D' );
     my $rn     = $n ne '' ? "R$n" : '';
-    my $line   = AAPP::Doc::Plan::decision_render( { k => $k, date => AAPP::Plan::today(), heading => $r->{heading}, r => $n, reason => $reason } );
+    my $line   = AAPP::Doc::Ledger::decision_render( { k => $k, date => AAPP::Plan::today(), heading => $r->{heading}, r => $n, reason => $reason } );
     my ( $w_rc, $w_why ) = AAPP::Plan::ledger_append( $c->{lf}, 'decisions', $line );
     ( $w_rc, $w_why ) = AAPP::Plan::request_set_state( $c->{lf}, $n, 'applied' ) if $w_rc == RETURN_OK && $rn ne '';
     ( $w_rc, $w_why ) = AAPP::Plan::group_stamp( $c->{lf} ) if $w_rc == RETURN_OK;
@@ -1058,7 +1058,7 @@ sub return_requests
         if ( defined $rf ) {
             my $rel = File::Spec->abs2rel( $rf, $plans );
             $before_write->($rel) if !$rels{$rel};
-            my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $rf, 'amends', AAPP::Doc::Plan::request_render($r) );
+            my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $rf, 'amends', AAPP::Doc::Ledger::request_render($r) );
             if ( $a_rc != RETURN_OK ) {
                 return ( RETURN_FAIL, [], [ $a_why, "R$r->{n} could not be written to $rel." ] );
             }

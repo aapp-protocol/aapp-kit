@@ -1,12 +1,12 @@
 # 🧩 Group Plan P-XX: [Group Name]
-* **Created:** [YYYY-MM-DD] | **Last Refined:** [YYYY-MM-DD]
+* **Created:** [YYYY-MM-DD]
+* **Last Refined:** [YYYY-MM-DD]
 * **Plan ID:** P-XX
 * **Changelog:** Added: [Group Name]
 * **Commit Mode:** atomic
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
 * **Base:** none
-* **Feature Branch:** none
 * **Landing:** feature
 * **Members:** none
 * **Commits:** none

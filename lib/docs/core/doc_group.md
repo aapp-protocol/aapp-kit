@@ -1,8 +1,9 @@
 # doc_group
 
-`AAPP::Doc::Group` (`use parent 'AAPP::Doc::Plan'`): the group kind. It reads a group plan with
-`AAPP::Doc::Group->plan_read($file)` (or `from_text`); the head block, sections by name and line kinds
-are `AAPP::Doc::Plan`'s (P-227 moves them to their own modules); this kind adds what a group plan holds.
+`AAPP::Doc::Group` (`use parent 'AAPP::Doc::Head'`): the group type's body. `AAPP::Doc::Head` reads a
+group plan (`plan_read`, `from_text`) into this module and owns its doc header, protocol line and
+sections by name (`lib/docs/core/doc_head.md`); decision lines come from `AAPP::Doc::Ledger`. This
+module adds what a group plan holds.
 
 - **Sections:** `@SECTIONS`, the group's default sections in their order (Goal, Shared Decisions,
   Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Amendments Ledger, Change Log);
@@ -12,26 +13,26 @@ are `AAPP::Doc::Plan`'s (P-227 moves them to their own modules); this kind adds 
 - **Members:** a member line of `## 3. Members & Order` is `<n>. **P-<id>** (`<file>`): <text>`, read by
   `member_parse` and written by `member_render` on their separators (`index`/`substr`).
   `members_order` gives `{ order, n, id, number, file, slug, description }` in their order;
-  `header_members` the `* **Members:**` IDs; `sync_members` writes that field from §3;
+  `header_members` the `* **Members:**` IDs; `sync_members` writes that item from §3;
   `add_member($pid, $file, $where, $anchor, $text)`, `reorder_member($pid, $where, $anchor)` and
   `remove_member($pid)` (`$where`: `top`, `last`, `before`, `after`) renumber the lines and sync the
-  field, returning `(RETURN_OK, '')` or `(RETURN_FAIL, $message)` with the document unchanged.
+  item, returning `(RETURN_OK, '')` or `(RETURN_FAIL, $message)` with the document unchanged.
 - **Specification:** everything above `<!-- AAPP-GROUP-SPEC:END -->`. `render_spec` gives it with
   `## Approved Decisions` and the ledger's decision lines (`decision_lines`) after it, never a request
   line or the change log; `spec_data` the same as `goal`, `shared_decisions`, `members`,
   `architecture_and_codemap`, `decisions`. Both refuse a plan without the delimiter.
-- **Block order check:** `order_check` (group kind only): default sections once each, in order, the
+- **Block order check:** `order_check` (group type only): default sections once each, in order, the
   required ones present; a numbered heading carries its default section's number; the group's own
-  sections carry none; headings inside code fences are text; a `* **Landing:**` field holds a value of
+  sections carry none; headings inside code fences are text; a non-empty Landing value is one of
   `@LANDINGS` (`feature`, `parent`, matched exactly). Each problem is `line <n>: <what>`.
 
 ## Tests
 Run: `aapp test doc_group`
 
-- `t/core/doc_group.t::test_kind_from_title` -> a title starting `Group Plan P-` selects the group kind; `Plan P-` does not
-- `t/core/doc_group.t::test_head_fields_in_definition_order` -> `Feature Branch`, `Landing` and `Members` read and render in the definition order, the protocol block last
-- `t/core/doc_group.t::test_landing_field_parses_and_renders` -> `* **Landing:** parent` reads back as a head field after `Feature Branch`; a round trip writes the same bytes
-- `t/core/doc_group.t::test_landing_field_missing_stays_missing` -> a group without the field round-trips unchanged; nothing inserts it
+- `t/core/doc_group.t::test_type_from_title` -> a title starting `Group Plan P-` gives the group type; `Plan P-` does not
+- `t/core/doc_group.t::test_head_fields_in_definition_order` -> `Feature Branch`, `Landing` and `Members` read and render in the declared order, the protocol line last
+- `t/core/doc_group.t::test_landing_field_parses_and_renders` -> `* **Landing:** parent` reads back as an item after `Base`; a round trip writes the same bytes
+- `t/core/doc_group.t::test_landing_missing_written_empty` -> a group without the Landing line reads no value; save writes the mandatory item empty, and the block check passes it
 - `t/core/doc_group.t::test_landing_unknown_value_refused` -> the group block check refuses a Landing value outside the allow-list, naming both values
 - `t/core/doc_group.t::test_chapters_by_name` -> each chapter (goal, decisions, members & order, architecture & codemap, blast radius, open questions, ledger, change log) is found by name; `header` is the head block
 - `t/core/doc_group.t::test_members_order_records` -> §3 entries parse to order, id, number, slug and description

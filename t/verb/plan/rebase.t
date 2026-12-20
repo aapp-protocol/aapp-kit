@@ -133,7 +133,7 @@ sub test_post_rewrite_dirty_plan_warns_and_logs
     $self->commit_in( '.workspace/P1', 'a.txt', "a\n", 'work a' );
     my ( undef, $old ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.workspace/P1' } );
     my ( undef, $old_short ) = AAPP::Git::Refs::short( $old, { dir => '.workspace/P1' } );
-    my $pf = dev_plan( $self, AAPP::Doc::Plan::commits_render($old_short) );
+    my $pf = dev_plan( $self, AAPP::Doc::Head::commits_render($old_short) );
     $self->commit_in( '.workspace/P1', 'b.txt', "b\n", 'work b' );
     my ( undef, $new ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.workspace/P1' } );
     my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.workspace/P1' } );

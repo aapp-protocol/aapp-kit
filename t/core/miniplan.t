@@ -6,7 +6,7 @@ use utf8;
 use 5.026;
 
 use Cwd             ();
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
 use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/miniplan.md. Run alone: prove -l t/core/miniplan.t
@@ -47,12 +47,21 @@ sub open_mini
     my ( undef, $wt ) = call( $self, 'worktree', $m, $from, 'Test' );
     $self->true_or_die( defined $wt && -d $wt, "$m->{wt_rel} is cut", "worktree() gave " . ( $wt // 'undef' ) );
     my $plans = plans_dir($self);
-    my @head  = ( "# Mini $m->{label}", AAPP::Tests::field_line( 'Plan ID', $m->{label} ), AAPP::Tests::field_line( 'Worktree', "$m->{wt_rel} ($m->{branch})" ) );
+    my @head  = ( title_of($m), 'Plan ID' => $m->{label}, Worktree => "$m->{wt_rel} ($m->{branch})" );
     my ($rc)  = call( $self, 'write_file', "$plans/$m->{file_rel}", \@head, 'A test mini plan.', 'src/x.txt' );
     $self->eq_or_die( $rc, 1, "$m->{file_rel} is written" );
     $self->ok_cmd( 'git', '-C', $plans, 'add', $m->{file_rel} );
     $self->ok_cmd( 'git', '-C', $plans, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', "test: open $m->{name}" );
     return $m;
+}
+
+# Usage     : my $title = title_of($m)
+# Purpose   : A test title naming the mini plan's type ('🩹 Issue Fix #221', '🧩 Amendment R3 (P-7): test').
+# Returns   : The title, without '# '.
+sub title_of
+{
+    my ($m) = @_;
+    return $m->{type} eq 'issue' ? "🩹 Issue Fix $m->{label}" : "🧩 Amendment $m->{label}: test";
 }
 
 # Usage     : my $has = branch_exists($self, 'fix/221')
@@ -74,7 +83,7 @@ sub test_names_per_kind
     $self->eq_or_die( join( '|', @{$a}{qw(file_rel wt_rel branch label binding)} ),
         'current/amend-P111-R125.md|.workspace/amend-P111-R125|amend/P111-R125|R125 (P-111)|amend-P111-R125', 'amendment names' );
     my ($back) = call( $self, 'of_name', 'current/amend-P111-R125.md' );
-    $self->eq_or_die( "$back->{kind} $back->{key}", 'amendment P111-R125', 'a name maps back to its mini plan' );
+    $self->eq_or_die( "$back->{type} $back->{key}", 'amendment P111-R125', 'a name maps back to its mini plan' );
     my ($of) = call( $self, 'amendment', 'P-111', 125 );
     $self->eq_or_die( $of->{name}, 'amend-P111-R125', "a ledger's request names its mini plan" );
     my ($none) = call( $self, 'mini', 'review', '1' );
@@ -90,7 +99,7 @@ sub test_amendment_mini_plan_c_key
     $self->eq_or_die( join( '|', @{$c}{qw(name file_rel wt_rel branch label binding what retry)} ),
         'amend-P152-C1|current/amend-P152-C1.md|.workspace/amend-P152-C1|amend/P152-C1|C1 (P-152)|amend-P152-C1|correction|aapp commit request 1 "<msg>"', 'a correction\'s names' );
     my ($back) = call( $self, 'of_name', 'current/amend-P152-C1.md' );
-    $self->eq_or_die( "$back->{kind} $back->{key} $back->{what}", 'amendment P152-C1 correction', 'of_name reads it back' );
+    $self->eq_or_die( "$back->{type} $back->{key} $back->{what}", 'amendment P152-C1 correction', 'of_name reads it back' );
     foreach my $record ( 125, 'R125' ) {
         my ($r) = call( $self, 'amendment', 'P-111', $record );
         $self->eq_or_die( "$r->{name} $r->{what}", 'amend-P111-R125 amendment', "amendment('P-111', '$record') names the request's mini plan" );
@@ -133,10 +142,10 @@ sub test_open_plan_writes_and_binds
     my ($m)    = call( $self, 'amendment', 'P-7', 3 );
     my $from   = $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r;
     my $plans  = plans_dir($self);
-    my ( undef, $wt ) = call( $self, 'open_plan', $plans, $m, $from, 'Test', [ "# Mini $m->{label}", AAPP::Tests::field_line( 'Plan ID', $m->{binding} ) ], 'A test mini plan.', "src/x.txt\tR3" );
+    my ( undef, $wt ) = call( $self, 'open_plan', $plans, $m, $from, 'Test', [ title_of($m), 'Plan ID' => $m->{binding} ], 'A test mini plan.', "src/x.txt\tR3" );
     $self->true_or_die( defined $wt && -d $wt, "$m->{wt_rel} is cut", 'open_plan gave ' . ( $wt // 'undef' ) );
     my $file = "$plans/$m->{file_rel}";
-    my $base = AAPP::Doc::Plan::base_parse( AAPP::Tests::plan_value( $file, 'Base' ) // '' );
+    my $base = AAPP::Doc::Head::base_parse( AAPP::Tests::plan_value( $file, 'Base' ) // '' );
     $self->true_or_die( $base && $base->{quoted} && $base->{branch} eq $from, 'its Base names the branch it lands on' );
     $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Worktree' ), "$m->{wt_rel} ($m->{branch})", 'its Worktree is recorded' );
     my @targets = AAPP::Tests::plan_entries( $file, 'target' );
@@ -144,6 +153,23 @@ sub test_open_plan_writes_and_binds
     my $buf = $self->ok_cmd( 'git', '-C', $wt, 'rev-parse', '--git-path', 'aapp_active_plan' )->{out} =~ s/\s+\z//r;
     $buf = "$wt/$buf" if $buf !~ m{^/};
     $self->eq_or_die( AAPP::Tests::read_text($buf) =~ s/\s+\z//r, $m->{binding}, 'the worktree is bound to it' );
+    return 1;
+}
+
+sub test_writer_writes_protocol_line
+{
+    my ($self) = @_;
+    my $plans = plans_dir($self);
+    foreach my $case ( [ 'issue', '221', 'miniplan' ], [ 'amendment', 'P7-R3', 'amendment' ] ) {
+        my ($m) = call( $self, 'mini', $case->[0], $case->[1] );
+        my $file = "$plans/$m->{file_rel}";
+        call( $self, 'write_file', $file, [ title_of($m), 'Plan ID' => $m->{label} ], 'A test mini plan.', 'src/x.txt' );
+        my @lines = split( /\n/, AAPP::Tests::read_text($file) );
+        my ($after) = grep { index( $lines[ $_ - 1 ], '* **' ) == 0 && index( $lines[$_], '* **' ) != 0 } 1 .. $#lines;
+        my ($want) = grep { index( $_, '<!-- AAPP-PROTOCOL v' ) == 0 } split( /\n/, AAPP::Tests::read_text("$self->{kit}/templates/documents/$case->[2]-template.md") );
+        $self->true_or_die( defined $want, "the $case->[2] template carries a version line" );
+        $self->eq_or_die( $lines[ $after // 0 ], $want, "the $case->[0] mini plan carries it after its doc header" );
+    }
     return 1;
 }
 

@@ -137,7 +137,7 @@ sub test_save_writes_in_place
     my ($self) = @_;
     my $path   = scratch_file( $self, 'inplace.md', "# T\nlonger text that the save cuts away\n" );
     my $before = ( stat($path) )[1];
-    my $short  = AAPP::Doc->from_text( "# T\nshort\n", $path );
+    my ( undef, $short ) = AAPP::Doc->from_text( "# T\nshort\n", $path );
     $self->eq_or_die( ( $short->save() )[0], RETURN_OK, 'save' );
     $self->eq_or_die( raw($path), "# T\nshort\n", 'the new text is written and the old tail cut away' );
     $self->eq_or_die( ( stat($path) )[1], $before, 'the file keeps its inode' );
@@ -242,7 +242,7 @@ sub test_heading_inside_inner_block_cuts_nothing
 {
     my ($self) = @_;
     require AAPP::Doc::Plan;
-    my $doc = AAPP::Doc::Plan->from_text( "# T\n## Notes\n````\n```\n## inner\n### inner sub\n```\n````\n### Real\nline\n", '' );
+    my ( undef, $doc ) = AAPP::Doc::Plan->from_text( "# T\n## Notes\n````\n```\n## inner\n### inner sub\n```\n````\n### Real\nline\n", '' );
     $self->eq_or_die( join( ' ', $doc->sections() ), 'Notes', 'no block from the inner heading' );
     my ( $list, $index ) = $doc->sub_blocks('Notes');
     $self->eq_or_die( index_text($index), 'Real=2', 'no sub-block from the inner heading' );
@@ -308,12 +308,23 @@ sub test_line_number_counts_items
 {
     my ($self) = @_;
     require AAPP::Doc::Plan;
-    my $doc = AAPP::Doc::Plan->from_text( "# T\n## Notes\n```\nx\n```\n### Sub\n- [ ] line\n## Next\n", '' );
+    my ( undef, $doc ) = AAPP::Doc::Plan->from_text( "# T\n## Notes\n```\nx\n```\n### Sub\n- [ ] line\n## Next\n", '' );
     $doc->sub_blocks('Notes');
     $self->eq_or_die( $doc->line_number( 1, 1 ),    3, 'the fence item' );
     $self->eq_or_die( $doc->line_number( 1, 2 ),    6, 'the item after a fence item' );
     $self->eq_or_die( $doc->line_number( 1, 2, 1 ), 7, 'a line inside a sub-block' );
     $self->eq_or_die( $doc->line_number( 2, 0 ),    8, 'the next block' );
+    return 1;
+}
+
+sub test_title_getter_and_setter
+{
+    my ($self) = @_;
+    my ( undef, $doc ) = AAPP::Doc->from_text( "# 🗺️ Plan P-7: Old Name\nbody\n", '' );
+    $self->eq_or_die( $doc->title(), '🗺️ Plan P-7: Old Name', "line 1's text" );
+    $self->eq_or_die( $doc->title_name(), 'Old Name', 'its name after the type and id' );
+    $doc->set_title('🗺️ Plan P-7: New Name');
+    $self->eq_or_die( $doc->text(), "# 🗺️ Plan P-7: New Name\nbody\n", 'set_title rewrites line 1, its ending kept' );
     return 1;
 }
 

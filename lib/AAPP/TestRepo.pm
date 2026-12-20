@@ -11,7 +11,8 @@ use POSIX      ();
 
 use AAPP::Config    ();
 use AAPP::Doc       ();
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
+use AAPP::Doc::Targets ();
 use AAPP::Paths     ();
 use AAPP::Tests     ();
 use AAPP::Git         ();
@@ -52,7 +53,7 @@ our @CONFIG = (
 our %STATUS = ( review => 'under-review', refining => 'refining', frozen => 'frozen', blocked => 'blocked' );
 
 # The seeded plans (schema §2.3): number, pool, status, Target Files, and what else the header holds:
-# kind (group), group, members (a group's), issue (Target Issue),
+# type (group), group, members (a group's), issue (Target Issue),
 # closes (Also Closes), blocked_on, hotfixes (Emergency Hotfixes), tdd (a required test file),
 # no_arch (a group without its Architecture & Codemap section), docs (a group with one new section
 # for ARCHITECTURE.md and one for .agents/CODEMAP.md).
@@ -64,12 +65,12 @@ our @PLANS = (
     [ 6,   'S', 'refining', ['src/s05.py'] ],
     [ 7,   'C', 'frozen',   [ 'src/c01.py', 'src/c02.py' ] ],
     [ 8,   'C', 'frozen',   ['src/c03.py'] ],
-    [ 9,   'G', 'frozen',   [], { kind => 'group', members => [ 11, 12, 13 ] } ],
+    [ 9,   'G', 'frozen',   [], { type => 'group', members => [ 11, 12, 13 ] } ],
     [ 11,  'G', 'frozen',   ['src/g01.py'], { group => 9 } ],
     [ 12,  'G', 'frozen',   ['src/g02.py'], { group => 9 } ],
     [ 13,  'G', 'frozen',   ['src/g05.py'], { group => 9 } ],
-    [ 14,  'G', 'frozen',   [], { kind => 'group', members => [18] } ],
-    [ 16,  'G', 'refining', [], { kind => 'group', members => [17], no_arch => 1 } ],
+    [ 14,  'G', 'frozen',   [], { type => 'group', members => [18] } ],
+    [ 16,  'G', 'refining', [], { type => 'group', members => [17], no_arch => 1 } ],
     [ 17,  'G', 'frozen',   ['src/g06.py'], { group => 16 } ],
     [ 18,  'G', 'frozen',   ['src/g07.py'], { group => 14 } ],
     [ 21,  'I', 'blocked',  ['src/i01.py'], { blocked_on => 3 } ],
@@ -88,7 +89,7 @@ our @PLANS = (
     [ 53,  'K', 'frozen',   ['src/k04.py'], { hotfixes => [ 11, 12, 13 ] } ],
     [ 54,  'K', 'frozen',   ['src/k10.py'] ],
     [ 55,  'K', 'frozen',   ['src/k06.py'] ],
-    [ 56,  'K', 'frozen',   [], { kind => 'group', members => [ 57, 59 ], docs => 1 } ],
+    [ 56,  'K', 'frozen',   [], { type => 'group', members => [ 57, 59 ], docs => 1 } ],
     [ 57,  'K', 'frozen',   ['src/k07.py'], { group => 56 } ],
     [ 59,  'K', 'frozen',   ['src/k09.py'], { group => 56 } ],
     [ 60,  'K', 'frozen',   ['src/k13.py'] ],
@@ -211,16 +212,16 @@ sub plan_file
 }
 
 # Usage     : my $text = plan_text($day, $n, $pool, $status, \@targets, \%extra)
-# Purpose   : A seeded plan written from the kit's own template for its kind (plan or group), found
-#             through AAPP::Paths::template_path: its id, title, status, header fields, Target Files and
-#             no open question.
+# Purpose   : A seeded plan written from the kit's own template for its type (plan or group), found
+#             through AAPP::Paths::template_path: its id, title, status, doc-header values, Target Files
+#             and no open question.
 # Returns   : The file's text; dies on an unknown status or a missing template.
 sub plan_text
 {
     my ( $day, $n, $pool, $status, $targets, $extra ) = @_;
     $extra //= {};
-    my $kind     = $extra->{kind} // 'plan';
-    my $template = { plan => 'documents/plan-template.md', group => 'documents/group-template.md' }->{$kind};
+    my $type     = $extra->{type} // 'plan';
+    my $template = $AAPP::Tests::TYPE_TEMPLATE{$type};
     my $slug     = $STATUS{$status} // die "seed: P-$n has the unknown status '$status'\n";
     my $glyph    = AAPP::Config::plan_status_render($slug) // die "seed: the plan-state registry has no '$slug'\n";
     my $title    = "Seed $pool $n";
@@ -231,15 +232,16 @@ sub plan_text
     $text =~ s/P-XX/P-$n/g;
     $text =~ s/\[(?:Feature or Refactor Name|Group Name)\]/$title/g;
     $text =~ s/\[YYYY-MM-DD\]/$day/g;
-    my $doc = AAPP::Doc::Plan->from_text( $text, undef );
-    $doc->set_field( 'Status', $glyph );
-    $doc->set_field( 'Target Issue / Milestone', $extra->{issue} ? "#$extra->{issue}" : 'none' ) if defined $doc->field('Target Issue / Milestone');
-    $doc->set_field( 'Group',   "P-$extra->{group}" ) if $extra->{group};
-    $doc->set_field( 'Members', join( ', ', map {"P-$_"} @{ $extra->{members} } ) ) if $extra->{members};
-    $doc->set_field( 'Also Closes', join( ', ', map {"#$_"} @{ $extra->{closes} } ) ) if $extra->{closes};
-    $doc->set_field( 'Blocked On', AAPP::Doc::Plan::blocked_on_render( ["#$extra->{blocked_on}"], AAPP::Config::plan_status_render( $STATUS{frozen} ), '' ) ) if $extra->{blocked_on};
-    $doc->set_field( 'Emergency Hotfixes', join( ', ', map {"#$_"} @{ $extra->{hotfixes} } ) ) if $extra->{hotfixes};
-    target_files( $doc, $targets ) if $kind ne 'group';
+    my ( $d_rc, $doc ) = AAPP::Doc::Head->from_text( $text, undef );
+    die "seed: $template is refused: $doc\n" if $d_rc != AAPP::Constants::RETURN_OK;
+    $doc->set_header( 'Status', $glyph );
+    $doc->set_header( 'Target Issue', $extra->{issue} ? "#$extra->{issue}" : 'none' );
+    $doc->set_header( 'Group',   "P-$extra->{group}" ) if $extra->{group};
+    $doc->set_header( 'Members', join( ', ', map {"P-$_"} @{ $extra->{members} } ) ) if $extra->{members};
+    $doc->set_header( 'Also Closes', join( ', ', map {"#$_"} @{ $extra->{closes} } ) ) if $extra->{closes};
+    $doc->set_header( 'Blocked On', AAPP::Doc::Head::blocked_on_render( ["#$extra->{blocked_on}"], AAPP::Config::plan_status_render( $STATUS{frozen} ), '' ) ) if $extra->{blocked_on};
+    $doc->set_header( 'Emergency Hotfixes', join( ', ', map {"#$_"} @{ $extra->{hotfixes} } ) ) if $extra->{hotfixes};
+    target_files( $doc, $targets ) if $type ne 'group';
     no_open_question($doc);
     $doc->remove_section('Architecture & Codemap') if $extra->{no_arch};
     group_docs( $doc, $title ) if $extra->{docs};
@@ -258,7 +260,7 @@ sub drop_examples
     my ( $doc, $name ) = @_;
     my $sub = $doc->sub_block( 'Blast Radius', $name ) or return;
     foreach my $i ( reverse 1 .. $#{$sub} ) {
-        my $path = AAPP::Doc::Plan::target_path( $sub->[$i] ) // next;
+        my $path = AAPP::Doc::Targets::target_path( $sub->[$i] ) // next;
         AAPP::Doc::remove( $sub, undef, $i, 1 ) if grep { index( $path, $_ ) == 0 } @{ $EXAMPLE_PATHS{$name} };
     }
     return $sub;
@@ -272,7 +274,7 @@ sub target_files
     my ( $doc, $targets ) = @_;
     drop_examples( $doc, 'Out of Bounds' );
     drop_examples( $doc, 'Target Files' ) or return 1;
-    $doc->sub_append( 'Blast Radius', 'Target Files', AAPP::Doc::Plan::target_render( { path => $_, why => 'Seeded target.' } ) ) foreach @{$targets};
+    $doc->sub_append( 'Blast Radius', 'Target Files', AAPP::Doc::Targets::target_render( { path => $_, why => 'Seeded target.' } ) ) foreach @{$targets};
     return 1;
 }
 
@@ -318,8 +320,8 @@ sub tdd_sections
     my ( $doc, $file ) = @_;
     require AAPP::Runner::Plan::Tdd;
     AAPP::Runner::Plan::Tdd::inject($doc);
-    $doc->sub_append( 'Implementation Steps', 'Required Tests', AAPP::Doc::Plan::target_render( { path => "${file}::test_seeded", why => 'asserts the seeded behaviour' } ) );
-    $doc->sub_append( 'Blast Radius', 'Required Test Files', AAPP::Doc::Plan::target_render( { path => $file, why => 'Seeded test file.' } ) );
+    $doc->sub_append( 'Implementation Steps', 'Required Tests', AAPP::Doc::Targets::target_render( { path => "${file}::test_seeded", why => 'asserts the seeded behaviour' } ) );
+    $doc->sub_append( 'Blast Radius', 'Required Test Files', AAPP::Doc::Targets::target_render( { path => $file, why => 'Seeded test file.' } ) );
     return 1;
 }
 

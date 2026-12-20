@@ -25,7 +25,7 @@ sub seed_plans
         'Plan P-1: Old Name',
         [   Created                    => '2026-11-15',
             'Last Refined'             => '2026-11-15',
-            'Target Issue / Milestone' => '#1',
+            'Target Issue' => '#1',
             'Plan ID'                  => 'P-1',
             Changelog                  => 'Added: old name',
             Status                     => '📝 Refining',

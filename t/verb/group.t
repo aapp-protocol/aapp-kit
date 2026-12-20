@@ -91,7 +91,7 @@ sub seed_group
         my ( $n, $slug, $dir, $st, $extra, $desc ) = @{$m};
         push @lines, scalar( grep { $_->[0] <= $n } @members ) . ". **P-$n** (`P$n-$slug.md`): $desc";
         AAPP::Tests::plan_write( ".plans/$dir/P$n-$slug.md",
-            AAPP::Tests::plan_fixture( "Plan P-$n: " . ucfirst($slug), [ 'Target Issue / Milestone' => 'none', 'Plan ID' => "P-$n", Status => $status->{"P-$n"} // $st, @{$extra}, Group => 'P-10' ], [ 'Technical Blueprint', 'Text.' ] ) );
+            AAPP::Tests::plan_fixture( "Plan P-$n: " . ucfirst($slug), [ 'Target Issue' => 'none', 'Plan ID' => "P-$n", Status => $status->{"P-$n"} // $st, @{$extra}, Group => 'P-10' ], [ 'Technical Blueprint', 'Text.' ] ) );
     }
     AAPP::Tests::plan_write(
         $GROUP,
@@ -108,7 +108,7 @@ sub seed_group
             [   '## Architecture & Codemap', @{ $opt->{arch} // [ '### ARCHITECTURE.md', 'No changes.', '', '### .agents/CODEMAP.md', 'No changes.' ] },
                 $opt->{no_delimiter} ? () : ( '', '<!-- AAPP-GROUP-SPEC:END -->' )
             ],
-            [ 'Blast Radius',               $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'ARCHITECTURE.md' } ) ],
+            [ 'Blast Radius',               $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'ARCHITECTURE.md' } ) ],
             [   '## 📋 Amendments Ledger', '### Scope Requests', '- **R1** 2026-11-03 · P-3 · `src/x.py` · a file — approved (Dev)', @{ $opt->{requests} // [] },
                 '', '### Decisions', '- **D1** 2026-11-04 · § 2. Shared Decisions · R1 · a decision recorded'
             ],
@@ -246,7 +246,7 @@ sub test_check_orphans
     my ($self) = @_;
     seed_group( $self, { 'P-5' => '🟣 Under Review' } );
     AAPP::Tests::plan_write( '.plans/current/P7-stray.md',
-        AAPP::Tests::plan_fixture( 'Plan P-7: Stray', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-7', Status => '🟣 Under Review', Group => 'P-10' ], [ 'Technical Blueprint', 'Text.' ] ) );
+        AAPP::Tests::plan_fixture( 'Plan P-7: Stray', [ 'Target Issue' => 'none', 'Plan ID' => 'P-7', Status => '🟣 Under Review', Group => 'P-10' ], [ 'Technical Blueprint', 'Text.' ] ) );
     my $p5 = AAPP::Tests::read_text('.plans/current/P5-pending.md') =~ s/\* \*\*Group:\*\* P-10/* **Group:** P-99/r;
     AAPP::Tests::plan_hand_edit( '.plans/current/P5-pending.md', $p5 );
     my %f = findings($self);
@@ -391,7 +391,7 @@ sub test_list_all_with_release_tags
 sub seed_membership
 {
     my ($self) = @_;
-    my @plan = ( 'Target Issue / Milestone' => 'none', Base => 'none' );
+    my @plan = ( 'Target Issue' => 'none', Base => 'none' );
     my $plan = sub {
         my ( $n, $slug, $status, @more ) = @_;
         AAPP::Tests::plan_write( ".plans/current/P$n-$slug.md", AAPP::Tests::plan_fixture( "Plan P-$n: " . ucfirst($slug), [ @plan, 'Plan ID' => "P-$n", Status => $status, @more ] ) );
@@ -482,7 +482,7 @@ sub test_add_updates_header_and_order
     $self->eq_or_die( order_of( $self, 'P10-group.md' ), "1. **P-3** (`P3-three.md`): the third\n2. **P-4** (`P4-four.md`): the fourth\n3. **P-1** (`P1-solo.md`): needed in group\nMembers: P-3, P-4, P-1\n", 'header and §3 updated' );
     my @ledger = ( AAPP::Doc::Plan->plan_read('.plans/current/P10-group.md') )[1]->section_lines('Amendments Ledger');
     my ($line) = grep { index( $_, 'new member P-1' ) >= 0 } @ledger;
-    $self->true_or_die( defined $line && ( AAPP::Doc::Plan::request_parse($line) // {} )->{state} eq 'applied', 'the strict record in the ledger', join( '', @ledger ) );
+    $self->true_or_die( defined $line && ( AAPP::Doc::Ledger::request_parse($line) // {} )->{state} eq 'applied', 'the strict record in the ledger', join( '', @ledger ) );
     $self->match_or_die( $line // '', qr/new member P-1 \(Solo\): needed in group — applied/, 'its text the description' );
     my $before = plans_head($self);
     my $again  = group( $self, 'add', 'P-10', 'P-1', 'last', 'needed in group' );
@@ -499,7 +499,7 @@ sub test_strict_add_reports_r_num
     my $r    = $self->verb_call( { config => { 'aapp.governance' => 'strict' } }, 'group', 'add', 'P-10', 'P-1', 'top', 'for the payload' );
     $self->eq_or_die( $r->{exit}, 0, 'add succeeds', $r->{out} . $r->{err} );
     my ($line) = grep { index( $_, 'new member P-1' ) >= 0 } ( AAPP::Doc::Plan->plan_read('.plans/current/P10-group.md') )[1]->section_lines('Amendments Ledger');
-my $n       = ( AAPP::Doc::Plan::request_parse( $line // '' ) // {} )->{n} // 0;
+my $n       = ( AAPP::Doc::Ledger::request_parse( $line // '' ) // {} )->{n} // 0;
     my $payload = AAPP::Tests::read_text($kept);
     $self->true_or_die( $n > 0, 'the addition wrote its R line' );
     $self->true_or_die( AAPP::Tests::json_holds( $payload, qq{"r_num": "R$n"} ),           'post-refine names the R line', $payload );
@@ -514,11 +514,11 @@ sub test_add_pre_start_blocked_allowed
     seed_membership($self);
     my $pf = '.plans/current/P1-solo.md';
     AAPP::Tests::plan_set( $pf, 'Status', '🟥 BLOCKED' );
-    AAPP::Tests::plan_change( $pf, sub { return $_[0]->set_field( 'Blocked On', '#10 (was 🟣 Under Review)' ); } );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->set_header( 'Blocked On', '#10 (was 🟣 Under Review)' ); } );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'block P-1 pre-start' );
     my $ok = group( $self, 'add', 'P-10', 'P-1', 'last', 'blocked but not started' );
     $self->eq_or_die( $ok->{exit}, 0, 'a pre-start blocked plan is added', $ok->{all} );
-    AAPP::Tests::plan_change( '.plans/current/P3-three.md', sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); return $_[0]->set_field( 'Blocked On', '#10 (was ⚡ In Development)' ); } );
+    AAPP::Tests::plan_change( '.plans/current/P3-three.md', sub { $_[0]->set_header( 'Status', '🟥 BLOCKED' ); return $_[0]->set_header( 'Blocked On', '#10 (was ⚡ In Development)' ); } );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'block P-3 halted' );
     my $bad = group( $self, 'remove', 'P-10', 'P-3' );
     $self->true_or_die( $bad->{exit} != 0, 'a halted (was ⚡) blocked plan is refused', $bad->{all} );
@@ -788,10 +788,10 @@ sub test_draft_group_scaffolds_group_plan
     my $f = facts( $self, 'A015' );
     my ($n) = $f->{id} =~ /([0-9]+)/;
     $self->eq_or_die( call( $self, 'A015', 'draft' )->{exit}, 0, 'exit' );
-    my $doc = AAPP::Doc::Plan->from_text( $f->{text}, undef );
-    $self->eq_or_die( $doc->kind() . ' ' . $doc->title_name(), 'group Auth Rework', 'the group heading' );
-    $self->eq_or_die( $doc->field('Feature Branch'), 'none', 'no feature branch' );
-    $self->eq_or_die( $doc->field('Members'),        'none', 'no members' );
+    my ( undef, $doc ) = AAPP::Doc::Head->from_text( $f->{text}, undef );
+    $self->eq_or_die( $doc->type() . ' ' . $doc->title_name(), 'group Auth Rework', 'the group heading' );
+    $self->true_or_die( !defined $doc->header('Feature Branch'), 'no feature branch' );
+    $self->eq_or_die( $doc->header('Members'),        'none', 'no members' );
     $self->true_or_die( defined $doc->section('Architecture & Codemap'), 'the Architecture & Codemap section' );
     $self->eq_or_die( join( "\n", grep {/P-XX|\[YYYY-MM-DD\]|\[Group Name\]/} split( /\n/, $f->{text} ) ), '', 'no placeholder' );
     $self->eq_or_die( ( $f->{next} =~ /([0-9]+)/ )[0], $n + 1, 'one Plan ID taken' );
@@ -803,7 +803,7 @@ sub test_draft_writes_landing_feature
 {
     my ($self) = @_;
     my $f = facts( $self, 'A015' );
-    $self->match_or_die( $f->{text}, qr/^\* \*\*Feature Branch:\*\* none\n\* \*\*Landing:\*\* feature\n\* \*\*Members:\*\* none\n/m, 'the draft writes Landing feature after Feature Branch' );
+    $self->match_or_die( $f->{text}, qr/^\* \*\*Base:\*\* none\n\* \*\*Landing:\*\* feature\n\* \*\*Members:\*\* none\n/m, 'the draft writes Landing feature after Base' );
     return 1;
 }
 
@@ -811,7 +811,7 @@ sub test_draft_group_carries_its_ledger
 {
     my ($self) = @_;
     my $f     = facts( $self, 'A015' );
-    my $doc   = AAPP::Doc::Plan->from_text( $f->{text}, undef );
+    my ( undef, $doc ) = AAPP::Doc::Head->from_text( $f->{text}, undef );
     my @keys  = $doc->sections();
     my %at    = map { $keys[$_] => $_ } reverse 0 .. $#keys;
     my $order = defined $at{'Amendments Ledger'} && defined $at{'Change Log'} && $at{'Amendments Ledger'} < $at{'Change Log'};
@@ -909,7 +909,7 @@ sub test_parent_group_start_cuts_no_branch
     my $r      = group( $self, 'start', $gid, 'base', $parent );
     $self->eq_or_die( $r->{exit}, 0, 'started', $r->{all} );
     $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Base' ), "`$sha` ($parent)", 'Base records the parent' );
-    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Feature Branch' ), 'none', 'Feature Branch none' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Feature Branch' ), undef, 'no Feature Branch' );
     $self->true_or_die( $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', 'feature/parent-start' )->{exit} != 0, 'no feature branch cut' );
     $self->eq_or_die( $paths->(), $wts, 'no worktree' );
     $self->eq_or_die( ( subjects($self) )[0], "group(start): $gid on $parent", 'its commit names the parent' );
@@ -948,7 +948,7 @@ sub test_short_start_parent_group
     my $parent = branch_here($self);
     my $r      = $self->verb_call( 'start', $gid, 'base', $parent );
     $self->eq_or_die( $r->{exit}, 0, 'aapp start <gid> runs', AAPP::Tests::output_text($r) );
-    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Feature Branch' ), 'none', 'no feature branch recorded' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Feature Branch' ), undef, 'no feature branch recorded' );
     $self->true_or_die( $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', 'feature/short-parent' )->{exit} != 0, 'no branch cut' );
     $self->eq_or_die( ( subjects($self) )[0], "group(start): $gid on $parent", "group start's commit" );
     return 1;
@@ -1008,7 +1008,7 @@ sub test_short_done_resolves_group
     $self->eq_or_die( $r->{exit}, 0, 'aapp done <gid> runs', AAPP::Tests::output_text($r) );
     $self->true_or_die( !-f $file && scalar( glob('.plans/done/P*-short-done.md') ), 'archived to done/' );
     $self->eq_or_die( ( grep {/^group\(done\): archive \Q$gid\E to done\/$/} subjects($self) )[0] // '', "group(done): archive $gid to done/", "group done's archive commit" );
-    $self->true_or_die( ( grep { $_->{command} eq 'done' && $_->{event} eq 'done' && ( $_->{data}{kind} // '' ) eq 'group' } @{ $r->{events} } ) ? 1 : 0, 'the done event of a group' );
+    $self->true_or_die( ( grep { $_->{command} eq 'done' && $_->{event} eq 'done' && ( $_->{data}{type} // '' ) eq 'group' } @{ $r->{events} } ) ? 1 : 0, 'the done event of a group' );
     return 1;
 }
 
@@ -1085,7 +1085,7 @@ sub test_group_start_provisions_no_worktree
     my $c = case( $self, 'A070', 'develop' );
     $self->eq_or_die( $c->{worktrees},        $c->{worktrees_before}, 'no worktree' );
     $self->eq_or_die( $c->{amendments_files}, 0,                      'no amendments member' );
-    $self->true_or_die( AAPP::Doc::Plan->from_text( $c->{text}, undef )->sub_block( 'Amendments Ledger', 'Scope Requests' ), 'the group plan carries its ledger' );
+    $self->true_or_die( ( AAPP::Doc::Head->from_text( $c->{text}, undef ) )[1]->sub_block( 'Amendments Ledger', 'Scope Requests' ), 'the group plan carries its ledger' );
     return 1;
 }
 

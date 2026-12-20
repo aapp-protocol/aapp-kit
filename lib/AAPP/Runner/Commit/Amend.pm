@@ -37,7 +37,7 @@ sub run
     }
     $c->{amend} = 1;
     my $m = AAPP::MiniPlan::of_name( $c->{pf} );
-    if ( defined $m && $m->{kind} eq 'amendment' ) {
+    if ( defined $m && $m->{type} eq 'amendment' ) {
         if ( $c->{msg_given} || $c->{changelog} ne '' ) {
             return AAPP::Runner::Commit::answer( $c, RETURN_FAIL,
                 "'amend' in an amendment's mini plan folds the staged fix into its one commit and lands it; it takes no 'msg' or 'changelog'$AAPP::Runner::Commit::SEE" );

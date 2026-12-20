@@ -166,7 +166,7 @@ sub test_no_placeholders_survive
         my $t = $titles->{$title};
         $self->eq_or_die( $t->{exit}, 0, "'$title' exit" );
         $self->eq_or_die( join( "\n", placeholders( $t->{text} ) ), '', "'$title' leaves no placeholder" );
-        my $line = AAPP::Doc::Plan->from_text( $t->{text}, undef )->title_name();
+        my $line = ( AAPP::Doc::Head->from_text( $t->{text}, undef ) )[1]->title_name();
         $self->true_or_die( has( $line // '', $frag{$title} ), "'$title' keeps '$frag{$title}'", $line );
     }
     return 1;
@@ -187,8 +187,8 @@ sub test_bare_draft_takes_title_only
 {
     my ($self) = @_;
     my $f = facts( $self, 'A012' );
-    my $doc = AAPP::Doc::Plan->from_text( $f->{text}, undef );
-    $self->eq_or_die( $doc->kind() . ' ' . $doc->field('Plan ID') . ': ' . $doc->title_name(), 'plan P-' . num( $f->{id} ) . ": $f->{title}", 'the title alone' );
+    my ( undef, $doc ) = AAPP::Doc::Head->from_text( $f->{text}, undef );
+    $self->eq_or_die( $doc->type() . ' ' . $doc->header('Plan ID') . ': ' . $doc->title_name(), 'plan P-' . num( $f->{id} ) . ": $f->{title}", 'the title alone' );
     $self->true_or_die( !has( $f->{file}, 'a-text' ), 'no text in the slug', $f->{file} );
     return 1;
 }
@@ -239,7 +239,7 @@ sub test_draft_issue_promotes
     my $f = facts( $self, 'A014' );
     my $n = num( $f->{id} );
     $self->eq_or_die( call( $self, 'A014', 'draft' )->{exit}, 0, 'exit' );
-    $self->eq_or_die( AAPP::Tests::text_value( $f->{text}, 'Target Issue / Milestone' ), '#8', 'the Target Issue' );
+    $self->eq_or_die( AAPP::Tests::text_value( $f->{text}, 'Target Issue' ), '#8', 'the Target Issue' );
     $self->true_or_die( has( $f->{row}, "| [P-$n](current/P$n-promote-me.md) | 🔵 `Planned` |" ), 'the row Planned, linked', $f->{row} );
     $self->true_or_die( $f->{roadmap_same}, 'the road map untouched' );
     $self->eq_or_die( $f->{porcelain}, '', 'committed' );

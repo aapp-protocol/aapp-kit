@@ -46,7 +46,7 @@ sub call { my ( $self, $id, $name ) = @_; return $self->action($id)->{results}{$
 sub check_sections
 {
     my ( $self, $text, $subject, $id ) = @_;
-    my $doc = AAPP::Doc::Plan->from_text( $text, undef );
+    my ( undef, $doc ) = AAPP::Doc::Head->from_text( $text, undef );
     $self->true_or_die( $doc->sub_block( 'Implementation Steps', 'Required Tests' ),  'the Required Tests heading' );
     $self->true_or_die( $doc->sub_block( 'Blast Radius',         'Required Test Files' ), 'the Required Test Files heading' );
     $self->true_or_die( index( $subject, "plan(refine): declare failure tests for $id" ) >= 0, 'the commit subject', $subject );
@@ -74,7 +74,7 @@ sub test_tdd_refusal_names_tdd
     my ($self) = @_;
     $self->fresh_repo('tdd-refusal-names-tdd');
     AAPP::Tests::plan_write( '.plans/current/P1-frozen.md',
-        AAPP::Tests::plan_fixture( 'Plan P-1: Frozen', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-1', Status => '🔷 Frozen', Base => 'none' ] ) );
+        AAPP::Tests::plan_fixture( 'Plan P-1: Frozen', [ 'Target Issue' => 'none', 'Plan ID' => 'P-1', Status => '🔷 Frozen', Base => 'none' ] ) );
     my $r   = $self->verb_call( 'plan', 'tdd', 'P-1' );
     my $all = AAPP::Tests::output_text($r);
     $self->eq_or_die( $r->{exit}, 1, 'exit', $all );

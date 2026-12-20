@@ -75,10 +75,10 @@ sub abort_plan
     my %ab = %{$abref};
     my $n = $query =~ s/\.md$//r;
     my $mini = AAPP::MiniPlan::of_name($n);
-    if ( defined $mini && $mini->{kind} eq 'issue' && ( AAPP::State::issue_fix_id($n) )[0] == RETURN_OK ) {
+    if ( defined $mini && $mini->{type} eq 'issue' && ( AAPP::State::issue_fix_id($n) )[0] == RETURN_OK ) {
         return ( RETURN_FAIL, "$n is an issue's mini plan; drop it with 'aapp issue abort $mini->{key}'." );
     }
-    if ( defined $mini && $mini->{kind} ne 'issue' ) {
+    if ( defined $mini && $mini->{type} ne 'issue' ) {
         return ( RETURN_FAIL, "$n is the mini plan of $mini->{label}; a plan abort does not drop it." );
     }
     my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'abort' );
@@ -313,7 +313,7 @@ sub archive_one
     my $pid   = AAPP::Plan::id_of($pf);
     my $dest  = "$plans/aborted/$bname";
     my $today = AAPP::Plan::today();
-    my $empty = AAPP::Runner::Plan::Start::protocol_kind($pf);
+    my $empty = AAPP::Runner::Plan::Start::protocol_type($pf);
     File::Path::make_path( "$plans/aborted", { error => \my $err } );
     my ( $m_rc, $m_why ) = AAPP::Plan::plan_move( $pf, $dest );
     if ( $m_rc != RETURN_OK ) {
@@ -326,9 +326,9 @@ sub archive_one
         $dest,
         sub {
             my ($doc) = @_;
-            $doc->set_field( 'Status', '❌ Aborted' ) if defined $doc->field('Status');
-            $doc->set_field( 'Aborted', $today );
-            $doc->set_field( 'Reason',  $reason );
+            $doc->set_header( 'Status',       '❌ Aborted' );
+            $doc->set_header( 'Aborted',      $today );
+            $doc->set_header( 'Abort Reason', $reason );
             $doc->change_log_add( $today, "Plan aborted: $reason" );
             $doc->protocol_empty() if $empty;
             return 1;
@@ -491,7 +491,7 @@ sub observe
     my $n = AAPP::Plan::target_issue($dest);
     AAPP::Logger::log_event( 'plan', 'abort', {
         id               => $pid,
-        kind             => AAPP::State::is_group_plan($dest) ? 'group' : 'plan',
+        type             => AAPP::State::is_group_plan($dest) ? 'group' : 'plan',
         reason           => $reason,
         target_issue     => defined $n ? "#$n" : '',
         keep_branch      => $ab->{keep},

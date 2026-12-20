@@ -121,11 +121,21 @@ sub plan
 }
 
 # Usage     : plan_full($name, $text)
-# Purpose   : Writes a plan as given, as an agent's hand edit leaves it (through AAPP::Doc's save).
+# Purpose   : Writes a plan as given, as an agent's hand edit leaves it (through AAPP::Doc's save). A text
+#             without a title gets a plan title naming its Plan ID; one without protocol lines gets the plan
+#             template's, before its first section.
 # Returns   : 1
 sub plan_full
 {
     my ( $name, $text ) = @_;
+    if ( substr( $text, 0, 2 ) ne '# ' ) {
+        my $id = $text =~ /^\* \*\*Plan ID:\*\* (\S+)/m ? $1 : 'P-0';
+        $text = "# 🗺️ Plan $id: Fixture\n$text";
+    }
+    if ( index( $text, $AAPP::Doc::Head::PROTOCOL_MARK ) < 0 ) {
+        my $seed = join( '', map {"$_\n"} AAPP::Tests::protocol_seed('plan') );
+        $text =~ s/^(?=## )/$seed/m or $text .= $seed;
+    }
     AAPP::Tests::plan_hand_edit( ".plans/current/$name", $text );
     return 1;
 }
@@ -138,8 +148,8 @@ sub radius_body
 {
     my ( $fields, $targets, $oob ) = @_;
     my @lines = map { AAPP::Tests::field_line( @{$_} ) } @{$fields};
-    push @lines, $AAPP::Doc::Plan::TARGETS_HEADING, map { AAPP::Doc::Plan::target_render( { path => $_->[0], why => $_->[1] } ) } @{$targets};
-    push @lines, $AAPP::Doc::Plan::OOB_HEADING, map { AAPP::Doc::Plan::target_render( { path => $_->[0], why => $_->[1] } ) } @{ $oob // [] };
+    push @lines, $AAPP::Doc::Targets::TARGETS_HEADING, map { AAPP::Doc::Targets::target_render( { path => $_->[0], why => $_->[1] } ) } @{$targets};
+    push @lines, $AAPP::Doc::Targets::OOB_HEADING, map { AAPP::Doc::Targets::target_render( { path => $_->[0], why => $_->[1] } ) } @{ $oob // [] };
     return join( '', map {"$_\n"} @lines, '## end' );
 }
 
@@ -311,7 +321,9 @@ sub test_decides_from_text
 {
     my ($self) = @_;
     my $text = <<"EOF";
-# Plan P-9: text only
+# 🗺️ Plan P-9: text only
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
 $SECTION4
 ### 📂 Target Files (Modifications & Additions)
 - [ ] `src/` -> the code
@@ -632,8 +644,8 @@ sub lock_plan
             [ 'Context & Architectural Goal', 'Original context.' ],
             [ 'Technical Blueprint',          'Original technical blueprint architecture.' ],
             [ 'Implementation Steps', '- [ ] Task 1.1', '- [ ] Task 1.2' ],
-            [   'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/a.py' } ),
-                $AAPP::Doc::Plan::OOB_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/secret.py' } )
+            [   'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'src/a.py' } ),
+                $AAPP::Doc::Targets::OOB_HEADING, AAPP::Doc::Targets::target_render( { path => 'src/secret.py' } )
             ],
             [ 'Open Questions', '* [ ] Question 1' ],
             [ 'Change Log', AAPP::Tests::field_line( '2026-09-17', 'Initial entry.' ) ]
@@ -748,8 +760,8 @@ sub test_design_lock_inside_plans_worktree
 sub test_group_and_amendments_lock
 {
     my ($self) = @_;
-    my $OOB    = $AAPP::Doc::Plan::OOB_HEADING;
-    my $target = sub { return AAPP::Doc::Plan::target_render( { path => $_[0] } ); };
+    my $OOB    = $AAPP::Doc::Targets::OOB_HEADING;
+    my $target = sub { return AAPP::Doc::Targets::target_render( { path => $_[0] } ); };
     my $log    = [ 'Change Log', AAPP::Tests::field_line( '2026-10-17', 'Initial entry.' ) ];
     plan_full(
         'g.md',
@@ -758,9 +770,9 @@ sub test_group_and_amendments_lock
             [ 'Plan ID' => 'P-2', Status => '⚡ In Development' ],
             [ '## 1. Goal', 'Group goal.' ],
             [ '## Architecture & Codemap', '### ARCHITECTURE.md', '<!-- aapp-base: new -->', '````markdown', '## Sec One', 'text one', '````' ],
-            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, $target->('ARCHITECTURE.md'), $OOB ],
+            [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, $target->('ARCHITECTURE.md'), $OOB ],
             [   '## 📋 Amendments Ledger', '### Scope Requests',
-                AAPP::Doc::Plan::request_render( { n => 1, date => '2026-10-17', requester => 'P-3', path => 'src/x.py', heading => '', summary => 'reason', state => 'approved (Dev)' } ),
+                AAPP::Doc::Ledger::request_render( { n => 1, date => '2026-10-17', requester => 'P-3', path => 'src/x.py', heading => '', summary => 'reason', state => 'approved (Dev)' } ),
                 '### Decisions'
             ],
             $log
@@ -772,8 +784,8 @@ sub test_group_and_amendments_lock
             '🗺️ Plan P-4: Solo',
             [ 'Plan ID' => 'P-4', Status => '⚡ In Development' ],
             [ 'Technical Blueprint', 'Solo design.' ],
-            [   'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, $target->('src/p.py'), $OOB, '', '### Amendments',
-                AAPP::Doc::Plan::deviation_render( { n => 1, date => '2026-10-17', path => 'src/p.py', why => 'cache moved to a file' } )
+            [   'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, $target->('src/p.py'), $OOB, '', '### Amendments',
+                AAPP::Doc::Ledger::deviation_render( { n => 1, date => '2026-10-17', path => 'src/p.py', why => 'cache moved to a file' } )
             ],
             $log
         )
@@ -815,7 +827,7 @@ sub test_spec_delimiter_passes_fence_lock
             [ 'Plan ID' => 'P-2', Status => '⚡ In Development' ],
             [ '## 1. Goal', 'Group goal.' ],
             [ '## Architecture & Codemap', '### ARCHITECTURE.md', '<!-- aapp-base: new -->', '````markdown', '## Sec One', 'text one', '````' ],
-            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'ARCHITECTURE.md' } ), $AAPP::Doc::Plan::OOB_HEADING ],
+            [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'ARCHITECTURE.md' } ), $AAPP::Doc::Targets::OOB_HEADING ],
             [ 'Change Log', AAPP::Tests::field_line( '2026-10-17', 'Initial entry.' ) ]
         )
     );

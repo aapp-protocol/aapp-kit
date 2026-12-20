@@ -9,7 +9,7 @@ use File::Basename ();
 use AAPP::CommitEngine ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL STASH_REF_PREFIX);
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::Rebase ();
@@ -121,7 +121,7 @@ sub _sync_base
 {
     my ( $pf, $pid, $parent, $ref ) = @_;
     my $sha = AAPP::Plan::short_sha($ref) // '';
-    return ( RETURN_OK, '' ) if $sha eq '' || ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) eq AAPP::Doc::Plan::base_render( $sha, $parent );
+    return ( RETURN_OK, '' ) if $sha eq '' || ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) eq AAPP::Doc::Head::base_render( $sha, $parent );
     my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_base( $pf, $sha, $parent, 1 );
     if ( $w_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $w_why );

@@ -48,9 +48,9 @@ sub run
             next if $d_rc != RETURN_OK;
             my @board = AAPP::Runner::Group::member_board($doc);
             my %g;
-            AAPP::JSON::set_key( \%g, 'id',       $doc->field('Plan ID') // '' );
+            AAPP::JSON::set_key( \%g, 'id',       $doc->header('Plan ID') // '' );
             AAPP::JSON::set_key( \%g, 'title',    $doc->title_name() // '' );
-            AAPP::JSON::set_key( \%g, 'status',   AAPP::Runner::Group::status_name( $doc->field('Status') ) );
+            AAPP::JSON::set_key( \%g, 'status',   AAPP::Runner::Group::status_name( $doc->header('Status') ) );
             AAPP::JSON::set_key( \%g, 'landing',  AAPP::State::group_landing($pf) );
             AAPP::JSON::set_key( \%g, 'location', $dir =~ s{/plans\z}{}r );
             AAPP::JSON::set_key( \%g, 'release',  $dir =~ m{^release/([^/]+)/plans\z} ? $1 : '' );

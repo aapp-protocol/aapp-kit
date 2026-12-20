@@ -5,9 +5,10 @@ use warnings;
 use utf8;
 use 5.026;
 
-use parent 'AAPP::Doc::Plan';
+use parent 'AAPP::Doc::Head';
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Ledger ();
 use AAPP::Util ();
 
 # A group plan's default sections in their order: [ number (undef: none), name (the key it is found by),
@@ -42,9 +43,9 @@ our @POSITIONS = ( 'top', 'last', 'before', 'after' );
 # The values of a group's '* **Landing:**' field: where its members start and land.
 our @LANDINGS = ( 'feature', 'parent' );
 
-# The group kind over AAPP::Doc::Plan, whose head block, sections by name and line kinds it shares;
-# it adds the group's own sections, its members and its specification. Read with
-# AAPP::Doc::Group->plan_read($file) or from_text($text, $file).
+# The group body over AAPP::Doc::Head, which reads the document and owns its doc header and sections by
+# name; it adds the group's own sections, its members and its specification. Read with
+# AAPP::Doc::Head->plan_read($file) or from_text($text, $file).
 
 # Usage     : my $key = $doc->section_key('## 3. Members & Order')
 # Purpose   : The name a section is found by: a group default section's name when the heading's name is
@@ -62,13 +63,14 @@ sub section_key
 }
 
 # Usage     : my @lines = $doc->chapter('members_order')
-# Purpose   : A chapter's lines after its heading, each with its ending; 'header' gives the head block.
+# Purpose   : A chapter's lines after its heading, each with its ending; 'header' gives the title and the
+#             doc header.
 # Returns   : The lines (none for a missing section); dies on an unknown chapter name.
 sub chapter
 {
     my ( $self, $name ) = @_;
     if ( $name eq 'header' ) {
-        return $self->_flatten( $self->{blocks}[0] );
+        return ( '# ' . $self->title() . $self->{eol}, $self->doc_header_lines() );
     }
     my $key = $CHAPTERS{$name} // die "AAPP: no group chapter '$name'\n";
     return $self->section_lines($key);
@@ -151,7 +153,7 @@ sub members_order
 sub header_members
 {
     my ($self) = @_;
-    my $value = $self->field('Members') // '';
+    my $value = $self->header('Members') // '';
     return grep { $_ ne '' && $_ ne 'none' } map { s/^\s+//r =~ s/\s+\z//r } split( /,/, $value );
 }
 
@@ -163,7 +165,7 @@ sub sync_members
 {
     my ($self) = @_;
     my @ids = map { $_->{id} } $self->members_order();
-    $self->set_field( 'Members', @ids ? join( ', ', @ids ) : 'none' );
+    $self->set_header( 'Members', @ids ? join( ', ', @ids ) : 'none' );
     return 1;
 }
 
@@ -197,7 +199,7 @@ sub _slot_for
         return ( RETURN_OK, $where eq 'before' ? $at : $at + 1 );
     }
     if ( !@slots ) {
-        return ( RETURN_OK, AAPP::Doc::Plan::_content_end($list) );
+        return ( RETURN_OK, AAPP::Doc::content_end($list) );
     }
     return ( RETURN_OK, $where eq 'top' ? $slots[0] : $slots[-1] + 1 );
 }
@@ -287,7 +289,7 @@ sub decision_lines
 {
     my ($self) = @_;
     my $sub = $self->sub_block( 'Amendments Ledger', 'Decisions' ) // return ();
-    return grep { defined AAPP::Doc::Plan::decision_parse($_) } map { AAPP::Doc::bare($_) } $self->_flatten($sub);
+    return grep { defined AAPP::Doc::Ledger::decision_parse($_) } map { AAPP::Doc::bare($_) } $self->_flatten($sub);
 }
 
 # Usage     : my ($rc, $text_or_message) = $doc->render_spec()
@@ -322,7 +324,7 @@ sub spec_data
         shared_decisions         => $text->('decisions'),
         members                  => [ map { { order => $_->{order}, id => $_->{id}, file => $_->{file}, description => $_->{description} } } $self->members_order() ],
         architecture_and_codemap => $text->('architecture_codemap'),
-        decisions                => [ map { AAPP::Doc::Plan::decision_parse($_) } $self->decision_lines() ],
+        decisions                => [ map { AAPP::Doc::Ledger::decision_parse($_) } $self->decision_lines() ],
     );
     return ( RETURN_OK, \%data );
 }
@@ -340,10 +342,10 @@ sub spec_data
 sub order_check
 {
     my ($self) = @_;
-    return () if ( $self->{kind} // '' ) ne 'group';
+    return () if ( $self->{type} // '' ) ne 'group';
     my @problems;
-    my $landing = $self->field('Landing');
-    my ( $ok, $why ) = defined $landing ? AAPP::Util::allow_list( $landing, \@LANDINGS ) : (RETURN_OK);
+    my $landing = $self->header('Landing');
+    my ( $ok, $why ) = defined $landing && $landing ne '' ? AAPP::Util::allow_list( $landing, \@LANDINGS ) : (RETURN_OK);
     if ( $ok != RETURN_OK ) {
         my @lines = $self->lines();
         my ($at) = grep { index( $lines[$_], '* **Landing:**' ) == 0 } 0 .. $#lines;

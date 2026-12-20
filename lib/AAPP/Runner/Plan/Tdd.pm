@@ -8,7 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::CommitEngine ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
-use AAPP::Doc::Plan ();
+use AAPP::Doc    ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Plan   ();

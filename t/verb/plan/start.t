@@ -81,8 +81,7 @@ sub test_start_refuses_plan_without_markers
     my ($self) = @_;
     my $c = case( $self, 'A054', 'bare' );
     refused( $self, $c );
-    $self->true_or_die( has( $c->{all}, 'no protocol start marker' ), 'naming the missing start marker', $c->{all} );
-    $self->true_or_die( has( $c->{all}, 'no protocol end marker' ),   'naming the missing end marker',   $c->{all} );
+    $self->true_or_die( has( $c->{all}, 'no protocol marker' ), 'naming the missing marker', $c->{all} );
     $self->true_or_die( $c->{head_same},   'nothing committed' );
     $self->true_or_die( $c->{buffer_same}, 'the buffer unchanged' );
     return 1;
@@ -143,7 +142,7 @@ sub value_of { my ( $c, $field ) = @_; return AAPP::Tests::text_value( $c->{text
 # Usage     : my $base = base_of($case)
 # Purpose   : The plan's Base entry, through its parser.
 # Returns   : { sha, branch }, or {}.
-sub base_of { my ($c) = @_; return AAPP::Doc::Plan::base_parse( value_of( $c, 'Base' ) ) // {}; }
+sub base_of { my ($c) = @_; return AAPP::Doc::Head::base_parse( value_of( $c, 'Base' ) ) // {}; }
 
 sub test_activates_frozen_plan
 {
@@ -497,7 +496,7 @@ sub test_plan_start_switches_group
     $self->eq_or_die( $r->{exit}, 0, 'aapp plan start <gid> runs', AAPP::Tests::output_text($r) );
     $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Feature Branch' ), 'feature/switch-start', "group start's feature branch" );
     $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out} =~ s/\s+\z//r, "group(start): $gid on feature/switch-start", "group start's commit" );
-    $self->eq_or_die( scalar( grep { $_->{command} eq 'start' && $_->{event} eq 'start' && ( $_->{data}{kind} // '' ) eq 'group' } @{ $r->{events} } ), 1, 'its one start event, of a group' );
+    $self->eq_or_die( scalar( grep { $_->{command} eq 'start' && $_->{event} eq 'start' && ( $_->{data}{type} // '' ) eq 'group' } @{ $r->{events} } ), 1, 'its one start event, of a group' );
     return 1;
 }
 
@@ -533,10 +532,10 @@ sub parent_member
         $file,
         AAPP::Tests::plan_fixture(
             'Plan P-90: Member',
-            [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-90', Status => '🔷 Frozen', Base => 'none', Group => $gid ],
+            [ 'Target Issue' => 'none', 'Plan ID' => 'P-90', Status => '🔷 Frozen', Base => 'none', Group => $gid ],
             [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ],
             [ 'Technical Blueprint', 'Member text.' ],
-            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/member.py', why => 'the member' } ) ]
+            [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'src/member.py', why => 'the member' } ) ]
         )
     );
     $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );

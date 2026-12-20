@@ -38,7 +38,7 @@ our %SPEC = (
 # Purpose   : 'aapp plan draft': claims the next Plan ID and scaffolds .plans/current/P<n>-<slug>.md from
 #             the plan template (an issue's plan marks the issue Planned), one commit. Without a slug,
 #             offers a pickup note or an issue.
-# Returns   : The result: plan_id, file, title, slug, kind, issue; a refusal before any write on error.
+# Returns   : The result: plan_id, file, title, slug, type, issue; a refusal before any write on error.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -64,7 +64,7 @@ sub run
 # Purpose   : The draft of a plan or a group plan: the slug and title from the name given (or a bare
 #             draft's choice), then the scaffold and its commit; on a terminal with $EDITOR, the offer to
 #             open the new file.
-# Returns   : The result: plan_id, file, title, slug, kind, issue; a refusal before any write on error.
+# Returns   : The result: plan_id, file, title, slug, type, issue; a refusal before any write on error.
 sub draft_result
 {
     my ( $raw, $d ) = @_;
@@ -94,7 +94,7 @@ sub draft_result
     }
     editor( $info->{file} ) if !$info->{offline};
     my %data;
-    AAPP::JSON::set_key( \%data, $_, $info->{$_} ) foreach qw(plan_id file title slug kind issue);
+    AAPP::JSON::set_key( \%data, $_, $info->{$_} ) foreach qw(plan_id file title slug type issue);
     require AAPP::Governance;
     my $staged = $info->{offline} ? ' (temporary)' : '';
     my $status = $info->{offline} ? '🟣 Under Review (staged offline)' : '🟣 Under Review (Incubator)';
@@ -232,7 +232,7 @@ sub _issue_offer
 # Purpose   : Allocates the ID (offline when the plan-id provider cannot answer), renders the plan or group
 #             plan, links its issue, and commits through the refine hooks (kind draft) under
 #             '<noun>(draft):'; a refused hook puts back what the draft wrote.
-# Returns   : (RETURN_OK, { plan_id, file, rel, where, title, slug, kind, issue, offline }), or
+# Returns   : (RETURN_OK, { plan_id, file, rel, where, title, slug, type, issue, offline }), or
 #             (RETURN_FAIL or RETURN_ERROR, message).
 sub scaffold
 {
@@ -302,13 +302,13 @@ sub scaffold
         return ( RETURN_ERROR, $r_why );
     }
     if ( $d->{issue} ne '' ) {
-        my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_field( $file, 'Target Issue / Milestone', "#$d->{issue}" );
+        my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_field( $file, 'Target Issue', "#$d->{issue}" );
         my ( $p_rc, $p_why ) = $w_rc == RETURN_OK ? AAPP::Issue::mark_planned( $d->{issue}, "[P-$num]($rel)" ) : ( $w_rc, $w_why );
         if ( $p_rc != RETURN_OK ) {
             return ( RETURN_ERROR, "Could not mark #$d->{issue} Planned in ISSUES.md." . ( $p_why ne '' ? "\n   $p_why" : '' ) );
         }
     }
-    my %info = ( plan_id => $pid, file => $file, rel => $rel, where => 'plans', title => $title, slug => $slug, kind => $d->{noun}, issue => $d->{issue} ne '' ? "#$d->{issue}" : '', offline => 0 );
+    my %info = ( plan_id => $pid, file => $file, rel => $rel, where => 'plans', title => $title, slug => $slug, type => $d->{noun}, issue => $d->{issue} ne '' ? "#$d->{issue}" : '', offline => 0 );
     if ($offline) {
         AAPP::Issue::offline_commit("$d->{noun}(draft): $pid $slug staged offline");
         return ( RETURN_OK, { %info, where => 'offline', offline => 1 } );
@@ -333,7 +333,7 @@ sub scaffold
         id             => $pid,
         slug           => $slug,
         title          => $title,
-        kind           => $d->{noun},
+        type           => $d->{noun},
         source         => $d->{source},
         issue_id       => $info{issue},
         commit_mode    => AAPP::State::plan_commit_mode($file),

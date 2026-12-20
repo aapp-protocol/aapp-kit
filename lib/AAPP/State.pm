@@ -12,7 +12,9 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND DEFAU
     DEFAULT_REMOTE STATE_HOME_DEFAULT);
 use AAPP::Config ();
 use AAPP::Util ();
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
+use AAPP::Doc::Ledger ();
+use AAPP::Doc::Targets ();
 use AAPP::Logger ();
 use AAPP::MiniPlan ();
 use AAPP::Paths ();
@@ -31,8 +33,8 @@ our %SECTION_HEADINGS = (
 our $REQUIRED_FILES_HEADING = 'Required Test Files';
 our $REQUIRED_TESTS_HEADING = 'Required Tests';
 
-# Words before a Target Files path that are not the path (AAPP::Doc::Plan's list).
-our @ACTION_MARKERS = @AAPP::Doc::Plan::TARGET_MARKERS;
+# Words before a Target Files path that are not the path (AAPP::Doc::Targets' list).
+our @ACTION_MARKERS = @AAPP::Doc::Targets::TARGET_MARKERS;
 
 # The work queue's sections (issues_road_map.md), matched by name, emoji decorative.
 our $ROADMAP_BLOCKERS = 'Plan Blockers';
@@ -117,9 +119,9 @@ sub plans_root
 # ------------------------------------------------------------------------------
 
 # Usage     : my $view = _view($plan_file)
-# Purpose   : What this process read of a plan, once (AAPP::Doc::Plan): its kind, header fields, head
-#             lines and sections (key, heading, lines), lines without their endings. The document itself
-#             is not kept; forget drops the view.
+# Purpose   : What this process read of a plan, once (AAPP::Doc::Head): its type, doc header values
+#             and sections (key, heading, lines), lines without their endings.
+#             The document itself is not kept; forget drops the view.
 # Returns   : The view; an empty one for a missing file, one carrying error (Doc's message) for an
 #             unreadable one.
 sub _view
@@ -128,17 +130,15 @@ sub _view
     if ( exists $plan_views{$file} ) {
         return $plan_views{$file};
     }
-    my %view = ( kind => undef, fields => {}, head => [], sections => [] );
+    my %view = ( type => undef, fields => {}, sections => [] );
     if ( defined $file && -f $file ) {
-        require AAPP::Doc::Plan;
-        my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($file);
+        my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($file);
         if ( $d_rc != RETURN_OK ) {
             $view{error} = $doc;
         }
         else {
-            $view{kind}   = $doc->kind();
-            $view{fields} = { map { ( $_ => $doc->field($_) ) } reverse $doc->field_names() };
-            $view{head}   = [ map { AAPP::Doc::bare($_) } $doc->_flatten( $doc->{blocks}[0] ) ];
+            $view{type}   = $doc->type();
+            $view{fields} = { map { ( $_ => $doc->header($_) ) } $doc->header() };
             $view{sections} = _section_views($doc);
         }
     }
@@ -163,18 +163,9 @@ sub _section_views
     return \@sections;
 }
 
-# Usage     : my @lines = header_lines($plan_file)
-# Purpose   : The plan's head block: the lines before the first '## ' heading.
-# Returns   : List of lines.
-sub header_lines
-{
-    my ($file) = @_;
-    return @{ _view($file)->{head} };
-}
-
 # Usage     : my $value = plan_field($plan_file, 'Also Closes')
-# Purpose   : A header field's value (AAPP::Doc::Plan's head block).
-# Returns   : The value, or undef when the header has no such field.
+# Purpose   : A doc header item's value (AAPP::Doc::Head::header).
+# Returns   : The value, or undef when the doc header has no value for it.
 sub plan_field
 {
     my ( $file, $field ) = @_;
@@ -209,10 +200,10 @@ sub effective_status
     return $slug unless $slug eq 'blocked';
     my $raw = plan_field( $file, 'Blocked On' );
     return $slug unless defined $raw && $raw ne '';
-    my ( undef, $was ) = AAPP::Doc::Plan::blocked_on_parse($raw);
+    my ( undef, $was ) = AAPP::Doc::Head::blocked_on_parse($raw);
     $was //= '';
     return $slug unless $was ne '';
-    my $was_slug = AAPP::Config::plan_state_for_status_line("**Status:** $was");
+    my $was_slug = AAPP::Config::plan_state_for_status($was);
     return ( defined $was_slug && $was_slug ne '' ) ? $was_slug : $slug;
 }
 
@@ -231,7 +222,7 @@ sub is_in_flight
 sub is_group_plan
 {
     my ($file) = @_;
-    return ( _view($file)->{kind} // '' ) eq 'group' ? 1 : 0;
+    return ( _view($file)->{type} // '' ) eq 'group' ? 1 : 0;
 }
 
 # Usage     : my $landing = group_landing($group_file)
@@ -262,7 +253,7 @@ sub group_branch
 
 # Usage     : my $kind = plan_kind($plan_file)
 # Purpose   : The kind a plan file is, for the commands that resolve by kind: 'mini' from its file name
-#             (AAPP::MiniPlan::is_mini), 'group' from its title (the document model's kind), else 'plan'.
+#             (AAPP::MiniPlan::is_mini), 'group' from its title (its document type), else 'plan'.
 # Returns   : 'mini', 'group' or 'plan'.
 sub plan_kind
 {
@@ -280,8 +271,7 @@ sub plan_kind
 sub plan_commits
 {
     my ($file) = @_;
-    require AAPP::Doc::Plan;
-    return grep { $_ ne '' && !/[^0-9a-fA-F]/ } map { $_->{quoted} ? $_->{sha} : '' } AAPP::Doc::Plan::commits_parse( plan_field( $file, 'Commits' ) );
+    return grep { $_ ne '' && !/[^0-9a-fA-F]/ } map { $_->{quoted} ? $_->{sha} : '' } AAPP::Doc::Head::commits_parse( plan_field( $file, 'Commits' ) );
 }
 
 # Usage     : my ($sha, $branch) = _base_parts($plan_file)
@@ -290,8 +280,7 @@ sub plan_commits
 sub _base_parts
 {
     my ($file) = @_;
-    require AAPP::Doc::Plan;
-    my $entry = AAPP::Doc::Plan::base_parse( plan_field( $file, 'Base' ) );
+    my $entry = AAPP::Doc::Head::base_parse( plan_field( $file, 'Base' ) );
     if ( !$entry || !$entry->{quoted} || $entry->{sha} =~ /[^0-9a-fA-F]/ ) {
         return ( undef, undef );
     }
@@ -443,14 +432,13 @@ sub _sub_lines
 }
 
 # Usage     : my $r = parse_request($line)
-# Purpose   : A request line (AAPP::Doc::Plan::request_parse), with the line itself.
+# Purpose   : A request line (AAPP::Doc::Ledger::request_parse), with the line itself.
 # Returns   : Hash ref (n, date, requester, path, heading, summary, owner, land_now, state, line), or
 #             undef for any other line.
 sub parse_request
 {
     my ($line) = @_;
-    require AAPP::Doc::Plan;
-    my $r = AAPP::Doc::Plan::request_parse( $line // '' ) // return;
+    my $r = AAPP::Doc::Ledger::request_parse( $line // '' ) // return;
     $r->{line} = $line;
     return $r;
 }
@@ -468,15 +456,14 @@ sub amend_requests
 
 # Usage     : my @corrections = amend_corrections($archived_plan_file)
 # Purpose   : An archived plan's corrections: its C lines under '### Amendments'
-#             (AAPP::Doc::Plan::correction_parse), each with the line itself.
+#             (AAPP::Doc::Ledger::correction_parse), each with the line itself.
 # Returns   : List of hash refs (n, date, requester, files, reason, state, line).
 sub amend_corrections
 {
     my ($pf) = @_;
     my @out;
-    require AAPP::Doc::Plan;
     foreach my $line ( _subsection_lines( $pf, undef, $AMENDS_HEADING ) ) {
-        my $c = AAPP::Doc::Plan::correction_parse($line) // next;
+        my $c = AAPP::Doc::Ledger::correction_parse($line) // next;
         push @out, { %{$c}, line => $line };
     }
     return @out;
@@ -489,9 +476,8 @@ sub amend_decisions
 {
     my ($gf) = @_;
     my @out;
-    require AAPP::Doc::Plan;
     foreach my $line ( _subsection_lines( $gf, $LEDGER_HEADING, $DECISIONS_HEADING ) ) {
-        my $d = AAPP::Doc::Plan::decision_parse($line) // next;
+        my $d = AAPP::Doc::Ledger::decision_parse($line) // next;
         push @out, { %{$d}, line => $line };
     }
     return @out;
@@ -504,9 +490,8 @@ sub amend_deviations
 {
     my ($pf) = @_;
     my @out;
-    require AAPP::Doc::Plan;
     foreach my $line ( _subsection_lines( $pf, undef, $AMENDS_HEADING ) ) {
-        my $d = AAPP::Doc::Plan::deviation_parse($line) // next;
+        my $d = AAPP::Doc::Ledger::deviation_parse($line) // next;
         push @out, { %{$d}, line => $line };
     }
     return @out;
@@ -544,7 +529,7 @@ sub claims_for_path
         if ( is_group_plan($pf) || ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
             next;
         }
-        my $landed = grep { my $e = AAPP::Doc::Plan::target_parse($_); $e && $e->{done} && $e->{path} eq $path && $e->{why} =~ /^R[0-9]+ \(by / } grep { !ref($_) } map { @{ $_->{lines} } } @{ _view($pf)->{sections} };
+        my $landed = grep { my $e = AAPP::Doc::Targets::target_parse($_); $e && $e->{done} && $e->{path} eq $path && $e->{why} =~ /^R[0-9]+ \(by / } grep { !ref($_) } map { @{ $_->{lines} } } @{ _view($pf)->{sections} };
         if ( grep { $_ eq $path } plan_target_paths($pf) and !$landed ) {
             my $id = plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' );
             push @claims, { plan => $id, via => 'target', n => '', state => '', ledger => '' };
@@ -611,18 +596,21 @@ sub _section_paths
 }
 
 # Usage     : my @paths = text_section_paths($plan_text, 'targets')
-# Purpose   : _section_paths for a plan given as text (a staged or committed version, a test's plan).
-# Returns   : List of paths, in order.
+# Purpose   : _section_paths for a plan given as text (a staged or committed version, a test's plan); a
+#             text of no type is cut with the plan body's section names.
+# Returns   : List of paths, in order; none for a text the reader refuses.
 sub text_section_paths
 {
     my ( $text, $mode ) = @_;
-    my $doc = AAPP::Doc::Plan->from_text( $text // '', '' );
+    require AAPP::Doc::Plan;
+    my ( $rc, $doc ) = AAPP::Doc::Plan->from_text( $text // '', '' );
+    return () if $rc != RETURN_OK;
     return _paths_in( _section_views($doc), $mode );
 }
 
 # Usage     : my @paths = _paths_in(\@sections, 'targets')
 # Purpose   : The one reader of §4's path lists: in the Blast Radius section, the level-3 blocks the mode
-#             names (by name, or by name and a '(…)' after it), each line's path (AAPP::Doc::Plan::target_path);
+#             names (by name, or by name and a '(…)' after it), each line's path (AAPP::Doc::Targets::target_path);
 #             quoted lines ('>') and fenced lines are left out.
 # Returns   : List of paths, in order.
 sub _paths_in
@@ -634,7 +622,7 @@ sub _paths_in
         foreach my $name (@names) {
             foreach my $line ( _sub_lines( $s->{lines}, $name, 1 ) ) {
                 next if substr( $line =~ s/^\s+//r, 0, 1 ) eq '>';
-                my $path = AAPP::Doc::Plan::target_path($line);
+                my $path = AAPP::Doc::Targets::target_path($line);
                 push @paths, $path if defined $path;
             }
         }
@@ -763,7 +751,7 @@ sub plan_tdd_correspondence
 }
 
 # Usage     : my @lines = plan_section($plan_file, 'Implementation Review')
-# Purpose   : A section found by name (AAPP::Doc::Plan's key), heading included; a heading inside a code
+# Purpose   : A section found by name (its document type's key), heading included; a heading inside a code
 #             fence neither starts nor ends one.
 # Returns   : List of lines (none when the plan has no such section).
 sub plan_section
@@ -1173,7 +1161,7 @@ sub issue_fix_id
 {
     my ($name) = @_;
     my $m = AAPP::MiniPlan::of_name($name);
-    my $body = defined $m && $m->{kind} eq 'issue' ? $m->{key} : $name =~ s{.*/}{}r =~ s/\.md$//r;
+    my $body = defined $m && $m->{type} eq 'issue' ? $m->{key} : $name =~ s{.*/}{}r =~ s/\.md$//r;
     return issue_id_normalize($body);
 }
 

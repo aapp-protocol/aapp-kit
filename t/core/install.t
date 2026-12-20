@@ -365,7 +365,7 @@ sub test_hooks_path_interop
     AAPP::Tests::plan_hand_edit(
         "$p19/.plans/current/plan.md",
         join( '', map {"$_\n"} AAPP::Doc::Plan::default_heading('Blast Radius'),
-            $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'a.py', why => 'modify' } ), $AAPP::Doc::Plan::OOB_HEADING )
+            $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'a.py', why => 'modify' } ), $AAPP::Doc::Targets::OOB_HEADING )
     );
     AAPP::Tests::write_text( "$p19/forbidden.py", "unauthorized\n" );
     run_in( $self, $p19, {}, 'git', 'add', 'forbidden.py' );
@@ -742,7 +742,7 @@ sub test_template_shapes
     my $issues = text("$t/seeds/issues.md");
     $self->true_or_die( $issues !~ /^## /m, 'the issue table has no subheadings' );
     $self->true_or_die( index( $issues, '| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |' ) >= 0, 'and its eight columns' );
-    $self->eq_or_die( AAPP::Doc::Plan->from_text( text("$t/documents/plan-template.md"), undef )->field('Plan ID'), 'P-XX', 'the plan template has its Plan ID' );
+    $self->eq_or_die( ( AAPP::Doc::Head->from_text( text("$t/documents/plan-template.md"), undef ) )[1]->header('Plan ID'), 'P-XX', 'the plan template has its Plan ID' );
     $self->match_or_die( text("$t/seeds/000-archive-ledger.md"), qr/\| Plan ID \|/,           'the archive ledger its Plan ID column' );
     $self->match_or_die( text("$t/seeds/pickup.md"),
         qr/- \[ \] \d{4}-\d{2}-\d{2} : Onboarding :  : Inspect repository codebase to populate \.agents\/CODEMAP\.md, ARCHITECTURE\.md, and \.agents\/PROJECT\.MD/, 'the pickup template its onboarding item' );

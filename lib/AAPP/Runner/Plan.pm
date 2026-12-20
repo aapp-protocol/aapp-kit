@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_NOT_FOUND);
 use AAPP::Plan   ();
 use AAPP::Runner ();
 use AAPP::Runner::Group ();
@@ -111,7 +111,8 @@ sub result
 #             current/ (for 'done' also an archived plan, its landing retried by Plan::Done), the kind
 #             (AAPP::State::plan_kind), and the delegate, in process: a group's 'group' word (frozen first
 #             for 'freeze-start'), else the plan word's module.
-# Returns   : The delegate's answer; a refusal for a mini plan, a malformed id or an unknown plan.
+# Returns   : The delegate's answer; a refusal for a mini plan, a malformed id or an unknown plan, or the
+#             resolver's message for a plan it refuses (one the reader refuses included).
 sub kind_switch
 {
     my ( $word, $query, @rest ) = @_;
@@ -130,7 +131,7 @@ sub kind_switch
         if ( $word eq 'done' && ( AAPP::Plan::plan_file( $query, $word, 'done' ) )[0] == RETURN_OK ) {
             return AAPP::Runner::delegate( 'AAPP::Runner::Plan', 'plan word', \@WORDS, $word, $query, @rest );
         }
-        return AAPP::Runner::refusal("No plan P-$num in .plans/current/.");
+        return AAPP::Runner::refusal( $f_rc == RETURN_NOT_FOUND ? "No plan P-$num in .plans/current/." : $file );
     }
     my $kind = AAPP::State::plan_kind($file);
     if ( $kind eq 'group' ) {

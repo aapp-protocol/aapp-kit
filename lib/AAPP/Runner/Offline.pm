@@ -9,7 +9,7 @@ use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
-use AAPP::Doc::Plan    ();
+use AAPP::Doc::Head    ();
 use AAPP::Issue        ();
 use AAPP::JSON         ();
 use AAPP::Logger       ();
@@ -383,13 +383,13 @@ sub _plan_files
 }
 
 # Usage     : _rewrite_plans(sub { $_[0] =~ s/…/…/r }, @plan_files)
-# Purpose   : Applies a text change to every line of each plan, saved through AAPP::Doc::Plan when it changed.
+# Purpose   : Applies a text change to every line of each plan, saved through AAPP::Doc::Head when it changed.
 # Returns   : RETURN_OK, or RETURN_ERROR when a plan cannot be written.
 sub _rewrite_plans
 {
     my ( $change, @files ) = @_;
     foreach my $f ( grep { -f } @files ) {
-        my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($f);
+        my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($f);
         if ( $d_rc != RETURN_OK ) {
             AAPP::Logger::print_msg( $d_rc, $doc, 1 );
             next;
@@ -397,7 +397,12 @@ sub _rewrite_plans
         my $old = $doc->text();
         my $new = join( '', map { $change->($_) } $doc->lines() );
         next if $new eq $old;
-        my ( $rc, $message ) = AAPP::Doc::is_plan_file($f) ? AAPP::Plan::plan_edit( $f, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $new, $f ) }; return 1 } ) : AAPP::Doc::Plan->from_text( $new, $f )->save();
+        my ( $n_rc, $ndoc ) = AAPP::Doc::Head->from_text( $new, $f );
+        if ( $n_rc != RETURN_OK ) {
+            AAPP::Logger::print_msg( $n_rc, $ndoc, 1 );
+            return RETURN_ERROR;
+        }
+        my ( $rc, $message ) = AAPP::Doc::is_plan_file($f) ? AAPP::Plan::plan_edit( $f, sub { %{ $_[0] } = %{$ndoc}; return 1 } ) : $ndoc->save();
         if ( $rc != RETURN_OK ) {
             AAPP::Logger::print_msg( $rc, $message, 1 );
             return RETURN_ERROR;
@@ -431,7 +436,9 @@ sub _sync_plan
     my $change = sub { $_[0] =~ s/P-\Q$temp\E(?=[^0-9]|$)/P-$num/gr =~ s/P\Q$temp\E-\Q$slug\E/P$num-$slug/gr };
     my $edit = sub {
         my ($doc) = @_;
-        %{$doc} = %{ AAPP::Doc::Plan->from_text( join( '', map { $change->($_) } $doc->lines() ), $f ) };
+        my ( $n_rc, $ndoc ) = AAPP::Doc::Head->from_text( join( '', map { $change->($_) } $doc->lines() ), $f );
+        return 0 if $n_rc != RETURN_OK;
+        %{$doc} = %{$ndoc};
         $doc->change_log_add( AAPP::Issue::today(), "Plan drafted offline as P-$temp." );
         return 1;
     };

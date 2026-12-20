@@ -33,10 +33,17 @@ sub doc_read
     if ( $rc != RETURN_OK ) {
         return ( $rc, $text );
     }
-    my @raw = lines_of($text);
-    my $doc = bless( { file => $file, eol => _eol( $raw[0] ), blocks => [] }, $class );
-    $doc->cut( \@raw );
-    return ( RETURN_OK, $doc );
+    return $class->from_text( $text, $file );
+}
+
+# Usage     : my $module = $class->type_module($first_line)
+# Purpose   : The module that reads a document, from its first line. The parent reads every document with
+#             the module called; AAPP::Doc::Head maps a title to its type's module.
+# Returns   : The module name.
+sub type_module
+{
+    my ( $class, $first ) = @_;
+    return $class;
 }
 
 # Usage     : my @lines = lines_of($text)
@@ -61,16 +68,19 @@ sub lines_of
     return @lines;
 }
 
-# Usage     : my $doc = AAPP::Doc::Plan->from_text($text, $file)
-# Purpose   : A document from text in memory, cut by the kind as doc_read would; $file is where save writes.
-# Returns   : The document.
+# Usage     : my ($rc, $doc) = AAPP::Doc::Head->from_text($text, $file)
+# Purpose   : A document from text in memory: blessed into the module its first line names
+#             (type_module) and cut by it; $file is where save writes.
+# Returns   : (RETURN_OK, $doc), or (RETURN_FAIL, $message) when the module refuses the text.
 sub from_text
 {
     my ( $class, $text, $file ) = @_;
-    my @raw = lines_of($text);
-    my $doc = bless( { file => $file, eol => _eol( $raw[0] ), blocks => [] }, $class );
-    $doc->cut( \@raw );
-    return $doc;
+    my @raw    = lines_of($text);
+    my $module = $class->type_module( $raw[0] );
+    my $doc    = bless( { file => $file, eol => _eol( $raw[0] ), blocks => [] }, $module );
+    my ( $rc, $why ) = $doc->cut( \@raw );
+    return ( $rc, $why ) if $rc != RETURN_OK;
+    return ( RETURN_OK, $doc );
 }
 
 # Usage     : my ($rc, $text) = _slurp($file)
@@ -104,14 +114,51 @@ sub _eol
     return "\n";
 }
 
-# Usage     : $doc->cut(\@raw)
-# Purpose   : The parent's cut: every line in one block. A kind overrides it.
-# Returns   : 1
+# Usage     : my ($rc, $message) = $doc->cut(\@raw)
+# Purpose   : The parent's cut: every line in one block. A module overrides it.
+# Returns   : (RETURN_OK, ''); a module's cut gives (RETURN_FAIL, $message) for text it refuses.
 sub cut
 {
     my ( $self, $raw ) = @_;
     push @{ $self->{blocks} }, [ splice( @{$raw}, 0 ) ];
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my $text = $doc->title()
+# Purpose   : The title: line 1's text after its '# '.
+# Returns   : The text, or '' when the document has no title.
+sub title
+{
+    my ($self) = @_;
+    my $first = $self->{blocks}[0][0];
+    return defined $first && !ref($first) && substr( $first, 0, 2 ) eq '# ' ? substr( bare($first), 2 ) : '';
+}
+
+# Usage     : $doc->set_title('🗺️ Plan P-7: New Name')
+# Purpose   : Rewrites line 1 as '# <text>', its ending kept (the document's ending when it had no title).
+# Returns   : 1
+sub set_title
+{
+    my ( $self, $text ) = @_;
+    my $first = $self->{blocks}[0][0];
+    if ( defined $first && !ref($first) && substr( $first, 0, 2 ) eq '# ' ) {
+        $self->{blocks}[0][0] = "# $text" . substr( $first, length( bare($first) ) );
+        return 1;
+    }
+    unshift @{ $self->{blocks}[0] }, "# $text" . $self->{eol};
     return 1;
+}
+
+# Usage     : my $name = $doc->title_name()
+# Purpose   : The document's name: the title after the words that name its type and id ('Plan P-<n>: ').
+# Returns   : The name, or '' when the document has no title.
+sub title_name
+{
+    my ($self) = @_;
+    my ( undef, $name ) = heading( '# ' . $self->title() );
+    $name //= '';
+    my $colon = index( $name, ': ' );
+    return $colon >= 0 ? substr( $name, $colon + 2 ) : $name;
 }
 
 # Usage     : my $stop_order = $doc->cut_sections(\@raw, $stop)
@@ -307,6 +354,24 @@ sub append
     my ( $list, @items ) = @_;
     push @{$list}, @items;
     return scalar(@items);
+}
+
+# Usage     : my $at = content_end($list)
+# Purpose   : Where a list's content ends: after its last item that is neither a blank line nor a '---'
+#             rule (a section's or a sub-block's trailing space and rule stay after what is added).
+# Returns   : The position to insert at.
+sub content_end
+{
+    my ($list) = @_;
+    my $at = scalar( @{$list} );
+    while ( $at > 1 ) {
+        my $item = $list->[ $at - 1 ];
+        last if ref($item);
+        my $bare = bare($item);
+        last if $bare !~ /^\s*$/ && $bare ne '---';
+        $at--;
+    }
+    return $at;
 }
 
 # Usage     : remove(\@list, \%index, $at, $n)

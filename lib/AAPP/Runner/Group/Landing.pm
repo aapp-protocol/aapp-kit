@@ -57,12 +57,12 @@ sub run
         return AAPP::Runner::refusal($gf);
     }
     my $gid    = AAPP::Plan::id_of($gf);
-    my $status = AAPP::Runner::Group::status_name( $gdoc->field('Status') );
+    my $status = AAPP::Runner::Group::status_name( $gdoc->header('Status') );
     if ( !grep { $_ eq $status } @OPEN_STATUSES ) {
         return AAPP::Runner::refusal("$gid is $status; its landing is set before freeze. Send it back to Refining (its Status to 📝 Refining, 'aapp plan commit $gid'), then run 'aapp group landing $gid $value' again.");
     }
     my %data = ( group => $gid, landing => $value );
-    if ( AAPP::State::group_landing($gf) eq $value && defined $gdoc->field('Landing') ) {
+    if ( AAPP::State::group_landing($gf) eq $value && defined $gdoc->header('Landing') ) {
         return AAPP::Runner::Group::result( "$gid already lands on $value; nothing changed.", \%data );
     }
     my %edit = ( kind => 'group', sub => 'landing', pid => $gid, args => [ 'landing', $gid, $value ] );
@@ -70,7 +70,7 @@ sub run
     if ( $e_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($e_why);
     }
-    my ( $w_rc, $w_why ) = AAPP::Plan::plan_edit( $gf, sub { my ($doc) = @_; return $doc->set_field( 'Landing', $value ) } );
+    my ( $w_rc, $w_why ) = AAPP::Plan::plan_edit( $gf, sub { my ($doc) = @_; return $doc->set_header( 'Landing', $value ) } );
     if ( $w_rc != RETURN_OK ) {
         return AAPP::Runner::refusal("$w_why\n$gid could not be written.");
     }

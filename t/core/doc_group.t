@@ -7,6 +7,7 @@ use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Doc::Group ();
+use AAPP::Doc::Head ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/doc_group.md. Run alone: prove -l t/core/doc_group.t
@@ -14,14 +15,15 @@ use AAPP::Tests ();
 
 our $GROUP = <<'END';
 # 🧩 Group Plan P-40: Fixture Group
-* **Created:** 2026-11-01 | **Last Refined:** 2026-11-02
+* **Created:** 2026-11-01
+* **Last Refined:** 2026-11-02
 * **Plan ID:** P-40
 * **Changelog:** Added: fixture group
 * **Commit Mode:** atomic
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
 * **Base:** none
-* **Feature Branch:** none
+* **Landing:** feature
 * **Members:** P-41, P-42
 * **Commits:** none
 <!-- AAPP-PROTOCOL v0.9.0 -->
@@ -80,12 +82,14 @@ No changes.
 END
 
 # Usage     : my $doc = group_doc($text)
-# Purpose   : A group document from fixture text (no file is written until save).
+# Purpose   : A group document from fixture text (no file is written until save); dies when the read fails.
 # Returns   : The document.
 sub group_doc
 {
     my ($text) = @_;
-    return AAPP::Doc::Group->from_text( $text, '/nonexistent/P40-fixture-group.md' );
+    my ( $rc, $doc ) = AAPP::Doc::Group->from_text( $text, '/nonexistent/P40-fixture-group.md' );
+    die "fixture read failed: $doc\n" if $rc != RETURN_OK;
+    return $doc;
 }
 
 # Usage     : my $text = members_text($doc)
@@ -95,24 +99,24 @@ sub members_text
 {
     my ($doc) = @_;
     my @lines = grep { /^[0-9]+\. \*\*P-/ } map { AAPP::Doc::bare($_) } $doc->chapter('members_order');
-    return join( "\n", @lines, 'Members: ' . $doc->field('Members') ) . "\n";
+    return join( "\n", @lines, 'Members: ' . $doc->header('Members') ) . "\n";
 }
 
-sub test_kind_from_title
+sub test_type_from_title
 {
     my ($self) = @_;
-    $self->eq_or_die( group_doc($GROUP)->kind(), 'group', 'a title starting Group Plan P- is the group kind' );
-    $self->eq_or_die( AAPP::Doc::Plan::kind_of_title("# 🗺️ Plan P-7: x\n"), 'plan', 'Plan P- is not' );
+    $self->eq_or_die( group_doc($GROUP)->type(), 'group', 'a title starting Group Plan P- is the group type' );
+    $self->eq_or_die( AAPP::Doc::Head::type_of_title("# 🗺️ Plan P-7: x\n"), 'plan', 'Plan P- is not' );
     return 1;
 }
 
 sub test_head_fields_in_definition_order
 {
     my ($self) = @_;
-    my $doc = group_doc( $GROUP =~ s/\* \*\*Feature Branch:\*\* none\n//r );
-    $doc->set_field( 'Landing',        'parent' );
-    $doc->set_field( 'Feature Branch', 'feature/fixture-group' );
-    $self->eq_or_die( join( ',', $doc->field_names() ), 'Created,Last Refined,Plan ID,Changelog,Commit Mode,Changelog Mode,Status,Base,Feature Branch,Landing,Members,Commits', 'the group fields in the definition order' );
+    my $doc = group_doc($GROUP);
+    $doc->set_header( 'Landing',        'parent' );
+    $doc->set_header( 'Feature Branch', 'feature/fixture-group' );
+    $self->eq_or_die( join( ',', $doc->header() ), 'Created,Last Refined,Plan ID,Changelog,Commit Mode,Changelog Mode,Status,Base,Feature Branch,Landing,Members,Commits', 'the group items in the declared order' );
     $self->match_or_die( $doc->text(), qr/\* \*\*Base:\*\* none\n\* \*\*Feature Branch:\*\* feature\/fixture-group\n\* \*\*Landing:\*\* parent\n\* \*\*Members:\*\* P-41, P-42\n\* \*\*Commits:\*\* none\n<!-- AAPP-PROTOCOL v0\.9\.0 -->\n/, 'rendered in that order, the protocol block last' );
     return 1;
 }
@@ -120,29 +124,30 @@ sub test_head_fields_in_definition_order
 sub test_landing_field_parses_and_renders
 {
     my ($self) = @_;
-    my $text = $GROUP =~ s/(\* \*\*Feature Branch:\*\* none\n)/$1* **Landing:** parent\n/r;
+    my $text = $GROUP =~ s/\* \*\*Landing:\*\* feature\n/* **Landing:** parent\n/r;
     my $doc  = group_doc($text);
-    $self->eq_or_die( $doc->field('Landing'), 'parent', 'the Landing field reads back' );
-    $self->eq_or_die( join( ',', ( $doc->field_names() )[ 8 .. 10 ] ), 'Feature Branch,Landing,Members', 'a head field after Feature Branch' );
+    $self->eq_or_die( $doc->header('Landing'), 'parent', 'the Landing value reads back' );
+    $self->eq_or_die( join( ',', ( $doc->header() )[ 7 .. 9 ] ), 'Base,Landing,Members', 'an item after Base' );
     $self->eq_or_die( $doc->text(), $text, 'a round trip writes the same bytes' );
-    $doc->set_field( 'Landing', 'feature' );
-    $self->match_or_die( $doc->text(), qr/\* \*\*Feature Branch:\*\* none\n\* \*\*Landing:\*\* feature\n\* \*\*Members:\*\*/, 'a new value renders in place' );
+    $doc->set_header( 'Landing', 'feature' );
+    $self->match_or_die( $doc->text(), qr/\* \*\*Base:\*\* none\n\* \*\*Landing:\*\* feature\n\* \*\*Members:\*\*/, 'a new value renders in place' );
     return 1;
 }
 
-sub test_landing_field_missing_stays_missing
+sub test_landing_missing_written_empty
 {
     my ($self) = @_;
-    my $doc = group_doc($GROUP);
-    $self->true_or_die( !defined $doc->field('Landing'), 'a group without the field reads none' );
-    $self->eq_or_die( $doc->text(), $GROUP, 'it round-trips unchanged; nothing inserts the field' );
+    my $doc = group_doc( $GROUP =~ s/\* \*\*Landing:\*\* feature\n//r );
+    $self->true_or_die( !defined $doc->header('Landing'), 'a group without the line reads no value' );
+    $self->eq_or_die( $doc->text(), $GROUP =~ s/\* \*\*Landing:\*\* feature\n/* **Landing:**\n/r, 'save writes the mandatory item empty' );
+    $self->eq_or_die( join( '|', $doc->order_check() ), '', 'an empty Landing passes the block check' );
     return 1;
 }
 
 sub test_landing_unknown_value_refused
 {
     my ($self) = @_;
-    my $at = sub { $GROUP =~ s/(\* \*\*Feature Branch:\*\* none\n)/$1* **Landing:** $_[0]\n/r };
+    my $at = sub { $GROUP =~ s/(\* \*\*Landing:\*\* )feature\n/$1$_[0]\n/r };
     $self->eq_or_die( join( '|', group_doc( $at->('parent') )->order_check() ),  '', 'parent passes' );
     $self->eq_or_die( join( '|', group_doc( $at->('feature') )->order_check() ), '', 'feature passes' );
     $self->eq_or_die( join( '|', group_doc( $at->('Parent') )->order_check() ), "line 10: the Landing value 'Parent' is not one of: feature, parent", 'any other value is refused, naming both values' );
@@ -231,7 +236,7 @@ sub test_sync_members_header
     my $doc = group_doc( $GROUP =~ s/\* \*\*Members:\*\* P-41, P-42/* **Members:** P-42/r );
     $self->eq_or_die( join( ',', $doc->header_members() ), 'P-42', 'the header as written' );
     $doc->sync_members();
-    $self->eq_or_die( $doc->field('Members'), 'P-41, P-42', '* **Members:** follows §3' );
+    $self->eq_or_die( $doc->header('Members'), 'P-41, P-42', '* **Members:** follows §3' );
     return 1;
 }
 
@@ -275,7 +280,7 @@ sub test_block_order_rules
     }
     my $fenced = $GROUP =~ s/(### ARCHITECTURE\.md\n)No changes\.\n/$1````markdown\n## 1. Goal\n````\n/r;
     $self->eq_or_die( $problems->($fenced), '', 'a heading inside a fence is text' );
-    $self->eq_or_die( $problems->( $GROUP =~ s/^# 🧩 Group Plan P-40/# 🗺️ Plan P-40/r ), '', 'another kind is not checked here' );
+    $self->eq_or_die( join( ' | ', AAPP::Doc::Group::order_check( group_doc( $GROUP =~ s/^# 🧩 Group Plan P-40/# 🗺️ Plan P-40/r ) ) ), '', 'another type is not checked by the group rules' );
     return 1;
 }
 
@@ -329,9 +334,9 @@ sub test_plan_kind
     my ($self) = @_;
     my %files = (
         "$self->{scratch}/P40-fixture-group.md" => [ $GROUP,                                                       'group' ],
-        "$self->{scratch}/P7-plain.md"          => [ "# 🗺️ Plan P-7: Plain\n* **Plan ID:** P-7\n",                 'plan' ],
-        "$self->{scratch}/fix-12.md"            => [ "# 🩹 Issue Fix #12\n* **Plan ID:** #12\n",                    'mini' ],
-        "$self->{scratch}/amend-P40-R3.md"      => [ "# 🧩 Amendment P40-R3: x\n* **Plan ID:** P40-R3\n",          'mini' ],
+        "$self->{scratch}/P7-plain.md"          => [ "# 🗺️ Plan P-7: Plain\n* **Plan ID:** P-7\n<!-- AAPP-PROTOCOL v0.9.0 -->\n",        'plan' ],
+        "$self->{scratch}/fix-12.md"            => [ "# 🩹 Issue Fix #12\n* **Plan ID:** #12\n<!-- AAPP-PROTOCOL v0.9.0 -->\n",           'mini' ],
+        "$self->{scratch}/amend-P40-R3.md"      => [ "# 🧩 Amendment R3 (P-40): x\n* **Plan ID:** P40-R3\n<!-- AAPP-PROTOCOL v0.9.0 -->\n", 'mini' ],
     );
     foreach my $file ( sort keys %files ) {
         AAPP::Tests::write_text( $file, $files{$file}[0] );

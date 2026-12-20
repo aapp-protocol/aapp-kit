@@ -296,7 +296,7 @@ AAPP::Tests::register_action(
 sub commits_list
 {
     my ($pw) = @_;
-    return map { $_->{quoted} ? $_->{sha} : () } AAPP::Doc::Plan::commits_parse( AAPP::Tests::plan_value( $pw->{file}, 'Commits' ) // '' );
+    return map { $_->{quoted} ? $_->{sha} : () } AAPP::Doc::Head::commits_parse( AAPP::Tests::plan_value( $pw->{file}, 'Commits' ) // '' );
 }
 
 # Usage     : all_reachable($self, $pw)

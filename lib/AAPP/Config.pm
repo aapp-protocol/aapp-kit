@@ -673,14 +673,23 @@ sub plan_state_field
 sub plan_state_for_status_line
 {
     my ($line) = @_;
-    plan_states_load();
     my $at = index( $line, '**Status:**' );
     if ( $at < 0 ) {
         return;
     }
-    my $rest = substr( $line, $at + length('**Status:**') );
+    return plan_state_for_status( substr( $line, $at + length('**Status:**') ) );
+}
+
+# Usage     : my $slug = plan_state_for_status('⚡ In Development (since …)')
+# Purpose   : Resolves a Status value to a slug by the status NAME, never the emoji; trailing text is
+#             allowed.
+# Returns   : The slug, or undef when the value names no known status.
+sub plan_state_for_status
+{
+    my ($value) = @_;
+    plan_states_load();
     foreach my $state (@PLAN_STATES) {
-        if ( $rest =~ /\Q$state->{name}\E(?:\s|\z)/ ) {
+        if ( ( $value // '' ) =~ /\Q$state->{name}\E(?:\s|\z)/ ) {
             return $state->{slug};
         }
     }
@@ -688,15 +697,25 @@ sub plan_state_for_status_line
 }
 
 # Usage     : my $line = status_line_of_lines(@lines)
-# Purpose   : The header's Status line of a plan given as lines (AAPP::Doc::Plan's head block).
-# Returns   : The line without its newline, or undef when there is none.
+# Purpose   : The doc header's Status line of a plan given as lines, as AAPP::Doc::Head writes it.
+# Returns   : The line without its newline, or undef when there is none (or the lines are refused).
 sub status_line_of_lines
 {
     my (@lines) = @_;
-    require AAPP::Doc::Plan;
+    require AAPP::Doc::Head;
     my $text = join( '', map { substr( $_, -1 ) eq "\n" ? $_ : "$_\n" } @lines );
-    my $value = AAPP::Doc::Plan->from_text( $text, '' )->field('Status');
-    return defined $value ? AAPP::Doc::Plan::field_render( 'Status', $value ) : undef;
+    my ( $rc, $doc ) = AAPP::Doc::Head->from_text( $text, '' );
+    return if $rc != RETURN_OK;
+    return _status_line( $doc->header('Status') );
+}
+
+# Usage     : my $line = _status_line($value)
+# Purpose   : The Status line for a doc header's Status value.
+# Returns   : The line without its ending, or undef when the value is missing or empty.
+sub _status_line
+{
+    my ($value) = @_;
+    return defined $value && $value ne '' ? "* **Status:** $value" : undef;
 }
 
 # Usage     : my @lines = _read_lines($file)
@@ -729,9 +748,7 @@ sub plan_status_line
         return $rc == RETURN_OK ? status_line_of_lines(@lines) : undef;
     }
     require AAPP::State;
-    require AAPP::Doc::Plan;
-    my $value = AAPP::State::plan_field( $file, 'Status' );
-    return defined $value ? AAPP::Doc::Plan::field_render( 'Status', $value ) : undef;
+    return _status_line( AAPP::State::plan_field( $file, 'Status' ) );
 }
 
 # Usage     : my $text = plan_status_text($file)
@@ -839,11 +856,10 @@ sub plan_set_status
         $file,
         sub {
             my ($doc) = @_;
-            if ( !defined $doc->field('Status') ) {
+            if ( !$doc->set_header( 'Status', $text ) ) {
                 $missing = 1;
                 return 0;
             }
-            $doc->set_field( 'Status', $text );
             return 1;
         }
     );

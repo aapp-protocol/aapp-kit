@@ -85,7 +85,7 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_landing_fires_noun_events` -> a `pre-group` veto writes nothing; `post-group` and the log event carry `landing`, the group and the value
 - `t/verb/group.t::test_group_draft_writes_refine_checklist` -> `group draft` writes the refine checklist into the group plan's scratch file
 - `t/verb/group.t::test_draft_group_scaffolds_group_plan` -> `group draft`: next Plan ID, group heading, group fields, no placeholder, committed
-- `t/verb/group.t::test_draft_writes_landing_feature` -> `group draft` writes `* **Landing:** feature` after `Feature Branch`
+- `t/verb/group.t::test_draft_writes_landing_feature` -> `group draft` writes `* **Landing:** feature` after `Base`
 - `t/verb/group.t::test_draft_group_carries_its_ledger` -> the drafted group carries `## 📋 Amendments Ledger` (`### Scope Requests`, `### Decisions`) before §6; the commit holds the group plan alone
 - `t/verb/group.t::test_template_delimiter_and_commands` -> `group draft` writes the delimiter right after `## Architecture & Codemap`; the comment names the `aapp group` commands; `group(draft):` subject
 - `t/verb/group.t::test_draft_has_no_group_token` -> `aapp draft <slug> group [ <gid> ]` is refused, nothing drafted
@@ -93,7 +93,7 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_group_done_refuses_plain_plan` -> `aapp group done <pid>` for a plan that is not a group: exit 1, names `aapp plan done <pid>`
 - `t/verb/group.t::test_short_start_resolves_group` -> `aapp start <gid> [ base <branch> ]` runs `group start`: its branch and `group(start):` commit
 - `t/verb/group.t::test_short_freeze_start_resolves_group` -> `aapp freeze-start <gid>` freezes the group, then runs `group start`
-- `t/verb/group.t::test_short_done_resolves_group` -> `aapp done <gid>` runs `group done`: archived to `done/`, `group(done):` commit, the `done` event of kind group
+- `t/verb/group.t::test_short_done_resolves_group` -> `aapp done <gid>` runs `group done`: archived to `done/`, `group(done):` commit, the `done` event of type group
 - `t/verb/group.t::test_short_forms_run_in_process` -> `aapp start <gid>` and `aapp done <gid>` start no second `aapp` process: one `start` and one `done` event, from one process
 - `t/verb/group.t::test_commit_subjects` -> `group(draft|start|done|add|remove|order):` subjects
 - `t/verb/group.t::test_noun_events_and_log` -> a `pre-group` veto writes nothing; `post-group` and `log_event('group', <word>)` fire for words without lifecycle events
@@ -102,7 +102,7 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_groups_do_not_nest` -> a group started from another group's feature branch, or a group plan joining a group: refused
 - `t/verb/group.t::test_group_start_provisions_no_worktree` -> the group's start makes no worktree and no amendments member; the group plan carries `## 📋 Amendments Ledger`
 - `t/verb/group.t::test_group_without_landing_starts_as_feature` -> a group without the Landing field cuts `feature/<slug>` at start (P-206)
-- `t/verb/group.t::test_parent_group_start_cuts_no_branch` -> a `parent` group's start: Base records the parent; no `feature/<slug>` ref, `Feature Branch: none`, no worktree; `group(start): <gid> on <parent>` (P-206)
+- `t/verb/group.t::test_parent_group_start_cuts_no_branch` -> a `parent` group's start: Base records the parent; no `feature/<slug>` ref, no `Feature Branch`, no worktree; `group(start): <gid> on <parent>` (P-206)
 - `t/verb/group.t::test_parent_group_start_refuses_missing_parent` -> a missing parent branch is refused, as for `feature` (P-206)
 - `t/verb/group.t::test_group_starts_beside_parent_group` -> with a `parent` group in development on a branch, another group starts from it (P-206)
 - `t/verb/group.t::test_short_start_parent_group` -> `aapp start <gid>` on a `parent` group cuts no branch, as `group start` does (P-206)

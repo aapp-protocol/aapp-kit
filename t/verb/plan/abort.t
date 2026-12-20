@@ -93,7 +93,7 @@ sub test_abort_draft_moves_to_aborted
     my $c = case( $self, 'A120', 'draft' );
     aborted( $self, $c );
     $self->eq_or_die( AAPP::Tests::text_value( $c->{text}, 'Status' ), '❌ Aborted', 'Aborted' );
-    $self->eq_or_die( AAPP::Tests::text_value( $c->{text}, 'Aborted' ) . ' / ' . AAPP::Tests::text_value( $c->{text}, 'Reason' ), "$c->{today} / Wrong | approach", 'the Aborted line' );
+    $self->eq_or_die( AAPP::Tests::text_value( $c->{text}, 'Aborted' ) . ' / ' . AAPP::Tests::text_value( $c->{text}, 'Abort Reason' ), "$c->{today} / Wrong | approach", 'the Aborted line' );
     $self->true_or_die( has_line( $c->{text}, AAPP::Tests::field_line( $c->{today}, 'Plan aborted: Wrong | approach' ) ), 'the log line' );
     $self->eq_or_die( $c->{porcelain}, '', 'committed' );
     return 1;
@@ -116,7 +116,7 @@ sub test_abort_frozen_plan
     my ($self) = @_;
     my $c = case( $self, 'A120', 'frozen' );
     aborted( $self, $c );
-    $self->eq_or_die( AAPP::Tests::text_value( $c->{text}, 'Reason' ), 'Abandoned', 'the default reason' );
+    $self->eq_or_die( AAPP::Tests::text_value( $c->{text}, 'Abort Reason' ), 'Abandoned', 'the default reason' );
     $self->eq_or_die( $c->{subject}, "plan(abort): archive $c->{id} to aborted/", 'the commit subject' );
     my @files = split( /\n/, $c->{files_norenames} );
     $self->true_or_die( ( grep { $_ eq "aborted/$c->{base}" } @files ) && ( grep { $_ eq "current/$c->{base}" } @files ), 'one commit moves the file', $c->{files_norenames} );

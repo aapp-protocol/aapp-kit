@@ -190,7 +190,7 @@ sub test_companion_guard_delegation_aapp
                 AAPP::Tests::plan_fixture(
                     'Plan P-1: Comp',
                     [ 'Plan ID' => 'P-1', Status => '⚡ In Development' ],
-                    [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'src/allowed.py', why => 'allowed' } ) ]
+                    [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'src/allowed.py', why => 'allowed' } ) ]
                 )
             );
             $self->git_or_die( 'stage plan',  AAPP::Git::Index::stage( ['current/P1-comp.md'], { dir => '.plans' } ) );

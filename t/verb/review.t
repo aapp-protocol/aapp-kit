@@ -32,7 +32,7 @@ sub plan_text
         [ 'Plan ID' => "P-$id", Changelog => "Added: $title", Status => $status, Commits => 'none', @{ $opt{fields} // [] } ],
         [ 'Context & Architectural Goal', 'Fixture plan.' ],
         [ 'Technical Blueprint',          'Nothing yet.' ],
-        [ 'Blast Radius', '', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => $target, why => 'the change.' } ), '', $AAPP::Doc::Plan::OOB_HEADING ],
+        [ 'Blast Radius', '', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => $target, why => 'the change.' } ), '', $AAPP::Doc::Targets::OOB_HEADING ],
         @{ $opt{sections} // [] },
         [ 'Change Log', AAPP::Tests::field_line( '2026-10-28', 'Drafted.' ) ],
     );
@@ -53,7 +53,7 @@ sub file_text
 sub finding
 {
     my ( $text, $n ) = @_;
-    my $doc = AAPP::Doc::Plan->from_text( $text, undef );
+    my ( undef, $doc ) = AAPP::Doc::Head->from_text( $text, undef );
     my ($f) = grep { $_->{n} == $n } grep {defined} map { AAPP::Doc::Plan::finding_parse($_) } $doc->section_lines('Implementation Review');
     return $f // {};
 }
@@ -64,7 +64,7 @@ sub finding
 sub fix_task
 {
     my ( $text, $n ) = @_;
-    my $doc = AAPP::Doc::Plan->from_text( $text, undef );
+    my ( undef, $doc ) = AAPP::Doc::Head->from_text( $text, undef );
     my ($t) = grep { $_->{n} == $n } grep {defined} map { AAPP::Doc::Plan::fix_parse($_) } $doc->section_lines('Review Fixes');
     return $t // {};
 }
@@ -75,7 +75,7 @@ sub fix_task
 sub heading_of
 {
     my ( $text, $key ) = @_;
-    my $list = AAPP::Doc::Plan->from_text( $text, undef )->section_list($key) or return '';
+    my $list = ( AAPP::Doc::Head->from_text( $text, undef ) )[1]->section_list($key) or return '';
     return AAPP::Doc::bare( $list->[0] );
 }
 
@@ -100,8 +100,8 @@ sub fixture
             [ 'Plan ID' => 'P-1', Status => '⚡ In Development', Members => 'P-7' ],
             [ '## 1. Goal', 'Fixture group.' ],
             [   '## 📋 Amendments Ledger', '', '### Scope Requests',
-                AAPP::Doc::Plan::request_render( { %req, n => 1, path => 'lib/pending.py', summary => 'needs pending', state => 'pending' } ),
-                AAPP::Doc::Plan::request_render( { %req, n => 2, path => 'lib/landed.py',  summary => 'needs landed',  state => 'committed' } ),
+                AAPP::Doc::Ledger::request_render( { %req, n => 1, path => 'lib/pending.py', summary => 'needs pending', state => 'pending' } ),
+                AAPP::Doc::Ledger::request_render( { %req, n => 2, path => 'lib/landed.py',  summary => 'needs landed',  state => 'committed' } ),
                 '', '### Decisions'
             ]
         )

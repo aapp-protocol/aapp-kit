@@ -33,7 +33,7 @@ sub run
     if ( $g_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($file);
     }
-    my $gid  = $doc->field('Plan ID') // '';
+    my $gid  = $doc->header('Plan ID') // '';
     my $next = AAPP::Runner::Group::next_member( AAPP::Runner::Group::member_board($doc) );
     my %data;
     AAPP::JSON::set_key( \%data, 'group', $gid );

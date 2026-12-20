@@ -8,7 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Plan   ();
@@ -113,9 +113,9 @@ sub commit_edit
 sub locked_change
 {
     my ( $plans, $rel, $pf ) = @_;
-    my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($pf);
+    my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($pf);
     return 'header' if $d_rc != RETURN_OK;
-    my $group = ( $doc->kind() // '' ) eq 'group' ? 1 : 0;
+    my $group = ( $doc->type() // '' ) eq 'group' ? 1 : 0;
     my ( @minus, @plus, $at );
     my $check = sub {
         my ( $key, $where ) = $doc->section_of_line( $at // 1 );

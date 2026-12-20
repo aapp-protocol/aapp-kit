@@ -51,7 +51,7 @@ sub run
         return AAPP::Runner::refusal($gf);
     }
     my $gid    = AAPP::Plan::id_of($gf);
-    my $status = AAPP::Runner::Group::status_name( $gdoc->field('Status') );
+    my $status = AAPP::Runner::Group::status_name( $gdoc->header('Status') );
     if ( $status ne 'In Development' ) {
         return AAPP::Runner::refusal("$gid is $status; only a group in development takes its parent.");
     }

@@ -11,7 +11,8 @@ use AAPP::Attribution ();
 use AAPP::CommitEngine ();
 use AAPP::Config      ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
-use AAPP::Doc::Plan      ();
+use AAPP::Doc::Head      ();
+use AAPP::Doc::Ledger    ();
 use AAPP::Logger         ();
 use AAPP::MiniPlan       ();
 use AAPP::Paths          ();
@@ -49,7 +50,7 @@ sub run
     }
     $c->{amendment} = $c->{targets}[0];
     my $m = AAPP::MiniPlan::of_name( $c->{pf} );
-    if ( defined $m && $m->{kind} eq 'amendment' ) {
+    if ( defined $m && $m->{type} eq 'amendment' ) {
         return land_now( $c, $m );
     }
     return with_done($c);
@@ -235,7 +236,7 @@ sub land_retry
     } else {
         $lf = AAPP::Plan::member_file($pid) // return fail( $c, "$m->{label}'s ledger is not in current/." );
         ($line) = grep { $_->{n} == $n } AAPP::State::amend_requests($lf);
-        my $base = AAPP::Doc::Plan::base_parse( AAPP::State::plan_field( $c->{pf}, 'Base' ) // '' );
+        my $base = AAPP::Doc::Head::base_parse( AAPP::State::plan_field( $c->{pf}, 'Base' ) // '' );
         my ( undef, $ahead ) = defined $base && $base->{sha} ne '' ? AAPP::Git::History::log_lines( { range => "$base->{sha}..HEAD", format => '%h' } ) : ( 0, [] );
         if ( !defined $line || $line->{state} !~ /^approved\b/ || !@{ $ahead // [] } ) {
             return fail( $c, "R$n has no commit waiting to land; make it with 'aapp commit request $n \"<msg>\"'." );
@@ -386,7 +387,7 @@ sub land_correction
     my $set = sub {
         my ($state) = @_;
         my $old = $cl->{line};
-        my $new = AAPP::Doc::Plan::correction_render( { %{$cl}, state => $state } );
+        my $new = AAPP::Doc::Ledger::correction_render( { %{$cl}, state => $state } );
         my $ok  = 0;
         my ( $e_rc, $e_why ) = AAPP::Plan::plan_edit( $af, sub { return $ok = $_[0]->replace_line( $old, $new ) ? 1 : 0 } );
         return $e_rc != RETURN_OK ? ( RETURN_FAIL, $e_why ) : $ok ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "C${k}'s line is no longer in $af_rel." );

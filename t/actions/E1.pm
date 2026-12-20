@@ -287,7 +287,7 @@ sub tdd_fill
         sub {
             my ($doc) = @_;
             return $doc->sub_append( 'Implementation Steps', 'Required Tests', $TDD_TEST )
-                && $doc->sub_append( 'Blast Radius', 'Required Test Files', AAPP::Doc::Plan::target_render( { path => $test_file } ) );
+                && $doc->sub_append( 'Blast Radius', 'Required Test Files', AAPP::Doc::Targets::target_render( { path => $test_file } ) );
         }
     );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'tdd fixture' );
@@ -407,7 +407,7 @@ AAPP::Tests::register_action(
 
 # Freeze (inventory .plans/pickup/salvage/freeze.md).
 
-# Usage     : my $case = freeze_case($self, 'no-targets', { resolve => 1, edit => sub { $_[0]->set_field(…); 1 }, commit => 1 })
+# Usage     : my $case = freeze_case($self, 'no-targets', { resolve => 1, edit => sub { $_[0]->set_header(…); 1 }, commit => 1 })
 # Purpose   : Drafts a plan (a group with group => 1), ticks its questions when asked, edits it through
 #             AAPP::Doc::Plan with the edit (committed unless commit is 0), then freezes it.
 # Returns   : { id, call, same (the file unchanged by the freeze), head_same (no plans commit), status, text }.
@@ -443,7 +443,7 @@ sub drop_targets
     my ($doc) = @_;
     my $sub = $doc->sub_block( 'Blast Radius', 'Target Files' ) or return 1;
     foreach my $i ( reverse 1 .. $#{$sub} ) {
-        AAPP::Doc::remove( $sub, undef, $i, 1 ) if defined AAPP::Doc::Plan::target_parse( $sub->[$i] );
+        AAPP::Doc::remove( $sub, undef, $i, 1 ) if defined AAPP::Doc::Targets::target_parse( $sub->[$i] );
     }
     return 1;
 }
@@ -454,7 +454,7 @@ sub drop_targets
 sub changelog_to
 {
     my ($value) = @_;
-    return sub { $_[0]->set_field( 'Changelog', $value ); return 1; };
+    return sub { $_[0]->set_header( 'Changelog', $value ); return 1; };
 }
 
 # Usage     : numbered_five($doc)
@@ -524,7 +524,7 @@ AAPP::Tests::register_action(
                 my $pre_id = AAPP::T::Actions::E0::draft( $self, 'blk-pre' );
                 AAPP::T::Actions::E0::prep( $self, $pre_id );
                 my $pre_pf = AAPP::T::Actions::E0::plan_file($pre_id);
-                AAPP::Tests::plan_change( $pre_pf, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#10 (was 🟣 Under Review)' ); } );
+                AAPP::Tests::plan_change( $pre_pf, sub { $_[0]->set_header( 'Status', '🟥 BLOCKED' ); $_[0]->set_header( 'Blocked On', '#10 (was 🟣 Under Review)' ); } );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'pre-start blocked' );
                 my $r_pre = $self->verb_call( 'freeze', $pre_id );
                 my $pre_bon = AAPP::Tests::plan_value( $pre_pf, 'Blocked On' ) // '';
@@ -532,7 +532,7 @@ AAPP::Tests::register_action(
                 my $hlt_id = AAPP::T::Actions::E0::draft( $self, 'blk-hlt' );
                 AAPP::T::Actions::E0::prep( $self, $hlt_id );
                 my $hlt_pf = AAPP::T::Actions::E0::plan_file($hlt_id);
-                AAPP::Tests::plan_change( $hlt_pf, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#10 (was ⚡ In Development)' ); } );
+                AAPP::Tests::plan_change( $hlt_pf, sub { $_[0]->set_header( 'Status', '🟥 BLOCKED' ); $_[0]->set_header( 'Blocked On', '#10 (was ⚡ In Development)' ); } );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'halted blocked' );
                 my $r_hlt = $self->verb_call( 'freeze', $hlt_id );
 
@@ -640,7 +640,7 @@ sub with_status
 sub set_status
 {
     my ( $file, $status ) = @_;
-    return AAPP::Tests::plan_change( $file, sub { return $_[0]->set_field( 'Status', $status ); } );
+    return AAPP::Tests::plan_change( $file, sub { return $_[0]->set_header( 'Status', $status ); } );
 }
 
 AAPP::Tests::register_action(
@@ -692,8 +692,8 @@ AAPP::Tests::register_action(
                 $r{json_free}     = $self->verb_call( 'plan', 'conflict-free', 'json' );
                 my $fa = AAPP::T::Actions::E0::plan_file( $id{a} );
                 my $fb = AAPP::T::Actions::E0::plan_file( $id{b} );
-                AAPP::Tests::plan_change( $fa, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#10 (was ⚡ In Development)' ); } );
-                AAPP::Tests::plan_change( $fb, sub { $_[0]->set_field( 'Status', '🟥 BLOCKED' ); $_[0]->set_field( 'Blocked On', '#11 (was 🟣 Under Review)' ); } );
+                AAPP::Tests::plan_change( $fa, sub { $_[0]->set_header( 'Status', '🟥 BLOCKED' ); $_[0]->set_header( 'Blocked On', '#10 (was ⚡ In Development)' ); } );
+                AAPP::Tests::plan_change( $fb, sub { $_[0]->set_header( 'Status', '🟥 BLOCKED' ); $_[0]->set_header( 'Blocked On', '#11 (was 🟣 Under Review)' ); } );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'cf blocked fixture' );
                 $r{blocked} = $self->verb_call( 'plan', 'conflict-free' );
                 return { results => \%r, facts => { id => \%id } };

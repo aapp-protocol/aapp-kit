@@ -15,7 +15,7 @@ use Fcntl          ();
 use POSIX          ();
 use AAPP::Config ();
 use AAPP::LockBroker ();
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND LOCK_AGE_MARGIN
     DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
     DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN);
@@ -45,11 +45,9 @@ our @SENSITIVE_IGNORED = ( qr/^\.env/, qr/\.pem$/, qr/\.key$/, qr/secret/ );
 # The values aapp.integrate takes.
 our %INTEGRATE_MODES = ( squash => 1, ff => 1, hook => 1, manual => 1 );
 
-# A restored plan's header: the plan's intent, kept as it is ('Group' is then set by the restore's group).
-our @RESTORE_KEEP = ( 'Created', 'Target Issue / Milestone', 'Plan ID', 'Changelog', 'Commit Mode', 'Changelog Mode', 'Also Closes', 'Blocked On', 'Group' );
-
-# A restored plan's header: what a run wrote, set to a fresh draft's value (undef removes the line).
-# 'Status' and 'Last Refined' are rendered by the restore itself (Under Review, today).
+# A restored plan's doc header: what a run wrote, set to a fresh draft's value (undef removes the line);
+# every other value is the plan's intent, kept. 'Status' and 'Last Refined' are rendered by the restore
+# itself (Under Review, today), and 'Group' is taken away.
 our %RESTORE_RESET = (
     'Status'             => undef,
     'Last Refined'       => undef,
@@ -57,7 +55,7 @@ our %RESTORE_RESET = (
     'Commits'            => 'none',
     'Worktree'           => undef,
     'Aborted'            => undef,
-    'Reason'             => undef,
+    'Abort Reason'       => undef,
     'Emergency Hotfixes' => undef,
 );
 
@@ -111,7 +109,7 @@ sub id_of
 sub title_of
 {
     my ($pf) = @_;
-    my ( $rc, $doc ) = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : (RETURN_FAIL);
+    my ( $rc, $doc ) = -f $pf ? AAPP::Doc::Head->plan_read($pf) : (RETURN_FAIL);
     return $rc == RETURN_OK ? $doc->title_name() : '';
 }
 
@@ -121,7 +119,7 @@ sub title_of
 sub heading_of
 {
     my ($pf) = @_;
-    my ( $rc, $doc ) = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : (RETURN_FAIL);
+    my ( $rc, $doc ) = -f $pf ? AAPP::Doc::Head->plan_read($pf) : (RETURN_FAIL);
     return $rc == RETURN_OK ? $doc->title() : '';
 }
 
@@ -383,9 +381,9 @@ sub lease_files
 }
 
 # Usage     : my ( $rc, $message ) = plan_edit($plan_file, sub { my ($doc) = @_; ...; return 1 })
-# Purpose   : Leases the plan, reads it fresh (AAPP::Doc::Group for a group plan, else AAPP::Doc::Plan),
-#             lets the code change it, and saves it when the code returns true (false: nothing to write;
-#             the code re-checks its preconditions on the fresh document).
+# Purpose   : Leases the plan, reads it fresh (AAPP::Doc::Head: the module of its type), lets the code
+#             change it, and saves it when the code returns true (false: nothing to write; the code
+#             re-checks its preconditions on the fresh document).
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL | RETURN_ERROR, message).
 sub plan_edit
 {
@@ -396,9 +394,7 @@ sub plan_edit
     my ( $l_rc, $entry ) = lease_checked($pf);
     return ( $l_rc, $entry ) if $l_rc != RETURN_OK;
     AAPP::State::forget($pf);
-    require AAPP::Doc::Group;
-    my $class = AAPP::State::is_group_plan($pf) ? 'AAPP::Doc::Group' : 'AAPP::Doc::Plan';
-    my ( $r_rc, $doc ) = $class->plan_read($pf);
+    my ( $r_rc, $doc ) = AAPP::Doc::Head->plan_read($pf);
     if ( $r_rc != RETURN_OK ) {
         return ( RETURN_ERROR, $doc );
     }
@@ -412,10 +408,13 @@ sub plan_edit
 
 # Usage     : my ( $rc, $message ) = plan_create($plan_file, $text)
 # Purpose   : Creates a plan file that does not exist (exclusively), leases it and writes the text.
-# Returns   : (RETURN_OK, ''), or (RETURN_FAIL | RETURN_ERROR, message) (an existing file refuses).
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL | RETURN_ERROR, message) (an existing file refuses, and a
+#             text the reader refuses).
 sub plan_create
 {
     my ( $pf, $text ) = @_;
+    my ( $d_rc, $doc ) = AAPP::Doc::Head->from_text( $text, $pf );
+    return ( RETURN_FAIL, $doc ) if $d_rc != RETURN_OK;
     File::Path::make_path( File::Basename::dirname($pf), { error => \my $err } );
     my $fh;
     if ( !sysopen( $fh, $pf, Fcntl::O_WRONLY() | Fcntl::O_CREAT() | Fcntl::O_EXCL() ) ) {
@@ -428,7 +427,7 @@ sub plan_create
         return ( $l_rc, $entry );
     }
     $entry->{snapshot} = undef;
-    my ( $rc, $message ) = AAPP::Doc::Plan->from_text( $text, $pf )->save();
+    my ( $rc, $message ) = $doc->save();
     lease_stamp($entry);
     AAPP::State::forget($pf);
     return ( $rc, $rc == RETURN_OK ? '' : $message );
@@ -712,15 +711,6 @@ sub change_log_add
     return plan_edit( $pf, sub { $_[0]->change_log_add( today(), $text ) } );
 }
 
-# Usage     : my ( $rc, $message ) = lock_marked($plan_file)
-# Purpose   : A '*(Marked: **PROPOSED** …)' note becomes '*(Marked: **LOCKED** — Greenlit for implementation)*'.
-# Returns   : plan_edit's (rc, message).
-sub lock_marked
-{
-    my ($pf) = @_;
-    return plan_edit( $pf, sub { $_[0]->lock_marked() } );
-}
-
 # Usage     : my ( $rc, $message ) = set_status($plan_file, 'frozen')
 # Purpose   : Writes the plan's Status line from the registry and forgets the file's cached lines.
 # Returns   : AAPP::Config::plan_set_status's (rc, message).
@@ -832,7 +822,7 @@ sub activation_gate
 sub open_questions
 {
     my ($pf) = @_;
-    my ( $rc, $doc ) = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : (RETURN_FAIL);
+    my ( $rc, $doc ) = -f $pf ? AAPP::Doc::Head->plan_read($pf) : (RETURN_FAIL);
     return $rc == RETURN_OK ? $doc->open_questions() : ();
 }
 
@@ -846,7 +836,7 @@ sub write_plan_base
     if ( !$force && $cur ne '' && $cur ne 'none' ) {
         return ( RETURN_OK, '' );
     }
-    return write_plan_field( $pf, 'Base', AAPP::Doc::Plan::base_render( $sha, $branch ) );
+    return write_plan_field( $pf, 'Base', AAPP::Doc::Head::base_render( $sha, $branch ) );
 }
 
 # Usage     : my ( $rc, $message ) = write_plan_commits($plan_file, @shas)
@@ -855,7 +845,7 @@ sub write_plan_base
 sub write_plan_commits
 {
     my ( $pf, @shas ) = @_;
-    return write_plan_field( $pf, 'Commits', AAPP::Doc::Plan::commits_render(@shas) );
+    return write_plan_field( $pf, 'Commits', AAPP::Doc::Head::commits_render(@shas) );
 }
 
 # Usage     : my ( $rc, $message ) = write_plan_worktree($plan_file, '.workspace/P1 (plan/P1-x)')
@@ -997,10 +987,10 @@ sub stamp_modes
         $pf,
         sub {
             my ($doc) = @_;
-            my %prev = ( 'Commit Mode' => $doc->field('Commit Mode'), 'Changelog Mode' => $doc->field('Changelog Mode') );
+            my %prev = ( 'Commit Mode' => $doc->header('Commit Mode'), 'Changelog Mode' => $doc->header('Changelog Mode') );
             my %now  = ( 'Commit Mode' => $cm, 'Changelog Mode' => $clm );
             foreach my $f ( 'Commit Mode', 'Changelog Mode' ) {
-                $doc->set_field( $f, $now{$f} );
+                $doc->set_header( $f, $now{$f} );
                 if ( defined $sha && $sha ne '' && defined $prev{$f} && $prev{$f} ne '' && $prev{$f} ne $now{$f} ) {
                     $doc->change_log_add( today(), "$f switched to $now{$f} (config) for $sha." );
                 }
@@ -1190,7 +1180,7 @@ sub drop_worktree
 sub made_for_issue
 {
     my ($pf) = @_;
-    my $n = AAPP::State::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue / Milestone' ) // '' );
+    my $n = AAPP::State::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
     if ( !defined $n || $n eq '' ) {
         return;
     }
@@ -1205,24 +1195,24 @@ sub made_for_issue
 }
 
 # Usage     : my $n = target_issue($plan_file)
-# Purpose   : The issue the plan's '* **Target Issue / Milestone:**' names.
+# Purpose   : The issue the plan's '* **Target Issue:**' names.
 # Returns   : The id body, or undef.
 sub target_issue
 {
     my ($pf) = @_;
-    my $n = AAPP::State::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue / Milestone' ) // '' );
+    my $n = AAPP::State::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
     return defined $n && $n ne '' ? $n : undef;
 }
 
 # Usage     : my $text = target_cell($plan_file)
-# Purpose   : The plan's Target Issue / Milestone as a ledger cell: 'None' for none or the placeholder.
+# Purpose   : The plan's Target Issue as a ledger cell: 'None' for none or the placeholder.
 # Returns   : The text, '|' escaped.
 sub target_cell
 {
     my ($pf) = @_;
-    my $t = AAPP::State::plan_field( $pf, 'Target Issue / Milestone' ) // '';
+    my $t = AAPP::State::plan_field( $pf, 'Target Issue' ) // '';
     $t =~ s/ \*\(.*//;
-    if ( $t eq '' || index( $t, '[Issue ID or Milestone]' ) >= 0 ) {
+    if ( $t eq '' || index( $t, '[Issue ID' ) >= 0 ) {
         $t = 'None';
     }
     return $t =~ s/\|/\\|/gr;
@@ -1287,7 +1277,7 @@ sub archived_file
 sub _ledger_ready
 {
     my ( $doc, $which ) = @_;
-    if ( ( $which // '' ) ne 'amends' && ( $doc->kind() // '' ) eq 'group' ) {
+    if ( ( $which // '' ) ne 'amends' && ( $doc->type() // '' ) eq 'group' ) {
         my $key = $doc->section_key($AAPP::State::LEDGER_HEADING);
         if ( !defined $doc->section($key) ) {
             $doc->add_section_before( $AAPP::State::LEDGER_HEADING, 'Change Log', '', '---', '' );
@@ -1308,7 +1298,7 @@ sub ledger_ensure
     my ( $lf, $which ) = @_;
     my $name = File::Basename::basename($lf);
     return ( RETURN_ERROR, "No ledger file $lf." ) if !-f $lf;
-    my ( $b_rc, $before ) = AAPP::Doc::Plan->plan_read($lf);
+    my ( $b_rc, $before ) = AAPP::Doc::Head->plan_read($lf);
     if ( $b_rc != RETURN_OK ) {
         return ( RETURN_ERROR, $before );
     }
@@ -1584,7 +1574,7 @@ sub set_member
                 return 1;
             }
             my @list = grep { $_ ne $id } $doc->header_members();
-            return $doc->set_field( 'Members', @list ? join( ', ', @list ) : 'none' );
+            return $doc->set_header( 'Members', @list ? join( ', ', @list ) : 'none' );
         }
     );
 }
@@ -2100,7 +2090,7 @@ sub hook_list
 
 # Usage     : my $data = pre_done_data(plan_id => $id, plan_file => $pf, type => $type,
 #                 commit_hash => $sha, commits => \@shas, worktree => $wt, files => \@files, dir => $dir)
-# Purpose   : Builds the pre-done hook payload with type ('plan'|'group'|'fix'|'amendment') and
+# Purpose   : Builds the pre-done hook payload with type ('plan'|'group'|'miniplan'|'amendment'|'correction') and
 #             changed files (derived from commits when files is empty).
 # Returns   : JSON object string.
 sub pre_done_data
@@ -2528,9 +2518,8 @@ sub start_in_worktree
     if ( $t_rc != RETURN_OK ) {
         return wt_fail( $label, 'Status could not be recorded', $wt, $t_why );
     }
-    foreach my $step ( [ lock_marked($pf) ], [ change_log_add( $pf, $log_line ) ] ) {
-        AAPP::Logger::print_msg( RETURN_WARN, $step->[1], 1 ) if $step->[0] != RETURN_OK;
-    }
+    my ( $log_rc, $log_why ) = change_log_add( $pf, $log_line );
+    AAPP::Logger::print_msg( RETURN_WARN, $log_why, 1 ) if $log_rc != RETURN_OK;
     require AAPP::CommitEngine;
     my ( $s_rc, $s_why ) = AAPP::CommitEngine::plans_commit( $subject, 'current/' . File::Basename::basename($pf) );
     if ( $s_rc != RETURN_OK ) {
@@ -2540,7 +2529,7 @@ sub start_in_worktree
     if ($freeze) {
         hook( 'post-freeze', hook_data( command => '"plan"', event => '"freeze"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel_pf) ) );
         my ( undef, $cl ) = AAPP::State::plan_changelog_decl($pf);
-        AAPP::Logger::log_event( 'freeze', 'freeze', { id => $pid, kind => 'plan', target_files => [ AAPP::State::plan_target_paths($pf) ], changelog => $cl // '' } );
+        AAPP::Logger::log_event( 'freeze', 'freeze', { id => $pid, type => 'plan', target_files => [ AAPP::State::plan_target_paths($pf) ], changelog => $cl // '' } );
     }
     hook( 'post-start', hook_data( command => '"plan"', event => '"start"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel_pf),
         worktree => AAPP::JSON::json_str($wt_p), branch => AAPP::JSON::json_str( $wt->{branch} ) ) );
@@ -2611,7 +2600,7 @@ sub group_start
     if ( !defined $sha || ( AAPP::Git::Refs::branch_create( $fb, $ref ) )[0] != RETURN_OK ) {
         return ( RETURN_FAIL, "Could not create '$fb' from $ref: " . AAPP::Git::last_error() );
     }
-    foreach my $step ( [ write_plan_base( $gf, $sha, $parent ) ], [ write_plan_field( $gf, 'Feature Branch', $fb, 'Base' ) ] ) {
+    foreach my $step ( [ write_plan_base( $gf, $sha, $parent ) ], [ write_plan_field( $gf, 'Feature Branch', $fb ) ] ) {
         AAPP::Logger::print_msg( RETURN_WARN, $step->[1], 1 ) if $step->[0] != RETURN_OK;
     }
     my ( $c_rc, $c_why ) = _group_start_commit( $gf, $gid, "group(start): $gid on $fb", "Group started: `$fb` from `$parent`." );
@@ -2620,14 +2609,14 @@ sub group_start
         AAPP::Logger::print_msg( RETURN_WARN, "Could not delete '$fb'; delete it with 'git branch -D $fb'.", 1 ) if $deleted != RETURN_OK;
         return ( $c_rc, $c_why );
     }
-    AAPP::Logger::log_event( 'start', 'start', { id => $gid, kind => 'group', worktree => '', branch => $fb, base_sha => $sha, base_branch => $parent,
+    AAPP::Logger::log_event( 'start', 'start', { id => $gid, type => 'group', worktree => '', branch => $fb, base_sha => $sha, base_branch => $parent,
         group => '', restarted => 0 } );
     return ( RETURN_OK, "Group $gid started: $fb from $parent ($sha).\n   Members start from $fb; 'aapp group done $gid' merges it into $parent." );
 }
 
 # Usage     : my ( $rc, $message ) = _group_start_on_parent($group_file, 'P-9', 'develop', $ref)
 # Purpose   : group_start under '* **Landing:** parent': records Base and goes ⚡ In Development in one
-#             commit; no branch is cut, Feature Branch stays none, members start from the parent.
+#             commit; no branch is cut, no Feature Branch is written, members start from the parent.
 # Returns   : (RETURN_OK, the start message), or (rc, message).
 sub _group_start_on_parent
 {
@@ -2642,7 +2631,7 @@ sub _group_start_on_parent
     if ( $c_rc != RETURN_OK ) {
         return ( $c_rc, $c_why );
     }
-    AAPP::Logger::log_event( 'start', 'start', { id => $gid, kind => 'group', worktree => '', branch => $parent, base_sha => $sha, base_branch => $parent,
+    AAPP::Logger::log_event( 'start', 'start', { id => $gid, type => 'group', worktree => '', branch => $parent, base_sha => $sha, base_branch => $parent,
         group => '', restarted => 0 } );
     return ( RETURN_OK,
         "Group $gid started on $parent ($sha); no feature branch.\n   Members start from $parent and land there one by one; 'aapp group done $gid' writes the group's sections on $parent." );
@@ -2903,7 +2892,7 @@ sub group_done_prepare
         }
         AAPP::Logger::print_msg( RETURN_OK, "Merged '$parent' into '$fb'.", 1 );
     }
-    my ( $w_rc, $w_why ) = write_plan_field( $gf, 'Worktree', "$wt_rel ($fb)", 'Feature Branch' );
+    my ( $w_rc, $w_why ) = write_plan_field( $gf, 'Worktree', "$wt_rel ($fb)" );
     if ( $w_rc != RETURN_OK ) {
         return ( $w_rc, $w_why );
     }
@@ -3638,13 +3627,13 @@ sub issues_follow_branch
 }
 
 # Usage     : my ( $rc, $message ) = write_plan_field($plan_file, 'Base', $value)
-# Purpose   : Sets a header field (AAPP::Doc::Plan::set_field): replaced, else inserted at its place in the
-#             kind's order; an empty value removes it.
+# Purpose   : Sets a doc-header value (AAPP::Doc::Head::set_header); an empty value leaves an optional
+#             item out and writes a mandatory one empty.
 # Returns   : plan_edit's (rc, message).
 sub write_plan_field
 {
     my ( $pf, $field, $value ) = @_;
-    return plan_edit( $pf, sub { $_[0]->set_field( $field, $value ) } );
+    return plan_edit( $pf, sub { $_[0]->set_header( $field, $value ) } );
 }
 
 # Usage     : my $rc = write_active_buffer('#12', $buffer_file)
@@ -3917,9 +3906,8 @@ sub plan_restore
 }
 
 # Usage     : my ( $rc, $message ) = _restore_edits($plan_file, $reason)
-# Purpose   : The restored plan's header as a draft's (every field reset, kept, or kept and named when
-#             unknown, a step line each) without its Group field, and its change log naming the aborted
-#             run's commits.
+# Purpose   : The restored plan's doc header as a draft's (the values of %RESTORE_RESET set, the others
+#             kept) without its Group, and its change log naming the aborted run's commits.
 # Returns   : (RETURN_OK, ''), or (rc, message).
 sub _restore_edits
 {
@@ -3929,34 +3917,18 @@ sub _restore_edits
         return ( RETURN_ERROR, "No status renders as 'under-review'." );
     }
     my $today = today();
-    my %keep  = map { ( $_ => 1 ) } @RESTORE_KEEP;
-    my %value = ( %RESTORE_RESET, 'Status' => $status, 'Last Refined' => $today );
-    my @unknown;
-    my ( $rc, $why ) = plan_edit(
+    my %value = ( %RESTORE_RESET, 'Status' => $status, 'Last Refined' => $today, 'Group' => undef );
+    return plan_edit(
         $cf,
         sub {
             my ($doc) = @_;
-            @unknown = ();
-            my $commits = $doc->field('Commits') // '';
-            foreach my $name ( $doc->field_names() ) {
-                if ( exists $value{$name} ) {
-                    $doc->set_field( $name, $value{$name} );
-                } elsif ( !$keep{$name} ) {
-                    push @unknown, $name;
-                }
-            }
-            $doc->set_field( 'Last Refined', $today ) if defined $doc->field('Last Refined');
-            $doc->set_field( 'Group', '' );
+            my $commits = $doc->header('Commits') // '';
+            $doc->set_header( $_, $value{$_} ) foreach sort keys %value;
             my $earlier = $commits ne '' && $commits ne 'none' ? "; earlier commits: $commits" : '';
             $doc->change_log_add( $today, "Plan restored: $reason$earlier" );
             return 1;
         }
     );
-    if ( $rc != RETURN_OK ) {
-        return ( $rc, $why );
-    }
-    AAPP::Logger::print_msg( RETURN_OK, "Header field '$_' is not one the kit knows; it is kept under '$AAPP::Doc::Plan::CUSTOM_HEADING'.", 1 ) foreach @unknown;
-    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $rc = _aborted_ledger_drop($ledger_file, 'P-12')

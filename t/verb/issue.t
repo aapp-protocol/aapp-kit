@@ -83,7 +83,7 @@ sub seed_plan
         "$title: Demo",
         [   Created      => '2026-09-01',
             'Last Refined' => '2026-09-01',
-            ( $opt{is_group} ? () : ( 'Target Issue / Milestone' => $issue ) ),
+            ( $opt{is_group} ? () : ( 'Target Issue' => $issue ) ),
             'Plan ID'        => $id,
             Changelog        => 'Added: demo feature',
             'Commit Mode'    => 'atomic',
@@ -96,7 +96,7 @@ sub seed_plan
         ],
         ( $opt{is_group} ? () : [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ] ),
         [ 'Technical Blueprint', 'Demo.' ],
-        [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => 'a.sh', why => 'demo' } ) ],
+        [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'a.sh', why => 'demo' } ) ],
         [ 'Change Log', AAPP::Tests::field_line( '2026-09-01', 'Started.' ) ],
     );
     AAPP::Tests::plan_write( ".plans/current/$file", $body );
@@ -853,7 +853,7 @@ sub test_hotfix_over_limit_blocks_permanently
         my $r = $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', "Hotfix $n" );
         $self->eq_or_die( $r->{exit}, 0, "hotfix $n ok" );
     }
-    my ( undef, undef, $perm ) = AAPP::Doc::Plan::blocked_on_parse( AAPP::Tests::plan_value( $pf, 'Blocked On' ) // '' );
+    my ( undef, undef, $perm ) = AAPP::Doc::Head::blocked_on_parse( AAPP::Tests::plan_value( $pf, 'Blocked On' ) // '' );
     $self->match_or_die( $perm // '', qr/hotfix limit reached/i, '3rd hotfix marks block permanent' );
     return 1;
 }
@@ -1726,7 +1726,7 @@ sub test_draft_promotes_key_id
     $self->eq_or_die( $d->{exit}, 0, 'draft issue PROJ-103 succeeds: ' . $d->{err} );
     my ($pf) = glob('.plans/current/P*-key-promote.md');
     $self->true_or_die( defined $pf && -f $pf, 'drafted plan file exists' );
-    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Target Issue / Milestone' ), '#PROJ-103', 'Target Issue set to #PROJ-103' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Target Issue' ), '#PROJ-103', 'Target Issue set to #PROJ-103' );
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
     AAPP::Tests::plan_set( $pf, Status => '⚡ In Development', Commits => "`$sha`" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [ $pf =~ s{^\.plans/}{}r ], { dir => '.plans' } ) );
@@ -3272,7 +3272,7 @@ sub test_close_runs_pre_done_after_rebase
     my $cl1 = $self->verb_call( 'issue', 'close', '10' );
     $self->true_or_die( $cl1->{exit} != 0, 'pre-done veto refuses issue close' );
     my $payload = AAPP::Tests::read_text($cap);
-    $self->match_or_die( $payload, qr/"type":\s*"fix"/,    'pre-done payload carries type fix' );
+    $self->match_or_die( $payload, qr/"type":\s*"miniplan"/, 'pre-done payload carries type miniplan' );
     $self->match_or_die( $payload, qr/"files":\s*\[[^\]]*"a\.sh"/, 'pre-done payload carries changed file' );
     $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', 'HEAD' )->{out} =~ s/\s+\z//r, $parent_before, 'parent branch untouched on veto' );
 

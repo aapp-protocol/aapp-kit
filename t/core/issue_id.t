@@ -55,7 +55,7 @@ sub test_normalize_numeric_forms
 sub test_refs_from_plan_lines
 {
     my ($self) = @_;
-    my $line = AAPP::Tests::field_line( 'Blocked On', AAPP::Doc::Plan::blocked_on_render( [ '#12', '#PROJ-7' ], '⚡ In Development', 'hotfix limit reached (#3)' ) );
+    my $line = AAPP::Tests::field_line( 'Blocked On', AAPP::Doc::Head::blocked_on_render( [ '#12', '#PROJ-7' ], '⚡ In Development', 'hotfix limit reached (#3)' ) );
     $self->eq_or_die( refs( $self, $line ), '#12 #PROJ-7 #3', 'ids in a Blocked On line' );
     return 1;
 }

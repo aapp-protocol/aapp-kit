@@ -30,7 +30,7 @@ sub fixture
       . "| #9 | Low | CORE | 2026-11-15 | `lib/z.pm` | already closed | fixed | ✅ Resolved |\n"
     );
     AAPP::Tests::plan_write( '.plans/current/P1-demo.md',
-        AAPP::Tests::plan_fixture( 'Plan P-1: Demo', [ 'Target Issue / Milestone' => 'none', 'Plan ID' => 'P-1', Status => '🔷 Frozen', Base => 'none' ] ) );
+        AAPP::Tests::plan_fixture( 'Plan P-1: Demo', [ 'Target Issue' => 'none', 'Plan ID' => 'P-1', Status => '🔷 Frozen', Base => 'none' ] ) );
     $self->git_or_die(
         'stage seed',
         AAPP::Git::Index::stage( [ 'ISSUES.md', 'done/000-issues-archive.md', 'current/P1-demo.md' ], { dir => '.plans' } )
@@ -56,7 +56,7 @@ sub test_block_refuses_unknown_or_closed_issue
 sub blocked_on
 {
     my ($file) = @_;
-    my ($ids) = AAPP::Doc::Plan::blocked_on_parse( AAPP::Tests::plan_value( $file, 'Blocked On' ) // '' );
+    my ($ids) = AAPP::Doc::Head::blocked_on_parse( AAPP::Tests::plan_value( $file, 'Blocked On' ) // '' );
     return @{ $ids // [] };
 }
 

@@ -7,7 +7,7 @@ use 5.026;
 
 use Digest::SHA ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
 use AAPP::Logger ();
 use AAPP::State  ();
 
@@ -29,7 +29,7 @@ my $BASE_CLOSE = ' -->';
 sub group_docs_stamp
 {
     my ( $plan, $key, $doc ) = @_;
-    my ( $p_rc, $pdoc ) = -f $plan ? AAPP::Doc::Plan->plan_read($plan) : (RETURN_FAIL);
+    my ( $p_rc, $pdoc ) = -f $plan ? AAPP::Doc::Head->plan_read($plan) : (RETURN_FAIL);
     return _cannot( 'read', $plan ) if $p_rc != RETURN_OK;
     my $text = -e $doc ? ( _read_text($doc) // return _cannot( 'read', $doc ) ) : '';
     my @sections = _split( $pdoc, $key );
@@ -85,7 +85,7 @@ sub group_docs_check
 sub group_docs_apply
 {
     my ( $plan, $key, $doc, $check_only ) = @_;
-    my ( $p_rc, $pdoc ) = -f $plan ? AAPP::Doc::Plan->plan_read($plan) : (RETURN_FAIL);
+    my ( $p_rc, $pdoc ) = -f $plan ? AAPP::Doc::Head->plan_read($plan) : (RETURN_FAIL);
     return _cannot( 'read', $plan ) if $p_rc != RETURN_OK;
     my @sections = _split( $pdoc, $key );
     if ( !@sections ) {
@@ -154,7 +154,7 @@ sub checksum
 }
 
 # Usage     : my @sections = _split($plan_doc, $key)
-# Purpose   : The fenced sections under '### <key>' in the plan's Architecture & Codemap section (AAPP::Doc::Plan).
+# Purpose   : The fenced sections under '### <key>' in the group's Architecture & Codemap section (AAPP::Doc::Group).
 # Returns   : ({ heading, body, base, fence }, ...): body is the fence item's lines inside its markers,
 #             each ended by a newline; base the base line's value ('' when none); fence the fence item's
 #             position in the section's list.

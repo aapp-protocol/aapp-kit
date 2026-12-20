@@ -41,7 +41,7 @@ sub run
     if ( $g_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($file);
     }
-    my $gid = $doc->field('Plan ID') // '';
+    my $gid = $doc->header('Plan ID') // '';
     my @findings;
     my $add = sub { my ( $kind, $text ) = @_; my %f; AAPP::JSON::set_key( \%f, 'kind', $kind ); AAPP::JSON::set_key( \%f, 'text', $text ); push @findings, \%f };
 
@@ -73,7 +73,7 @@ sub run
         $add->( 'open', "$row->{id} is not done ($row->{status_name})" );
     }
     my $lb = AAPP::State::group_branch($file);
-    if ( AAPP::State::group_landing($file) eq 'feature' && AAPP::Runner::Group::status_name( $doc->field('Status') ) eq 'In Development' ) {
+    if ( AAPP::State::group_landing($file) eq 'feature' && AAPP::Runner::Group::status_name( $doc->header('Status') ) eq 'In Development' ) {
         if ( !defined $lb || !defined AAPP::State::branch_ref($lb) ) {
             $add->( 'branch', 'its feature branch ' . ( defined $lb ? "'$lb' does not exist" : 'is not recorded' ) );
         }

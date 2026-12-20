@@ -89,7 +89,7 @@ sub ready_to_freeze
                 AAPP::Doc::replace( $q, undef, $i, 1, '* [x]' . substr( $q->[$i], 5 ) ) if !ref( $q->[$i] ) && index( $q->[$i], '* [ ]' ) == 0;
             }
             my $t = $doc->sub_block( 'Blast Radius', 'Target Files' ) or return 0;
-            AAPP::Doc::replace( $t, undef, 1, $#{$t}, AAPP::Doc::Plan::target_render( { path => 'main.py', why => 'Target file.' } ) . "\n", "\n" );
+            AAPP::Doc::replace( $t, undef, 1, $#{$t}, AAPP::Doc::Targets::target_render( { path => 'main.py', why => 'Target file.' } ) . "\n", "\n" );
             return 1;
         }
     );

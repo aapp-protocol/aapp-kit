@@ -312,7 +312,7 @@ sub test_offline_sync_promotes_and_relinks
     my $sy = $self->verb_call( 'offline', 'sync' );
     $self->eq_or_die( $sy->{exit}, 0, 'offline sync succeeds: ' . $sy->{err} );
     $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/\| #401 \|/,                'moved to main ledger as #401' );
-    my ($ids) = AAPP::Doc::Plan::blocked_on_parse( AAPP::Tests::plan_value( plan_file($pid), 'Blocked On' ) // '' );
+    my ($ids) = AAPP::Doc::Head::blocked_on_parse( AAPP::Tests::plan_value( plan_file($pid), 'Blocked On' ) // '' );
     $self->true_or_die( ( grep { $_ eq '#401' } @{ $ids // [] } ), 'plan Blocked On relinked to #401' );
     return 1;
 } ## end sub test_offline_sync_promotes_and_relinks

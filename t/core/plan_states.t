@@ -57,7 +57,8 @@ sub hdr
     my ( $file, $status ) = @_;
     my $decoy = AAPP::Tests::field_line( 'Status', '🔷 Frozen' );
     AAPP::Tests::plan_hand_edit( $file,
-        join( '', map {"$_\n"} '# Plan', AAPP::Tests::field_line( 'Plan ID', 'P-1' ), AAPP::Tests::field_line( 'Status', $status ), '```', $decoy, '```', '## 1. Context', $decoy ) );
+        join( '', map {"$_\n"} '# 🗺️ Plan P-1: States', AAPP::Tests::field_line( 'Plan ID', 'P-1' ), AAPP::Tests::field_line( 'Status', $status ),
+            '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '```', $decoy, '```', '<!-- AAPP-PROTOCOL:END -->', '## 1. Context', $decoy ) );
     return 1;
 }
 
@@ -178,10 +179,11 @@ sub test_set_status_rewrites_the_header_line_only
     my ($self) = @_;
     hdr( 'p.md', '🔷 Frozen' );
     $self->eq_or_die( one( $self, 'plan_set_status', 'p.md', 'in-development' ), RETURN_OK, 'the status is set' );
-    my @lines = split( /\n/, AAPP::Tests::plan_text('p.md') );
+    my $text  = AAPP::Tests::plan_text('p.md');
+    my $decoy = quotemeta( AAPP::Tests::field_line( 'Status', '🔷 Frozen' ) );
     $self->eq_or_die( one( $self, 'plan_status_text', 'p.md' ), '⚡ In Development', 'the header line' );
-    $self->eq_or_die( $lines[4], AAPP::Tests::field_line( 'Status', '🔷 Frozen' ), 'the line in the fence is untouched' );
-    $self->eq_or_die( $lines[7], AAPP::Tests::field_line( 'Status', '🔷 Frozen' ), 'the line after the first ## is untouched' );
+    $self->match_or_die( $text, qr/^```\n$decoy\n```$/m,       'the line in the fence is untouched' );
+    $self->match_or_die( $text, qr/^## 1\. Context\n$decoy$/m, 'the line after the first ## is untouched' );
     return 1;
 }
 

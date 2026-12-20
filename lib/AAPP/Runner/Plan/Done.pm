@@ -9,6 +9,7 @@ use File::Basename ();
 use AAPP::CommitEngine ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
+use AAPP::Doc::Head ();
 use AAPP::Issue  ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
@@ -178,10 +179,10 @@ sub protocol_check
 {
     my ($pf) = @_;
     require AAPP::Runner::Plan::Start;
-    if ( !AAPP::Runner::Plan::Start::protocol_kind($pf) ) {
+    if ( !AAPP::Runner::Plan::Start::protocol_type($pf) ) {
         return ( RETURN_OK, '' );
     }
-    my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($pf);
+    my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($pf);
     if ( $d_rc != RETURN_OK ) {
         return ( RETURN_ERROR, $doc );
     }
@@ -235,7 +236,7 @@ sub required_ticks
     my ($pf) = @_;
     my $ticked = 0;
     my @open;
-    my ( $d_rc, $doc ) = -f $pf ? AAPP::Doc::Plan->plan_read($pf) : (RETURN_FAIL);
+    my ( $d_rc, $doc ) = -f $pf ? AAPP::Doc::Head->plan_read($pf) : (RETURN_FAIL);
     my $sub   = $d_rc == RETURN_OK ? $doc->sub_block( 'Implementation Steps', 'Required Tests' ) : undef;
     my @lines = $sub ? map { AAPP::Doc::bare($_) } grep { !ref($_) } @{$sub}[ 1 .. $#{$sub} ] : ();
     foreach my $line (@lines) {
@@ -349,7 +350,7 @@ sub archive
         if ( $s_rc != RETURN_OK ) {
             return ( RETURN_FAIL, $s_why );
         }
-        $recorded = AAPP::Doc::Plan::commits_render( $sq->{new} );
+        $recorded = AAPP::Doc::Head::commits_render( $sq->{new} );
         @{$d}{qw(sha commits)} = ( $sq->{new}, [ $sq->{new} ] );
     }
     my $landed = 0;
@@ -375,7 +376,7 @@ sub archive
         AAPP::Plan::ig_rollback_ref($ig) if $landed;
         return ( RETURN_FAIL, $why );
     };
-    my $empty = AAPP::Runner::Plan::Start::protocol_kind($pf);
+    my $empty = AAPP::Runner::Plan::Start::protocol_type($pf);
     my ( $m_rc, $m_why ) = AAPP::Plan::plan_move( $pf, $done );
     if ( $m_rc != RETURN_OK ) {
         return $undo->($m_why);
@@ -384,8 +385,8 @@ sub archive
         $done,
         sub {
             my ($doc) = @_;
-            $doc->set_field( 'Status', '✅ Done' ) if defined $doc->field('Status');
-            $doc->set_field( 'Commits', $recorded ) if defined $recorded;
+            $doc->set_header( 'Status', '✅ Done' );
+            $doc->set_header( 'Commits', $recorded ) if defined $recorded;
             $doc->protocol_empty() if $empty;
             return 1;
         }
@@ -492,7 +493,7 @@ sub archive
     my $event = sub {
         AAPP::Logger::log_event( 'done', 'done', {
             id               => $pid,
-            kind             => $d->{group} ? 'group' : 'plan',
+            type             => $d->{group} ? 'group' : 'plan',
             integrate        => $ig->{do} ? $ig->{mode} : defined $d->{wt} ? 'manual' : 'direct',
             recorded_sha     => $d->{sha},
             parent_branch    => $ig->{target_br} // $parent,
@@ -584,7 +585,7 @@ sub standalone
         }
     }
     unblock_landed();
-    AAPP::Logger::log_event( 'done', 'done', { id => $pid, kind => AAPP::State::is_group_plan($pf) ? 'group' : 'plan', integrate => $ig->{mode},
+    AAPP::Logger::log_event( 'done', 'done', { id => $pid, type => AAPP::State::is_group_plan($pf) ? 'group' : 'plan', integrate => $ig->{mode},
         recorded_sha => $sq->{do} ? $sq->{new} : '', parent_branch => $ig->{target_br},
         worktree_removed => ( defined $ig->{wt} && $ig->{wt} ne '' && !-d $ig->{wt} ) ? '1' : '0' } );
     my ( $cm_rc, $cm_why ) = codemap_outcome($ig);

@@ -11,7 +11,7 @@ use File::Spec ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL);
 use AAPP::Paths ();
 use AAPP::Config ();
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
 use AAPP::Logger ();
 use AAPP::Signals ();
 use AAPP::MiniPlan ();
@@ -94,13 +94,13 @@ sub run
     # rebased one was dropped by the rebase. A commit outside it (adopted from another branch) stays.
     my $orig = $mode eq 'rebase' ? ( AAPP::Git::Refs::rev('ORIG_HEAD') )[1] : '';
 
-    # The plan's recorded commits (AAPP::Doc::Plan's Commits field)
-    my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($plan_file);
+    # The plan's recorded commits (its doc header's Commits value)
+    my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($plan_file);
     if ( $d_rc != RETURN_OK ) {
         AAPP::Logger::print_msg( $d_rc, $doc, 0 );
         return 0;
     }
-    my @entries = grep { $_->{quoted} && $_->{sha} ne '' && $_->{sha} !~ /[^0-9a-fA-F]/ } AAPP::Doc::Plan::commits_parse( $doc->field('Commits') );
+    my @entries = grep { $_->{quoted} && $_->{sha} ne '' && $_->{sha} !~ /[^0-9a-fA-F]/ } AAPP::Doc::Head::commits_parse( $doc->header('Commits') );
     return 0 if !@entries;
 
     my @shas;
@@ -144,7 +144,7 @@ sub run
 
     return 0 unless $changed;
 
-    my $val = AAPP::Doc::Plan::commits_render(@shas);
+    my $val = AAPP::Doc::Head::commits_render(@shas);
     my $rec = @shas ? join( ' ', @shas ) : 'none';
     my $rel = 'current/' . File::Basename::basename($plan_file);
     # The rebase is made and cannot be refused: a plan with uncommitted edits is left as it is, and the
@@ -157,7 +157,7 @@ sub run
         return 0;
     }
     require AAPP::Plan;
-    my ( $e_rc, $e_why ) = AAPP::Plan::plan_edit( $plan_file, sub { $_[0]->set_field( 'Commits', $val ); return 1 } );
+    my ( $e_rc, $e_why ) = AAPP::Plan::plan_edit( $plan_file, sub { $_[0]->set_header( 'Commits', $val ); return 1 } );
     if ( $e_rc != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, $e_why, 0 );
         return 0;

@@ -92,27 +92,27 @@ sub test_seeds_the_plans
     foreach my $seed (@AAPP::TestRepo::PLANS) {
         my ( $n, $pool, $status, $targets ) = @{$seed};
         my $doc = plan($n);
-        $self->eq_or_die( $doc->field('Plan ID'), "P-$n", "P-$n names itself" );
+        $self->eq_or_die( $doc->header('Plan ID'), "P-$n", "P-$n names itself" );
         my $slug = $AAPP::TestRepo::STATUS{$status};
-        $self->eq_or_die( $doc->field('Status'), AAPP::Config::plan_status_render($slug), "P-$n is " . AAPP::Config::plan_state_field( $slug, 'name' ) );
-        my %paths = map { ( ( AAPP::Doc::Plan::target_parse($_) // {} )->{path} // '' ) => 1 } sub_lines( $doc, 'Blast Radius', 'Target Files' );
+        $self->eq_or_die( $doc->header('Status'), AAPP::Config::plan_status_render($slug), "P-$n is " . AAPP::Config::plan_state_field( $slug, 'name' ) );
+        my %paths = map { ( ( AAPP::Doc::Targets::target_parse($_) // {} )->{path} // '' ) => 1 } sub_lines( $doc, 'Blast Radius', 'Target Files' );
         $self->true_or_die( $paths{$_}, "P-$n targets $_" ) for @{$targets};
         $self->true_or_die( $doc->text() !~ m{src/path/to/|\[YYYY-MM-DD\]|P-XX}, "P-$n keeps no template placeholder" );
     }
-    $self->eq_or_die( plan(9)->field('Members'), 'P-11, P-12, P-13', 'a group lists its members' );
+    $self->eq_or_die( plan(9)->header('Members'), 'P-11, P-12, P-13', 'a group lists its members' );
     $self->true_or_die( plan(9)->sub_block( 'Amendments Ledger', 'Scope Requests' ) && plan(9)->sub_block( 'Amendments Ledger', 'Decisions' ), 'a group carries its Amendments Ledger' );
-    my ( $ids, $was ) = AAPP::Doc::Plan::blocked_on_parse( plan(21)->field('Blocked On') );
+    my ( $ids, $was ) = AAPP::Doc::Head::blocked_on_parse( plan(21)->header('Blocked On') );
     $self->eq_or_die( "@{$ids}", '#3', 'a blocked plan names its issue' );
     $self->eq_or_die( $was, AAPP::Config::plan_status_render( $AAPP::TestRepo::STATUS{frozen} ), 'and the status it had' );
-    $self->eq_or_die( plan(23)->field('Target Issue / Milestone'), '#2', 'a plan made for an issue' );
-    $self->eq_or_die( plan(25)->field('Also Closes'), '#5, #6', 'a plan closing more issues' );
-    my ($required) = map { AAPP::Doc::Plan::target_parse($_) // () } sub_lines( plan(25), 'Implementation Steps', 'Required Tests' );
+    $self->eq_or_die( plan(23)->header('Target Issue'), '#2', 'a plan made for an issue' );
+    $self->eq_or_die( plan(25)->header('Also Closes'), '#5, #6', 'a plan closing more issues' );
+    my ($required) = map { AAPP::Doc::Targets::target_parse($_) // () } sub_lines( plan(25), 'Implementation Steps', 'Required Tests' );
     $self->eq_or_die( ( $required // {} )->{path}, 't/mock_d03.t::test_seeded', 'its TDD sections' );
     $self->true_or_die( plan(25)->sub_block( 'Blast Radius', 'Required Test Files' ), 'and its Required Test Files' );
-    $self->eq_or_die( plan(53)->field('Emergency Hotfixes'), '#11, #12, #13', 'recorded hotfixes' );
+    $self->eq_or_die( plan(53)->header('Emergency Hotfixes'), '#11, #12, #13', 'recorded hotfixes' );
     $self->true_or_die( !defined plan(16)->section('Architecture & Codemap'), 'P-16 lacks its Architecture & Codemap section' );
     $self->true_or_die( defined plan(9)->section('Architecture & Codemap'), 'another group keeps it' );
-    $self->eq_or_die( plan(56)->field('Members'), 'P-57, P-59', 'P-56 has two code members' );
+    $self->eq_or_die( plan(56)->header('Members'), 'P-57, P-59', 'P-56 has two code members' );
     foreach my $part ( [ 'ARCHITECTURE.md', 'Architecture' ], [ '.agents/CODEMAP.md', 'Codemap' ] ) {
         my @lines = sub_lines( plan(56), 'Architecture & Codemap', $part->[0] );
         $self->eq_or_die( join( "\n", @lines[ 0 .. 2 ] ), "<!-- aapp-base: new -->\n````markdown\n## Seed K 56 $part->[1]", "P-56 adds a section to $part->[0]" );

@@ -31,6 +31,7 @@ use AAPP::Signals     ();
 use AAPP::Git         ();
 use AAPP::Git::Config ();
 use AAPP::Git::Index  ();
+use AAPP::Doc::Head   ();
 
 # The kit's test folder, as in any Perl project: t/<area>/<name>.t.
 our $TEST_DIR = 't';
@@ -56,8 +57,19 @@ our %LIBRARIES = (
     attribution     => 'AAPP::Attribution',
     group_docs      => 'AAPP::GroupDocs',
     doc             => 'AAPP::Doc',
+    doc_head        => 'AAPP::Doc::Head',
+    doc_targets     => 'AAPP::Doc::Targets',
+    doc_ledger      => 'AAPP::Doc::Ledger',
     doc_plan        => 'AAPP::Doc::Plan',
     doc_group       => 'AAPP::Doc::Group',
+);
+
+# The kit's template for each document type, under the templates' home (AAPP::Paths::template_path).
+our %TYPE_TEMPLATE = (
+    plan      => 'documents/plan-template.md',
+    group     => 'documents/group-template.md',
+    miniplan  => 'documents/miniplan-template.md',
+    amendment => 'documents/amendment-template.md',
 );
 
 # Kit parts installed into a sandbox kit, next to the aapp executable: what an install ships (no tests).
@@ -1465,50 +1477,74 @@ sub write_text
 }
 
 # Usage     : my $text = plan_fixture('Plan P-1: Demo', [ 'Plan ID' => 'P-1', Status => '🔷 Frozen' ], [ 'Blast Radius', @lines ], …)
-# Purpose   : A plan's text built through AAPP::Doc::Plan: its title, its fields set in their kind's order
-#             (Created and Last Refined joined), then one section per array: a default section's name (its
-#             heading from the definition) or a '## ' heading of the plan's own, and its lines. An array
-#             whose first line is a comment ('<!-- AAPP-PROTOCOL:START …') is written as it is, unspaced.
-# Returns   : The text.
+# Purpose   : A document's text built through AAPP::Doc::Head: its title, the protocol marker (an array
+#             whose first line is a comment, '<!-- AAPP-PROTOCOL…', else the marker of the type's template),
+#             its doc-header values set, then one section per array: a default section's name (its heading
+#             from the definition) or a '## ' heading of the document's own, and its lines.
+# Returns   : The text; dies on a name that is no doc-header item of the type (a test of a malformed
+#             doc header writes its text with plan_hand_edit).
 sub plan_fixture
 {
     my ( $title, $fields, @sections ) = @_;
+    require AAPP::Doc::Head;
     require AAPP::Doc::Plan;
-    my $doc = AAPP::Doc::Plan->from_text( "# $title\n", undef );
+    my ($given) = grep { index( $_->[0], '<!--' ) == 0 } @sections;
+    @sections = grep { index( $_->[0], '<!--' ) != 0 } @sections;
+    my @protocol = $given ? @{$given} : protocol_seed( AAPP::Doc::Head::type_of_title("# $title") );
+    my ( $rc, $doc ) = AAPP::Doc::Head->from_text( join( '', map {"$_\n"} "# $title", @protocol ), undef );
+    die "plan fixture '$title' is refused: $doc\n" if $rc != RETURN_OK;
     my @pairs = @{ $fields // [] };
     while ( my ( $name, $value ) = splice( @pairs, 0, 2 ) ) {
-        $doc->set_field( $name, $value );
+        $doc->set_header( $name, $value ) or die "plan fixture '$title': '$name' is no doc-header item of its type\n";
     }
     my $text = $doc->text();
     foreach my $section (@sections) {
         my ( $key, @lines ) = @{$section};
-        if ( index( $key, '<!--' ) == 0 ) {
-            $text .= join( '', map {"$_\n"} $key, @lines );
-            next;
-        }
         my $heading = AAPP::Doc::Plan::default_heading($key) // $key;
         $text .= join( '', map {"$_\n"} '', $heading, @lines );
     }
     return $text;
 }
 
+# Usage     : my @lines = protocol_seed('plan')
+# Purpose   : The protocol marker lines of a type's template (%TYPE_TEMPLATE): the version line, or the
+#             start marker through the end marker.
+# Returns   : The lines, without endings; none for no type; dies when the template has no marker.
+sub protocol_seed
+{
+    my ($type) = @_;
+    return () if !defined $type;
+    require AAPP::Doc::Head;
+    my ( $rc, $path ) = AAPP::Paths::template_path( $TYPE_TEMPLATE{$type} );
+    die "no template for $type: $path\n" if $rc != RETURN_OK;
+    my @lines = split( /\r?\n/, read_text($path) );
+    my ($at) = grep { index( $lines[$_], $AAPP::Doc::Head::PROTOCOL_MARK ) == 0 } 0 .. $#lines;
+    die "$path has no protocol marker\n" if !defined $at;
+    return $lines[$at] if index( $lines[$at], $AAPP::Doc::Head::PROTOCOL_START ) != 0;
+    my ($end) = grep { $lines[$_] eq $AAPP::Doc::Head::PROTOCOL_END } $at .. $#lines;
+    die "$path has no protocol end marker\n" if !defined $end;
+    return @lines[ $at .. $end ];
+}
+
 # Usage     : plan_write('.plans/current/P1-demo.md', $text)
-# Purpose   : Writes a plan fixture through AAPP::Doc::Plan's save (a field outside the kind's definition
-#             goes to the custom block, as the kit writes it); a plan file through AAPP::Plan's operations
+# Purpose   : Writes a plan fixture through AAPP::Doc::Head's save (an unknown doc-header line goes to the
+#             custom section, as the kit writes it); a plan file through AAPP::Plan's operations
 #             (plan_create, or plan_edit when it exists), its lease released at once: a fixture is no command.
 # Returns   : The file; dies when it cannot be written.
 sub plan_write
 {
     my ( $file, $text ) = @_;
-    require AAPP::Doc::Plan;
+    require AAPP::Doc::Head;
     require AAPP::Plan;
     File::Path::make_path( File::Basename::dirname($file) );
+    my ( $d_rc, $doc ) = AAPP::Doc::Head->from_text( $text, $file );
+    die "cannot write $file: $doc\n" if $d_rc != RETURN_OK;
     if ( !AAPP::Doc::is_plan_file($file) ) {
-        my ( $rc, $message ) = AAPP::Doc::Plan->from_text( $text, $file )->save();
+        my ( $rc, $message ) = $doc->save();
         $rc == RETURN_OK or die "cannot write $file: $message\n";
         return $file;
     }
-    my ( $rc, $why ) = -e $file ? AAPP::Plan::plan_edit( $file, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $text, $file ) }; return 1 } ) : AAPP::Plan::plan_create( $file, $text );
+    my ( $rc, $why ) = -e $file ? AAPP::Plan::plan_edit( $file, sub { %{ $_[0] } = %{$doc}; return 1 } ) : AAPP::Plan::plan_create( $file, $text );
     AAPP::Plan::lease_release($file);
     $rc == RETURN_OK or die "cannot write $file: $why\n";
     return $file;
@@ -1575,7 +1611,7 @@ sub plan_hand_edit
     return $file;
 }
 
-# Usage     : plan_change($file, sub { my ($doc) = @_; $doc->set_field('Status', '⚡ In Development'); 1 })
+# Usage     : plan_change($file, sub { my ($doc) = @_; $doc->set_header('Status', '⚡ In Development'); 1 })
 # Purpose   : Edits a plan fixture through AAPP::Plan::plan_edit (read, the code, save), its lease
 #             released at once.
 # Returns   : The file; dies when it cannot be read or written.
@@ -1590,8 +1626,8 @@ sub plan_change
 }
 
 # Usage     : plan_set($file, Status => '⚡ In Development', Commits => '`abc1234`', …)
-# Purpose   : Sets a plan's header fields through AAPP::Doc::Plan (an undefined value removes one).
-# Returns   : The file; dies when it cannot be read or written.
+# Purpose   : Sets a document's doc-header values through AAPP::Doc::Head (undef takes one away).
+# Returns   : The file; dies when it cannot be read or written, or on a name that is no item of its type.
 sub plan_set
 {
     my ( $file, @pairs ) = @_;
@@ -1601,7 +1637,7 @@ sub plan_set
             my ($doc) = @_;
             my @p = @pairs;
             while ( my ( $name, $value ) = splice( @p, 0, 2 ) ) {
-                $doc->set_field( $name, $value );
+                $doc->set_header( $name, $value ) or die "$file: '$name' is no doc-header item of its type\n";
             }
             return 1;
         }
@@ -1609,63 +1645,79 @@ sub plan_set
 }
 
 # Usage     : my $value = plan_value($file, 'Status')
-# Purpose   : A plan's header field, read through AAPP::Doc::Plan.
-# Returns   : The value; undef when the file or field is missing.
+# Purpose   : A document's doc-header value, read through AAPP::Doc::Head.
+# Returns   : The value; undef when the file or value is missing.
 sub plan_value
 {
     my ( $file, $name ) = @_;
-    require AAPP::Doc::Plan;
+    require AAPP::Doc::Head;
     return if !-f $file;
-    my ( $rc, $doc ) = AAPP::Doc::Plan->plan_read($file);
+    my ( $rc, $doc ) = AAPP::Doc::Head->plan_read($file);
     return if $rc != RETURN_OK;
-    return $doc->field($name);
+    return $doc->header($name);
 }
 
 # Usage     : my $text = plan_text($file)
-# Purpose   : A plan's text, read through AAPP::Doc::Plan (as a test keeps it to compare or assert on).
-# Returns   : The text; '' when the file is missing.
+# Purpose   : A document's text, read through AAPP::Doc::Head (as a test keeps it to compare or assert on).
+# Returns   : The text; '' when the file is missing or refused.
 sub plan_text
 {
     my ($file) = @_;
-    require AAPP::Doc::Plan;
+    require AAPP::Doc::Head;
     return '' if !defined $file || !-f $file;
-    my ( $rc, $doc ) = AAPP::Doc::Plan->plan_read($file);
+    my ( $rc, $doc ) = AAPP::Doc::Head->plan_read($file);
     return '' if $rc != RETURN_OK;
     return $doc->text();
 }
 
 # Usage     : my $value = text_value($plan_text, 'Status')
-# Purpose   : A header field of a plan's text (as a test captured it), read through AAPP::Doc::Plan.
-# Returns   : The value; undef when the field is missing.
+# Purpose   : A doc-header value of a document's text (as a test captured it), read through AAPP::Doc::Head.
+# Returns   : The value; undef when the value is missing or the text is refused.
 sub text_value
 {
     my ( $text, $name ) = @_;
-    require AAPP::Doc::Plan;
-    return AAPP::Doc::Plan->from_text( $text // '', undef )->field($name);
+    require AAPP::Doc::Head;
+    my ( $rc, $doc ) = AAPP::Doc::Head->from_text( $text // '', undef );
+    return if $rc != RETURN_OK;
+    return $doc->header($name);
 }
 
+# The module whose parser reads each line kind plan_entries takes.
+my %ENTRY_MODULE = (
+    target    => 'AAPP::Doc::Targets',
+    request   => 'AAPP::Doc::Ledger',
+    decision  => 'AAPP::Doc::Ledger',
+    deviation => 'AAPP::Doc::Ledger',
+    finding   => 'AAPP::Doc::Plan',
+    fix       => 'AAPP::Doc::Plan',
+);
+
 # Usage     : my @requests = plan_entries($file, 'request')
-# Purpose   : Every line of a plan that a line kind of AAPP::Doc::Plan reads ('target', 'finding', 'fix',
-#             'request', 'decision', 'deviation'), parsed by that kind's parser.
+# Purpose   : Every line of a plan that a line kind reads ('target', 'finding', 'fix', 'request',
+#             'decision', 'deviation'), parsed by that kind's parser in its module (%ENTRY_MODULE).
 # Returns   : The parsed hashes, in file order; none when the file is missing.
 sub plan_entries
 {
     my ( $file, $kind ) = @_;
-    require AAPP::Doc::Plan;
+    my $module = $ENTRY_MODULE{$kind} // die "no line kind '$kind'\n";
+    ( my $path = "$module.pm" ) =~ s{::}{/}g;
+    require $path;
+    require AAPP::Doc::Head;
     return () if !-f $file;
-    my $parse = AAPP::Doc::Plan->can("${kind}_parse") or die "no line kind '$kind'\n";
-    my ( $rc, $doc ) = AAPP::Doc::Plan->plan_read($file);
+    my $parse = $module->can("${kind}_parse") or die "no parser ${module}::${kind}_parse\n";
+    my ( $rc, $doc ) = AAPP::Doc::Head->plan_read($file);
     return () if $rc != RETURN_OK;
     return grep {defined} map { $parse->($_) } $doc->lines();
 }
 
-# Usage     : my $line = field_line('Status', '❌ Aborted')
-# Purpose   : A header field's line as the kit writes it (AAPP::Doc::Plan::field_render), for assertions.
+# Usage     : my $line = field_line('Status', '❌ Aborted')   /   field_line('2026-11-15', 'Drafted.')
+# Purpose   : A '* **name:** value' line as a plan holds it (a doc-header item, a change-log entry), for
+#             fixtures and assertions.
 # Returns   : The line, without its ending.
 sub field_line
 {
-    require AAPP::Doc::Plan;
-    return AAPP::Doc::Plan::field_render(@_);
+    my ( $name, $value ) = @_;
+    return "* **$name:**" . ( defined $value && $value ne '' ? " $value" : '' );
 }
 
 # ---------------------------------------------------------

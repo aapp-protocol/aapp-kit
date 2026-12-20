@@ -33,9 +33,9 @@ sub seed_solo_and_group
     my ($self) = @_;
     my $radius = sub {
         my ( $path, $why ) = @_;
-        return [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, AAPP::Doc::Plan::target_render( { path => $path, why => $why } ) ];
+        return [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => $path, why => $why } ) ];
     };
-    my @dev = ( 'Target Issue / Milestone' => 'none' );
+    my @dev = ( 'Target Issue' => 'none' );
     AAPP::Tests::plan_write( $SOLO,
         AAPP::Tests::plan_fixture( 'Plan P-1: Solo', [ @dev, 'Plan ID' => 'P-1', Status => '⚡ In Development', Base => 'main' ], [ 'Technical Blueprint', 'Solo text.' ], $radius->( 'src/a.py', 'owned' ) ) );
     AAPP::Tests::plan_write(
@@ -289,7 +289,7 @@ sub test_amend_request_refuses_out_of_bounds_file
     my ($self) = @_;
     seed_solo_and_group($self);
     my $text = AAPP::Tests::read_text($SOLO);
-    $text =~ s/^(- \[ \] `src\/a\.py` -> owned\n)/$1\n$AAPP::Doc::Plan::OOB_HEADING\n- [ ] `lib\/` -> excluded\n/m or die "no target line in $SOLO\n";
+    $text =~ s/^(- \[ \] `src\/a\.py` -> owned\n)/$1\n$AAPP::Doc::Targets::OOB_HEADING\n- [ ] `lib\/` -> excluded\n/m or die "no target line in $SOLO\n";
     AAPP::Tests::write_text( $SOLO, $text );
     $self->git_or_die( 'stage oob', AAPP::Git::Index::stage( ['current/P1-solo.md'], { dir => '.plans' } ) );
     $self->git_or_die( 'commit oob', AAPP::Git::Index::commit( 'plan(refine): P-1 out of bounds', { dir => '.plans', hooks => 0 } ) );
@@ -509,7 +509,7 @@ sub test_land_now_branch_from_ledger_plan
     my $base = 'main';
     $self->ok_cmd( 'git', 'branch', $base, 'HEAD' ) if $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', "refs/heads/$base" )->{exit} != 0;
     my $short = $self->ok_cmd( 'git', 'rev-parse', '--short', $base )->{out} =~ s/\s+\z//r;
-    AAPP::Tests::plan_change( $SOLO, sub { $_[0]->set_field( 'Base', "`$short` ($base)" ); return 1; } );
+    AAPP::Tests::plan_change( $SOLO, sub { $_[0]->set_header( 'Base', "`$short` ($base)" ); return 1; } );
     $self->git_or_die( 'stage base',  AAPP::Git::Index::stage( ['current/P1-solo.md'], { dir => '.plans' } ) );
     $self->git_or_die( 'commit base', AAPP::Git::Index::commit( 'plan(refine): P-1 base', { dir => '.plans', hooks => 0 } ) );
     ok_call( $self, amend_in( $self, '.workspace/P1', 'request', 'P-1', 'file', 'src/solo.py', 'land-now', 'land solo' ), 'solo R1' );
@@ -525,7 +525,7 @@ sub test_land_now_parent_group_lands_on_parent
     my $tip = sub { my ($ref) = @_; return $self->ok_cmd( 'git', 'rev-parse', $ref )->{out} =~ s/\s+\z//r; };
     $self->ok_cmd( 'git', 'branch', 'main', 'HEAD' ) if $self->run_cmd( 'git', 'rev-parse', '--verify', '-q', 'refs/heads/main' )->{exit} != 0;
     my $short = $self->ok_cmd( 'git', 'rev-parse', '--short', 'main' )->{out} =~ s/\s+\z//r;
-    AAPP::Tests::plan_change( $GROUP, sub { $_[0]->set_field( 'Base', "`$short` (main)" ); $_[0]->set_field( 'Feature Branch', 'none' ); $_[0]->set_field( 'Landing', 'parent' ); return 1; } );
+    AAPP::Tests::plan_change( $GROUP, sub { $_[0]->set_header( 'Base', "`$short` (main)" ); $_[0]->set_header( 'Feature Branch', 'none' ); $_[0]->set_header( 'Landing', 'parent' ); return 1; } );
     $self->git_or_die( 'stage group',  AAPP::Git::Index::stage( ['current/P10-group.md'], { dir => '.plans' } ) );
     $self->git_or_die( 'commit group', AAPP::Git::Index::commit( 'plan(refine): P-10 lands on its parent', { dir => '.plans', hooks => 0 } ) );
     ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/land.py', 'land-now', 'land it' ), 'group R1' );
@@ -556,16 +556,16 @@ sub seed_archived
 sub seed_archived_plans
 {
     my ($self) = @_;
-    my @done = ( 'Target Issue / Milestone' => 'none', Status => '✅ Done', Base => 'main' );
+    my @done = ( 'Target Issue' => 'none', Status => '✅ Done', Base => 'main' );
     AAPP::Tests::plan_write(
         $DONE,
         AAPP::Tests::plan_fixture(
             'Plan P-152: Old', [ @done, 'Plan ID' => 'P-152', Group => 'P-10' ],
-            [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `lib/old.pm` -> shipped', '### Amendments',
+            [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, '- [x] `lib/old.pm` -> shipped', '### Amendments',
                 '- R4 2026-11-01 · `lib/x.pm` · first (by P-152, landed `abc1234`)', '- R5 2026-11-02 · `lib/y.pm` · second (by P-152, landed `abc1235`)' ]
         )
     );
-    AAPP::Tests::plan_write( $RELEASED, AAPP::Tests::plan_fixture( 'Plan P-90: Released', [ @done, 'Plan ID' => 'P-90' ], [ 'Blast Radius', $AAPP::Doc::Plan::TARGETS_HEADING, '- [x] `README.md` -> shipped' ] ) );
+    AAPP::Tests::plan_write( $RELEASED, AAPP::Tests::plan_fixture( 'Plan P-90: Released', [ @done, 'Plan ID' => 'P-90' ], [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, '- [x] `README.md` -> shipped' ] ) );
     $self->git_or_die( 'stage archived', AAPP::Git::Index::stage( [ 'done/P152-old.md', 'release/v0.9.0/plans/P90-rel.md' ], { dir => '.plans' } ) );
     $self->git_or_die( 'commit archived', AAPP::Git::Index::commit( 'plan(done): seed archived plans', { dir => '.plans', hooks => 0 } ) );
     $self->ok_cmd( 'git', 'branch', 'develop', 'main' );
@@ -574,11 +574,11 @@ sub seed_archived_plans
 
 # Usage     : my @c = corrections_of($file)
 # Purpose   : An archived plan's C lines, read through their parser.
-# Returns   : List of hash refs (as AAPP::Doc::Plan::correction_parse).
+# Returns   : List of hash refs (as AAPP::Doc::Ledger::correction_parse).
 sub corrections_of
 {
     my ($file) = @_;
-    return grep {defined} map { AAPP::Doc::Plan::correction_parse($_) } split( /\n/, AAPP::Tests::read_text($file) );
+    return grep {defined} map { AAPP::Doc::Ledger::correction_parse($_) } split( /\n/, AAPP::Tests::read_text($file) );
 }
 
 # Usage     : my $line = queue_corrections()

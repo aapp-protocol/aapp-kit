@@ -66,7 +66,9 @@ sub verb_ok
 }
 
 # Usage     : plan($name, $body)
-# Purpose   : Writes a plan from a §4 body: its leading '* **Field:**' lines go above the §4 heading, as a header.
+# Purpose   : Writes a plan from a §4 body: a plan title naming its Plan ID, its leading '* **Field:**'
+#             lines above the §4 heading as its doc header, then its protocol marker pair (the body's own
+#             when it has one).
 # Returns   : 1
 sub plan
 {
@@ -79,7 +81,9 @@ sub plan
             push @rest, $line;
         }
     }
-    AAPP::Tests::plan_hand_edit( ".plans/current/$name", join( "\n", @header, $SECTION4, @rest ) . "\n" );
+    my ($id) = map { /^\* \*\*Plan ID:\*\* (\S+)/ ? $1 : () } @header;
+    my @marker = ( grep { index( $_, '<!-- AAPP-PROTOCOL:' ) == 0 } @header ) ? () : ( '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' );
+    AAPP::Tests::plan_hand_edit( ".plans/current/$name", join( "\n", '# 🗺️ Plan ' . ( $id // 'P-0' ) . ': Fixture', @header, @marker, $SECTION4, @rest ) . "\n" );
     return 1;
 }
 
@@ -90,10 +94,10 @@ sub plan
 sub radius_body
 {
     my ( $fields, $targets, $oob ) = @_;
-    my $entry = sub { return AAPP::Doc::Plan::target_render( { path => $_[0][0], why => $_[0][1], ( defined $_[0][2] ? ( marker => $_[0][2] ) : () ) } ); };
+    my $entry = sub { return AAPP::Doc::Targets::target_render( { path => $_[0][0], why => $_[0][1], ( defined $_[0][2] ? ( marker => $_[0][2] ) : () ) } ); };
     my @lines = map { AAPP::Tests::field_line( @{$_} ) } @{$fields};
-    push @lines, $AAPP::Doc::Plan::TARGETS_HEADING, map { $entry->($_) } @{$targets};
-    push @lines, $AAPP::Doc::Plan::OOB_HEADING,     map { $entry->($_) } @{ $oob // [] };
+    push @lines, $AAPP::Doc::Targets::TARGETS_HEADING, map { $entry->($_) } @{$targets};
+    push @lines, $AAPP::Doc::Targets::OOB_HEADING,     map { $entry->($_) } @{ $oob // [] };
     return join( '', map {"$_\n"} @lines, '## end' );
 }
 
@@ -270,7 +274,7 @@ EOF
 EOF
     AAPP::Tests::write_text( '.git/aapp_active_plan', 'P-31' );
     decision( $self, 'active plan writes shared target despite pre-start blocked plan', 'ALLOW', 'src/shared.py' );
-    AAPP::Tests::plan_write( '.plans/current/P30-blocked.md', <<'EOF' );
+    plan( 'P30-blocked.md', <<'EOF' );
 * **Plan ID:** P-30
 * **Status:** 🟥 BLOCKED
 * **Blocked On:** #286 (was ⚡ In Development)

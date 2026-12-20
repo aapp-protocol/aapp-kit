@@ -103,9 +103,10 @@ sub rename_plan
     my @steps = (
         [   AAPP::Plan::plan_edit( "$plans/current/$new", sub {
                 my ($doc) = @_;
-                return 0 if !defined $doc->{blocks}[0][0] || ref( $doc->{blocks}[0][0] ) || $doc->{blocks}[0][0] !~ /^(\#\s+[^:\r\n]+:\s*).*?(\r?\n|\z)/;
-                $doc->{blocks}[0][0] = $1 . $title . $2;
-                return 1;
+                my $old_title = $doc->title();
+                my $colon     = index( $old_title, ': ' );
+                return 0 if $colon < 0;
+                return $doc->set_title( substr( $old_title, 0, $colon + 2 ) . $title );
             } )
         ],
         [ AAPP::Plan::change_log_add( "$plans/current/$new", "File renamed from $old to $new." ) ],

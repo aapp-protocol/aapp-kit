@@ -39,12 +39,12 @@ sub run
     my @board = AAPP::Runner::Group::member_board($doc);
     my $done  = grep { $_->{status_name} eq 'Done' } @board;
     my $next  = AAPP::Runner::Group::next_member(@board);
-    my $id    = $doc->field('Plan ID') // '';
+    my $id    = $doc->header('Plan ID') // '';
     my %data;
     AAPP::JSON::set_key( \%data, 'group',          $id );
     AAPP::JSON::set_key( \%data, 'title',          $doc->title_name() // '' );
-    AAPP::JSON::set_key( \%data, 'status',         $doc->field('Status') // '' );
-    AAPP::JSON::set_key( \%data, 'feature_branch', $doc->field('Feature Branch') // 'none' );
+    AAPP::JSON::set_key( \%data, 'status',         $doc->header('Status') // '' );
+    AAPP::JSON::set_key( \%data, 'feature_branch', $doc->header('Feature Branch') // 'none' );
     AAPP::JSON::set_key( \%data, 'landing',        AAPP::State::group_landing($file) );
     AAPP::JSON::set_key( \%data, 'landing_branch', AAPP::State::group_branch($file) // 'none' );
     AAPP::JSON::set_key( \%data, 'done',           $done );

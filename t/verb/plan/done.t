@@ -107,7 +107,7 @@ sub test_done_refuses_plan_without_markers
     my ($self) = @_;
     my $c = case( $self, 'A114', 'bare' );
     refused_kept( $self, $c );
-    $self->true_or_die( has( $c->{all}, 'no protocol start marker' ), 'naming the missing block', $c->{all} );
+    $self->true_or_die( has( $c->{all}, 'no protocol marker' ), 'naming the missing marker', $c->{all} );
     return 1;
 }
 
@@ -301,12 +301,12 @@ sub test_done_closes_the_requests
     $self->true_or_die( has( $c->{ledger}, '· still pending — closed · withdrawn' ),          'pending: withdrawn' );
     $self->true_or_die( has( $c->{ledger}, '· § Shared Decisions · heading unused — closed · unused' ), 'an approved heading request never applied: unused' );
     $self->true_or_die( has( $c->{ledger}, '· § Goal · heading pending — closed · withdrawn' ),          'a pending heading request: withdrawn' );
-    $self->true_or_die( has( $c->{done_text}, AAPP::Doc::Plan::target_render( { done => 1, path => 'src/own.sh', why => "R1 (by $c->{id})" } ) ), 'recorded in the archived plan' );
-    my ($record) = grep {defined} map { AAPP::Doc::Plan::owner_record_parse($_) } split( /\n/, $c->{done_text} );
+    $self->true_or_die( has( $c->{done_text}, AAPP::Doc::Targets::target_render( { done => 1, path => 'src/own.sh', why => "R1 (by $c->{id})" } ) ), 'recorded in the archived plan' );
+    my ($record) = grep {defined} map { AAPP::Doc::Ledger::owner_record_parse($_) } split( /\n/, $c->{done_text} );
     $self->eq_or_die( $record ? "$record->{path} · $record->{summary} · $record->{requester} · $record->{sha}" : '', "src/own.sh · own helper · $c->{id} · $c->{s1}", 'its amendment line' );
-    $self->true_or_die( has( $c->{done_text}, AAPP::Doc::Plan::target_render( { done => 1, path => 'src/shared.sh', why => "R3 (by $c->{id})" } ) ), 'its second recorded in the plan too' );
+    $self->true_or_die( has( $c->{done_text}, AAPP::Doc::Targets::target_render( { done => 1, path => 'src/shared.sh', why => "R3 (by $c->{id})" } ) ), 'its second recorded in the plan too' );
     my $commits = AAPP::Tests::text_value( $c->{done_text}, 'Commits' ) // '';
-    $self->true_or_die( !( grep { $_->{sha} eq $c->{s1} } AAPP::Doc::Plan::commits_parse($commits) ), 'not in Commits:', $commits );
+    $self->true_or_die( !( grep { $_->{sha} eq $c->{s1} } AAPP::Doc::Head::commits_parse($commits) ), 'not in Commits:', $commits );
     return 1;
 }
 
@@ -700,7 +700,7 @@ sub test_plan_done_switches_group
     $self->eq_or_die( $r->{exit}, 0, 'aapp plan done <gid> runs', AAPP::Tests::output_text($r) );
     $self->true_or_die( !-f $file && scalar( glob('.plans/done/P*-switch-done.md') ), 'archived to done/' );
     $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '--format=%s' )->{out}, qr/^group\(done\): archive \Q$gid\E to done\/$/m, "group done's archive commit" );
-    $self->eq_or_die( scalar( grep { $_->{command} eq 'done' && $_->{event} eq 'done' && ( $_->{data}{kind} // '' ) eq 'group' } @{ $r->{events} } ), 1, 'its one done event, of a group' );
+    $self->eq_or_die( scalar( grep { $_->{command} eq 'done' && $_->{event} eq 'done' && ( $_->{data}{type} // '' ) eq 'group' } @{ $r->{events} } ), 1, 'its one done event, of a group' );
     return 1;
 }
 

@@ -6,7 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
 use AAPP::CommitEngine ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
@@ -219,7 +219,7 @@ sub activate
 sub invariants_fill
 {
     my ( $pf, $label ) = @_;
-    if ( !protocol_kind($pf) ) {
+    if ( !protocol_type($pf) ) {
         return ( RETURN_OK, '' );
     }
     my ( $t_rc, $text ) = template_text('checklists/execution-invariants.md');
@@ -250,16 +250,17 @@ sub rollback
     return RETURN_OK;
 }
 
-# Usage     : if ( protocol_kind($plan_file) ) { ... }
-# Purpose   : Whether a plan takes the execution invariants: every plan but a group or a mini plan.
+# Usage     : if ( protocol_type($plan_file) ) { ... }
+# Purpose   : Whether a plan's type takes the execution invariants: every type but a group or an issue
+#             fix's mini plan.
 # Returns   : 1 or 0 (also when the file cannot be read).
-sub protocol_kind
+sub protocol_type
 {
     my ($pf) = @_;
-    my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($pf);
+    my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($pf);
     return 0 if $d_rc != RETURN_OK;
-    my $kind = $doc->kind() // '';
-    return ( $kind eq 'group' || $kind eq 'fix' ) ? 0 : 1;
+    my $type = $doc->type() // '';
+    return ( $type eq 'group' || $type eq 'miniplan' ) ? 0 : 1;
 }
 
 # Usage     : my ( $rc, $text ) = template_text('checklists/execution-scratch.md')
@@ -338,7 +339,7 @@ sub resume
     my ( $pf, $pid, $label ) = @_;
     my $buf = AAPP::State::active_buffer_file();
     AAPP::Plan::write_active_buffer( $pid, $buf );
-    AAPP::Logger::log_event( 'start', 'start', { id => $pid, kind => 'plan', worktree => '', branch => '', base_sha => AAPP::State::plan_base($pf) // '', base_branch => '',
+    AAPP::Logger::log_event( 'start', 'start', { id => $pid, type => 'plan', worktree => '', branch => '', base_sha => AAPP::State::plan_base($pf) // '', base_branch => '',
         group => AAPP::State::plan_field( $pf, 'Group' ) // '', restarted => 1 } );
     return join( "\n", "Plan '$pid' is already ⚡ In Development: continue its work.", "   Active Buffer: $buf", grep { $_ ne '' } AAPP::Plan::member_guide($pf) );
 }
@@ -363,9 +364,8 @@ sub in_place
     if ( $t_rc != RETURN_OK ) {
         return ( RETURN_ERROR, $t_why );
     }
-    foreach my $step ( [ AAPP::Plan::lock_marked($pf) ], [ AAPP::Plan::change_log_add( $pf, $log_line ) ] ) {
-        AAPP::Logger::print_msg( RETURN_WARN, $step->[1], 1 ) if $step->[0] != RETURN_OK;
-    }
+    my ( $log_rc, $log_why ) = AAPP::Plan::change_log_add( $pf, $log_line );
+    AAPP::Logger::print_msg( RETURN_WARN, $log_why, 1 ) if $log_rc != RETURN_OK;
     my $buf = AAPP::State::active_buffer_file();
     AAPP::Plan::write_active_buffer( $pid, $buf );
     if ( AAPP::Plan::hook( 'on-start', $data ) != RETURN_OK ) {
@@ -384,7 +384,7 @@ sub in_place
     }
     AAPP::Plan::hook( 'post-start', AAPP::Plan::hook_data( command => '"plan"', event => '"start"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel),
         worktree => '"none"', branch => '"none"' ) );
-    AAPP::Logger::log_event( 'start', 'start', { id => $pid, kind => 'plan', worktree => '', branch => $br, base_sha => $sha, base_branch => $br,
+    AAPP::Logger::log_event( 'start', 'start', { id => $pid, type => 'plan', worktree => '', branch => $br, base_sha => $sha, base_branch => $br,
         group => AAPP::State::plan_field( $pf, 'Group' ) // '', restarted => 0 } );
     my @lines = $freeze
         ? ( "Plan '$pid' frozen and activated into ⚡ In Development.", "   Blueprint    : $pf" )

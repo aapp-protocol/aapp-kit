@@ -8,7 +8,8 @@ use 5.026;
 use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
+use AAPP::Doc::Targets ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::State  ();
@@ -25,31 +26,31 @@ use AAPP::Git::Remote   ();
 
 # A mini plan: a temporary plan in current/ with its own worktree, cut from the branch it lands on,
 # that ends as one commit on that branch. Several may be open at once, each with its own names.
-# Kinds: an issue fix (key: the issue's id body, '221') and an amendment (key: the ledger owner and
+# Types: an issue fix (key: the issue's id body, '221') and an amendment (key: the ledger owner and
 # the request, 'P111-R125'). The issue lane keeps its own rules (one fix at a time, its limits).
-our %KINDS = (
-    issue     => { prefix => 'fix',   what => 'fix' },
-    amendment => { prefix => 'amend', what => 'amendment' },
+our %TYPES = (
+    issue     => { prefix => 'fix',   what => 'fix',       template => 'documents/miniplan-template.md' },
+    amendment => { prefix => 'amend', what => 'amendment', template => 'documents/amendment-template.md' },
 );
 
 # A mini plan's file name in current/: '<prefix>-<key>.md'.
 our $NAME_RE = qr/^(fix|amend)-(.+?)(?:\.md)?\z/;
 
 # Usage     : my $m = mini('issue', '221')   /   mini('amendment', 'P111-R125')
-# Purpose   : A mini plan's names, all derived from its kind and key: the file in current/, the
+# Purpose   : A mini plan's names, all derived from its type and key: the file in current/, the
 #             worktree, the branch, the label its messages name, and its binding in a worktree.
-# Returns   : Hash ref (kind, key, name, file_rel, wt_rel, branch, label, what, binding, stash_id,
-#             retry), or undef for an unknown kind or an empty key.
+# Returns   : Hash ref (type, key, name, file_rel, wt_rel, branch, label, what, binding, stash_id,
+#             retry), or undef for an unknown type or an empty key.
 sub mini
 {
-    my ( $kind, $key ) = @_;
-    my $k = $KINDS{ $kind // '' };
+    my ( $type, $key ) = @_;
+    my $k = $TYPES{ $type // '' };
     if ( !defined $k || !defined $key || $key eq '' ) {
         return;
     }
     my $name = "$k->{prefix}-$key";
     my %m    = (
-        kind     => $kind,
+        type     => $type,
         key      => $key,
         name     => $name,
         file_rel => "current/$name.md",
@@ -58,7 +59,7 @@ sub mini
         what     => $k->{what},
         stash_id => $name,
     );
-    if ( $kind eq 'issue' ) {
+    if ( $type eq 'issue' ) {
         @m{qw(label binding retry)} = ( "#$key", "#$key", "aapp issue close $key" );
     } else {
         my ( $owner, $r ) = $key =~ /^(P[0-9]+)-([RC][0-9]+)\z/ ? ( $1, $2 ) : ( '', $key );
@@ -90,12 +91,12 @@ sub of_name
         return;
     }
     my ( $prefix, $key ) = ( $1, $2 );
-    my ($kind) = grep { $KINDS{$_}{prefix} eq $prefix } sort keys %KINDS;
-    return mini( $kind, $key );
+    my ($type) = grep { $TYPES{$_}{prefix} eq $prefix } sort keys %TYPES;
+    return mini( $type, $key );
 }
 
 # Usage     : if ( is_mini($name_or_path) ) { ... }
-# Purpose   : The one matcher for a mini plan's file name, of any kind.
+# Purpose   : The one matcher for a mini plan's file name, of any type.
 # Returns   : 1 or 0.
 sub is_mini
 {
@@ -104,17 +105,17 @@ sub is_mini
 }
 
 # Usage     : my @keys = open_keys($plans_dir, 'issue')
-# Purpose   : The keys of the open mini plans of a kind (all kinds when none is given), in name order.
+# Purpose   : The keys of the open mini plans of a type (all types when none is given), in name order.
 # Returns   : List of keys.
 sub open_keys
 {
-    my ( $plans, $kind ) = @_;
+    my ( $plans, $type ) = @_;
     opendir( my $dh, "$plans/current" ) or return ();
     my @names = sort grep { /\.md\z/ && -f "$plans/current/$_" } readdir($dh);
     closedir($dh);
     my @keys;
     foreach my $m ( grep {defined} map { of_name($_) } @names ) {
-        push @keys, $m->{key} if !defined $kind || $m->{kind} eq $kind;
+        push @keys, $m->{key} if !defined $type || $m->{type} eq $type;
     }
     return @keys;
 }
@@ -134,27 +135,37 @@ sub binding_file
     return -f $file ? $file : undef;
 }
 
-# Usage     : my ( $rc, $message ) = write_file($file, \@head, $note, @entries)
-# Purpose   : Writes a mini plan: its head lines (title and fields), In Development, no commits, a note,
-#             and the Target Files given ('<path>' or "<path>\t<reason>").
-# Returns   : AAPP::Plan::plan_edit's or plan_create's (rc, message).
+# Usage     : my ( $rc, $message ) = write_file($file, [$title, 'Plan ID' => '#12', ...], $note, @entries)
+# Purpose   : Writes a mini plan from its type's template: its title and doc-header values, In
+#             Development, the note in place of '[Note]', and the Target Files given ('<path>' or
+#             "<path>\t<reason>").
+# Returns   : AAPP::Plan::plan_edit's or plan_create's (rc, message); (RETURN_FAIL, $message) when its
+#             template cannot be read.
 sub write_file
 {
     my ( $file, $head, $note, @entries ) = @_;
-    my @lines = (
-        @{$head},
-        AAPP::Doc::Plan::field_render( 'Status', AAPP::Config::plan_status_render('in-development') ),
-        AAPP::Doc::Plan::field_render( 'Commits', 'none' ), '',
-        $note, '', $AAPP::Doc::Plan::HEADERS[3][2], '', $AAPP::Doc::Plan::TARGETS_HEADING,
-        ( map { my ( $p, $why ) = split( /\t/, $_, 2 ); AAPP::Doc::Plan::target_render( { path => $p, why => $why } ) } @entries ),
-        '', $AAPP::Doc::Plan::OOB_HEADING,
-    );
-    my $text = join( '', map {"$_\n"} @lines );
+    my $m = of_name($file) // return ( RETURN_FAIL, "$file is no mini plan." );
+    my ( $t_rc, $tpl ) = AAPP::Paths::template_path( $TYPES{ $m->{type} }{template} );
+    return ( RETURN_FAIL, $tpl ) if $t_rc != RETURN_OK;
+    open( my $fh, '<:encoding(UTF-8)', $tpl ) or return ( RETURN_FAIL, "Cannot read $tpl: $!" );
+    my $template = do { local $/; <$fh> };
+    close($fh);
+    $template =~ s/^\[Note\]$/$note/m;
+    my ( $d_rc, $doc ) = AAPP::Doc::Head->from_text( $template, $file );
+    return ( RETURN_FAIL, $doc ) if $d_rc != RETURN_OK;
+    my ( $title, %values ) = @{$head};
+    $doc->set_title($title);
+    $doc->set_header( $_, $values{$_} ) foreach sort keys %values;
+    $doc->set_header( 'Status', AAPP::Config::plan_status_render('in-development') );
+    foreach my $entry (@entries) {
+        my ( $p, $why ) = split( /\t/, $entry, 2 );
+        $doc->sub_append( 'Blast Radius', 'Target Files', AAPP::Doc::Targets::target_render( { path => $p, why => $why } ) );
+    }
     require AAPP::Plan;
     if ( -e $file ) {
-        return AAPP::Plan::plan_edit( $file, sub { %{ $_[0] } = %{ AAPP::Doc::Plan->from_text( $text, $file ) }; return 1 } );
+        return AAPP::Plan::plan_edit( $file, sub { %{ $_[0] } = %{$doc}; return 1 } );
     }
-    return AAPP::Plan::plan_create( $file, $text );
+    return AAPP::Plan::plan_create( $file, $doc->text() );
 }
 
 # Usage     : my @entries = entries($mini_plan)
@@ -163,12 +174,12 @@ sub write_file
 sub entries
 {
     my ($mp) = @_;
-    my ( $d_rc, $doc ) = defined $mp && -f $mp ? AAPP::Doc::Plan->plan_read($mp) : (RETURN_FAIL);
+    my ( $d_rc, $doc ) = defined $mp && -f $mp ? AAPP::Doc::Head->plan_read($mp) : (RETURN_FAIL);
     my $sub = $d_rc == RETURN_OK ? $doc->sub_block( 'Blast Radius', 'Target Files' ) : undef;
     return () if !$sub;
     my @out;
     foreach my $line ( @{$sub}[ 1 .. $#{$sub} ] ) {
-        my $e = AAPP::Doc::Plan::target_parse($line) // next;
+        my $e = AAPP::Doc::Targets::target_parse($line) // next;
         next if $e->{done};
         push @out, $e->{why} ne '' ? "$e->{path}\t$e->{why}" : $e->{path};
     }
@@ -204,6 +215,7 @@ sub worktree
 }
 
 # Usage     : my ($rc, $wt) = open_plan($plans_dir, $m, 'feature/x', 'Amendment', \@head, $note, @entries)
+#             (\@head as write_file takes it)
 # Purpose   : Opens a mini plan: its worktree cut from the branch it lands on, its file in current/ with
 #             Base and Worktree recorded, and its binding in the worktree. The caller commits the file.
 # Returns   : (RETURN_OK, the worktree path), or (RETURN_FAIL, $message) with nothing left behind.
@@ -219,8 +231,8 @@ sub open_plan
     my ( undef, $short ) = AAPP::Git::Refs::short( $m->{branch} );
     my $buf = AAPP::Paths::buffer_path($wt) // "$wt/.git/aapp_active_plan";
     my ( $s_rc, $s_why ) = write_file( $mp, $head, $note, @entries );
-    ( $s_rc, $s_why ) = AAPP::Plan::write_plan_field( $mp, 'Base', AAPP::Doc::Plan::base_render( $short, $from ), 'Status' ) if $s_rc == RETURN_OK;
-    ( $s_rc, $s_why ) = AAPP::Plan::write_plan_field( $mp, 'Worktree', "$m->{wt_rel} ($m->{branch})", 'Base' ) if $s_rc == RETURN_OK;
+    ( $s_rc, $s_why ) = AAPP::Plan::write_plan_field( $mp, 'Base', AAPP::Doc::Head::base_render( $short, $from ) ) if $s_rc == RETURN_OK;
+    ( $s_rc, $s_why ) = AAPP::Plan::write_plan_field( $mp, 'Worktree', "$m->{wt_rel} ($m->{branch})" ) if $s_rc == RETURN_OK;
     ( $s_rc, $s_why ) = ( AAPP::Plan::write_active_buffer( $m->{binding}, $buf ), '' ) if $s_rc == RETURN_OK;
     if ( $s_rc != RETURN_OK ) {
         AAPP::Plan::plan_rollback( $mp, undef ) if -e $mp;
@@ -405,7 +417,7 @@ sub _land_locked
     my $data = AAPP::Plan::pre_done_data(
         plan_id     => $m->{binding},
         plan_file   => $mp,
-        type        => $m->{what},
+        type        => $m->{type} eq 'issue' ? 'miniplan' : $m->{what},
         commit_hash => $tip // '',
         commits     => $raw // [],
         worktree    => $wt,

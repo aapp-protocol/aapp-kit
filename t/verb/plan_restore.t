@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Doc::Plan ();
+use AAPP::Doc::Head ();
 use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: prove -l t/verb/plan_restore.t
@@ -60,6 +60,11 @@ sub aborted
 # Returns   : Its text.
 sub plans_text { my ( $self, $rel ) = @_; return AAPP::Tests::read_text(".plans/$rel"); }
 
+# Usage     : my $entry = log_entry('* **2026-12-18:** Plan restored.')
+# Purpose   : A change-log line's date and text.
+# Returns   : [ date, text ], or [] for any other line.
+sub log_entry { my ($line) = @_; return [ AAPP::Doc::bare($line) =~ /^\* \*\*([^:]+):\*\* (.*)$/ ]; }
+
 # Usage     : my $subject = last_subject($self)
 # Purpose   : The subject of the plans worktree's last commit.
 # Returns   : The subject.
@@ -74,10 +79,10 @@ sub test_restore_returns_plan_to_incubator
     my $r = $self->verb_call( 'plan', 'restore', $id, 'reason', 'needed after all' );
     exits_ok( $self, $r, 'restore exits 0' );
     $self->true_or_die( -f ".plans/current/$name" && !-e ".plans/aborted/$name", 'the plan moves back to current/' );
-    my ( undef, $doc ) = AAPP::Doc::Plan->plan_read(".plans/current/$name");
-    $self->eq_or_die( $doc->field('Status'), '🟣 Under Review', 'its status is Under Review' );
-    $self->true_or_die( !defined $doc->field('Aborted'), 'its Aborted line is gone' );
-    my @log = map { [ AAPP::Doc::Plan::field_parse($_) ] } $doc->section_lines('Change Log');
+    my ( undef, $doc ) = AAPP::Doc::Head->plan_read(".plans/current/$name");
+    $self->eq_or_die( $doc->header('Status'), '🟣 Under Review', 'its status is Under Review' );
+    $self->true_or_die( !defined $doc->header('Aborted'), 'its Aborted line is gone' );
+    my @log = map { log_entry($_) } $doc->section_lines('Change Log');
     $self->true_or_die( ( grep { ( $_->[1] // '' ) eq 'Plan restored: needed after all' } @log ), 'its change log names the reason' );
     $self->true_or_die( index( plans_text( $self, 'aborted/000-aborted-ledger.md' ), "`$id`" ) < 0, 'the aborted ledger row is removed' );
     $self->eq_or_die( last_subject($self), "plan(restore): restore $id from aborted/", 'one restore commit' );
@@ -196,11 +201,11 @@ sub test_restore_resets_start_fields
     $self->true_or_die( defined AAPP::Tests::plan_value( ".plans/$rel", 'Worktree' ), 'the first start records a worktree' );
     aborted( $self, $id, 'reason', 'redraft' );
     exits_ok( $self, $self->verb_call( 'plan', 'restore', $id ), 'restore exits 0' );
-    my ( undef, $doc ) = AAPP::Doc::Plan->plan_read(".plans/current/$name");
-    $self->eq_or_die( $doc->field('Status'),  '🟣 Under Review', 'Status is Under Review' );
-    $self->eq_or_die( $doc->field('Base'),    'none',            'Base is none' );
-    $self->eq_or_die( $doc->field('Commits'), 'none',            'Commits is none' );
-    $self->true_or_die( !defined $doc->field($_), "no $_ line" ) foreach qw(Worktree Aborted Reason);
+    my ( undef, $doc ) = AAPP::Doc::Head->plan_read(".plans/current/$name");
+    $self->eq_or_die( $doc->header('Status'),  '🟣 Under Review', 'Status is Under Review' );
+    $self->eq_or_die( $doc->header('Base'),    'none',            'Base is none' );
+    $self->eq_or_die( $doc->header('Commits'), 'none',            'Commits is none' );
+    $self->true_or_die( !defined $doc->header($_), "no $_ line" ) foreach ( 'Worktree', 'Aborted', 'Abort Reason' );
     my $r = $self->verb_call( 'plan', 'freeze-start', $id );
     exits_ok( $self, $r, 'the next start exits 0' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/in its own worktree/, 'it makes a plan worktree again' );
@@ -217,13 +222,12 @@ sub test_restore_walks_the_whole_header
     aborted_header( $self, $name, "* **Emergency Hotfixes:** #5\n* **Blocked On:** #7\n* **Also Closes:** #8\n* **Owner:** someone\n" );
     my $r = $self->verb_call( 'plan', 'restore', $id );
     exits_ok( $self, $r, 'restore exits 0' );
-    my ( undef, $doc ) = AAPP::Doc::Plan->plan_read(".plans/current/$name");
-    $self->true_or_die( !defined $doc->field('Emergency Hotfixes'), 'the run\'s hotfixes are removed' );
-    $self->eq_or_die( $doc->field('Blocked On'),  '#7', 'Blocked On is kept' );
-    $self->eq_or_die( $doc->field('Also Closes'), '#8', 'Also Closes is kept' );
+    my ( undef, $doc ) = AAPP::Doc::Head->plan_read(".plans/current/$name");
+    $self->true_or_die( !defined $doc->header('Emergency Hotfixes'), 'the run\'s hotfixes are removed' );
+    $self->eq_or_die( $doc->header('Blocked On'),  '#7', 'Blocked On is kept' );
+    $self->eq_or_die( $doc->header('Also Closes'), '#8', 'Also Closes is kept' );
     my $text = plans_text( $self, "current/$name" );
-    $self->match_or_die( $text, qr/^## \Q$AAPP::Doc::Plan::CUSTOM_HEADING\E\n(?:.*\n)*?\* \*\*Owner:\*\* someone$/m, 'an unknown field is kept under the custom block' );
-    $self->match_or_die( $r->{out} . $r->{err}, qr/Header field 'Owner' is not one the kit knows; it is kept under '\Q$AAPP::Doc::Plan::CUSTOM_HEADING\E'/, 'and the notice says where' );
+    $self->match_or_die( $text, qr/^## \Q$AAPP::Doc::Head::CUSTOM_HEADING\E\n(?:.*\n)*?\* \*\*Owner:\*\* someone$/m, 'an unknown doc-header line is kept under the custom section' );
     return 1;
 }
 
@@ -237,11 +241,11 @@ sub test_restore_names_earlier_commits
     AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) =~ s/^\* \*\*Commits:\*\* .*$/* **Commits:** `abc1234`, `def5678`/mr );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: recorded commits' );
     exits_ok( $self, $self->verb_call( 'plan', 'restore', $id, 'reason', 'back' ), 'restore exits 0' );
-    my ( undef, $doc ) = AAPP::Doc::Plan->plan_read(".plans/current/$name");
-    my @log = map { [ AAPP::Doc::Plan::field_parse($_) ] } $doc->section_lines('Change Log');
+    my ( undef, $doc ) = AAPP::Doc::Head->plan_read(".plans/current/$name");
+    my @log = map { log_entry($_) } $doc->section_lines('Change Log');
     $self->true_or_die( ( grep { ( $_->[1] // '' ) eq 'Plan restored: back; earlier commits: `abc1234`, `def5678`' } @log ), 'the change log names the earlier commits',
         join( "\n", map { $_->[1] // '' } @log ) );
-    $self->eq_or_die( $doc->field('Commits'), 'none', 'Commits is none' );
+    $self->eq_or_die( $doc->header('Commits'), 'none', 'Commits is none' );
     return 1;
 }
 

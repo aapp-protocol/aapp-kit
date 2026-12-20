@@ -310,17 +310,15 @@ sub _pair4
 }
 
 # Usage     : my ($rc, $message) = check_plan_block_order($plan_file)
-# Purpose   : The block order check of one plan (order_check of AAPP::Doc::Plan, or of AAPP::Doc::Group for
-#             a group plan): each problem a line naming the plan, its line and what is wrong.
+# Purpose   : The block order check of one plan (order_check of the module its type names; a title of no
+#             type is checked as a plan): each problem a line naming the plan, its line and what is wrong.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
 sub check_plan_block_order
 {
     my ($pf) = @_;
     require AAPP::Doc::Plan;
-    require AAPP::Doc::Group;
-    my $class = AAPP::State::is_group_plan($pf) ? 'AAPP::Doc::Group' : 'AAPP::Doc::Plan';
     return ( RETURN_FAIL, "No plan file $pf." ) if !-f $pf;
-    my ( $d_rc, $doc ) = $class->plan_read($pf);
+    my ( $d_rc, $doc ) = AAPP::Doc::Plan->plan_read($pf);
     if ( $d_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $doc );
     }
@@ -329,7 +327,7 @@ sub check_plan_block_order
         return ( RETURN_OK, '' );
     }
     my $name = $pf =~ s{.*/}{}r;
-    return ( RETURN_FAIL, join( "\n", ( map {"$name $_"} @problems ), '   A plan keeps its header fields, protocol block and default sections in the template\'s order; fix the lines named.' ) );
+    return ( RETURN_FAIL, join( "\n", ( map {"$name $_"} @problems ), '   A plan keeps its title, doc header, protocol block and default sections in the template\'s order; fix the lines named.' ) );
 }
 
 # Usage     : my ($rc, $message) = check_pair8_issue_id_integrity($issues_file, $archive_file)

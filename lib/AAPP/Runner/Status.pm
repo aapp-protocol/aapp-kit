@@ -566,13 +566,13 @@ sub _build_plan_record
         close $fh;
     }
 
-    my $kind = AAPP::State::is_group_plan($pf) ? 'group' : 'plan';
+    my $type = AAPP::State::is_group_plan($pf) ? 'group' : 'plan';
 
     my $slug        = AAPP::Config::plan_status_slug($pf) // 'active';
     my $label       = AAPP::Config::plan_status_text($pf) // 'Active';
     my $grp         = AAPP::State::plan_field( $pf, 'Group' );
     $grp =~ s/\s.*// if defined $grp;
-    my $target_raw  = AAPP::State::plan_field( $pf, 'Target Issue / Milestone' );
+    my $target_raw  = AAPP::State::plan_field( $pf, 'Target Issue' );
     my $target_iss;
     if ( defined $target_raw && $target_raw =~ /(#[A-Za-z0-9_-]+)/ && AAPP::State::issue_id_valid($1) ) {
         $target_iss = $1;
@@ -584,7 +584,7 @@ sub _build_plan_record
     my ( $wt, $wtb ) = AAPP::State::plan_worktree($pf);
     my $fb = AAPP::State::plan_field( $pf, 'Feature Branch' );
     $fb = undef if defined $fb && $fb eq 'none';
-    my ( $landing, $landing_branch ) = $kind eq 'group' ? ( AAPP::State::group_landing($pf), AAPP::State::group_branch($pf) ) : ();
+    my ( $landing, $landing_branch ) = $type eq 'group' ? ( AAPP::State::group_landing($pf), AAPP::State::group_branch($pf) ) : ();
 
     my ( $done, $total, $unit ) = AAPP::State::plan_progress($pf);
     my $progress;
@@ -594,8 +594,8 @@ sub _build_plan_record
 
     # The requests of a ledger: a group plan's, or a plan in no group's own (P-130)
     my ( $requests, $must_rebase );
-    my @reqs = ( $kind eq 'group' || !defined $grp || $grp eq '' || $grp eq 'none' ) ? AAPP::State::amend_requests($pf) : ();
-    if ( $kind eq 'group' || @reqs ) {
+    my @reqs = ( $type eq 'group' || !defined $grp || $grp eq '' || $grp eq 'none' ) ? AAPP::State::amend_requests($pf) : ();
+    if ( $type eq 'group' || @reqs ) {
         my %n = map { $_ => 0 } qw(pending approved refused landed applied);
         foreach my $st ( map { $_->{state} } @reqs ) {
             my $k = $st eq 'pending' ? 'pending'
@@ -620,7 +620,7 @@ sub _build_plan_record
         id             => $id,
         file           => $base,
         title          => $title,
-        kind           => $kind,
+        type           => $type,
         status         => $slug,
         status_label   => $label,
         group          => ( defined $grp && $grp ne 'none' ? $grp : undef ),
@@ -806,7 +806,7 @@ sub _determine_next_action
     my ($frozen) = grep { $_->{status} eq 'frozen' } @{ $plans->{items} };
     if ($frozen) {
         my $id = $frozen->{id} // $frozen->{file};
-        if ( ( $frozen->{kind} // '' ) eq 'group' ) {
+        if ( ( $frozen->{type} // '' ) eq 'group' ) {
             return {
                 kind    => 'start',
                 text    => "Start frozen group $id: run 'aapp group start $id' (members then start from its feature branch).",
@@ -1033,9 +1033,9 @@ sub _plan_board_lines
     foreach my $p ( @{ $plans->{items} } ) {
         my $lbl = $p->{status_label};
         $lbl .= " → $p->{worktree}" if defined $p->{worktree} && $p->{worktree} ne '';
-        $lbl .= " · on $p->{landing_branch}" if $p->{kind} eq 'group' && defined $p->{landing_branch};
+        $lbl .= " · on $p->{landing_branch}" if $p->{type} eq 'group' && defined $p->{landing_branch};
         if ( defined $p->{progress} ) {
-            if ( $p->{kind} eq 'group' || $p->{status} eq 'in-development' || $p->{status} eq 'blocked' ) {
+            if ( $p->{type} eq 'group' || $p->{status} eq 'in-development' || $p->{status} eq 'blocked' ) {
                 $lbl .= " · $p->{progress}{unit} $p->{progress}{done}/$p->{progress}{total}";
             }
         }
@@ -1172,7 +1172,7 @@ sub _plan_data
         id             => _strn( $p->{id} ),
         file           => _str( $p->{file} ),
         title          => _str( $p->{title} ),
-        kind           => _str( $p->{kind} ),
+        type           => _str( $p->{type} ),
         status         => _strn( $p->{status} ),
         status_label   => _str($clean_lbl),
         group          => _strn( $p->{group} ),

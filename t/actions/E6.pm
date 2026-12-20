@@ -67,7 +67,7 @@ sub started_plan
     my $file = AAPP::T::Actions::E0::plan_file($id);
     my $sha  = git_out( $self, 'rev-parse', '--short', 'HEAD' );
     AAPP::T::Actions::E0::prep_edit( $id, "$slug.py" );
-    set_fields( $file, 'Target Issue / Milestone' => '#42', Commits => "`$sha`" );
+    set_fields( $file, 'Target Issue' => '#42', Commits => "`$sha`" );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prepare $id" );
     AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $id );
     return { id => $id, file => $file, base => $file =~ s{.*/}{}r };
@@ -98,7 +98,7 @@ sub record
     return 1;
 }
 
-# Usage     : set_fields($file, 'Target Issue / Milestone' => '#42', …)
+# Usage     : set_fields($file, 'Target Issue' => '#42', …)
 # Purpose   : Sets a plan's header fields through AAPP::Doc::Plan (uncommitted).
 # Returns   : The file.
 sub set_fields { return AAPP::Tests::plan_set(@_); }
@@ -398,8 +398,8 @@ AAPP::Tests::register_action(
                             my ($doc) = @_;
                             AAPP::T::Actions::E0::targets_to( $doc, ["src/$slug.sh"], undef, "tests/${slug}_test.sh" );
                             AAPP::T::Actions::E0::tick_questions($doc);
-                            $doc->sub_append( 'Implementation Steps', 'Required Tests', AAPP::Doc::Plan::target_render( { path => "tests/${slug}_test.sh::test_$slug", why => "asserts $slug" } ) );
-                            return $doc->sub_append( 'Blast Radius', 'Required Test Files', AAPP::Doc::Plan::target_render( { path => "tests/${slug}_test.sh" } ) );
+                            $doc->sub_append( 'Implementation Steps', 'Required Tests', AAPP::Doc::Targets::target_render( { path => "tests/${slug}_test.sh::test_$slug", why => "asserts $slug" } ) );
+                            return $doc->sub_append( 'Blast Radius', 'Required Test Files', AAPP::Doc::Targets::target_render( { path => "tests/${slug}_test.sh" } ) );
                         }
                     );
                     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prepare $id" );
@@ -410,7 +410,7 @@ AAPP::Tests::register_action(
                 my $tick = sub {
                     my ($p) = @_;
                     my %e = ( path => "tests/$p->{slug}_test.sh::test_$p->{slug}", why => "asserts $p->{slug}" );
-                    AAPP::Tests::plan_change( $p->{file}, sub { return $_[0]->replace_line( AAPP::Doc::Plan::target_render( \%e ), AAPP::Doc::Plan::target_render( { %e, done => 1 } ) ); } );
+                    AAPP::Tests::plan_change( $p->{file}, sub { return $_[0]->replace_line( AAPP::Doc::Targets::target_render( \%e ), AAPP::Doc::Targets::target_render( { %e, done => 1 } ) ); } );
                     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "tick $p->{id}" );
                 };
                 my %c;
@@ -738,7 +738,7 @@ AAPP::Tests::register_action(
 
                 my $n3 = mk_issue( $self, 'theta' );
                 my $h  = mk_plan( $self, 'theta' );
-                set_fields( $h->{file}, 'Target Issue / Milestone' => "#$n3" );
+                set_fields( $h->{file}, 'Target Issue' => "#$n3" );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'target by hand' );
                 work( $self, $h, 'theta', 1 );
                 work( $self, $h, 'theta', 2 );
@@ -778,7 +778,7 @@ AAPP::Tests::register_action(
 
                 my $n5 = mk_issue( $self, 'kappa' );
                 my $k  = mk_plan( $self, 'kappa' );
-                set_fields( $k->{file}, 'Target Issue / Milestone' => "#$n5" );
+                set_fields( $k->{file}, 'Target Issue' => "#$n5" );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'target by hand' );
                 work( $self, $k, 'kappa', 1 );
                 work( $self, $k, 'kappa', 2 );
@@ -981,14 +981,14 @@ AAPP::Tests::register_action(
 
                 # The started plan first: removing the mini fixture must not leave current/ empty.
                 my $pc = ab_plan( $self, 'ab-single', { start => 1, commit => 1 } );
-                AAPP::Tests::plan_write( '.plans/current/fix-21.md', AAPP::Tests::plan_fixture( '🩹 Fix #21', [ Status => '⚡ In Development', Commits => 'none' ] ) );
+                AAPP::Tests::plan_write( '.plans/current/fix-21.md', AAPP::Tests::plan_fixture( '🩹 Issue Fix #21', [ Status => '⚡ In Development', Commits => 'none' ] ) );
                 $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/fix-21.md' );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'mini fixture' );
                 $c{mini} = { call => $self->verb_call( 'plan', 'abort', 'fix-21' ), id => 'fix-21', kept => -f '.plans/current/fix-21.md' ? 1 : 0 };
                 $self->ok_cmd( 'git', '-C', '.plans', 'rm', '-q', 'current/fix-21.md' );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'drop mini fixture' );
 
-                my ($sha) = map { $_->{quoted} ? $_->{sha} : () } AAPP::Doc::Plan::commits_parse( field_of( $pc->{file}, 'Commits' ) );
+                my ($sha) = map { $_->{quoted} ? $_->{sha} : () } AAPP::Doc::Head::commits_parse( field_of( $pc->{file}, 'Commits' ) );
                 my $buf0 = AAPP::T::Actions::E2::buffer($self) // '';
                 scratch_put($pc);
                 my $pc_rfc    = rfc_put( $pc->{id}, 'ab-single' );

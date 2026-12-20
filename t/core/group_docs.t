@@ -24,6 +24,7 @@ EOF
 
 our $GROUP = <<'EOF';
 # 🧩 Group Plan P-9: Grp
+<!-- AAPP-PROTOCOL v0.9.0 -->
 ## Architecture & Codemap
 ### ARCHITECTURE.md
 ````markdown

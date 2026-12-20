@@ -22,7 +22,7 @@ sub fixture
       . "| #2 | Medium | CORE | 2026-11-15 | `lib/y.pm` | secondary issue | — | 🟠 Incubated |\n"
     );
     AAPP::Tests::plan_write( '.plans/current/P1-demo.md',
-        AAPP::Tests::plan_fixture( 'Plan P-1: Demo', [ 'Target Issue / Milestone' => '#1', 'Plan ID' => 'P-1', Status => '⚡ In Development', Base => 'none' ] ) );
+        AAPP::Tests::plan_fixture( 'Plan P-1: Demo', [ 'Target Issue' => '#1', 'Plan ID' => 'P-1', Status => '⚡ In Development', Base => 'none' ] ) );
     $self->git_or_die( 'stage seed',  AAPP::Git::Index::stage( [ 'ISSUES.md', 'current/P1-demo.md' ], { dir => '.plans' } ) );
     $self->git_or_die( 'commit seed', AAPP::Git::Index::commit( 'plan(draft): seed closes fixture', { dir => '.plans', hooks => 0 } ) );
     return 1;

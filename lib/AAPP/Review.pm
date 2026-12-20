@@ -314,7 +314,7 @@ sub _append_to
             my ($doc) = @_;
             my $order = $doc->add_section($key) // return 0;
             my $list  = $doc->{blocks}[$order];
-            AAPP::Doc::insert( $list, undef, AAPP::Doc::Plan::_content_end($list), $line . $doc->{eol} );
+            AAPP::Doc::insert( $list, undef, AAPP::Doc::content_end($list), $line . $doc->{eol} );
             return $done = 1;
         }
     );
@@ -323,7 +323,7 @@ sub _append_to
 }
 
 # Usage     : my $ok = _replace($file, $old_line, $new_line)
-# Purpose   : Replaces one line of the plan (AAPP::Doc::Plan::replace_line).
+# Purpose   : Replaces one line of the plan (AAPP::Doc::Head::replace_line).
 # Returns   : 1 when the line was there and the file was written; 0 otherwise.
 sub _replace
 {

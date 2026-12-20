@@ -10,13 +10,16 @@ use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/aapp_lib.md. Run alone: prove -l t/core/aapp_lib.t
 
+# The title and protocol marker pair every fixture plan opens with.
+our $HEAD = "# 🗺️ Plan P-99: Test\n<!-- AAPP-PROTOCOL:START v0.9.0 -->\n<!-- AAPP-PROTOCOL:END -->\n";
+
 # Usage     : my $file = plan4($name, $body)
 # Purpose   : A plan whose §4 holds $body, between a §3 and a §5 heading.
 # Returns   : The file name.
 sub plan4
 {
     my ( $name, $body ) = @_;
-    AAPP::Tests::plan_hand_edit( $name, "## 🔨 3. Implementation Steps\n## 💥 4. Blast Radius & System Boundaries\n$body## ❓ 5. Open Questions\n" );
+    AAPP::Tests::plan_hand_edit( $name, "$HEAD## 🔨 3. Implementation Steps\n## 💥 4. Blast Radius & System Boundaries\n$body## ❓ 5. Open Questions\n" );
     return $name;
 }
 
@@ -143,7 +146,7 @@ EOF
 sub test_heading_outside_section4_not_parsed
 {
     my ($self) = @_;
-    AAPP::Tests::plan_hand_edit( 'outside4.md', <<'EOF' );
+    AAPP::Tests::plan_hand_edit( 'outside4.md', $HEAD . <<'EOF' );
 ## 2. Technical Blueprint
 ### 🧪 Required Test Files
 - `tests/example_in_s2.sh`
@@ -197,7 +200,7 @@ EOF
 sub test_parse_required_tests
 {
     my ($self) = @_;
-    AAPP::Tests::plan_hand_edit( 'plan_tests.md', <<'EOF' );
+    AAPP::Tests::plan_hand_edit( 'plan_tests.md', $HEAD . <<'EOF' );
 ## 🔨 3. Implementation Steps & Execution Checklist
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 - [ ] `tests/a_test.py::test_fail_early` -> asserts exit 1
@@ -214,7 +217,7 @@ EOF
 sub test_validate_tdd_correspondence_matches
 {
     my ($self) = @_;
-    AAPP::Tests::plan_hand_edit( 'tdd_valid.md', <<'EOF' );
+    AAPP::Tests::plan_hand_edit( 'tdd_valid.md', $HEAD . <<'EOF' );
 ## 🔨 3. Implementation Steps & Execution Checklist
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 - [ ] `tests/a_test.py::test_fail_early` -> asserts exit 1
@@ -234,7 +237,7 @@ EOF
 sub test_validate_tdd_correspondence_opted_out
 {
     my ($self) = @_;
-    AAPP::Tests::plan_hand_edit( 'tdd_opt_out.md', <<'EOF' );
+    AAPP::Tests::plan_hand_edit( 'tdd_opt_out.md', $HEAD . <<'EOF' );
 ## 🔨 3. Implementation Steps & Execution Checklist
 ## 💥 4. Blast Radius & System Boundaries
 ### 📂 Target Files (Modifications & Additions)
@@ -248,10 +251,10 @@ EOF
 sub test_extract_plan_section
 {
     my ($self) = @_;
-    AAPP::Tests::plan_hand_edit( 's.md', join( "\n", '## 🔨 3. Steps', '- s3', '## 💥 4. Blast Radius', '### 📂 Target Files', '- [ ] `src/a.py`', '## ❓ 5. Questions', '- s5' ) . "\n" );
+    AAPP::Tests::plan_hand_edit( 's.md', $HEAD . join( "\n", '## 🔨 3. Steps', '- s3', '## 💥 4. Blast Radius', '### 📂 Target Files', '- [ ] `src/a.py`', '## ❓ 5. Questions', '- s5' ) . "\n" );
     $self->eq_or_die( join( "\n", @{ $self->lib_call( 'state', 'plan_section', 's.md', 'Blast Radius' )->{ret} } ),
         join( "\n", '## 💥 4. Blast Radius', '### 📂 Target Files', '- [ ] `src/a.py`' ), 'section 4' );
-    AAPP::Tests::plan_hand_edit( 'f.md', join( "\n", '## 2. Decisions', '- d', '## 4. Docs', '```markdown', '## ⚙️ 2. Codemap', '- c', '```', '## 5. Q' ) . "\n" );
+    AAPP::Tests::plan_hand_edit( 'f.md', $HEAD . join( "\n", '## 2. Decisions', '- d', '## 4. Docs', '```markdown', '## ⚙️ 2. Codemap', '- c', '```', '## 5. Q' ) . "\n" );
     $self->eq_or_die( join( "\n", @{ $self->lib_call( 'state', 'plan_section', 'f.md', 'Decisions' )->{ret} } ), join( "\n", '## 2. Decisions', '- d' ),
         'a fenced heading is not section 2' );
     $self->eq_or_die( join( "\n", @{ $self->lib_call( 'state', 'plan_section', 'f.md', 'Docs' )->{ret} } ),
@@ -277,8 +280,9 @@ sub test_aapp_os_branches
 sub test_parse_plan_commits
 {
     my ($self) = @_;
-    my $commits = sub { return AAPP::Tests::plan_hand_edit( 'c.md', join( '', map {"$_\n"} @_ ) ); };
-    $commits->( '# Plan P-99: Test', AAPP::Tests::field_line( 'Status', '⚡ In Development' ), AAPP::Tests::field_line( 'Commits', '`bca7d9a`, `8c0c103`, `1a2b3c4`' ) );
+    my ( $title, $markers ) = split( /\n/, $HEAD, 2 );
+    my $commits = sub { return AAPP::Tests::plan_hand_edit( 'c.md', join( '', map {"$_\n"} $title, @_ ) . $markers ); };
+    $commits->( AAPP::Tests::field_line( 'Status', '⚡ In Development' ), AAPP::Tests::field_line( 'Commits', '`bca7d9a`, `8c0c103`, `1a2b3c4`' ) );
     $self->eq_or_die( paths( $self, 'plan_commits', 'c.md' ), "bca7d9a\n8c0c103\n1a2b3c4", 'three commits' );
     $commits->( AAPP::Tests::field_line( 'Commits', 'none' ) );
     $self->eq_or_die( paths( $self, 'plan_commits', 'c.md' ), '', 'none' );

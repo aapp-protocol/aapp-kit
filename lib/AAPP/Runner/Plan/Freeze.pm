@@ -76,10 +76,10 @@ sub freeze
     }
     my $was_blocked = AAPP::Config::plan_status_is( $pf, 'blocked' );
     if ($was_blocked) {
-        require AAPP::Doc::Plan;
-        my ( $ids, undef, $perm ) = AAPP::Doc::Plan::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
+        require AAPP::Doc::Head;
+        my ( $ids, undef, $perm ) = AAPP::Doc::Head::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
         my $frozen_txt = AAPP::Config::plan_status_render('frozen');
-        my $rendered   = AAPP::Doc::Plan::blocked_on_render( $ids, $frozen_txt, $perm );
+        my $rendered   = AAPP::Doc::Head::blocked_on_render( $ids, $frozen_txt, $perm );
         my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_field( $pf, 'Blocked On', $rendered );
         if ( $w_rc != RETURN_OK ) {
             return ( RETURN_ERROR, $w_why );
@@ -92,9 +92,8 @@ sub freeze
         }
     }
     my $log_msg = $was_blocked ? 'Plan locked and frozen (was 🔷 Frozen) while 🟥 BLOCKED via freeze.' : 'Plan locked and frozen into 🔷 Frozen via freeze.';
-    foreach my $step ( [ AAPP::Plan::lock_marked($pf) ], [ AAPP::Plan::change_log_add( $pf, $log_msg ) ] ) {
-        AAPP::Logger::print_msg( RETURN_WARN, $step->[1], 1 ) if $step->[0] != RETURN_OK;
-    }
+    my ( $log_rc, $log_why ) = AAPP::Plan::change_log_add( $pf, $log_msg );
+    AAPP::Logger::print_msg( RETURN_WARN, $log_why, 1 ) if $log_rc != RETURN_OK;
     my $rel = 'current/' . File::Basename::basename($pf);
     my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "plan(freeze): lock blast radius and greenlight $pid", $rel );
     if ( $c_rc != RETURN_OK ) {
@@ -168,7 +167,7 @@ sub observe
     AAPP::Plan::hook( 'post-freeze', AAPP::Plan::hook_data( command => '"plan"', event => '"freeze"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel) ) );
     my ( undef, $cl ) = AAPP::State::plan_changelog_decl($pf);
     AAPP::Logger::log_event( 'freeze', 'freeze', {
-        id => $pid, kind => AAPP::State::is_group_plan($pf) ? 'group' : 'plan', target_files => [ AAPP::State::plan_target_paths($pf) ], changelog => $cl // '' } );
+        id => $pid, type => AAPP::State::is_group_plan($pf) ? 'group' : 'plan', target_files => [ AAPP::State::plan_target_paths($pf) ], changelog => $cl // '' } );
     return RETURN_OK;
 }
 

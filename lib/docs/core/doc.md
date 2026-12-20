@@ -1,6 +1,6 @@
 # doc
 
-`AAPP::Doc`: the parent of the document kinds. It reads a file into blocks (each its own list), edits
+`AAPP::Doc`: the parent of the document types. It reads a file into blocks (each its own list), edits
 them with the forms (insert, append, replace, remove) on one list and its index hash, moves an index
 with `index_move`, writes back atomically with `save`, moves a document with `move`, and offers the
 markdown selectors (heading, list line). It knows nothing of what the lines say.
@@ -59,6 +59,7 @@ Run: `aapp test doc`
 - `t/core/doc.t::test_cut_stops_at_stop_line` -> from the stop line (outside a fence) to the end is one block; a `## ` after it cuts nothing; a stop line inside a fence stops nothing
 - `t/core/doc.t::test_default_section_key` -> without a type's override, a block's key is the heading's own name
 - `t/core/doc.t::test_line_number_counts_items` -> a line after a fence item and inside a sub-block gets its file line number
+- `t/core/doc.t::test_title_getter_and_setter` -> `title()` gives line 1's text, `set_title` rewrites it
 - `t/core/doc.t::test_heading_section_any_level` -> a `###` and a `####` section end at the next heading of the same or a higher level; an absent heading gives undef
 - `t/core/doc.t::test_heading_section_skips_fences` -> a heading line inside a fence (a four-backtick fence holding a three-backtick block included) neither starts nor ends a section
 - `t/core/doc.t::test_heading_replace_in_place` -> the first section under the heading is replaced, the lines around it unchanged; an absent heading changes nothing and gives 0

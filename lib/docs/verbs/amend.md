@@ -2,7 +2,7 @@
 
 ## Ingress
 - `<pid>` (every action): the plan you work on (`P-205`, `205`, slug or file name). Its ledger is found from it (`AAPP::State::ledger_file`): a group plan's own `## 📋 Amendments Ledger`; a member's, its group's; any other plan's, its own `### Amendments`. A member id and its group id name the same ledger. A `deviation` always goes to the plan's own `### Amendments` (P-205)
-- `<n>`: a request number, `73`, `R73` or `r73`; `approve` takes several, ranges (`73..75`) and `all` (every pending one); read by `AAPP::Doc::Plan::ledger_number`
+- `<n>`: a request number, `73`, `R73` or `r73`; `approve` takes several, ranges (`73..75`) and `all` (every pending one); read by `AAPP::Doc::Ledger::ledger_number`
 - `request <pid> file <path> [ land-now ] "<reason>"`: the plan asks for a file outside its Target Files; `land-now` asks for it to land at once on the ledger plan's branch (a group's landing branch: its feature branch, or its parent under `* **Landing:** parent`, P-206)
 - `request <pid> heading "<heading>" "<reason>"`: a member (or the group itself) asks to correct a section of its group plan; the only request against a group plan
 - `archived <pid> file <path> [ file <path> ]... "<reason>"`: a small correction to an archived plan (P-208), found by `AAPP::Plan::archived_file` (`done/`, then `release/*/plans/`); its ledger is that file's own `### Amendments`, whatever its `* **Group:**` says (`ledger_file` is not asked). The requester is the plan in development bound in this checkout (owner-checked), or `—` from a checkout bound to none. A change that meets a promotion criterion (new modules, a design change, a refactor) is a new plan, not a correction
