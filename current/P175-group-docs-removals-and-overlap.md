@@ -269,7 +269,7 @@ Altered: the tests of `t/core/group_docs.t` and `t/verb/group.t` whose base line
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> The write guard is unchanged.
 
 ### Amendments
-- **R1** 2026-12-20 · P-175 · `lib/AAPP/Runner/Amend.pm` · the ledger lock's name comes from AAPP::Plan, shared by amend, done and group refresh — approved (Lorand Veres)
+- **R1** 2026-12-20 · P-175 · `lib/AAPP/Runner/Amend.pm` · the ledger lock's name comes from AAPP::Plan, shared by amend, done and group refresh — committed
 
 ---
 
