@@ -1,6 +1,6 @@
 # 🗺️ Plan P-171: Ledger Switch
 * **Created:** 2026-11-17
-* **Last Refined:** 2026-11-17
+* **Last Refined:** 2026-12-21
 * **Target Issue:** none
 * **Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-171
@@ -46,9 +46,9 @@ Every hand-typed ledger and queue path (`State::ledger_path`, `Health`, `Init`, 
 ### 2.4 Row order
 With the writers, the kit's own ledgers flip once to oldest first (group §2): `ISSUES.md`, the issues archive and its overflow, both tables of the archive ledger, the aborted ledger and each release's ledgers. Same rows, same text, reversed order; nothing detects or migrates an adopter's file (clean break). The §2.2 accessors that return rows newest first today keep that order by `reverse` in memory, so `status`, `queue`, `offline`, `release` and `Health` read them as before.
 
-### 2.4a Locked writes (#251)
-- With every writer on the ledger modules, every ledger and queue write is a change applied to a fresh read under its family's lock (group §2, `P-167` §2.1).
-- `pickup.md`'s writers (`AAPP::Pickup::write_pickup`, `AAPP::Runner::Pickup`'s `write_lines` and `remove_line`) apply their change to a fresh read under `ledger/pickup`, instead of writing the whole file from an earlier read.
+### 2.4a Leased writes (#251)
+- With every writer on the ledger modules, every ledger and queue file is leased in the `ledgers` domain from its first write to its commit, each change applied to a fresh read (group §2, `P-167` §2.1).
+- `pickup.md`'s writers (`AAPP::Pickup::write_pickup`, `AAPP::Runner::Pickup`'s `write_lines` and `remove_line`) lease it in `ledgers` through `AAPP::Lease` and apply their change to a fresh read, instead of writing the whole file from an earlier read.
 - Then no verb writes in `.plans` from a stale read, and #251 closes.
 
 ### 2.5 Closing
@@ -85,7 +85,7 @@ With the writers, the kit's own ledgers flip once to oldest first (group §2): `
 ### Phase 3: Paths and closing
 - [ ] Task 3.1: Every ledger path from `AAPP::Paths` (§2.3).
 - [ ] Task 3.2: The kit's ledgers flipped to oldest first; the accessors `reverse` where they list newest first (§2.4).
-- [ ] Task 3.2a: `pickup.md`'s writers under `ledger/pickup` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
+- [ ] Task 3.2a: `pickup.md`'s writers leased in `ledgers` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
 - [ ] Task 3.3: `ledger_calls.t`'s allow-list empty; the equivalence tests removed (§2.5).
 - [ ] Task 3.4: Tests that read the ledgers by hand through the modules; tests that expect the old order changed (§2.5).
 
@@ -142,8 +142,8 @@ With the writers, the kit's own ledgers flip once to oldest first (group §2): `
 - [ ] `t/core/aapp_lib.t` -> Follows the private helpers that leave.
 - [ ] `lib/docs/core/issue_ledger.md` -> Its test lines.
 - [ ] `lib/docs/core/aapp_lib.md` -> Its test lines.
-- [ ] `lib/AAPP/Pickup.pm` -> `write_pickup` under `ledger/pickup` on a fresh read (§2.4a).
-- [ ] `lib/AAPP/Runner/Pickup.pm` -> `write_lines` and `remove_line` under `ledger/pickup` on a fresh read.
+- [ ] `lib/AAPP/Pickup.pm` -> `write_pickup` leased in `ledgers` on a fresh read (§2.4a).
+- [ ] `lib/AAPP/Runner/Pickup.pm` -> `write_lines` and `remove_line` leased in `ledgers` on a fresh read.
 - [ ] `t/core/pickup.t` -> The pickup lock tests.
 - [ ] `lib/docs/core/pickup.md` -> Their contract lines.
 
