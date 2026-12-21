@@ -89,17 +89,17 @@ While today's code exists, each row kind is checked against it on the same ledge
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: The type modules
-- [ ] Task 1.1: `AAPP::Ledger::Archive` (§2.1), contract `lib/docs/core/ledger_archive.md`, tests `t/core/ledger_archive.t`.
-- [ ] Task 1.2: `AAPP::Ledger::Aborted` (§2.2), contract `lib/docs/core/ledger_aborted.md`, tests `t/core/ledger_aborted.t`.
-- [ ] Task 1.3: `AAPP::Ledger::PlanQueue` (§2.3), contract `lib/docs/core/ledger_plan_queue.md`, tests `t/core/ledger_plan_queue.t`.
+- [x] Task 1.1: `AAPP::Ledger::Archive` (§2.1), contract `lib/docs/core/ledger_archive.md`, tests `t/core/ledger_archive.t`.
+- [x] Task 1.2: `AAPP::Ledger::Aborted` (§2.2), contract `lib/docs/core/ledger_aborted.md`, tests `t/core/ledger_aborted.t`.
+- [x] Task 1.3: `AAPP::Ledger::PlanQueue` (§2.3), contract `lib/docs/core/ledger_plan_queue.md`, tests `t/core/ledger_plan_queue.t`.
 
 ### Phase 2: Equivalence
-- [ ] Task 2.1: The equivalence tests of §2.5 in `t/core/ledger_archive.t`, `t/core/ledger_aborted.t` and `t/core/ledger_plan_queue.t`, on fixtures copied from the real ledgers and queue.
+- [x] Task 2.1: The equivalence tests of §2.5 in `t/core/ledger_archive.t`, `t/core/ledger_aborted.t` and `t/core/ledger_plan_queue.t`, on fixtures copied from the real ledgers and queue.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run the full suite.
-- [ ] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Run the full suite.
+- [x] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
