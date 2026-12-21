@@ -1,14 +1,13 @@
 # 🧩 Group Plan P-166: Ledger Documents
 * **Created:** 2026-11-17
-* **Last Refined:** 2026-11-17
+* **Last Refined:** 2026-12-21
 * **Plan ID:** P-166
 * **Changelog:** Changed: the plan and issue ledgers are read and written through one ledger base and one module per ledger type; archived plans are found through their ledgers
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
 * **Base:** none
-* **Feature Branch:** none
-* **Landing:**
+* **Landing:** feature
 * **Members:** P-167, P-168, P-169, P-170, P-171, P-172
 * **Commits:** none
 <!-- AAPP-PROTOCOL v0.9.0 -->
