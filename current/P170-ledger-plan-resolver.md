@@ -42,6 +42,12 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 ### 2.3 `aborted_file` leaves
 `plan restore` resolves through the `aborted` scope. `AAPP::Plan::aborted_file` is removed; its matching is the resolver's.
 
+### 2.4 `done` on an archived or released plan
+`done` on a plan not in `current/` asks the `done` scope whether the plan is archived (`AAPP::Runner::Plan`, the switch, and `AAPP::Runner::Plan::Done::done_steps`); a plan found there is retried (`standalone`), as today. The `done` scope no longer holds the release folders (§2.1), so:
+- **Archived:** found in the archive ledger, retried; `done_steps` is unchanged.
+- **Released:** missed by `done`, found by the `release` scope: the switch refuses, exit 1, `Plan P-<n> has already shipped in <tag>; done has nothing left to do.`, the tag being the release folder the found path names.
+- **Neither:** `No plan P-<n> in .plans/current/.`, as today.
+
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`. A file in `done/`, `aborted/` or a release folder that no ledger row lists is no longer found; `Health` already reports a ledger out of step with its folder.
@@ -58,6 +64,7 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 
 ### Phase 2: Restore
 - [ ] Task 2.1: `plan restore` through the `aborted` scope; `aborted_file` removed (§2.3); `t/verb/plan_restore.t` passes unchanged in what it checks.
+- [ ] Task 2.2: `done` on a released plan refused (§2.4) in the switch; a refusal line in `lib/docs/verbs/plan.md`; `t/verb/plan/done.t::test_done_refuses_released_plan` (a plan file in `release/<tag>/plans/` with its release ledger row) and `t/core/integrate.t::test_done_retries_archived_plan` passing unchanged.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Run the full suite.
@@ -78,6 +85,10 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 - [ ] `t/core/plan_resolver.t` -> Its tests.
 - [ ] `lib/AAPP/Plan.pm` -> `aborted_file` leaves; `plan_restore` resolves through the `aborted` scope.
 - [ ] `t/verb/plan_restore.t` -> Checked: its fixtures abort through the verb, so each plan has its aborted ledger row.
+- [ ] `lib/AAPP/Runner/Plan.pm` -> The switch refuses `done` on a released plan (§2.4).
+- [ ] `lib/docs/verbs/plan.md` -> The released-plan refusal of `done`, and its test line.
+- [ ] `t/verb/plan/done.t` -> `test_done_refuses_released_plan` (§2.4).
+- [ ] `t/core/integrate.t` -> Checked: `test_done_retries_archived_plan` archives through the verb, so the retry finds its archive ledger row.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> `plan status` over archived plans is `P-165`, which waits for this group.
@@ -93,7 +104,7 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 4 of `P-166`.
-* **2026-12-21:** `Restore.pm` leaves the Target Files (it never names `aborted_file`); `plan_restore.t` is checked, not changed.
+* **2026-12-21:** `Restore.pm` leaves the Target Files (it never names `aborted_file`); `plan_restore.t` is checked, not changed. §2.4: `done` on a released plan names its release.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
