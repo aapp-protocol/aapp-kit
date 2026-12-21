@@ -7,7 +7,7 @@
 * **Changelog:** Added: `AAPP::Ledger`, the one reader and one-row writer of the kit's ledger tables
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-166
 * **Commits:** none
@@ -138,6 +138,7 @@ P-180's lease table moves out of `AAPP::Plan` into `AAPP::Lease`, unchanged in b
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-21:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 1 of `P-166`.
 * **2026-11-19:** List sections for the two queues; their paths; five type modules registered.
