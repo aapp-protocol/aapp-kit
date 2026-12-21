@@ -87,28 +87,28 @@ P-180's lease table moves out of `AAPP::Plan` into `AAPP::Lease`, unchanged in b
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 0: One lease table
-- [ ] Task 0.1: `lib/AAPP/Lease.pm` with the moved lease table and the domain argument (§2.4); `AAPP::Plan`'s operations lease in `plans` through it.
-- [ ] Task 0.2: The callers onto `AAPP::Lease`: `CommitEngine`, `Doc`, `HookDispatcher`, `Tests`, `Runner::Amend`, `Runner::Group::Refresh`.
-- [ ] Task 0.3: Contract `lib/docs/core/lease.md` and `t/core/lease.t`: the lease tests moved from `t/core/doc_plan.t` (their lines leave `lib/docs/core/doc_plan.md`), the two-domain test new; `t/core/hooks.t` and `t/core/doc.t` call `AAPP::Lease`.
+- [x] Task 0.1: `lib/AAPP/Lease.pm` with the moved lease table and the domain argument (§2.4); `AAPP::Plan`'s operations lease in `plans` through it.
+- [x] Task 0.2: The callers onto `AAPP::Lease`: `CommitEngine`, `Doc`, `HookDispatcher`, `Tests`, `Runner::Amend`, `Runner::Group::Refresh`.
+- [x] Task 0.3: Contract `lib/docs/core/lease.md` and `t/core/lease.t`: the lease tests moved from `t/core/doc_plan.t` (their lines leave `lib/docs/core/doc_plan.md`), the two-domain test new; `t/core/hooks.t` and `t/core/doc.t` call `AAPP::Lease`.
 
 ### Phase 1: The base
-- [ ] Task 1.1: `lib/AAPP/Ledger.pm`: rows, row by row, find, column (§2.1).
-- [ ] Task 1.2: One-row writes (append at the end, replace, remove) and cell rendering; `|` escaping kept byte for byte with today's rows.
-- [ ] Task 1.3: List sections: lines, one-line writes (§2.1).
-- [ ] Task 1.3a: Leased writes (§2.1): tests that a write applies to a fresh read, that a command ending without a commit has the file restored, and that a file another process holds is refused after the wait.
-- [ ] Task 1.4: Contract `lib/docs/core/ledger.md` and tests `t/core/ledger.t` on fixture text of each of the five ledgers and both queues.
+- [x] Task 1.1: `lib/AAPP/Ledger.pm`: rows, row by row, find, column (§2.1).
+- [x] Task 1.2: One-row writes (append at the end, replace, remove) and cell rendering; `|` escaping kept byte for byte with today's rows.
+- [x] Task 1.3: List sections: lines, one-line writes (§2.1).
+- [x] Task 1.3a: Leased writes (§2.1): tests that a write applies to a fresh read, that a command ending without a commit has the file restored, and that a file another process holds is refused after the wait.
+- [x] Task 1.4: Contract `lib/docs/core/ledger.md` and tests `t/core/ledger.t` on fixture text of each of the five ledgers and both queues.
 
 ### Phase 2: The source scan
-- [ ] Task 2.1: `t/core/ledger_calls.t` and its contract `lib/docs/core/ledger_calls.md`, with today's callers allow-listed for `P-171`.
+- [x] Task 2.1: `t/core/ledger_calls.t` and its contract `lib/docs/core/ledger_calls.md`, with today's callers allow-listed for `P-171`.
 
 ### Phase 3: Paths and registration
-- [ ] Task 3.1: The ledger paths in `AAPP::Paths` (§2.3), with contract lines and tests in `paths`.
-- [ ] Task 3.2: `lib/AAPP/Tests.pm` registers `AAPP::Ledger` and the five type modules (`::Archive`, `::Aborted`, `::PlanQueue`, `::Issues`, `::IssueQueue`) for `lib_call`, so `P-168` and `P-169` do not share the file.
+- [x] Task 3.1: The ledger paths in `AAPP::Paths` (§2.3), with contract lines and tests in `paths`.
+- [x] Task 3.2: `lib/AAPP/Tests.pm` registers `AAPP::Ledger` and the five type modules (`::Archive`, `::Aborted`, `::PlanQueue`, `::Issues`, `::IssueQueue`) for `lib_call`, so `P-168` and `P-169` do not share the file.
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Run the full suite.
-- [ ] Task 4.2: Verify `CHANGELOG.md` updates and run syntax checks.
-- [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 4.1: Run the full suite.
+- [x] Task 4.2: Verify `CHANGELOG.md` updates and run syntax checks.
+- [x] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
