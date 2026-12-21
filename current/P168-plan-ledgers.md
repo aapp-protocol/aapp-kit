@@ -129,6 +129,7 @@ While today's code exists, each row kind is checked against it on the same ledge
 
 ### Amendments
 - **DEV-1** 2026-12-21 · §2.1-§2.3: the row renderers (plan_row_render, release_row_render, ::Aborted::row_render) give the cells by header name, not the row text: columns are found by header name, so the base writes the cells in the file header's order. §2.5's row-text equivalence is checked on the written line.
+- **DEV-2** 2026-12-21 · §2.5: done and abort build their rows inline, with no function to call, so equivalence for their row text is checked on the rows they wrote (copied from the kit's ledgers): plan_add and ::Aborted::add each write the same text as archive_ledger_add does for such a row.
 
 ---
 
