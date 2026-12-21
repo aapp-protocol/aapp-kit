@@ -34,7 +34,7 @@ Member 5 of group `P-166` (*Ledger Documents*), last, after `P-170`. Read the wh
 - `Health`: the archive ledger from `AAPP::Paths`.
 
 ### 2.2 Issue ledgers: the accessors keep their names
-As in `P-163`: the public `AAPP::State` ledger readers (`ledger_row`, `ledger_rows`, `ledger_cell`, `ledger_ids`, `ledger_resolved_rows`, `ledger_branch`, `ledger_branch_map`, `ledger_locate`, …) and `AAPP::Issue` writers (`ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row`, `ledger_archive_row`, `archive_add_row`, …) keep their names and signatures and go through `::Issues`, so their callers do not change. The private helpers (`split_row`, `_row_regex`, `ledger_table`, `ledger_column`, `_cell_count`, `_pad_row`, `_set_row_cell`, `_new_row`) leave. `AAPP::Plan::ledger_relink` goes through `::Issues`. The runners that split rows themselves (`issue` `abort`, `branch`, `close`, `fix`, `queue`; `offline`; `plan draft`) move onto the accessors. `Health`'s issue checks read rows through `::Issues`.
+As in `P-163`: the public `AAPP::State` ledger readers (`ledger_row`, `ledger_rows`, `ledger_cell`, `ledger_ids`, `ledger_resolved_rows`, `ledger_branch`, `ledger_branch_map`, `ledger_locate`, …) and `AAPP::Issue` writers (`ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row`, `ledger_archive_row`, `archive_add_row`, …) keep their names and signatures and go through `::Issues`, so their callers do not change. The private helpers (`split_row`, `_row_regex`, `ledger_table`, `ledger_column`, `_cell_count`, `_pad_row`, `_set_row_cell`, `_new_row`) leave. `AAPP::Plan::ledger_relink` goes through `::Issues`. The runners that split rows themselves (`issue` `abort`, `branch`, `close`, `fix`, `queue`; `offline`; `plan draft`) move onto the accessors. `Health`'s issue checks read rows through `::Issues`. `AAPP::Adoption`'s issues-schema advisory (`_trig_issues_schema`, `_chk_issues_schema`) takes the path from `AAPP::Paths` and asks `::Issues` whether the table has its columns; its second header form (`Issue ID`) goes (#130).
 
 ### 2.2a Queues: the accessors keep their names
 - **Work queue:** `AAPP::State`'s public readers (`roadmap_blockers`, `roadmap_queued`, `roadmap_queue_entries`, `roadmap_queue_level`, `roadmap_queue_date`, `roadmap_sections`, `roadmap_entries`, `queue_line_done`) and `AAPP::Issue`'s writers (`roadmap_queue_set`, `roadmap_queue_add`, `roadmap_add_blocker`, `roadmap_prune`) keep their names and go through `::IssueQueue`; the private helpers (`_roadmap_heading`, `_queue_entry_of`, `_roadmap_section_ids`) leave. `AAPP::Hooks::PreCommit`'s prune and `Health::check_roadmap_sections` read through `::IssueQueue`; `AAPP::TestRepo::roadmap_text` seeds its lines through it.
@@ -61,7 +61,7 @@ The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm u
 ### 2.5 Closing
 - `ledger_calls.t`'s allow-list is empty; the scan then refuses any new hand-written ledger code.
 - The equivalence tests of `P-168` and `P-169` go with the old code; their fixture tests stay.
-- Tests that read the ledgers by hand read them through the modules.
+- Tests that take a ledger row apart by cell position (`t/actions/E6.pm`'s `ledger_sha` and `row_sha`) read it through the modules; tests that only check a row is present keep their pattern, which the row text keeps matching.
 - A test that expects the old order, or calls a helper that leaves, is changed to the new code; no shim keeps the old behaviour for it.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -83,7 +83,7 @@ The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm u
 - [ ] Task 2.1: `AAPP::State`'s readers through `::Issues`, names kept; the private helpers leave (§2.2).
 - [ ] Task 2.2: `AAPP::Issue`'s writers and `AAPP::Plan::ledger_relink` through `::Issues`.
 - [ ] Task 2.3: The runners that split rows themselves onto the accessors.
-- [ ] Task 2.4: `Health`'s issue checks through `::Issues`.
+- [ ] Task 2.4: `Health`'s issue checks and `AAPP::Adoption`'s issues-schema advisory through `::Issues` (#130).
 
 ### Phase 2a: Queues
 - [ ] Task 2a.1: The work queue's accessors, the pre-commit prune, `Health` and the test seed through `::IssueQueue` (§2.2a).
@@ -159,6 +159,9 @@ The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm u
 - [ ] `t/core/lease.t` -> The ledger gate tests.
 - [ ] `lib/AAPP/Runner/Issue/Commit.pm` -> Commits `approved`.
 - [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Commits `approved`.
+- [ ] `lib/AAPP/Adoption.pm` -> The issues-schema advisory through `AAPP::Paths` and `::Issues` (§2.2).
+- [ ] `t/core/adoption.t` -> Its advisory tests pass, changed only where the `Issue ID` header form went.
+- [ ] `t/actions/E6.pm` -> `ledger_sha` and `row_sha` through the modules (§2.5).
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Ledger/` -> The modules are used as `P-168` and `P-169` left them; a gap is an amendment request.
