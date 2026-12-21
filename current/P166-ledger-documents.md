@@ -5,7 +5,7 @@
 * **Changelog:** Changed: the plan and issue ledgers are read and written through one ledger base and one module per ledger type; archived plans are found through their ledgers
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Landing:** feature
 * **Members:** P-167, P-168, P-169, P-170, P-171, P-172
@@ -313,5 +313,6 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-21:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-11-17:** Group drafted.
 * **2026-11-19:** Q2: the two queues join the group as list ledgers; starts after `P-180`.
