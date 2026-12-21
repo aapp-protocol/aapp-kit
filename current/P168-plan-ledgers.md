@@ -131,6 +131,7 @@ While today's code exists, each row kind is checked against it on the same ledge
 - **DEV-1** 2026-12-21 · §2.1-§2.3: the row renderers (plan_row_render, release_row_render, ::Aborted::row_render) give the cells by header name, not the row text: columns are found by header name, so the base writes the cells in the file header's order. §2.5's row-text equivalence is checked on the written line.
 - **DEV-2** 2026-12-21 · §2.5: done and abort build their rows inline, with no function to call, so equivalence for their row text is checked on the rows they wrote (copied from the kit's ledgers): plan_add and ::Aborted::add each write the same text as archive_ledger_add does for such a row.
 - **DEV-3** 2026-12-21 · §2.3: set takes an entry { id, title, date } (a new line needs its title and date), as set($file, $entry, $level | before => $id); prune returns (rc, message, changed), with no write when the plan is not queued. A queue file not there yet reads as an empty queue, as queue_entries reads it.
+- **DEV-4** 2026-12-21 · §2.1-§2.2 additions for P-171's writers: plan_table, release_table and ::Aborted::table give a new table's header and separator lines, so no caller types them; plans() lists the parsed rows; slug_match, row_check and cell_plain in ::Archive are shared with ::Aborted. Fail closed: plan_commit_swap refuses a row whose commit is not the old one, and ::Aborted::drop refuses a file no row links (today's code passes silently).
 
 ---
 
