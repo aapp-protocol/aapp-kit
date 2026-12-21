@@ -36,6 +36,9 @@ Member 5 of group `P-166` (*Ledger Documents*), last, after `P-170`. Read the wh
 ### 2.2 Issue ledgers: the accessors keep their names
 As in `P-163`: the public `AAPP::State` ledger readers (`ledger_row`, `ledger_rows`, `ledger_cell`, `ledger_ids`, `ledger_resolved_rows`, `ledger_branch`, `ledger_branch_map`, `ledger_locate`, …) and `AAPP::Issue` writers (`ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row`, `ledger_archive_row`, `archive_add_row`, …) keep their names and signatures and go through `::Issues`, so their callers do not change. The private helpers (`split_row`, `_row_regex`, `ledger_table`, `ledger_column`, `_cell_count`, `_pad_row`, `_set_row_cell`, `_new_row`) leave. `AAPP::Plan::ledger_relink` goes through `::Issues`. The runners that split rows themselves (`issue` `abort`, `branch`, `close`, `fix`, `queue`; `offline`; `plan draft`) move onto the accessors. `Health`'s issue checks read rows through `::Issues`. `AAPP::Adoption`'s issues-schema advisory (`_trig_issues_schema`, `_chk_issues_schema`) takes the path from `AAPP::Paths` and asks `::Issues` whether the table has its columns; its second header form (`Issue ID`) goes (#130).
 
+### 2.2b Issue-id rules: `AAPP::IssueId`
+What an issue id is (P-79) is an identifier rule, not a ledger format and not repository state: `issue_id_body`, `issue_id_normalize`, `issue_id_valid`, `issue_id_is_numeric`, `issue_id_refs`, `issue_id_at_start` and `issue_id_sort` move from `AAPP::State` to `AAPP::IssueId`, names and behaviour unchanged, with every caller (`State`, `Issue`, `Plan`, `Health`, `Runner::Issue` and its words, `Offline`, `Runner::Plan` and `Abort`, `Block`, `Closes`, `Draft`, `Unblock`, `Status`) and `::Issues`'s `find`. `issue_fix_name` and `issue_fix_id`, thin wrappers over `AAPP::MiniPlan::mini` and `of_name`, move to `AAPP::MiniPlan`. No alias stays in `AAPP::State`. The contract `lib/docs/core/issue_id.md` and `t/core/issue_id.t` become `AAPP::IssueId`'s.
+
 ### 2.2a Queues: the accessors keep their names
 - **Work queue:** `AAPP::State`'s public readers (`roadmap_blockers`, `roadmap_queued`, `roadmap_queue_entries`, `roadmap_queue_level`, `roadmap_queue_date`, `roadmap_sections`, `roadmap_entries`, `queue_line_done`) and `AAPP::Issue`'s writers (`roadmap_queue_set`, `roadmap_queue_add`, `roadmap_add_blocker`, `roadmap_prune`) keep their names and go through `::IssueQueue`; the private helpers (`_roadmap_heading`, `_queue_entry_of`, `_roadmap_section_ids`) leave. `AAPP::Hooks::PreCommit`'s prune and `Health::check_roadmap_sections` read through `::IssueQueue`; `AAPP::TestRepo::roadmap_text` seeds its lines through it.
 - **Plans queue:** `AAPP::Plan`'s `queue_entries`, `queue_set`, `queue_prune` keep their names and go through `::PlanQueue`; `queue_file` becomes `AAPP::Paths::plans_queue`. `Runner/Status.pm`'s hand read of the board order goes through `queue_entries`.
@@ -83,6 +86,7 @@ The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm u
 - [ ] Task 2.1: `AAPP::State`'s readers through `::Issues`, names kept; the private helpers leave (§2.2).
 - [ ] Task 2.2: `AAPP::Issue`'s writers and `AAPP::Plan::ledger_relink` through `::Issues`.
 - [ ] Task 2.3: The runners that split rows themselves onto the accessors.
+- [ ] Task 2.3a: `AAPP::IssueId` (§2.2b): the seven id subs moved with every caller; `issue_fix_name` and `issue_fix_id` into `AAPP::MiniPlan`; `issue_id.md` and `issue_id.t` follow; `AAPP::Tests` registers the module.
 - [ ] Task 2.4: `Health`'s issue checks and `AAPP::Adoption`'s issues-schema advisory through `::Issues` (#130).
 
 ### Phase 2a: Queues
@@ -159,12 +163,28 @@ The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm u
 - [ ] `t/core/lease.t` -> The ledger gate tests.
 - [ ] `lib/AAPP/Runner/Issue/Commit.pm` -> Commits `approved`.
 - [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Commits `approved`.
+- [ ] `NEW FILE` -> `lib/AAPP/IssueId.pm` -> The issue-id rules (§2.2b).
+- [ ] `lib/AAPP/MiniPlan.pm` -> `issue_fix_name` and `issue_fix_id` (§2.2b).
+- [ ] `lib/AAPP/Ledger/Issues.pm` -> `find` normalises through `AAPP::IssueId` (§2.2b); nothing else changes.
+- [ ] `lib/docs/core/issue_id.md` -> Names `AAPP::IssueId`.
+- [ ] `t/core/issue_id.t` -> Calls `AAPP::IssueId`.
+- [ ] `lib/AAPP/Tests.pm` -> Registers `AAPP::IssueId`.
+- [ ] `lib/AAPP/Runner/Issue.pm` -> Ids through `AAPP::IssueId`.
+- [ ] `lib/AAPP/Runner/Issue/List.pm` -> Ids through `AAPP::IssueId`.
+- [ ] `lib/AAPP/Runner/Issue/Note.pm` -> Ids through `AAPP::IssueId`.
+- [ ] `lib/AAPP/Runner/Plan.pm` -> Ids through `AAPP::IssueId`.
+- [ ] `lib/AAPP/Runner/Plan/Block.pm` -> Ids through `AAPP::IssueId`.
+- [ ] `lib/AAPP/Runner/Plan/Closes.pm` -> Ids through `AAPP::IssueId`.
+- [ ] `lib/AAPP/Runner/Plan/Unblock.pm` -> Ids through `AAPP::IssueId`.
 - [ ] `lib/AAPP/Adoption.pm` -> The issues-schema advisory through `AAPP::Paths` and `::Issues` (§2.2).
 - [ ] `t/core/adoption.t` -> Its advisory tests pass, changed only where the `Issue ID` header form went.
 - [ ] `t/actions/E6.pm` -> `ledger_sha` and `row_sha` through the modules (§2.5).
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Ledger/` -> The modules are used as `P-168` and `P-169` left them; a gap is an amendment request.
+- [ ] `lib/AAPP/Ledger/Archive.pm` -> Used as `P-168` left it; a gap is an amendment request.
+- [ ] `lib/AAPP/Ledger/Aborted.pm` -> Used as `P-168` left it; a gap is an amendment request.
+- [ ] `lib/AAPP/Ledger/PlanQueue.pm` -> Used as `P-168` left it; a gap is an amendment request.
+- [ ] `lib/AAPP/Ledger/IssueQueue.pm` -> Used as `P-169` left it; a gap is an amendment request.
 - [ ] `examples/plugins/` -> The tracker providers' exchange is unchanged.
 - [ ] `templates/` -> The ledger templates keep their text.
 
