@@ -44,7 +44,13 @@ As in `P-163`: the public `AAPP::State` ledger readers (`ledger_row`, `ledger_ro
 Every hand-typed ledger and queue path (`State::ledger_path`, `Health`, `Init`, `Release`, `Done`, `Abort`, `Plan`, `Status`) becomes the `AAPP::Paths` accessor.
 
 ### 2.4 Row order
-With the writers, the kit's own ledgers flip once to oldest first (group §2): `ISSUES.md`, the issues archive and its overflow, both tables of the archive ledger, the aborted ledger and each release's ledgers. Same rows, same text, reversed order; nothing detects or migrates an adopter's file (clean break). The §2.2 accessors that return rows newest first today keep that order by `reverse` in memory, so `status`, `queue`, `offline`, `release` and `Health` read them as before.
+With the writers, the kit's own ledgers are rewritten once to oldest first (group §2), same rows, same text:
+- **Reversed** (newest first today): `ISSUES.md`, the issues archive, the aborted ledger, each release's issues archive.
+- **Sorted by `Date Completed`** (stable): each release's archive ledger, in file-name order today (#241).
+- **Unchanged:** the archive ledger's tables (`done` already appends under Current Unreleased Cycle; Shipped Releases holds one row per release, in release order).
+- **The `Target Issue` header** (P-168 §2.2a) replaces `Target Issue / Milestone` in the archive, release and aborted ledgers in the same rewrite; the writers' header templates go with the old code.
+
+The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm updater right after this member lands, before any other plan work, as P-227's plan headers were. Nothing detects or migrates an adopter's file (clean break). The §2.2 accessors that return rows newest first today keep that order by `reverse` in memory, so `status`, `queue`, `offline`, `release` and `Health` read them as before.
 
 ### 2.4a Leased writes (#251)
 - With every writer on the ledger modules, every ledger and queue file is leased in the `ledgers` domain from its first write to its commit, each change applied to a fresh read (group §2, `P-167` §2.1).
@@ -85,7 +91,7 @@ With the writers, the kit's own ledgers flip once to oldest first (group §2): `
 
 ### Phase 3: Paths and closing
 - [ ] Task 3.1: Every ledger path from `AAPP::Paths` (§2.3).
-- [ ] Task 3.2: The kit's ledgers flipped to oldest first; the accessors `reverse` where they list newest first (§2.4).
+- [ ] Task 3.2: The kit's ledgers rewritten once: oldest first and the `Target Issue` header (§2.4); the accessors `reverse` where they list newest first.
 - [ ] Task 3.2a: `pickup.md`'s writers leased in `ledgers` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
 - [ ] Task 3.2b: The commit gate checks ledger files (§2.4a); `issue commit` and `pickup commit` commit `approved`; tests that a hand-edited ledger is refused by any other commit and passes through its own commit verb.
 - [ ] Task 3.3: `ledger_calls.t`'s allow-list empty; the equivalence tests removed (§2.5).
