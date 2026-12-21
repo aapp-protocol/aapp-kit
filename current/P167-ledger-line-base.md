@@ -146,6 +146,9 @@ P-180's lease table moves out of `AAPP::Plan` into `AAPP::Lease`, unchanged in b
 - [ ] `lib/AAPP/State.pm` -> Its ledger code moves in `P-171`.
 - [ ] `lib/AAPP/Issue.pm` -> Moves in `P-171`.
 
+### Amendments
+- **DEV-1** 2026-12-21 · `lib/AAPP/Ledger.pm` · §2.1: a whole-file write is in place (inode kept), not a temporary file renamed over it: AAPP::LockBroker keys a lease on the file's identity (dev:ino), so a rename would leave the ledgers lease on a file it no longer holds; the lease's snapshot covers a failed write
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
