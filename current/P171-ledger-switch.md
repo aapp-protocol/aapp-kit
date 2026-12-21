@@ -49,6 +49,7 @@ With the writers, the kit's own ledgers flip once to oldest first (group §2): `
 ### 2.4a Leased writes (#251)
 - With every writer on the ledger modules, every ledger and queue file is leased in the `ledgers` domain from its first write to its commit, each change applied to a fresh read (group §2, `P-167` §2.1).
 - `pickup.md`'s writers (`AAPP::Pickup::write_pickup`, `AAPP::Runner::Pickup`'s `write_lines` and `remove_line`) lease it in `ledgers` through `AAPP::Lease` and apply their change to a fresh read, instead of writing the whole file from an earlier read.
+- **The commit gate takes the ledgers in.** Once every writer leases, `AAPP::Lease::commit_leases` checks ledger files as it checks plan files (leased, unchanged since the last write, at their committed version when leased). `aapp issue commit` and `aapp pickup commit` become the approved channels for hand edits of their ledgers (`approved`), as `aapp plan commit` is for plans. Before this member the gate checks plan files only, so today's unleased ledger writers keep working until they move.
 - Then no verb writes in `.plans` from a stale read, and #251 closes.
 
 ### 2.5 Closing
@@ -86,6 +87,7 @@ With the writers, the kit's own ledgers flip once to oldest first (group §2): `
 - [ ] Task 3.1: Every ledger path from `AAPP::Paths` (§2.3).
 - [ ] Task 3.2: The kit's ledgers flipped to oldest first; the accessors `reverse` where they list newest first (§2.4).
 - [ ] Task 3.2a: `pickup.md`'s writers leased in `ledgers` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
+- [ ] Task 3.2b: The commit gate checks ledger files (§2.4a); `issue commit` and `pickup commit` commit `approved`; tests that a hand-edited ledger is refused by any other commit and passes through its own commit verb.
 - [ ] Task 3.3: `ledger_calls.t`'s allow-list empty; the equivalence tests removed (§2.5).
 - [ ] Task 3.4: Tests that read the ledgers by hand through the modules; tests that expect the old order changed (§2.5).
 
@@ -146,6 +148,11 @@ With the writers, the kit's own ledgers flip once to oldest first (group §2): `
 - [ ] `lib/AAPP/Runner/Pickup.pm` -> `write_lines` and `remove_line` leased in `ledgers` on a fresh read.
 - [ ] `t/core/pickup.t` -> The pickup lock tests.
 - [ ] `lib/docs/core/pickup.md` -> Their contract lines.
+- [ ] `lib/AAPP/Lease.pm` -> `commit_leases` checks ledger files too (§2.4a).
+- [ ] `lib/docs/core/lease.md` -> Its contract lines for ledger files.
+- [ ] `t/core/lease.t` -> The ledger gate tests.
+- [ ] `lib/AAPP/Runner/Issue/Commit.pm` -> Commits `approved`.
+- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Commits `approved`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Ledger/` -> The modules are used as `P-168` and `P-169` left them; a gap is an amendment request.
