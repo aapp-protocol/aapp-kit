@@ -127,6 +127,9 @@ While today's code exists, each row kind is checked against it on the same ledge
 - [ ] `lib/AAPP/Tests.pm` -> `P-167` registers the modules.
 - [ ] `templates/` -> The ledger templates keep their text.
 
+### Amendments
+- **DEV-1** 2026-12-21 · §2.1-§2.3: the row renderers (plan_row_render, release_row_render, ::Aborted::row_render) give the cells by header name, not the row text: columns are found by header name, so the base writes the cells in the file header's order. §2.5's row-text equivalence is checked on the written line.
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
