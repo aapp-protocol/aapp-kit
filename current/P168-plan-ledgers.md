@@ -31,13 +31,16 @@ The plan ledgers are written and read by hand today:
 
 ### 2.1 `AAPP::Ledger::Archive`
 A kind of `AAPP::Ledger` for the archive ledger and each release's ledger.
-- **Row kinds:** a plan row (date, `Plan ID`, plan file link, target issue, verification commit, summary) and a release row (tag, date, tag ledger link, plan count, issue count, commit, summary); `plan_row_parse` / `plan_row_render`, `release_row_parse` / `release_row_render`.
+- **Row kinds:** a plan row (date, `Plan ID`, plan file link, `Target Issue`, verification commit, summary) and a release row (tag, date, tag ledger link, plan count, issue count, commit, summary); `plan_row_parse` / `plan_row_render`, `release_row_parse` / `release_row_render`.
 - **Tables:** Current Unreleased Cycle (plan rows) and Shipped Releases (release rows) by heading; a release's ledger has one table of plan rows.
 - **Writes:** `plan_add` (end of Current Unreleased Cycle, the file's last table), `plan_commit_swap`, `release_add` (end of Shipped Releases) with `unreleased_clear`; a release's ledger is written oldest first.
 - **Lookups:** `find_by_id`, `find_by_slug` (the linked file's stem, exact, then part of it), `plan_ids` (for the next id), `releases` (from Shipped Releases, newest first).
 
 ### 2.2 `AAPP::Ledger::Aborted`
-- **Row kind:** date, `Plan ID`, plan file link, target issue, reason, commits; `row_parse` / `row_render`.
+- **Row kind:** date, `Plan ID`, plan file link, `Target Issue`, reason, commits; `row_parse` / `row_render`.
+
+### 2.2a The `Target Issue` column
+P-227 split the plan header's `Target Issue / Milestone`; the ledgers follow: the archive, release and aborted ledgers' column is `Target Issue`, a new row holding the plan's Target Issue (an issue id or `none`). The existing rows keep their cells as written (free text, history). The kit's ledgers get the new header line in `P-171`'s one-time rewrite; this member's fixtures carry it already.
 - **Writes:** `add` (end of the file), `drop` (by plan file link).
 - **Lookups:** `find_by_id`, `find_by_slug`.
 
@@ -52,7 +55,7 @@ A kind of `AAPP::Ledger` over its list sections (`P-167`).
 The modules take their paths from `AAPP::Paths` (`P-167`). No caller moves here: `done`, `abort`, `restore`, `release`, `init`, `Health`, the squash's commit swap, `plan queue` and `status` move onto these modules in `P-171`.
 
 ### 2.5 Equivalence tests
-While today's code exists, each row kind is checked against it on the same ledger text (fixtures copied from the real ledgers, a release's included), on cells and row text, file order excepted:
+While today's code exists, each row kind is checked against it on the same ledger text (fixtures copied from the real ledgers, a release's included, with the `Target Issue` header of §2.2a), on cells and row text, file order excepted:
 - `plan_row_render` equals the row `Runner/Plan/Done.pm` builds; `release_row_render` the row `Runner/Release.pm::roll_ledgers` builds; `::Aborted::row_render` the row `Runner/Plan/Abort.pm` builds.
 - `plan_commit_swap` changes the cell `AAPP::Plan::archive_ledger_swap` changes; `::Aborted::drop` drops the row `_aborted_ledger_drop` drops.
 - `plan_ids` gives the ids `Init.pm`'s next-id scan finds.
@@ -111,7 +114,7 @@ While today's code exists, each row kind is checked against it on the same ledge
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Target Issue column (gate, before freeze):** P-227 splits the plan header's `Target Issue / Milestone` into Target Issue and Milestone; the archive and aborted ledgers kept their `Target Issue / Milestone` column for this plan. Decide the column (`Target Issue`, or both), rewrite the existing rows of `done/`, `aborted/` and `release/*/` ledgers so they parse, and redo the caller scan on the code as it then is (P-227's `AAPP::Doc::Head` names).
+* [x] **Target Issue column (gate, before freeze):** the column is `Target Issue` (§2.2a); existing rows keep their cells, the header lines change in `P-171`'s one-time rewrite. The caller scan is redone with the group's freeze.
 ---
 
 ## 📦 6. Change Log & Refinement History
