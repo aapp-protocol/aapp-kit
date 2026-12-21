@@ -296,7 +296,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Question 1:** #240 (archive rows under Shipped Releases) breaks the next `release`. Fix it now in the issue lane, with the misplaced rows moved, or leave it to `P-168`? Fixed in the issue lane: `done` appends at the end of Current Unreleased Cycle, and the misplaced rows were moved.
 * [x] **Question 2:** The queues stay lists and come into the group: one reader and writer for them too (`::PlanQueue` in `P-168`, `::IssueQueue` in `P-169`). Decided 2026-11-19.
-* [ ] **Modern state (gate, before freeze):** bring this group plan to the forms of P-228, P-227 and P-175: its doc header as `AAPP::Doc::Head` declares it (one line per item, Landing), its Architecture & Codemap sections stamped with `<commit> <checksum>` base lines (`### Remove` where a section goes), refresh lines `U<n>` in its ledger; redo the caller scan of every member on the code as it then is.
+* [x] **Modern state (gate, before freeze):** bring this group plan to the forms of P-228, P-227 and P-175: its doc header as `AAPP::Doc::Head` declares it (one line per item, Landing), its Architecture & Codemap sections stamped with `<commit> <checksum>` base lines (`### Remove` where a section goes), refresh lines `U<n>` in its ledger; redo the caller scan of every member on the code as it then is. Done: header (Landing `feature`), sections stamped with base lines (one `new`), no refresh lines open; the members' caller scan redone on the code after P-227, P-228, P-175, P-233 and P-234.
 
 ---
 
