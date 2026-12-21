@@ -7,7 +7,7 @@
 * **Changelog:** Added: `AAPP::Ledger::Archive` and `::Aborted`, the archive, release and aborted ledger row formats, defined once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-166
 * **Commits:** none
@@ -118,6 +118,7 @@ While today's code exists, each row kind is checked against it on the same ledge
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-21:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 2 of `P-166`.
 * **2026-11-19:** `AAPP::Ledger::PlanQueue` for the plans queue (group Q2).
