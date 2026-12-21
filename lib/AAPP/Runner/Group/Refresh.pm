@@ -104,7 +104,7 @@ sub _refresh
     return AAPP::Runner::refusal( $done, $rc ) if $rc != RETURN_OK;
     if ( @{ $done->{waiting} } ) {
         # The merged texts are the person's to settle: the lease goes, or the exit would take them back.
-        AAPP::Plan::lease_release($gf);
+        AAPP::Lease::lease_release($gf);
         my %data;
         AAPP::JSON::set_key( \%data, 'group', $gid );
         AAPP::JSON::set_key( \%data, 'waiting', _entries( @{ $done->{waiting} } ) );

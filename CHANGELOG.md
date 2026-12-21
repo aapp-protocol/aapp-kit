@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- `AAPP::Ledger`, the one reader and one-row writer of the kit's ledger tables (`P-167`)
 - `aapp group merge <gid>` brings the parent into a group's feature branch, conflicts included; `group done` names it on a conflict and cleans up from any checkout (`P-231`)
 - aapp amend archived, a small correction to an archived plan, landed on the development branch and recorded in that plan (`P-208`)
 - a group's Landing field (feature or parent), set with aapp group landing before freeze; parent groups land each member on the group's parent and cut no feature branch (`P-206`)

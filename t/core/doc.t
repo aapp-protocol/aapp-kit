@@ -386,7 +386,7 @@ sub in_repo
         sub {
             local %AAPP::Paths::paths = ();
             $code->();
-            AAPP::Plan::lease_release( AAPP::Plan::lease_files() );
+            AAPP::Lease::lease_release( AAPP::Lease::lease_files() );
         }
     );
     return 1;
@@ -431,7 +431,7 @@ sub test_write_check_names_outside_writes
             local $AAPP::State::plans_dir = $plans;
             AAPP::Tests::write_text( "$plans/current/$_.md", "# $_\n" ) for qw(P1-a P2-b P3-c);
             AAPP::Plan::plan_edit( "$plans/current/$_.md", sub {1} ) for qw(P1-a P2-b);
-            AAPP::Plan::lease_release( AAPP::Plan::lease_files() );
+            AAPP::Lease::lease_release( AAPP::Lease::lease_files() );
             AAPP::Tests::write_text( "$plans/current/P2-b.md", "# changed by hand\n" );
             $self->eq_or_die( join( ' ', AAPP::Doc::write_check($plans) ), 'current/P2-b.md', 'only the plan written outside save' );
         }

@@ -1043,7 +1043,7 @@ sub verb_code
     my ($extra) = @_;
     $extra //= '';
     return "(AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Base', 'verb'); 1 }))[0] == RETURN_OK or die \"edit\\n\";"
-        . " my \$e = AAPP::Plan::lease_of('$LENT_PLAN'); print \"verb=\$\$ id=\$e->{id} token=\$e->{token}\\n\";"
+        . " my \$e = AAPP::Lease::lease_of('$LENT_PLAN'); print \"verb=\$\$ id=\$e->{id} token=\$e->{token}\\n\";"
         . " require AAPP::HookDispatcher; my \$rc = AAPP::HookDispatcher::dispatch_hook('on-refine', '{}');"
         . " print \"hook=\$rc env=\" . (defined \$ENV{AAPP_LOCK_LEASES} ? 'leaked' : 'clean') . \"\\n\"; $extra"
         . " print 'commit=' . (AAPP::CommitEngine::plans_commit('test: verb', 'current/P7-lent.md'))[0] . \"\\n\";";
@@ -1145,7 +1145,7 @@ sub test_hook_child_writes_lent_file
         sub {
             $self->ok_cmd( 'git', 'config', 'aapp.lockWait', '1' );
             lent_handler( $self, child_line( $self, "(AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Commits', 'child'); 1 }))[0] == RETURN_OK or exit 3; (AAPP::CommitEngine::plans_commit('test: child', 'current/P7-lent.md'))[0] == RETURN_OK or exit 4;" ) );
-            my $r = run_verb( $self, "my (\$held) = AAPP::LockBroker::check(AAPP::Plan::lease_list(), '$LENT_PLAN', \$e->{token}); print \"held=\$held\\n\";" );
+            my $r = run_verb( $self, "my (\$held) = AAPP::LockBroker::check(AAPP::Lease::lease_list('plans'), '$LENT_PLAN', \$e->{token}); print \"held=\$held\\n\";" );
             $self->true_or_die( $r->{out} =~ /hook=0/, 'the aapp the hook runs writes and commits the lent file without waiting', $r->{all} );
             $self->true_or_die( $r->{out} =~ /held=1/, 'the verb still holds its lease after the child\'s commit', $r->{all} );
             my $show = $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '-p', '--format=%s', '--grep=test: child' )->{out};
@@ -1178,7 +1178,7 @@ sub test_stale_envelope_refused
     lent_project(
         $self, 'stale',
         sub {
-            my $r = both( $self->run_cmd( $self->kit_command( "AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Base', 'gone'); 1 }); print AAPP::Plan::lease_records_json(AAPP::Plan::lease_records()), \"\\n\"; AAPP::CommitEngine::plans_commit('test: released', 'current/P7-lent.md');" ) ) );
+            my $r = both( $self->run_cmd( $self->kit_command( "AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Base', 'gone'); 1 }); print AAPP::Lease::lease_records_json(AAPP::Lease::lease_records()), \"\\n\"; AAPP::CommitEngine::plans_commit('test: released', 'current/P7-lent.md');" ) ) );
             my $released = ( split( /\n/, $r->{out} ) )[0];
             my $child    = "my (\$rc, \$why) = AAPP::Plan::plan_edit('$LENT_PLAN', sub { \$_[0]->set_header('Commits', 'late'); 1 }); print \"rc=\$rc\\n\$why\\n\";";
             my $late     = do { local $ENV{AAPP_LOCK_LEASES} = $released; both( $self->run_cmd( $self->kit_command($child) ) ) };

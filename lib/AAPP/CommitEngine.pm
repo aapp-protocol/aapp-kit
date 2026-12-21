@@ -16,7 +16,7 @@ use AAPP::Git::Index ();
 
 # Usage     : my ($rc, $message) = plans_commit('plan(refine): P-12 tick tasks', [{ approved => 1 },] 'current/P12-x.md')
 # Purpose   : The one commit engine of the plans worktree: the plan files pass the gate first
-#             (AAPP::Plan::commit_leases: every change came through the kit, unless 'approved' by an
+#             (AAPP::Lease::commit_leases: every change came through the kit, unless 'approved' by an
 #             approved channel), then it stages exactly the paths given, adds the attribution trailers
 #             the mode asks for, and commits those paths only, retrying while another process holds
 #             the index lock. The committed plan files' recorded hashes follow the commit.
@@ -33,8 +33,8 @@ sub plans_commit
     if ( !defined $plans || !-d $plans ) {
         return _not_committed( RETURN_ERROR, $subject, \@paths, 'The .plans worktree was not found.' );
     }
-    require AAPP::Plan;
-    my ( $l_rc, $l_why ) = AAPP::Plan::commit_leases( $plans, $opt, @paths );
+    require AAPP::Lease;
+    my ( $l_rc, $l_why ) = AAPP::Lease::commit_leases( $plans, $opt, @paths );
     if ( $l_rc != RETURN_OK ) {
         return _not_committed( RETURN_FAIL, $subject, \@paths, $l_why );
     }
@@ -60,8 +60,8 @@ sub plans_commit
         if ( $status == RETURN_OK ) {
             AAPP::State::forget("$plans/$_") for @paths;
             require AAPP::Doc;
-            AAPP::Doc::record_text("$plans/$_") for grep { AAPP::Plan::is_plan_path($_) && -f "$plans/$_" } @paths;
-            AAPP::Plan::lease_release( map {"$plans/$_"} @paths );
+            AAPP::Doc::record_text("$plans/$_") for grep { AAPP::Doc::is_plan_rel($_) && -f "$plans/$_" } @paths;
+            AAPP::Lease::lease_release( map {"$plans/$_"} @paths );
             _log( 'ok', $subject, \@paths, $sha );
             return ( RETURN_OK, '' );
         }

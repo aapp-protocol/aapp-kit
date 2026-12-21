@@ -542,7 +542,7 @@ sub save
 {
     my ($self) = @_;
     my $file = $self->{file};
-    if ( is_plan_file($file) && !( defined &AAPP::Plan::lease_held && AAPP::Plan::lease_held($file) ) ) {
+    if ( is_plan_file($file) && !( defined &AAPP::Lease::lease_held && AAPP::Lease::lease_held($file) ) ) {
         die "AAPP: $file is a plan file and is written only under its lock, through AAPP::Plan's operations.\n";
     }
     my $bytes = Encode::encode( 'UTF-8', $self->text() );

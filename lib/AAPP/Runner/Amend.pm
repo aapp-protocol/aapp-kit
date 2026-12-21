@@ -193,7 +193,7 @@ sub _done
 sub _restore
 {
     my ( $plans, $rel ) = @_;
-    my $entry = AAPP::Plan::lease_of("$plans/$rel") // return 1;
+    my $entry = AAPP::Lease::lease_of("$plans/$rel") // return 1;
     my ( $r_rc, $r_why ) = AAPP::Plan::plan_rollback( "$plans/$rel", $entry->{snapshot} );
     if ( $r_rc != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, "Could not restore $rel: $r_why", 1 );

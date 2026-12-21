@@ -22,6 +22,18 @@ our %held_locks;
 # The kit's worktrees: their top folder in a repository path, and the resolve key of their folder.
 our %KIT_WORKTREES = ( '.plans' => 'plans_dir', '.agents' => 'agents_dir', '.githooks' => 'hooks_dir' );
 
+# The ledgers, by their path below the plans worktree (P-166); a release's below release/<tag>/.
+our %LEDGER_FILES = (
+    archive_ledger  => 'done/000-archive-ledger.md',
+    aborted_ledger  => 'aborted/000-aborted-ledger.md',
+    issues_ledger   => 'ISSUES.md',
+    issues_archive  => 'done/000-issues-archive.md',
+    issues_overflow => 'done/000-issues-archive-overflow.md',
+    plans_queue     => 'plans_road_map.md',
+    issues_queue    => 'issues_road_map.md',
+    release_ledger  => '000-archive-ledger.md',
+);
+
 # Usage     : my $p = AAPP::Paths::resolve()
 # Purpose   : Reads the repository paths with one git rev-parse, once per process: root, git_dir,
 #             common_dir, primary_root, and plans_dir/agents_dir/hooks_dir/offline_dir.
@@ -460,6 +472,93 @@ sub scratch_path
     my ( $plan_id, $plans ) = @_;
     $plans //= resolve()->{plans_dir};
     return defined $plans ? "$plans/pickup/scratch/$plan_id.md" : undef;
+}
+
+# Usage     : my $file = ledger_file('issues_ledger' [, $plans_dir])
+# Purpose   : A ledger's path (%LEDGER_FILES), in the plans worktree given, else this repository's.
+# Returns   : The path; undef without a plans worktree. Dies on a name %LEDGER_FILES lacks.
+sub ledger_file
+{
+    my ( $name, $plans ) = @_;
+    die "AAPP: no ledger '$name' (one of " . join( ', ', sort keys %LEDGER_FILES ) . ").\n" if !exists $LEDGER_FILES{$name} || $name eq 'release_ledger';
+    $plans //= resolve()->{plans_dir};
+    return defined $plans ? "$plans/$LEDGER_FILES{$name}" : undef;
+}
+
+# Usage     : my $file = archive_ledger([$plans_dir])
+# Purpose   : The archive ledger, done/000-archive-ledger.md.
+# Returns   : The path; undef without a plans worktree.
+sub archive_ledger { return ledger_file( 'archive_ledger', @_ ); }
+
+# Usage     : my $file = aborted_ledger([$plans_dir])
+# Purpose   : The aborted ledger, aborted/000-aborted-ledger.md.
+# Returns   : The path; undef without a plans worktree.
+sub aborted_ledger { return ledger_file( 'aborted_ledger', @_ ); }
+
+# Usage     : my $file = issues_ledger([$plans_dir])
+# Purpose   : The active issues, ISSUES.md.
+# Returns   : The path; undef without a plans worktree.
+sub issues_ledger { return ledger_file( 'issues_ledger', @_ ); }
+
+# Usage     : my $file = issues_archive([$plans_dir])
+# Purpose   : The issues archive, done/000-issues-archive.md.
+# Returns   : The path; undef without a plans worktree.
+sub issues_archive { return ledger_file( 'issues_archive', @_ ); }
+
+# Usage     : my $file = issues_overflow([$plans_dir])
+# Purpose   : The issues archive's overflow, done/000-issues-archive-overflow.md.
+# Returns   : The path; undef without a plans worktree.
+sub issues_overflow { return ledger_file( 'issues_overflow', @_ ); }
+
+# Usage     : my $file = plans_queue([$plans_dir])
+# Purpose   : The plans queue, plans_road_map.md.
+# Returns   : The path; undef without a plans worktree.
+sub plans_queue { return ledger_file( 'plans_queue', @_ ); }
+
+# Usage     : my $file = issues_queue([$plans_dir])
+# Purpose   : The issue work queue, issues_road_map.md.
+# Returns   : The path; undef without a plans worktree.
+sub issues_queue { return ledger_file( 'issues_queue', @_ ); }
+
+# Usage     : my $file = release_ledger('v0.9.0' [, $plans_dir])
+# Purpose   : A release's archive ledger, release/<tag>/000-archive-ledger.md.
+# Returns   : The path; undef without a plans worktree.
+sub release_ledger
+{
+    my ( $tag, $plans ) = @_;
+    $plans //= resolve()->{plans_dir};
+    return defined $plans ? "$plans/release/$tag/$LEDGER_FILES{release_ledger}" : undef;
+}
+
+# Usage     : my @files = release_ledgers([$plans_dir])
+# Purpose   : Every release's archive ledger that exists, newest first by version number (each run of
+#             digits in the tag compared as a number; a tag with no digits last, by name).
+# Returns   : The paths; empty without a plans worktree.
+sub release_ledgers
+{
+    my ($plans) = @_;
+    $plans //= resolve()->{plans_dir};
+    return () if !defined $plans;
+    my @tags = map { m{/release/([^/]+)/[^/]+$} ? $1 : () } glob( "\Q$plans\E/release/*/" . $LEDGER_FILES{release_ledger} );
+    return map { release_ledger( $_, $plans ) } sort { _version_order( $b, $a ) } @tags;
+}
+
+# Usage     : my $cmp = _version_order('v0.10.0', 'v0.9.1')
+# Purpose   : Orders two release tags by version number: their runs of digits compared as numbers in
+#             turn; a tag with no digits before one with digits; equal numbers by name.
+# Returns   : -1, 0 or 1.
+sub _version_order
+{
+    my ( $x, $y ) = @_;
+    my @a = $x =~ /([0-9]+)/g;
+    my @b = $y =~ /([0-9]+)/g;
+    return $x cmp $y if !@a && !@b;
+    return @a ? 1 : -1 if !@a || !@b;
+    foreach my $i ( 0 .. ( @a > @b ? $#a : $#b ) ) {
+        my $c = ( $a[$i] // -1 ) <=> ( $b[$i] // -1 );
+        return $c if $c;
+    }
+    return $x cmp $y;
 }
 
 # Usage     : my $dir = review_rfc_dir([$plans_dir])

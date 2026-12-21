@@ -62,6 +62,13 @@ our %LIBRARIES = (
     doc_ledger      => 'AAPP::Doc::Ledger',
     doc_plan        => 'AAPP::Doc::Plan',
     doc_group       => 'AAPP::Doc::Group',
+    lease              => 'AAPP::Lease',
+    ledger             => 'AAPP::Ledger',
+    ledger_archive     => 'AAPP::Ledger::Archive',
+    ledger_aborted     => 'AAPP::Ledger::Aborted',
+    ledger_plan_queue  => 'AAPP::Ledger::PlanQueue',
+    ledger_issues      => 'AAPP::Ledger::Issues',
+    ledger_issue_queue => 'AAPP::Ledger::IssueQueue',
 );
 
 # The kit's template for each document type, under the templates' home (AAPP::Paths::template_path).
@@ -1545,7 +1552,7 @@ sub plan_write
         return $file;
     }
     my ( $rc, $why ) = -e $file ? AAPP::Plan::plan_edit( $file, sub { %{ $_[0] } = %{$doc}; return 1 } ) : AAPP::Plan::plan_create( $file, $text );
-    AAPP::Plan::lease_release($file);
+    AAPP::Lease::lease_release($file);
     $rc == RETURN_OK or die "cannot write $file: $why\n";
     return $file;
 }
@@ -1620,7 +1627,7 @@ sub plan_change
     my ( $file, $code ) = @_;
     require AAPP::Plan;
     my ( $rc, $why ) = AAPP::Plan::plan_edit( $file, $code );
-    AAPP::Plan::lease_release($file);
+    AAPP::Lease::lease_release($file);
     $rc == RETURN_OK or die "cannot edit $file: $why\n";
     return $file;
 }
@@ -2304,6 +2311,66 @@ sub kit_command
     return ( $^X, "-I$self->{kit}/lib", '-MAAPP::Plan', '-MAAPP::CommitEngine', '-MAAPP::Constants=RETURN_OK', '-e', "binmode(STDOUT, ':encoding(UTF-8)'); $perl" );
 }
 
+# Usage     : my $r = $self->kit_run($perl)
+# Purpose   : Runs Perl code as a command of the sandbox kit (kit_command) and waits for it.
+# Returns   : { exit, out, err, all }.
+sub kit_run
+{
+    my ( $self, $perl ) = @_;
+    my $r = $self->run_cmd( $self->kit_command($perl) );
+    $r->{all} = $r->{out} . $r->{err};
+    return $r;
+}
+
+# Usage     : my $pid = $self->kit_start($perl, $ready)
+# Purpose   : Starts Perl code as a command of the sandbox kit in the background (output in "$ready.out")
+#             and waits up to 30s until it writes the file $ready; dies when it never does.
+# Returns   : Its PID.
+sub kit_start
+{
+    my ( $self, $perl, $ready ) = @_;
+    my @cmd = $self->kit_command($perl);
+    my $pid = fork() // die "cannot fork: $!\n";
+    if ( $pid == 0 ) {
+        open( STDOUT, '>', "$ready.out" ) or POSIX::_exit(126);
+        open( STDERR, '>&', \*STDOUT )   or POSIX::_exit(126);
+        exec {$^X} @cmd or POSIX::_exit(127);
+    }
+    my $until = time() + 30;
+    select( undef, undef, undef, 0.05 ) while !-e $ready && time() < $until && waitpid( $pid, 1 ) == 0;
+    die "the command never got ready:\n" . read_text("$ready.out") if !-e $ready;
+    return $pid;
+}
+
+# Usage     : my @lines = lock_lines('plans')
+# Purpose   : The lines of the project's lock list of a lease domain (.git/aapp-locker/<domain>).
+# Returns   : The lines.
+sub lock_lines
+{
+    my ($domain) = @_;
+    return grep { $_ ne '' } split( /\n/, read_text(".git/aapp-locker/$domain") );
+}
+
+# Usage     : my $head = $self->plans_head()
+# Purpose   : The plans worktree's HEAD.
+# Returns   : The commit id.
+sub plans_head
+{
+    my ($self) = @_;
+    return $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out};
+}
+
+# Usage     : my $code = plans_commit_code('test: kit', 'current/P7-fixture.md')
+# Purpose   : Perl code for kit_run that commits the paths in the plans worktree and prints the commit's
+#             message; a refused commit exits 4.
+# Returns   : The code.
+sub plans_commit_code
+{
+    my ( $subject, @paths ) = @_;
+    my $list = join( ', ', map {"'$_'"} @paths );
+    return "my (\$c_rc, \$c_why) = AAPP::CommitEngine::plans_commit('$subject', $list); print \"\$c_why\\n\"; \$c_rc == RETURN_OK or exit 4;";
+}
+
 # Usage     : my $r = $self->lib_call([{ stdin => $text },] 'text', 'out_wrap', $text, 2, 8, 60)
 # Purpose   : Calls a kit library function the way %LIBRARIES says: the module's function in a fork of the
 #             test process (fresh caches, as in a new aapp run); stdin is empty unless given.
@@ -2379,7 +2446,7 @@ sub perl_call
             AAPP::Config::override( %{ $opt->{config} } ) if $opt->{config};
             $r{ret} = [ $code->(@args) ];
             # A library call is no command: what it wrote stays, its leases released (a verb's are not).
-            AAPP::Plan::lease_release( AAPP::Plan::lease_files() ) if ( $opt->{release_leases} // 1 ) && defined &AAPP::Plan::lease_files;
+            AAPP::Lease::lease_release( AAPP::Lease::lease_files() ) if ( $opt->{release_leases} // 1 ) && defined &AAPP::Lease::lease_files;
             1;
         };
         $r{died}   = $@ if !$done;

@@ -1,0 +1,161 @@
+package AAPP::T::Core::Lease;
+
+use strict;
+use warnings;
+use utf8;
+use 5.026;
+
+use AAPP::Constants qw(RETURN_OK);
+use AAPP::Tests ();
+
+# Each test_<name> sub is described by its line in lib/docs/core/lease.md. Run alone: prove -l t/core/lease.t
+# The lease table (P-180, AAPP::Lease): a file leased from its first write to its commit, one lock list
+# per domain. Each test runs in a project of its own; a "command" is a Perl process on the sandbox kit.
+
+our $PLAN = <<'END';
+# 🗺️ Plan P-7: Fixture
+* **Created:** 2026-11-01
+* **Plan ID:** P-7
+* **Status:** 🟣 Under Review
+* **Base:** none
+* **Commits:** none
+<!-- AAPP-PROTOCOL:START v0.9.0 -->
+<!-- AAPP-PROTOCOL:END -->
+
+---
+
+## 1. Context & Architectural Goal
+- goal
+END
+
+our $LEDGER = <<'END';
+# Ledger
+
+| # | Note |
+| :--- | :--- |
+| 1 | first |
+END
+
+our $LEASE_FILE  = '.plans/current/P7-fixture.md';
+our $LEDGER_FILE = '.plans/LEDGER.md';
+
+# Usage     : project($self)
+# Purpose   : An initialised project (hooks off) with the fixture plan and a ledger committed in .plans.
+# Returns   : 1
+sub project
+{
+    my ($self) = @_;
+    $self->init_project();
+    $self->hookless();
+    $self->hookless('.plans');
+    AAPP::Tests::plan_hand_edit( $LEASE_FILE, $PLAN );
+    AAPP::Tests::write_text( $LEDGER_FILE, $LEDGER );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', 'current/P7-fixture.md', 'LEDGER.md' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'test: fixture plan and ledger' );
+    return 1;
+}
+
+# Usage     : my $text = set_header($field, $value)
+# Purpose   : Perl code that sets a doc-header value of the fixture plan through plan_edit.
+# Returns   : The code.
+sub set_header
+{
+    my ( $field, $value ) = @_;
+    return "(AAPP::Plan::plan_edit('$LEASE_FILE', sub { \$_[0]->set_header('$field', '$value'); 1 }))[0] == RETURN_OK or die \"edit failed\\n\";";
+}
+
+sub test_two_writers_land_in_separate_commits
+{
+    my ($self) = @_;
+    project($self);
+    my $ready = "$self->{scratch}/first-ready-$$";
+    my $first = $self->kit_start( set_header( 'Base', 'first' ) . " open(my \$f, '>', '$ready'); close(\$f); sleep 2; (AAPP::CommitEngine::plans_commit('test: first', 'current/P7-fixture.md'))[0] == RETURN_OK or die \"commit failed\\n\";", $ready );
+    my $second = $self->kit_run( set_header( 'Commits', 'second' ) . " (AAPP::CommitEngine::plans_commit('test: second', 'current/P7-fixture.md'))[0] == RETURN_OK or die \"commit failed\\n\";" );
+    waitpid( $first, 0 );
+    $self->eq_or_die( $? >> 8, 0, 'the first writer commits', AAPP::Tests::read_text("$ready.out") );
+    $self->eq_or_die( $second->{exit}, 0, 'the second writer commits after it', $second->{all} );
+    $self->true_or_die( index( $second->{all}, 'is held by PID' ) >= 0, 'having waited for the first', $second->{all} );
+    my $one = $self->ok_cmd( 'git', '-C', '.plans', 'show', '-U0', '--format=%s', 'HEAD~1' )->{out};
+    my $two = $self->ok_cmd( 'git', '-C', '.plans', 'show', '-U0', '--format=%s', 'HEAD' )->{out};
+    $self->true_or_die( $one =~ /^test: first/ && $one =~ /\+\* \*\*Base:\*\* first/ && $one !~ /second/, 'the first commit holds only its own change', $one );
+    $self->true_or_die( $two =~ /^test: second/ && $two =~ /\+\* \*\*Commits:\*\* second/ && $two !~ /\+.*first/, 'the second commit holds only its own', $two );
+    $self->eq_or_die( scalar( AAPP::Tests::lock_lines('plans') ), 0, 'both locks are released' );
+    return 1;
+}
+
+sub test_kit_commit_refuses_hand_edit
+{
+    my ($self) = @_;
+    project($self);
+    AAPP::Tests::plan_hand_edit( $LEASE_FILE, $PLAN =~ s/- goal/- goal edited by hand/r );
+    my $head = $self->plans_head();
+    my $r    = $self->kit_run( set_header( 'Base', 'kit' ) . ' ' . AAPP::Tests::plans_commit_code( 'test: kit', 'current/P7-fixture.md' ) );
+    $self->true_or_die( $r->{exit} != 0, 'the kit commit is refused', $r->{all} );
+    $self->true_or_die( index( $r->{all}, "current/P7-fixture.md has uncommitted edits; commit them with 'aapp plan commit P-7" ) >= 0, 'naming the file and aapp plan commit', $r->{all} );
+    $self->eq_or_die( $self->plans_head(), $head, 'nothing committed' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'diff', '--cached', '--name-only' )->{out}, '', 'nothing staged' );
+    return 1;
+}
+
+sub test_foreign_write_inside_lease_refused
+{
+    my ($self) = @_;
+    project($self);
+    my $r = $self->kit_run(
+        set_header( 'Base', 'mine' ) . " open(my \$f, '>>', '$LEASE_FILE'); print {\$f} \"by someone else\\n\"; close(\$f); my (\$rc, \$why) = AAPP::Plan::plan_edit('$LEASE_FILE', sub { \$_[0]->set_header('Commits', 'more'); 1 }); print \"rc=\$rc \$why\\n\";" );
+    $self->true_or_die( index( $r->{out}, 'rc=' . AAPP::Constants::RETURN_FAIL() ) >= 0, 'the holder\'s next write is refused', $r->{all} );
+    $self->true_or_die( index( $r->{all}, 'P7-fixture.md was changed outside its lock' ) >= 0, 'naming the file', $r->{all} );
+    return 1;
+}
+
+sub test_end_restores_and_releases
+{
+    my ($self) = @_;
+    project($self);
+    my $r = $self->kit_run( set_header( 'Base', 'written' ) . ' die "boom\n";' );
+    $self->true_or_die( $r->{exit} != 0, 'the command dies after its write', $r->{all} );
+    $self->eq_or_die( AAPP::Tests::read_text($LEASE_FILE), $PLAN, 'the plan is as before the command' );
+    $self->eq_or_die( scalar( AAPP::Tests::lock_lines('plans') ), 0, 'and its lock is released' );
+    return 1;
+}
+
+sub test_forked_child_leaves_parent_leases
+{
+    my ($self) = @_;
+    project($self);
+    my $r = $self->kit_run( set_header( 'Base', 'parent' )
+            . " my \$pid = fork(); if (!\$pid) { exit 0 } waitpid(\$pid, 0); my \$text = do { local(\@ARGV, \$/) = '$LEASE_FILE'; <> }; my (\$ok) = AAPP::LockBroker::check(AAPP::Lease::lease_list('plans'), '$LEASE_FILE', AAPP::Lease::lease_of('$LEASE_FILE')->{token}); print( (\$text =~ /Base:\\*\\* parent/ ? 'kept' : 'lost') . \" \$ok\\n\" ); AAPP::CommitEngine::plans_commit('test: parent', 'current/P7-fixture.md');" );
+    $self->eq_or_die( $r->{out}, "kept 1\n", 'after a child exits normally the parent\'s write and lease stand', $r->{all} );
+    return 1;
+}
+
+sub test_two_domains_released_by_one_commit
+{
+    my ($self) = @_;
+    project($self);
+    my $ledger = "my (\$l_rc, \$e) = AAPP::Lease::lease('ledgers', '$LEDGER_FILE'); \$l_rc == RETURN_OK or die \"no ledger lease\\n\";"
+        . " open(my \$f, '>>', '$LEDGER_FILE'); print {\$f} \"| 2 | second |\\n\"; close(\$f); AAPP::Lease::lease_stamp(\$e);";
+    my $lists = " my \@n = map { scalar( grep { \$_ ne '' } split(/\\n/, do { local(\@ARGV, \$/) = \".git/aapp-locker/\$_\"; <> }) ) } qw(plans ledgers); print \"held=\@n\\n\";";
+    my $r = $self->kit_run( set_header( 'Base', 'both' ) . " $ledger$lists " . AAPP::Tests::plans_commit_code( 'test: both', 'current/P7-fixture.md', 'LEDGER.md' ) );
+    $self->eq_or_die( $r->{exit}, 0, 'the plan and the ledger are committed together', $r->{all} );
+    $self->true_or_die( index( $r->{out}, "held=1 1\n" ) >= 0, 'each held in its own domain\'s list before the commit', $r->{all} );
+    $self->eq_or_die( scalar( AAPP::Tests::lock_lines('plans') ),   0, 'the plan lease is released' );
+    $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'and the ledger lease' );
+    my $show = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=%s', 'HEAD' )->{out};
+    $self->true_or_die( index( $show, 'LEDGER.md' ) >= 0 && index( $show, 'current/P7-fixture.md' ) >= 0, 'one commit holds both', $show );
+    return 1;
+}
+
+sub test_unknown_domain_dies
+{
+    my ($self) = @_;
+    project($self);
+    my $r = $self->kit_run("AAPP::Lease::lease('notes', '$LEDGER_FILE');");
+    $self->true_or_die( $r->{exit} != 0 && index( $r->{all}, "unknown lease domain 'notes'" ) >= 0, 'a domain outside the allow-list dies, naming it', $r->{all} );
+    $self->eq_or_die( AAPP::Tests::read_text($LEDGER_FILE), $LEDGER, 'the file is untouched' );
+    return 1;
+}
+
+AAPP::Tests::run_file(__FILE__) unless caller;
+
+1;

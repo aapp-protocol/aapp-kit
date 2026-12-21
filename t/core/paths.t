@@ -217,6 +217,38 @@ sub test_review_rfc_dir
     return 1;
 }
 
+sub test_ledger_paths
+{
+    my ($self) = @_;
+    $self->true_or_die( !defined $self->lib_call( 'paths', 'issues_ledger' )->{ret}[0], 'no plans worktree: no path' );
+    File::Path::make_path('.plans');
+    my $plans = $self->lib_call( 'paths', 'resolve' )->{ret}[0]{plans_dir} // '';
+    my %want  = (
+        archive_ledger  => 'done/000-archive-ledger.md',
+        aborted_ledger  => 'aborted/000-aborted-ledger.md',
+        issues_ledger   => 'ISSUES.md',
+        issues_archive  => 'done/000-issues-archive.md',
+        issues_overflow => 'done/000-issues-archive-overflow.md',
+        plans_queue     => 'plans_road_map.md',
+        issues_queue    => 'issues_road_map.md',
+    );
+    foreach my $name ( sort keys %want ) {
+        $self->eq_or_die( $self->lib_call( 'paths', $name )->{ret}[0], "$plans/$want{$name}", "$name in this repository's plans worktree" );
+        $self->eq_or_die( $self->lib_call( 'paths', $name, '/x/.plans' )->{ret}[0], "/x/.plans/$want{$name}", "$name in the plans worktree given" );
+    }
+    $self->eq_or_die( $self->lib_call( 'paths', 'release_ledger', 'v0.9.0', '/x/.plans' )->{ret}[0], '/x/.plans/release/v0.9.0/000-archive-ledger.md', 'release_ledger of a tag' );
+    foreach my $tag (qw(v0.9.0 v0.10.0 v0.9.1 v1.0.0 nightly)) {
+        File::Path::make_path(".plans/release/$tag");
+        AAPP::Tests::write_text( ".plans/release/$tag/000-archive-ledger.md", "# $tag\n" );
+    }
+    File::Path::make_path('.plans/release/v2.0.0');
+    my @tags = map { m{/release/([^/]+)/} ? $1 : $_ } @{ $self->lib_call( 'paths', 'release_ledgers' )->{ret} };
+    $self->eq_or_die( "@tags", 'v1.0.0 v0.10.0 v0.9.1 v0.9.0 nightly', 'release_ledgers: those that exist, newest first by version number, a tag with no digits last' );
+    my $died = eval { $self->lib_call( 'paths', 'ledger_file', 'pickup' ); 1 } ? '' : $@;
+    $self->match_or_die( $died, qr/AAPP: no ledger 'pickup'/, 'a name that is no ledger dies' );
+    return 1;
+}
+
 sub test_remove_plan_rfcs
 {
     my ($self) = @_;
