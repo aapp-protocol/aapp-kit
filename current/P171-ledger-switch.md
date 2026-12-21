@@ -61,6 +61,13 @@ The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm u
 - **The commit gate takes the ledgers in.** Once every writer leases, `AAPP::Lease::commit_leases` checks ledger files as it checks plan files (leased, unchanged since the last write, at their committed version when leased). `aapp issue commit` and `aapp pickup commit` become the approved channels for hand edits of their ledgers (`approved`), as `aapp plan commit` is for plans. Before this member the gate checks plan files only, so today's unleased ledger writers keep working until they move.
 - Then no verb writes in `.plans` from a stale read, and #251 closes.
 
+### 2.4b The seed ledgers (#193)
+Every ledger `aapp init` seeds ends with its table, so every append is one write at the end of the file, and holds no example row:
+- `templates/seeds/issues.md`: the head the kit's own `ISSUES.md` has (the rules block, then the schema, then `---`), then the table; no example rows (#193: the first `aapp issue log` wrote a second `#1`).
+- `templates/seeds/done-issues-archive.md`: title, one line, the table; no example row.
+- `templates/seeds/000-archive-ledger.md`: the kit's own layout: title, `## 🏷️ Shipped Releases` with its empty table, `## ⚡ Current Unreleased Cycle` with its empty table (`Target Issue` column, P-168 §2.2a); no example row. `release`'s conversion of a flat archive ledger (the `else` branch of `roll_ledgers`) goes with the old code.
+- `AAPP::State::seed_issue_id`'s skip of `YYYY-MM-DD` example rows goes (clean break: no seed holds one).
+
 ### 2.5 Closing
 - `ledger_calls.t`'s allow-list is empty; the scan then refuses any new hand-written ledger code.
 - The equivalence tests of `P-168` and `P-169` go with the old code; their fixture tests stay.
@@ -98,6 +105,7 @@ The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm u
 - [ ] Task 3.2: The kit's ledgers rewritten once: oldest first and the `Target Issue` header (§2.4); the accessors `reverse` where they list newest first.
 - [ ] Task 3.2a: `pickup.md`'s writers leased in `ledgers` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
 - [ ] Task 3.2b: The commit gate checks ledger files (§2.4a); `issue commit` and `pickup commit` commit `approved`; tests that a hand-edited ledger is refused by any other commit and passes through its own commit verb.
+- [ ] Task 3.2c: The seed ledgers of §2.4b; `seed_issue_id`'s example-row skip and `release`'s flat-ledger conversion removed; tests that a fresh `init` gives each ledger its table at the end, no example row, and that the first `aapp issue log` writes `#1` (#193).
 - [ ] Task 3.3: `ledger_calls.t`'s allow-list empty; the equivalence tests removed (§2.5).
 - [ ] Task 3.4: Tests that read the ledgers by hand through the modules; tests that expect the old order changed (§2.5).
 
@@ -163,6 +171,13 @@ The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm u
 - [ ] `t/core/lease.t` -> The ledger gate tests.
 - [ ] `lib/AAPP/Runner/Issue/Commit.pm` -> Commits `approved`.
 - [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Commits `approved`.
+- [ ] `templates/seeds/issues.md` -> The kit's head, the table last, no example rows (§2.4b).
+- [ ] `templates/seeds/done-issues-archive.md` -> No example row.
+- [ ] `templates/seeds/000-archive-ledger.md` -> Both headings and tables, `Target Issue`, no example row.
+- [ ] `t/core/install.t` -> `test_template_shapes` and `test_init_issue_ledgers` follow the seeds; the fresh project's first issue is `#1`.
+- [ ] `lib/docs/core/install.md` -> Their contract lines.
+- [ ] `t/core/plan_resolver.t` -> `test_seed_issue_id` without the example-row case.
+- [ ] `lib/docs/core/plan_resolver.md` -> Its contract line.
 - [ ] `NEW FILE` -> `lib/AAPP/IssueId.pm` -> The issue-id rules (§2.2b).
 - [ ] `lib/AAPP/MiniPlan.pm` -> `issue_fix_name` and `issue_fix_id` (§2.2b).
 - [ ] `lib/AAPP/Ledger/Issues.pm` -> `find` normalises through `AAPP::IssueId` (§2.2b); nothing else changes.
@@ -186,7 +201,7 @@ The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm u
 - [ ] `lib/AAPP/Ledger/PlanQueue.pm` -> Used as `P-168` left it; a gap is an amendment request.
 - [ ] `lib/AAPP/Ledger/IssueQueue.pm` -> Used as `P-169` left it; a gap is an amendment request.
 - [ ] `examples/plugins/` -> The tracker providers' exchange is unchanged.
-- [ ] `templates/` -> The ledger templates keep their text.
+- [ ] `templates/documents/` -> The plan templates keep their text.
 
 ---
 
