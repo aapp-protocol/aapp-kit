@@ -1,6 +1,6 @@
 # 🗺️ Plan P-170: Ledger Plan Resolver
 * **Created:** 2026-11-17
-* **Last Refined:** 2026-11-17
+* **Last Refined:** 2026-12-21
 * **Target Issue:** none
 * **Milestone:** P-166 (Ledger Documents)
 * **Plan ID:** P-170
@@ -77,8 +77,7 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 - [ ] `lib/docs/core/plan_resolver.md` -> Its contract lines.
 - [ ] `t/core/plan_resolver.t` -> Its tests.
 - [ ] `lib/AAPP/Plan.pm` -> `aborted_file` leaves; `plan_restore` resolves through the `aborted` scope.
-- [ ] `lib/AAPP/Runner/Plan/Restore.pm` -> The lookup through the resolver, if it names `aborted_file`.
-- [ ] `t/verb/plan_restore.t` -> Fixtures carry their aborted ledger row.
+- [ ] `t/verb/plan_restore.t` -> Checked: its fixtures abort through the verb, so each plan has its aborted ledger row.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> `plan status` over archived plans is `P-165`, which waits for this group.
@@ -94,6 +93,7 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 4 of `P-166`.
+* **2026-12-21:** `Restore.pm` leaves the Target Files (it never names `aborted_file`); `plan_restore.t` is checked, not changed.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
