@@ -12,7 +12,7 @@
 * **Base:** `3ce98644` (feature/ledger-documents)
 * **Worktree:** .workspace/P171 (plan/P171-ledger-switch)
 * **Group:** P-166
-* **Commits:** none
+* **Commits:** `5653f6fb`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
