@@ -321,7 +321,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R11** 2026-12-22 · P-171 · `lib/AAPP/Runner/Plan/Queue.pm` · plan queue writes through AAPP::Plan::queue_set; entries are hashes (2a.2) — committed
 - **R12** 2026-12-22 · P-171 · `t/verb/plan/queue.t` · queue_entries gives hashes (2a.2) — committed
 - **R13** 2026-12-22 · P-171 · `lib/AAPP/Runner/Pickup/Add.pm` · pickup add appends through the leased write_lines (3.2a) — committed
-- **R14** 2026-12-22 · P-171 · `lib/AAPP/Runner/Pickup/Edit.pm` · pickup edit replaces its line on a fresh read through write_lines (3.2a) — approved (Lorand Veres)
+- **R14** 2026-12-22 · P-171 · `lib/AAPP/Runner/Pickup/Edit.pm` · pickup edit replaces its line on a fresh read through write_lines (3.2a) — committed
 
 ### Decisions
 
