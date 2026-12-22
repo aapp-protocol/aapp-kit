@@ -315,7 +315,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R5** 2026-12-22 · P-170 · `lib/AAPP/Runner/Plan/Abort.pm` · a new aborted ledger gets the Target Issue header, so ::Aborted reads it for restore — closed · landed `3ce98644`
 - **R6** 2026-12-22 · P-170 · `lib/AAPP/Runner/Release.pm` · the ledgers release writes get the Target Issue header, so the release scope reads them — closed · landed `3ce98644`
 - **R7** 2026-12-22 · P-170 · `t/verb/plan/abort.t` · its header expectation follows the Target Issue header — closed · landed `3ce98644`
-- **R8** 2026-12-22 · P-171 · `lib/docs/verbs/offline.md` · test_former_id_lookup_resolves_to_canonical's contract line names ledger_locate and ledger_row, which leave AAPP::State; it names AAPP::Issue's lookup — approved (Lorand Veres)
+- **R8** 2026-12-22 · P-171 · `lib/docs/verbs/offline.md` · test_former_id_lookup_resolves_to_canonical's contract line names ledger_locate and ledger_row, which leave AAPP::State; it names AAPP::Issue's lookup — committed
 - **R9** 2026-12-22 · P-171 · `t/verb/issue.t` · the sandbox seeds plan P-1 by hand; init's plan counter got 2 only from the archive seed's example row, which goes (#193); the sandbox sets aapp.planId 2 as it sets aapp.issueId — approved (Lorand Veres)
 
 ### Decisions
