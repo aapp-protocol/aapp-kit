@@ -12,7 +12,7 @@
 * **Base:** `3ce98644` (feature/ledger-documents)
 * **Worktree:** .workspace/P171 (plan/P171-ledger-switch)
 * **Group:** P-166
-* **Commits:** `5653f6fb`, `c07a9787`, `2b481730`, `f8f98094`, `4c14b15c`, `bb2f72db`, `635c2c90`, `65011637`, `00c06dbc`, `c63ed416`, `3d8dd532`
+* **Commits:** `5653f6fb`, `c07a9787`, `2b481730`, `f8f98094`, `4c14b15c`, `bb2f72db`, `635c2c90`, `65011637`, `00c06dbc`, `c63ed416`, `3d8dd532`, `a3c43690`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
