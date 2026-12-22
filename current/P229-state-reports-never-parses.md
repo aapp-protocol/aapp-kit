@@ -27,7 +27,7 @@
 | Group | State subs today | Calls |
 | :--- | :--- | :--- |
 | Header values | `plan_field` (91), `plan_id` (12), `plan_commits` (14), `plan_base` (5), `plan_base_branch` (13), `plan_worktree` (11), `plan_also_closes` (2), `plan_emergency_hotfix_count` (1), `plan_changelog_decl` (9), `effective_status` (2), `header_lines` | ~165 |
-| Type | `is_group_plan` (36) | 36 |
+| Type | `is_group_plan` (36), `plan_kind` | 36 |
 | Ledger lines | `amend_requests` (17), `amend_decisions` (3), `amend_deviations` (2), `parse_request` (4), `request_holders` (5), `granted_paths` (2), `claims_for_path` (3), `open_ledgers` (1), `ledger_file` | ~37 |
 | Target Files and Out of Bounds | `plan_target_paths` (36), `plan_oob_paths` (1), `oob_covered` (2), `text_section_paths` (2), `_section_paths`, `_paths_in` | ~41 |
 | Required tests | `plan_required_test_files` (2), `plan_has_required_test_files` (2), `plan_required_tests`, `plan_tdd_correspondence` (3) | ~7 |
@@ -96,6 +96,20 @@ Each moves with every caller, names and behaviour unchanged, its tests to the ne
 - [ ] `lib/AAPP/State.pm` -> Its plan readers leave; the cache holds the document.
 - [ ] `ARCHITECTURE.md` -> State's role.
 - [ ] `.agents/CODEMAP.md` -> State's line.
+- [ ] `t/core/aapp_lib.t` -> The plan reader tests (`test_blockquote_not_parsed` … `test_extract_plan_section`, `test_parse_plan_commits`: `plan_target_paths`, `plan_oob_paths`, `plan_required_test_files`, `plan_required_tests`, `plan_has_required_test_files`, `plan_tdd_correspondence`, `plan_section`, `plan_commits`) go where `t/core/doc_targets.t` and `t/core/doc_plan.t` cover the same shapes, else move there; `test_subject_max_len` moves to `t/core/config.t`; `test_aapp_os_branches` and `test_pickup_entry_split` stay.
+- [ ] `lib/docs/core/aapp_lib.md` -> Its test lines.
+- [ ] `t/core/doc_targets.t` -> Takes the Target Files, Out of Bounds and Required Test Files shapes `aapp_lib.t` checks and it lacks.
+- [ ] `lib/docs/core/doc_targets.md` -> Their test lines.
+- [ ] `t/core/doc_plan.t` -> Takes the required tests, TDD correspondence, section and commit shapes `aapp_lib.t` checks and it lacks.
+- [ ] `lib/docs/core/doc_plan.md` -> Their test lines.
+- [ ] `t/core/config.t` -> `test_subject_max_len`, and the tests of `commit_mode` and `changelog_mode` (§2.4).
+- [ ] `lib/docs/core/config.md` -> Their test lines.
+- [ ] `t/core/plan_resolver.t` -> `test_get_plan_id` goes (`plan_id` leaves; `t/core/doc_head.t` reads header values); the resolver tests and the plan counter tests (`test_plan_counter_peek_and_allocate`, `test_normalize_plan_id`, `test_plan_id_provider`) call `AAPP::Plan`; `test_pair7_shared_docs_exempt` takes `is_shared_doc` from `AAPP::Paths` (§2.5).
+- [ ] `lib/docs/core/plan_resolver.md` -> Its test lines name the new modules.
+- [ ] `t/core/doc_group.t` -> `test_plan_kind` reads the type from the document, if `plan_kind` leaves with `is_group_plan`.
+- [ ] `t/core/integrate.t` -> Its `AAPP::State::plan_field` read (the group's `Worktree`) through `header()`.
+- [ ] `lib/AAPP/Tests.pm` -> The per-test reset clears the file cache in `AAPP::Util`; `%AAPP::State::plan_views` goes with `_view` (§2.2, §2.5).
+- [ ] `t/actions/E0.pm` -> Checked: `plan_progress` stays a number State compounds (§2.3).
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Ledger.pm` -> Ledger files (P-167) have no `Doc` layer.
