@@ -314,7 +314,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R4** 2026-12-22 · P-170 · `templates/seeds/000-archive-ledger.md` · the resolver reads through ::Archive, which needs the Target Issue column and the Current Unreleased Cycle table: the seed gets the kit's layout and header — committed
 - **R5** 2026-12-22 · P-170 · `lib/AAPP/Runner/Plan/Abort.pm` · a new aborted ledger gets the Target Issue header, so ::Aborted reads it for restore — committed
 - **R6** 2026-12-22 · P-170 · `lib/AAPP/Runner/Release.pm` · the ledgers release writes get the Target Issue header, so the release scope reads them — committed
-- **R7** 2026-12-22 · P-170 · `t/verb/plan/abort.t` · its header expectation follows the Target Issue header — approved (Lorand Veres)
+- **R7** 2026-12-22 · P-170 · `t/verb/plan/abort.t` · its header expectation follows the Target Issue header — committed
 
 ### Decisions
 
