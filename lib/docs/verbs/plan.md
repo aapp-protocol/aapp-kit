@@ -51,6 +51,7 @@
 - `freeze`: missing `id`, unknown plan, plan not in incubator, uncommitted plan edits (`aapp plan commit`), unchecked `* [ ]` in §5, no Target Files in §4, a Target File its own Out of Bounds covers (matched as the write guard matches), group plan without `## Architecture & Codemap`, invalid/over-long `* **Changelog:**`, or vetoing `pre-freeze` -> exit 1
 - every word: an argument its form does not name, a keyword without its value, or a missing target -> exit 1 before any change, naming it and `see 'aapp help plan'`
 - `start` / `freeze-start`: missing/unknown `id`, `branch` without worktree, run from planning worktree, wrong status, bound in another worktree, Target File shared with `⚡` plan or held by open amendment request, Target File in queued Plan Blocker's Location (unless already started once), missing base branch or existing branch/path, vetoing `pre-start` / `on-start` (rolled back), a plan without exactly one protocol marker pair (start before end; named, nothing changed), or for group/member: unstarted group or nested group -> exit 1
+- `done`: a plan its release ledger lists -> `Plan P-<n> has already shipped in <tag>; done has nothing left to do.`, exit 1
 - `done`: missing/unknown `id`, not `⚡ In Development`, no recorded commits or unreachable SHA, dirty plan worktree, two of `squash`, `ff`, `hook`, `no-integrate` (refused before any check) or `no-integrate` with `target`, `aapp.integrate` `manual` with no strategy named and no terminal (or an answer that is no choice), `target` for a group or a member, a Base naming no branch, integration precondition failure (missing branch, un-rebased target, dirty primary, over `aapp.maxEmergencyHotfixes` without `override-hotfix-cap`, `hook` without `on-integrate`, open mini plan), vetoing `pre-done`, a plan (not a group or mini plan) without exactly one protocol marker pair (named), missing Target Issue, failed archive commit (restored), or group with open members, its feature branch checked out in another worktree (named, with `git switch` there), drifted `Architecture & Codemap` section, or pending/approved/committed ledger requests -> exit 1
 - `active`: `id` resolves to no plan, two of `<id>`, `swap`, `clear`, or plan bound in another worktree's buffer -> exit 1; `swap` with no previous value or `clear` when empty -> exit 0
 - switchboard: an `<id>` naming no plan in `current/` -> exit 1, `No plan '<id>'`, no hints
@@ -70,7 +71,7 @@
 - `abort`: the plans commit fails -> exit 1; the plan, ledgers and queue are restored; no worktree or branch is removed
 - `restore`, every refusal before any change (exit 1):
     - an unknown argument (`group` included), or `reason` without a value or of several lines -> names it and `aapp help plan`
-    - no plan in `aborted/` matches -> `not found in aborted/`
+    - no row of the aborted ledger matches (by id or slug, the resolver's `aborted` scope) -> `not found. Plans in aborted/: …`; a row whose file is missing -> names the row and the ledger
     - a plan in `current/` has its id or slug -> names it
     - a group plan -> its members were aborted with it; restore them one by one
     - a file it writes (the plan, the aborted ledger, the issue ledgers) has uncommitted changes -> lists them
@@ -104,7 +105,7 @@
 - switchboard and audits: no file changes; no commit
 - `abort`: one commit in the plans worktree, `plan(abort): archive <id> to aborted/`:
     - the plan moves to `aborted/` with `* **Status:** ❌ Aborted`, `* **Aborted:** <date>`, `* **Abort Reason:** <reason>`, a change log line and its protocol block emptied (markers kept; a group or mini plan, or a plan whose marker pair is broken, keeps its block as it is)
-    - `aborted/000-aborted-ledger.md` (created when missing) gains `| Date Aborted | Plan ID | Plan File | Target Issue / Milestone | Reason | Commits |`
+    - `aborted/000-aborted-ledger.md` (created when missing) gains `| Date Aborted | Plan ID | Plan File | Target Issue | Reason | Commits |`
     - its Target Issue is **not closed**: the row goes back to 🟡 `Incubated`, its *Target Plan / Fix* cell `[P-<id>](aborted/<file>)`; other rows and road-map lines linking the plan are repointed to `aborted/`
     - a group member leaves its group's `* **Members:**`; its plans queue line is gone
 - `abort`, after the commit: buffers naming the plan are cleared and its scratch file removed; the plan's worktree is removed (ignored files quarantined when configured) and its branch deleted with a warning naming its SHA (`keep-branch` keeps it). A failure here warns with the command to run; the abort stands
@@ -340,6 +341,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/done.t::test_ledger_row_populated` -> the row carries the header's Target Issue and a non-empty Impact Summary (D2)
 - `t/verb/plan/done.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1, nothing moves
 - `t/verb/plan/done.t::test_done_integrate_words_one_of` -> two of `squash`, `ff`, `hook`, `no-integrate` together are refused before any check
+- `t/verb/plan/done.t::test_done_refuses_released_plan` -> `done` on a plan its release ledger lists is refused, exit 1, naming the release; a plan found nowhere is `No plan P-<n> in .plans/current/.` as before
 - `t/verb/plan/done.t::test_refuses_plan_not_in_development` -> a `🟣 Under Review` plan: exit 1, nothing moves (#89)
 - `t/verb/plan/done.t::test_matrix_row_removed_exactly` -> archiving `P-3` leaves `P-30` untouched (#88)
 - `t/verb/plan/done.t::test_ledger_uses_recorded_commit` -> an unrelated later commit is not recorded; the ledger takes the last recorded SHA

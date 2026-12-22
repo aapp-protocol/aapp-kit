@@ -340,7 +340,7 @@ sub archive_one
     my $led = "$plans/$LEDGER";
     if ( !-f $led ) {
         my @head = ( '# 🗑️ Aborted Plans Ledger', '', 'Append-only ledger of plans abandoned with `aapp plan abort`.', '',
-            '| Date Aborted | Plan ID | Plan File | Target Issue / Milestone | Reason | Commits |', '| :--- | :--- | :--- | :--- | :--- | :--- |' );
+            '| Date Aborted | Plan ID | Plan File | Target Issue | Reason | Commits |', '| :--- | :--- | :--- | :--- | :--- | :--- |' );
         if ( AAPP::Plan::write_lines( $led, \@head ) != RETURN_OK ) {
             return ( RETURN_ERROR, "Could not write $led." );
         }

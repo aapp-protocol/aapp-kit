@@ -468,7 +468,7 @@ sub bundle
     }
     _write( "$dir/000-archive-ledger.md",
         "# 🏛️ Archival Ledger ($r->{tag})\n\nVerified, shipped, and archived architecture blueprints for milestone `$r->{tag}`.\n\n",
-        "| Date Completed | Plan ID | Plan File | Target Issue / Milestone | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n", @rows );
+        "| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n", @rows );
     _write( "$dir/manifest.md",
         "# 📦 Release Milestone: $r->{tag}\n\n* **Version:** $r->{raw}\n* **Release Date:** $r->{date}\n* **Commit SHA:** `$r->{head}`\n",
         "* **Development Branch:** `" . ( $r->{dev} ne '' ? $r->{dev} : $r->{current} ) . "`\n* **Release Branch:** `$r->{release}`\n",
@@ -510,7 +510,7 @@ sub roll_ledgers
         } else {
             $text = "# 🏛️ Archival Ledger (Master Release Index)\n\n$SHIPPED_HEADING\n"
                 . "| Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |\n| :--- | :--- | :--- | :---: | :---: | :--- | :--- |\n$row\n\n"
-                . "$UNRELEASED_HEADING\n| Date Completed | Plan ID | Plan File | Target Issue / Milestone | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n";
+                . "$UNRELEASED_HEADING\n| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n";
         }
         _write( $ledger, $text );
         push @paths, 'done/000-archive-ledger.md';

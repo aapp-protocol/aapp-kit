@@ -101,6 +101,54 @@ sub violations
     return $rc == RETURN_FAIL ? scalar( split( /\n/, $message ) ) : 0;
 }
 
+# Usage     : my ($rc, $message) = resolved($self, $query, $scope)
+# Purpose   : What resolve_plan_path answers for a read-only query in a scope.
+# Returns   : The return code and the path or message.
+sub resolved
+{
+    my ( $self, $query, $scope ) = @_;
+    return @{ state_call( $self, 'resolve_plan_path', $query, 'inspect', $scope, $self->{dir} )->{ret} };
+}
+
+# Usage     : my $row = plan_row('P-7', 'P7-x.md')
+# Purpose   : A plan ledger row: the id, the linked file (as the row links it), the rest fixed.
+# Returns   : The row line.
+sub plan_row
+{
+    my ( $pid, $link ) = @_;
+    my $name = $link =~ s{.*/}{}r;
+    return "| 2026-12-01 | `$pid` | [`$name`]($link) | none | `abc1234` | A plan |";
+}
+
+# Usage     : archive_ledger(@rows)
+# Purpose   : The archive ledger in the kit's layout, its plan rows under Current Unreleased Cycle.
+# Returns   : 1
+sub archive_ledger
+{
+    my (@rows) = @_;
+    AAPP::Tests::write_text( '.plans/done/000-archive-ledger.md', join( "\n",
+        '# 🏛️ Archival Ledger', '', '## 🏷️ Shipped Releases',
+        '| Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |',
+        '| :--- | :--- | :--- | :---: | :---: | :--- | :--- |', '', '## ⚡ Current Unreleased Cycle',
+        '| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- |', @rows, '' ) );
+    return 1;
+}
+
+# Usage     : release_ledger('v1.0.0', @rows)
+# Purpose   : A release's ledger and its plans folder, with its plan rows (linked as plans/<file>).
+# Returns   : 1
+sub release_ledger
+{
+    my ( $tag, @rows ) = @_;
+    File::Path::make_path(".plans/release/$tag/plans");
+    AAPP::Tests::write_text( ".plans/release/$tag/000-archive-ledger.md", join( "\n",
+        "# 🏛️ Archival Ledger ($tag)", '',
+        '| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- |', @rows, '' ) );
+    return 1;
+}
+
 sub test_resolve_exact_path_and_filename
 {
     my ($self) = @_;
@@ -418,10 +466,78 @@ sub test_release_bundles_resolved_and_seeded
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | #150 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Released fix. |
 EOF
+    release_ledger( 'v1.0.0', plan_row( 'P-99', 'plans/P99-release-test.md' ) );
     my $rel = '.plans/release/v1.0.0/plans/P99-release-test.md';
-    $self->eq_or_die( resolve( $self, 'P-99', 'inspect', 'done' ),        $rel, 'by id, done scope' );
-    $self->eq_or_die( resolve( $self, 'release-test', 'inspect', 'all' ), $rel, 'by slug, all scope' );
+    $self->eq_or_die( resolve( $self, 'P-99', 'inspect', 'release' ),     $rel,  'by id, release scope' );
+    $self->eq_or_die( resolve( $self, 'release-test', 'inspect', 'all' ), $rel,  'by slug, all scope' );
+    $self->eq_or_die( resolve( $self, 'P-99', 'inspect', 'done' ),        undef, 'not in the done scope' );
     $self->eq_or_die( state_call( $self, 'seed_issue_id', '.plans' )->{ret}[1], 151, 'the issue seed counts the bundle' );
+    return 1;
+}
+
+sub test_resolve_done_scope_through_the_ledger
+{
+    my ($self) = @_;
+    my $done = '.plans/done/plan-feature-aapp-slash-commands.md';
+    AAPP::Tests::write_text( '.plans/done/P8-orphan-plan.md', loose_plan( '🗺️ Plan P-8: Orphan Plan', [ 'Plan ID', 'P-8' ], [ 'Status', '✅ Done' ] ) );
+    archive_ledger( plan_row( 'P-7', 'plan-feature-aapp-slash-commands.md' ), plan_row( 'P-6', 'P6-gone.md' ) );
+    $self->eq_or_die( resolve( $self, $_, 'inspect', 'done' ), $done, "by id: $_" ) for qw(P-7 p7 7);
+    $self->eq_or_die( resolve( $self, 'plan-feature-aapp-slash-commands', 'inspect', 'done' ),    $done, 'by slug: the stem' );
+    $self->eq_or_die( resolve( $self, 'plan-feature-aapp-slash-commands.md', 'inspect', 'done' ), $done, 'by slug: the file name' );
+    $self->eq_or_die( resolve( $self, 'slash', 'inspect', 'done' ),                               $done, 'by slug: part of the stem' );
+    my ( $rc, $why ) = resolved( $self, 'P-8', 'done' );
+    $self->eq_or_die( $rc, RETURN_NOT_FOUND, 'a file in done/ that no row lists is not found' );
+    ( $rc, $why ) = resolved( $self, 'P-6', 'done' );
+    $self->eq_or_die( $rc, RETURN_FAIL, 'a row whose file is missing is refused' );
+    $self->match_or_die( $why, qr{the row of P-6 in \.plans/done/000-archive-ledger\.md links P6-gone\.md, which is missing}, 'naming the row and the ledger' );
+    AAPP::Tests::write_text( '.plans/done/000-archive-ledger.md', "| Date Completed | Plan ID |\n| :--- | :--- |\n" );
+    ( $rc, $why ) = resolved( $self, 'P-7', 'done' );
+    $self->eq_or_die( $rc, RETURN_FAIL, 'a ledger the module refuses is refused' );
+    $self->match_or_die( $why, qr{cannot read .*000-archive-ledger\.md}, 'naming the ledger' );
+    return 1;
+}
+
+sub test_resolve_aborted_scope
+{
+    my ($self) = @_;
+    File::Path::make_path('.plans/aborted');
+    my $file = '.plans/aborted/P20-dropped-idea.md';
+    AAPP::Tests::write_text( $file, loose_plan( '🗺️ Plan P-20: Dropped Idea', [ 'Plan ID', 'P-20' ], [ 'Status', '🗑️ Aborted' ] ) );
+    AAPP::Tests::write_text( '.plans/aborted/000-aborted-ledger.md', join( "\n",
+        '# 🗑️ Aborted Plans Ledger', '', '| Date Aborted | Plan ID | Plan File | Target Issue | Reason | Commits |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- |', '| 2026-12-01 | `P-20` | [`P20-dropped-idea.md`](P20-dropped-idea.md) | none | Not needed | none |', '' ) );
+    $self->eq_or_die( resolve( $self, 'P-20', 'inspect', 'aborted' ),        $file, 'by id' );
+    $self->eq_or_die( resolve( $self, 'dropped', 'inspect', 'aborted' ),     $file, 'by slug' );
+    $self->eq_or_die( resolve( $self, 'P-20', 'inspect', 'done' ),           undef, 'not in the done scope' );
+    $self->eq_or_die( resolve( $self, 'dropped-idea', 'inspect', 'current' ), undef, 'not in current/' );
+    return 1;
+}
+
+sub test_resolve_release_newest_first
+{
+    my ($self) = @_;
+    release_ledger( $_, plan_row( 'P-99', 'plans/P99-release-test.md' ) ) for qw(v1.9.0 v1.10.0);
+    AAPP::Tests::write_text( ".plans/release/$_/plans/P99-release-test.md", loose_plan( '🗺️ Plan P-99: Release Test', [ 'Plan ID', 'P-99' ], [ 'Status', '✅ Done' ] ) ) for qw(v1.9.0 v1.10.0);
+    $self->eq_or_die( resolve( $self, 'P-99', 'inspect', 'release' ), '.plans/release/v1.10.0/plans/P99-release-test.md', 'the newest release by version wins' );
+    return 1;
+}
+
+sub test_resolve_all_scope_order
+{
+    my ($self) = @_;
+    File::Path::make_path('.plans/aborted');
+    AAPP::Tests::write_text( '.plans/done/P9-guard-path-authorization.md', loose_plan( '🗺️ Plan P-9: Guard Path Authorization', [ 'Plan ID', 'P-9' ], [ 'Status', '✅ Done' ] ) );
+    AAPP::Tests::write_text( '.plans/aborted/P21-late-idea.md', loose_plan( '🗺️ Plan P-21: Late Idea', [ 'Plan ID', 'P-21' ], [ 'Status', '🗑️ Aborted' ] ) );
+    archive_ledger( plan_row( 'P-9', 'P9-guard-path-authorization.md' ) );
+    AAPP::Tests::write_text( '.plans/aborted/000-aborted-ledger.md', join( "\n",
+        '| Date Aborted | Plan ID | Plan File | Target Issue | Reason | Commits |', '| :--- | :--- | :--- | :--- | :--- | :--- |',
+        '| 2026-12-01 | `P-21` | [`P21-late-idea.md`](P21-late-idea.md) | none | Late | none |', '' ) );
+    $self->eq_or_die( resolve( $self, 'P-9', 'inspect', 'all' ),  '.plans/current/P9-guard-path-authorization.md', 'current/ before the ledgers' );
+    $self->eq_or_die( resolve( $self, 'P-9', 'inspect', 'done' ), '.plans/done/P9-guard-path-authorization.md',    'the done scope alone' );
+    $self->eq_or_die( resolve( $self, 'P-21', 'inspect', 'all' ), '.plans/aborted/P21-late-idea.md',               'a ledger after current/' );
+    my ( $rc, $why ) = resolved( $self, 'P-404', 'all' );
+    $self->eq_or_die( $rc, RETURN_NOT_FOUND, 'nowhere: not found' );
+    $self->match_or_die( $why, qr/plan 'P-404' not found\. Plans in all\/: .*P21-late-idea\.md/, 'listing the plans of every scope' );
     return 1;
 }
 

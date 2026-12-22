@@ -22,4 +22,8 @@ Run: `aapp test plan_resolver`
 - `t/core/plan_resolver.t::test_pair7_shared_docs_exempt` -> pair 7 lets plans share shared docs with a notice and refuses a shared code file; `aapp_is_shared_doc` tells them apart
 - `t/core/plan_resolver.t::test_pair8_issue_id_integrity` -> pair 8 refuses an issue id used twice in the active ledger or in the archive, naming it
 - `t/core/plan_resolver.t::test_planning_health_overall` -> `check_planning_health` passes consistent ledgers and refuses an issue id found in both the active ledger and the archive
-- `t/core/plan_resolver.t::test_release_bundles_resolved_and_seeded` -> a plan in a release bundle resolves by id and slug, and its archived issues count for the issue seed
+- `t/core/plan_resolver.t::test_release_bundles_resolved_and_seeded` -> a plan in a release bundle resolves by id (`release` scope) and slug (`all` scope) through its release ledger, not in the `done` scope, and its archived issues count for the issue seed
+- `t/core/plan_resolver.t::test_resolve_done_scope_through_the_ledger` -> the `done` scope finds a plan by its archive ledger row: by id (`P-7`, `p7`, `7`), by slug (stem, file name, part of the stem); a file in `done/` no row lists is not found; a row whose file is missing is refused, naming the row and the ledger; a ledger the module refuses is refused, naming it
+- `t/core/plan_resolver.t::test_resolve_aborted_scope` -> the `aborted` scope finds a plan by its aborted ledger row, by id and by slug; the `done` scope and `current/` do not
+- `t/core/plan_resolver.t::test_resolve_release_newest_first` -> the `release` scope searches each release's ledger newest first by version (`v1.10.0` before `v1.9.0`)
+- `t/core/plan_resolver.t::test_resolve_all_scope_order` -> the `all` scope searches `current/` first, then `done`, `aborted` and `release`; a plan found nowhere is not found, listing the plans of every scope

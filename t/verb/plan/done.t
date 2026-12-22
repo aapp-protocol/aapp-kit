@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use File::Path ();
 use AAPP::Doc::Plan ();
 use AAPP::Tests     ();
 
@@ -44,6 +45,27 @@ sub refused_kept
     my ( $self, $c ) = @_;
     $self->true_or_die( $c->{exit} == 1, "$c->{id}: exit 1", $c->{all} );
     $self->true_or_die( $c->{same} && !$c->{archived}, "$c->{id}: still in current/, unchanged" );
+    return 1;
+}
+
+sub test_done_refuses_released_plan
+{
+    my ($self) = @_;
+    $self->fresh_repo('done-released');
+    File::Path::make_path('.plans/release/v1.0.0/plans');
+    AAPP::Tests::plan_write( '.plans/release/v1.0.0/plans/P5-shipped.md',
+        AAPP::Tests::plan_fixture( 'Plan P-5: Shipped', [ 'Plan ID' => 'P-5', Status => '✅ Done', Base => 'none' ] ) );
+    AAPP::Tests::write_text( '.plans/release/v1.0.0/000-archive-ledger.md', join( "\n",
+        '# 🏛️ Archival Ledger (v1.0.0)', '',
+        '| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- |', '| 2026-12-01 | `P-5` | [`P5-shipped.md`](plans/P5-shipped.md) | none | `abc1234` | Shipped |', '' ) );
+    my $r   = $self->verb_call( 'plan', 'done', 'P-5' );
+    my $all = AAPP::Tests::output_text($r);
+    $self->eq_or_die( $r->{exit}, 1, 'a released plan: exit 1', $all );
+    $self->match_or_die( $all, qr/Plan P-5 has already shipped in v1\.0\.0; done has nothing left to do\./, 'naming its release', $all );
+    $r   = $self->verb_call( 'plan', 'done', 'P-6' );
+    $all = AAPP::Tests::output_text($r);
+    $self->match_or_die( $all, qr{No plan P-6 in \.plans/current/\.}, 'a plan found nowhere: as before', $all );
     return 1;
 }
 

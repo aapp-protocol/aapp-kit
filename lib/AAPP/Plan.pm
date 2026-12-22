@@ -3568,29 +3568,6 @@ sub branch_worktree
 
 our $ABORTED_LEDGER = 'aborted/000-aborted-ledger.md';
 
-# Usage     : my ( $rc, $file ) = aborted_file('P-12')
-# Purpose   : The plan in aborted/ a query names: its id (P-12 or 12), its file name, or a slug part
-#             matching one file.
-# Returns   : (RETURN_OK, path), or (RETURN_FAIL, message).
-sub aborted_file
-{
-    my ($query) = @_;
-    my $dir = AAPP::State::plans_root() . '/aborted';
-    my $q   = $query =~ s/\.md$//r;
-    my @hit;
-    if ( $q =~ /^(?:P-)?([0-9]+)$/ ) {
-        @hit = glob("$dir/P$1-*.md");
-    } else {
-        @hit = grep { File::Basename::basename( $_, '.md' ) eq $q } glob("$dir/P*.md");
-        @hit = grep { index( File::Basename::basename( $_, '.md' ), $q ) >= 0 } glob("$dir/P*.md") if !@hit;
-    }
-    if ( @hit == 1 ) {
-        return ( RETURN_OK, $hit[0] );
-    }
-    my $why = @hit ? 'matches ' . join( ', ', map { File::Basename::basename($_) } @hit ) . '; name one by its id' : 'not found in aborted/';
-    return ( RETURN_FAIL, "'$query' $why." );
-}
-
 # Usage     : my ($rc, $r) = plan_restore('P-12', 'needed after all')
 # Purpose   : Moves an aborted plan back to current/ as Under Review, in no group (it rejoins one with
 #             'aapp group add'), relinks its issue and drops its aborted ledger row, in one plans commit;
@@ -3600,9 +3577,9 @@ sub plan_restore
 {
     my ( $query, $reason ) = @_;
     my $plans = AAPP::State::plans_root();
-    my ( $a_rc, $af ) = aborted_file($query);
+    my ( $a_rc, $af ) = plan_file( $query, 'restore', 'aborted' );
     if ( $a_rc != RETURN_OK ) {
-        return ( $a_rc, $af );
+        return ( RETURN_FAIL, $af );
     }
     my $bname = File::Basename::basename($af);
     my $pid   = id_of($af);

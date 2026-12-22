@@ -108,7 +108,8 @@ sub result
 # Usage     : my $answer = kind_switch('start', 'P-12', @rest)
 # Purpose   : The one switch in front of 'start', 'freeze-start' and 'done': a mini plan's name is refused
 #             naming the command that lands it; then the id's form (AAPP::Util::plan_number), the file in
-#             current/ (for 'done' also an archived plan, its landing retried by Plan::Done), the kind
+#             current/ (for 'done' also an archived plan, its landing retried by Plan::Done; a released
+#             plan is refused, naming its release), the kind
 #             (AAPP::State::plan_kind), and the delegate, in process: a group's 'group' word (frozen first
 #             for 'freeze-start'), else the plan word's module.
 # Returns   : The delegate's answer; a refusal for a mini plan, a malformed id or an unknown plan, or the
@@ -128,8 +129,18 @@ sub kind_switch
     }
     my ( $f_rc, $file ) = AAPP::Plan::plan_file( $query, $word );
     if ( $f_rc != RETURN_OK ) {
-        if ( $word eq 'done' && ( AAPP::Plan::plan_file( $query, $word, 'done' ) )[0] == RETURN_OK ) {
-            return AAPP::Runner::delegate( 'AAPP::Runner::Plan', 'plan word', \@WORDS, $word, $query, @rest );
+        if ( $word eq 'done' && $f_rc == RETURN_NOT_FOUND ) {
+            my ( $d_rc, $archived ) = AAPP::Plan::plan_file( $query, $word, 'done' );
+            if ( $d_rc == RETURN_OK ) {
+                return AAPP::Runner::delegate( 'AAPP::Runner::Plan', 'plan word', \@WORDS, $word, $query, @rest );
+            }
+            return AAPP::Runner::refusal($archived) if $d_rc != RETURN_NOT_FOUND;
+            my ( $r_rc, $shipped ) = AAPP::Plan::plan_file( $query, $word, 'release' );
+            if ( $r_rc == RETURN_OK ) {
+                my ($tag) = $shipped =~ m{/release/([^/]+)/plans/};
+                return AAPP::Runner::refusal("Plan P-$num has already shipped in $tag; done has nothing left to do.");
+            }
+            return AAPP::Runner::refusal($shipped) if $r_rc != RETURN_NOT_FOUND;
         }
         return AAPP::Runner::refusal( $f_rc == RETURN_NOT_FOUND ? "No plan P-$num in .plans/current/." : $file );
     }

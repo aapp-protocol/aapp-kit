@@ -104,7 +104,7 @@ sub test_abort_writes_ledger_row
     my ($self) = @_;
     my $c = case( $self, 'A120', 'draft' );
     $self->eq_or_die( $c->{had_ledger}, 0, 'no ledger before' );
-    $self->true_or_die( has_line( $c->{ledger}, '| Date Aborted | Plan ID | Plan File | Target Issue / Milestone | Reason | Commits |' ), 'the ledger header', $c->{ledger} );
+    $self->true_or_die( has_line( $c->{ledger}, '| Date Aborted | Plan ID | Plan File | Target Issue | Reason | Commits |' ), 'the ledger header', $c->{ledger} );
     my ($row) = grep { has( $_, "`$c->{id}`" ) } split( /\n/, $c->{ledger} );
     $self->true_or_die( has( $row, "| $c->{today} | `$c->{id}` | [`$c->{base}`]($c->{base}) |" ), 'the row', $row );
     $self->true_or_die( has( $row, 'Wrong \| approach | none |' ), 'the reason escaped' );

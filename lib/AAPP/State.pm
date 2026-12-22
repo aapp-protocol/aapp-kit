@@ -67,6 +67,11 @@ my %COLUMN = (
 );
 my @SHARED_DOCS = qw(CHANGELOG.md README.md MANUAL.md CHEATSHEET.md COOKBOOK.md CODEMAP.md ARCHITECTURE.md ISSUES.md);
 
+# The plan resolver's scopes: current/ by its files, the ledger scopes by their rows; 'all' searches
+# current/ and then each ledger scope, in this order.
+our @LEDGER_SCOPES = qw(done aborted release);
+our @PLAN_SCOPES   = ( 'current', @LEDGER_SCOPES, 'all' );
+
 # ------------------------------------------------------------------------------
 # Files: read once per process, decoded as UTF-8
 # ------------------------------------------------------------------------------
@@ -2464,10 +2469,11 @@ sub _name_glob
 }
 
 # Usage     : my ($rc, $path) = resolve_plan_path($query, $verb, $scope, $root)
-# Purpose   : Resolves a plan reference: a path, a file name, P-9 / p9 / 9, or a slug substring, in
-#             current/, done/ (with release bundles) or all. An empty query picks the only plan for
-#             read-only verbs; '#9' is refused as an issue.
-#             The plan found is read once; an unreadable one is refused before anything else reads it.
+# Purpose   : Resolves a plan reference: a path, a file name, P-9 / p9 / 9, or a slug, in a scope:
+#             current/ (by its files), done, aborted or release (by the ledgers' rows), or all (current/,
+#             then each ledger). An empty query picks the only plan for read-only verbs; '#9' is refused
+#             as an issue. The plan found is read once; an unreadable one is refused before anything
+#             else reads it.
 # Returns   : (RETURN_OK, path relative to the checkout), or (RETURN_NOT_FOUND or RETURN_FAIL, $message).
 sub resolve_plan_path
 {
@@ -2486,7 +2492,8 @@ sub resolve_plan_path
 }
 
 # Usage     : my ($rc, $path) = _find_plan_path($query, $verb, $scope, $root)
-# Purpose   : The plan file a reference names (see resolve_plan_path), without reading it.
+# Purpose   : The plan file a reference names (see resolve_plan_path), without reading it: the first scope
+#             of the order that finds it wins.
 # Returns   : (RETURN_OK, path relative to the checkout), or (RETURN_NOT_FOUND or RETURN_FAIL, $message).
 sub _find_plan_path
 {
@@ -2501,53 +2508,15 @@ sub _find_plan_path
     if ( !-d $plans ) {
         return ( RETURN_FAIL, "Plan resolver: .plans/ directory not found in '$root'." );
     }
-    my @releases = grep { -d } sort glob("\Q$plans\E/release/*/plans");
-    my %dirs     = (
-        current => ["$plans/current"],
-        done    => [ "$plans/done", @releases ],
-        all     => [ "$plans/current", "$plans/done", @releases ],
-    );
-    if ( !exists $dirs{$scope} ) {
-        return ( RETURN_FAIL, "Plan resolver: invalid search scope '$scope' (must be current, done, or all)." );
+    if ( !grep { $_ eq $scope } @PLAN_SCOPES ) {
+        return ( RETURN_FAIL, "Plan resolver: invalid search scope '$scope' (must be " . join( ', ', @PLAN_SCOPES ) . ').' );
     }
-    my @search = grep { -d } @{ $dirs{$scope} };
-    my $rel    = sub { my ($p) = @_; return index( $p, "$root/" ) == 0 ? substr( $p, length($root) + 1 ) : $p };
-    my $avail  = sub {
-        my %seen;
-        my @names = grep { !$seen{$_}++ } sort map { $_ =~ s{.*/}{}r } _scope_files(@search);
-        return @names ? join( ', ', @names ) : '(none)';
-    };
+    my @order = $scope eq 'all' ? ( 'current', @LEDGER_SCOPES ) : ($scope);
+    my $rel   = sub { my ($p) = @_; return index( $p, "$root/" ) == 0 ? substr( $p, length($root) + 1 ) : $p };
 
     if ( $query ne '' && -f $query ) {
         return ( RETURN_OK, $rel->($query) );
     }
-    if ( $query ne '' ) {
-        my $glob = _name_glob($query);
-        foreach my $dir (@search) {
-            if ( -f "$dir/$query" ) {
-                return ( RETURN_OK, $rel->("$dir/$query") );
-            }
-            my ($found) = grep { ( $_ =~ s{.*/}{}r ) =~ $glob } _scope_files($dir);
-            if ( defined $found ) {
-                return ( RETURN_OK, $rel->($found) );
-            }
-        }
-    }
-
-    if ( $query eq '' ) {
-        if ( $verb eq 'freeze' || $verb eq 'done' ) {
-            return ( RETURN_FAIL, "Plan resolver: name the plan for '$verb'. Plans in $scope/: " . $avail->() );
-        }
-        my @files = _scope_files(@search);
-        if ( @files == 1 ) {
-            return ( RETURN_OK, $rel->( $files[0] ) );
-        }
-        if ( !@files ) {
-            return ( RETURN_NOT_FOUND, "Plan resolver: no blueprints found in $scope/." );
-        }
-        return ( RETURN_FAIL, "Plan resolver: several blueprints in $scope/; name one: " . $avail->() );
-    }
-
     if ( $query =~ /^#/ ) {
         my $body = _id_body($query);
         if ( defined $body && "#$body" eq $query ) {
@@ -2555,11 +2524,65 @@ sub _find_plan_path
             return ( RETURN_FAIL, "Plan resolver: '$query' is an issue reference, not a plan.$hint" );
         }
     }
+    if ( $query ne '' ) {
+        foreach my $where (@order) {
+            my ( $rc, $found ) = $where eq 'current' ? _find_in_current( $query, $plans ) : _find_in_ledgers( $query, $where, $plans );
+            if ( $rc == RETURN_OK ) {
+                return ( RETURN_OK, $rel->($found) );
+            }
+            if ( $rc != RETURN_NOT_FOUND ) {
+                return ( $rc, $found );
+            }
+        }
+    }
 
+    my @files;
+    foreach my $where (@order) {
+        my ( $rc, $found ) = _scope_plans( $where, $plans );
+        if ( $rc != RETURN_OK ) {
+            return ( $rc, $found );
+        }
+        push @files, @{$found};
+    }
+    my %seen;
+    my @names = grep { !$seen{$_}++ } sort map { File::Basename::basename($_) } @files;
+    my $avail = @names ? join( ', ', @names ) : '(none)';
+    if ( $query ne '' ) {
+        return ( RETURN_NOT_FOUND, "Plan resolver: plan '$query' not found. Plans in $scope/: $avail" );
+    }
+    if ( $verb eq 'freeze' || $verb eq 'done' ) {
+        return ( RETURN_FAIL, "Plan resolver: name the plan for '$verb'. Plans in $scope/: $avail" );
+    }
+    if ( @files == 1 ) {
+        return ( RETURN_OK, $rel->( $files[0] ) );
+    }
+    if ( !@files ) {
+        return ( RETURN_NOT_FOUND, "Plan resolver: no blueprints found in $scope/." );
+    }
+    return ( RETURN_FAIL, "Plan resolver: several blueprints in $scope/; name one: $avail" );
+}
+
+# Usage     : my ($rc, $file) = _find_in_current($query, $plans)
+# Purpose   : The plan in current/ a query names: a file name (or a glob of one), P-9 / p9 / 9 by the file
+#             name or its Plan ID, else a slug part of one file name.
+# Returns   : (RETURN_OK, path), (RETURN_NOT_FOUND), or (RETURN_FAIL, $message) when it is ambiguous.
+sub _find_in_current
+{
+    my ( $query, $plans ) = @_;
+    my $dir = "$plans/current";
+    if ( -f "$dir/$query" ) {
+        return ( RETURN_OK, "$dir/$query" );
+    }
+    my @files = _scope_files($dir);
+    my $glob  = _name_glob($query);
+    my ($named) = grep { ( $_ =~ s{.*/}{}r ) =~ $glob } @files;
+    if ( defined $named ) {
+        return ( RETURN_OK, $named );
+    }
     my $num = AAPP::Util::plan_number($query);
     my @matches;
     if ( defined $num ) {
-        foreach my $file ( _scope_files(@search) ) {
+        foreach my $file (@files) {
             my $name = $file =~ s{.*/}{}r;
             if ( $name =~ /^[pP]0*\Q$num\E-/ ) {
                 push @matches, $file;
@@ -2573,15 +2596,116 @@ sub _find_plan_path
     }
     if ( !@matches ) {
         my $lower = lc $query;
-        @matches = grep { index( lc( $_ =~ s{.*/}{}r ), $lower ) >= 0 } _scope_files(@search);
+        @matches = grep { index( lc( $_ =~ s{.*/}{}r ), $lower ) >= 0 } @files;
     }
     if ( !@matches ) {
-        return ( RETURN_NOT_FOUND, "Plan resolver: plan '$query' not found. Plans in $scope/: " . $avail->() );
+        return (RETURN_NOT_FOUND);
     }
     if ( @matches > 1 ) {
-        return ( RETURN_FAIL, "Plan resolver: '$query' is ambiguous: " . join( ', ', map { $rel->($_) } @matches ) );
+        my $root = File::Basename::dirname($plans);
+        return ( RETURN_FAIL, "Plan resolver: '$query' is ambiguous: " . join( ', ', map { substr( $_, length($root) + 1 ) } @matches ) );
     }
-    return ( RETURN_OK, $rel->( $matches[0] ) );
+    return ( RETURN_OK, $matches[0] );
+}
+
+# Usage     : my ($rc, $file) = _find_in_ledgers($query, 'done', $plans)
+# Purpose   : The plan a ledger scope's rows name: P-9 / p9 / 9 against the Plan ID cell, else a file name
+#             or stem against the linked file's stem (exact first, then part of it); the first matching
+#             row in the ledgers' order wins (a release's ledgers newest first).
+# Returns   : (RETURN_OK, the linked file), (RETURN_NOT_FOUND), or (RETURN_FAIL, $message) for a row whose
+#             file is missing or a ledger that cannot be read.
+sub _find_in_ledgers
+{
+    my ( $query, $scope, $plans ) = @_;
+    my $num = AAPP::Util::plan_number($query);
+    foreach my $ledger ( _scope_ledgers( $scope, $plans ) ) {
+        my @hits;
+        if ( defined $num ) {
+            my ( $rc, $rows ) = _ledger_call( $scope, $ledger, 'find_by_id', "P-$num" );
+            if ( $rc != RETURN_OK ) {
+                return ( $rc, $rows );
+            }
+            @hits = grep {defined} @{$rows};
+        }
+        if ( !@hits ) {
+            my ( $rc, $rows ) = _ledger_call( $scope, $ledger, 'find_by_slug', File::Basename::basename($query) );
+            if ( $rc != RETURN_OK ) {
+                return ( $rc, $rows );
+            }
+            @hits = @{$rows};
+        }
+        if ( !@hits ) {
+            next;
+        }
+        my $file = _linked_file( $ledger, $hits[0] );
+        if ( !-f $file ) {
+            my $at = substr( $ledger, length( File::Basename::dirname($plans) ) + 1 );
+            return ( RETURN_FAIL, "Plan resolver: the row of $hits[0]{plan_id} in $at links $hits[0]{link}, which is missing." );
+        }
+        return ( RETURN_OK, $file );
+    }
+    return (RETURN_NOT_FOUND);
+}
+
+# Usage     : my ($rc, $files) = _scope_plans('done', $plans)
+# Purpose   : The plan files a scope holds: current/'s files; a ledger scope's rows' linked files.
+# Returns   : (RETURN_OK, [paths]), or (RETURN_FAIL, $message) for a ledger that cannot be read.
+sub _scope_plans
+{
+    my ( $scope, $plans ) = @_;
+    if ( $scope eq 'current' ) {
+        return ( RETURN_OK, [ _scope_files("$plans/current") ] );
+    }
+    my @files;
+    foreach my $ledger ( _scope_ledgers( $scope, $plans ) ) {
+        my ( $rc, $rows ) = _ledger_call( $scope, $ledger, 'plans' );
+        if ( $rc != RETURN_OK ) {
+            return ( $rc, $rows );
+        }
+        push @files, map { _linked_file( $ledger, $_ ) } @{$rows};
+    }
+    return ( RETURN_OK, \@files );
+}
+
+# Usage     : my @ledgers = _scope_ledgers('release', $plans)
+# Purpose   : The ledgers of a ledger scope that exist: done the archive ledger, aborted the aborted
+#             ledger, release each release's ledger, newest first.
+# Returns   : List of paths.
+sub _scope_ledgers
+{
+    my ( $scope, $plans ) = @_;
+    my @ledgers =
+          $scope eq 'done'    ? AAPP::Paths::archive_ledger($plans)
+        : $scope eq 'aborted' ? AAPP::Paths::aborted_ledger($plans)
+        :                       AAPP::Paths::release_ledgers($plans);
+    return grep { defined && -f } @ledgers;
+}
+
+# Usage     : my ($rc, $rows) = _ledger_call('aborted', $ledger, 'find_by_slug', 'ledger-base')
+# Purpose   : A lookup of a ledger's type module (AAPP::Ledger::Aborted for the aborted ledger, else
+#             AAPP::Ledger::Archive) on the ledger; a ledger the module refuses is refused, naming it.
+# Returns   : (RETURN_OK, [what the lookup returns]), or (RETURN_FAIL, $message).
+sub _ledger_call
+{
+    my ( $scope, $ledger, $name, @args ) = @_;
+    require AAPP::Ledger::Archive;
+    require AAPP::Ledger::Aborted;
+    my $lookup = ( $scope eq 'aborted' ? 'AAPP::Ledger::Aborted' : 'AAPP::Ledger::Archive' )->can($name);
+    my @rows = eval { $lookup->( $ledger, @args ) };
+    if ( my $why = $@ ) {
+        chomp($why);
+        return ( RETURN_FAIL, "Plan resolver: cannot read $ledger: $why" );
+    }
+    return ( RETURN_OK, \@rows );
+}
+
+# Usage     : my $file = _linked_file($ledger, $row)
+# Purpose   : The plan file a ledger row links, beside its ledger.
+# Returns   : The path.
+sub _linked_file
+{
+    my ( $ledger, $row ) = @_;
+    return File::Basename::dirname($ledger) . "/$row->{link}";
 }
 
 1;
