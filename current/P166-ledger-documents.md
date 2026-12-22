@@ -312,6 +312,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R2** 2026-12-22 · P-169 · `lib/docs/core/ledger.md` · column_add in the base's contract — closed · landed `4d1ebafa`
 - **R3** 2026-12-22 · P-169 · `t/core/ledger.t` · column_add's test beside the base's writes — closed · landed `4d1ebafa`
 - **R4** 2026-12-22 · P-170 · `templates/seeds/000-archive-ledger.md` · the resolver reads through ::Archive, which needs the Target Issue column and the Current Unreleased Cycle table: the seed gets the kit's layout and header — pending
+- **R5** 2026-12-22 · P-170 · `lib/AAPP/Runner/Plan/Abort.pm` · a new aborted ledger gets the Target Issue header, so ::Aborted reads it for restore — pending
 
 ### Decisions
 
