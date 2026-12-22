@@ -74,18 +74,18 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: The resolver
-- [ ] Task 1.1: The scopes of §2.1; `current` unchanged.
-- [ ] Task 1.2: Ledger lookup by id and slug (§2.2) through the type modules' `find_by_id` / `find_by_slug`.
-- [ ] Task 1.3: Contract lines in `lib/docs/core/plan_resolver.md` and tests in `t/core/plan_resolver.t`: each scope, id and slug, a release newest first, a row whose file is missing, a file no row lists.
+- [x] Task 1.1: The scopes of §2.1; `current` unchanged.
+- [x] Task 1.2: Ledger lookup by id and slug (§2.2) through the type modules' `find_by_id` / `find_by_slug`.
+- [x] Task 1.3: Contract lines in `lib/docs/core/plan_resolver.md` and tests in `t/core/plan_resolver.t`: each scope, id and slug, a release newest first, a row whose file is missing, a file no row lists.
 
 ### Phase 2: Restore
-- [ ] Task 2.1: `plan restore` through the `aborted` scope; `aborted_file` removed (§2.3); `t/verb/plan_restore.t` passes unchanged in what it checks.
-- [ ] Task 2.2: `done` on a released plan refused (§2.4) in the switch; a refusal line in `lib/docs/verbs/plan.md`; `t/verb/plan/done.t::test_done_refuses_released_plan` (a plan file in `release/<tag>/plans/` with its release ledger row) and `t/core/integrate.t::test_done_retries_archived_plan` passing unchanged.
+- [x] Task 2.1: `plan restore` through the `aborted` scope; `aborted_file` removed (§2.3); `t/verb/plan_restore.t` passes unchanged in what it checks.
+- [x] Task 2.2: `done` on a released plan refused (§2.4) in the switch; a refusal line in `lib/docs/verbs/plan.md`; `t/verb/plan/done.t::test_done_refuses_released_plan` (a plan file in `release/<tag>/plans/` with its release ledger row) and `t/core/integrate.t::test_done_retries_archived_plan` passing unchanged.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run the full suite.
-- [ ] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Run the full suite.
+- [x] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
