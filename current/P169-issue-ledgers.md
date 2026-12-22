@@ -79,16 +79,16 @@ While today's code exists, each row kind and write is checked against it on the 
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: The type modules
-- [ ] Task 1.1: `AAPP::Ledger::Issues` (§2.1), contract `lib/docs/core/ledger_issues.md`, tests `t/core/ledger_issues.t` on fixture text of each ledger and of a table without `Branch`.
-- [ ] Task 1.2: `AAPP::Ledger::IssueQueue` (§2.2), contract `lib/docs/core/ledger_issue_queue.md`, tests `t/core/ledger_issue_queue.t`.
+- [x] Task 1.1: `AAPP::Ledger::Issues` (§2.1), contract `lib/docs/core/ledger_issues.md`, tests `t/core/ledger_issues.t` on fixture text of each ledger and of a table without `Branch`.
+- [x] Task 1.2: `AAPP::Ledger::IssueQueue` (§2.2), contract `lib/docs/core/ledger_issue_queue.md`, tests `t/core/ledger_issue_queue.t`.
 
 ### Phase 2: Equivalence
-- [ ] Task 2.1: The equivalence tests of §2.4 in `t/core/ledger_issues.t` and `t/core/ledger_issue_queue.t`, on fixtures copied from the real ledgers and queue.
+- [x] Task 2.1: The equivalence tests of §2.4 in `t/core/ledger_issues.t` and `t/core/ledger_issue_queue.t`, on fixtures copied from the real ledgers and queue.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run the full suite.
-- [ ] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Run the full suite.
+- [x] Task 3.2: Verify `CHANGELOG.md` updates and run syntax checks.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
