@@ -7,27 +7,12 @@
 * **Changelog:** Changed: archived plans are found through their ledgers, by id or by slug; the resolver gains the `aborted` and `release` scopes
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `4d1ebafa` (feature/ledger-documents)
 * **Worktree:** .workspace/P170 (plan/P170-ledger-plan-resolver)
 * **Group:** P-166
-* **Commits:** `75934e11`
+* **Commits:** `3ce98644`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-INVARIANTS v0.9.0 -->
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit [ note "<text>" ] [ agent <Agent> vendor <Vendor> model <Model> ] "<msg>"` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking* (a bug, gap or stale text, including outside your Target Files): do not fix it; log it as an issue (`aapp issue log <sev> <type> file <path> [ file <path> ]... "<symptom>"`) and continue your plan.
->    - *Blocking and unrelated to this plan's change* (even in one of your own Target Files): run `aapp issue hotfix file <path> [ file <path> ]... "<symptom>"` (`plan` after `hotfix` when it clearly needs its own plan) and stop; it logs the issue, queues it and blocks this plan (in a single checkout it also stashes your uncommitted work in those files). The fix runs in the main checkout (`aapp issue fix next-blocker`).
->    - *Caused by this plan's change, or in code it must rewrite anyway*: that is plan work; fix it here.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants. A group member (`* **Group:**`) leaves both to its group plan's `## Architecture & Codemap` section, which the group's `done` applies.
-> 8. **Fail-Closed Invariant**: Silent fallbacks (`|| true`, `|| pwd`, unchecked defaults, empty catch blocks) are strictly prohibited. Every operation must fail closed with a clear diagnostic unless a fallback is explicitly justified in code comments and registered under §2's Fallback Inventory.
-> 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/pickup/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty, and update its `Handoff State` before yielding. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file; never cite the scratch file in a plan, a commit or the changelog.
-> 10. **Project Rules**: Apply every rule in `.agents/PROJECT.MD` while implementing: its conventions, checks and documentation targets bind this plan as much as the invariants above.
 <!-- AAPP-PROTOCOL:END -->
 
 ---
@@ -105,6 +90,10 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 - [ ] `lib/docs/verbs/plan.md` -> The released-plan refusal of `done`, and its test line.
 - [ ] `t/verb/plan/done.t` -> `test_done_refuses_released_plan` (§2.4).
 - [ ] `t/core/integrate.t` -> Checked: `test_done_retries_archived_plan` archives through the verb, so the retry finds its archive ledger row.
+- [x] `templates/seeds/000-archive-ledger.md` -> R4 (by P-170)
+- [x] `lib/AAPP/Runner/Plan/Abort.pm` -> R5 (by P-170)
+- [x] `lib/AAPP/Runner/Release.pm` -> R6 (by P-170)
+- [x] `t/verb/plan/abort.t` -> R7 (by P-170)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> `plan status` over archived plans is `P-165`, which waits for this group.
@@ -114,6 +103,10 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 - **DEV-1** 2026-12-22 · `lib/AAPP/State.pm` · a numeric query no Plan ID matches falls back to the slug match in a ledger scope, as current/ does; an empty query picks the only plan of a ledger scope; globs match file names in current/ only
 - **DEV-2** 2026-12-22 · `lib/AAPP/Runner/Plan.pm` · done: a done or release scope refusal (a row whose file is missing, a ledger the module refuses) is shown as it is, not as 'No plan P-<n> in .plans/current/.'
 - **DEV-3** 2026-12-22 · `lib/AAPP/Plan.pm` · restore: a resolver refusal is answered RETURN_FAIL (exit 1) with the resolver's message, 'not found. Plans in aborted/: ...' in place of 'not found in aborted/'
+- R4 2026-12-22 · `templates/seeds/000-archive-ledger.md` · the resolver reads through ::Archive, which needs the Target Issue column and the Current Unreleased Cycle table: the seed gets the kit's layout and header (by P-170, landed `3ce98644`)
+- R5 2026-12-22 · `lib/AAPP/Runner/Plan/Abort.pm` · a new aborted ledger gets the Target Issue header, so ::Aborted reads it for restore (by P-170, landed `3ce98644`)
+- R6 2026-12-22 · `lib/AAPP/Runner/Release.pm` · the ledgers release writes get the Target Issue header, so the release scope reads them (by P-170, landed `3ce98644`)
+- R7 2026-12-22 · `t/verb/plan/abort.t` · its header expectation follows the Target Issue header (by P-170, landed `3ce98644`)
 
 ---
 
@@ -123,6 +116,7 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-22:** Plan implementation completed and archived to done/.
 * **2026-12-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 4 of `P-166`.
