@@ -123,10 +123,10 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 
 ### Phase 2a: Queues
 - [ ] Task 2a.1: `AAPP::State`'s work queue readers leave, callers read `::IssueQueue`; `AAPP::Issue`'s queue writers, the pre-commit prune, `Health` and the test seed through `::IssueQueue` (§2.2a).
-- [ ] Task 2a.2: The plans queue's accessors and `status`'s board order through `::PlanQueue` (§2.2a).
+- [x] Task 2a.2: The plans queue's accessors and `status`'s board order through `::PlanQueue` (§2.2a).
 
 ### Phase 3: Paths and closing
-- [ ] Task 3.1: Every ledger path from `AAPP::Paths`; State's path and offline-location subs move there, tests in `t/core/paths.t` (§2.3).
+- [x] Task 3.1: Every ledger path from `AAPP::Paths`; State's path and offline-location subs move there, tests in `t/core/paths.t` (§2.3).
 - [ ] Task 3.2: The kit's ledgers rewritten once: oldest first and the `Target Issue` header (§2.4); callers that list newest first reverse in memory.
 - [ ] Task 3.2a: `pickup.md`'s writers leased in `ledgers` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
 - [ ] Task 3.2b: The commit gate checks ledger files (§2.4a); `issue commit` and `pickup commit` commit `approved`; tests that a hand-edited ledger is refused by any other commit and passes through its own commit verb.
