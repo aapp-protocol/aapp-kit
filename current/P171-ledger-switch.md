@@ -167,10 +167,8 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [ ] `t/verb/plan_restore.t` -> Ledger reads through the modules.
 - [ ] `t/verb/plan/done.t` -> Ledger reads through the modules.
 - [ ] `t/verb/plan/abort.t` -> Ledger reads through the modules.
-- [ ] `t/core/issue_ledger.t` -> Follows the private helpers that leave.
-- [ ] `t/core/aapp_lib.t` -> Follows the private helpers that leave.
+- [ ] `t/core/issue_ledger.t` -> The tests of `AAPP::State`'s readers call their new homes (§2.2, §2.2a, §2.3): `test_rows_keep_escaped_pipes` through `::Issues`; `test_status_by_name_and_queue_checkbox` without `row_status`, the queue checkbox through `::IssueQueue::done_ids`; `test_roadmap_entries_and_blockers` through `::IssueQueue`; `test_locate_active_archive_unknown`, `test_locate_finds_release_bundles` and `test_issue_records_fields` through `AAPP::Issue`; `test_path_resolves_in_each_place` moves to `t/core/paths.t`; `test_archive_commit_corrected` through `::Issues::set_cell` (`archive_commit_cell` leaves, §2.1). The writers' tests (`test_set_cell_changes_lifecycle_only`, `test_archive_row_moves_and_prunes`, `test_archive_row_aborted`, `test_archive_overflow_bound`, `test_roadmap_prune`, `test_relink_ledger_and_roadmap`) keep their calls. Gains the issue id counters' tests (§2.2c).
 - [ ] `lib/docs/core/issue_ledger.md` -> Its test lines.
-- [ ] `lib/docs/core/aapp_lib.md` -> Its test lines.
 - [ ] `lib/AAPP/Pickup.pm` -> `write_pickup` leased in `ledgers` on a fresh read (§2.4a).
 - [ ] `lib/AAPP/Runner/Pickup.pm` -> `write_lines` and `remove_line` leased in `ledgers` on a fresh read.
 - [ ] `t/core/pickup.t` -> The pickup lock tests.
@@ -182,10 +180,10 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Commits `approved`.
 - [ ] `templates/seeds/issues.md` -> The kit's head, the table last, no example rows (§2.4b).
 - [ ] `templates/seeds/done-issues-archive.md` -> No example row.
-- [ ] `templates/seeds/000-archive-ledger.md` -> Both headings and tables, `Target Issue`, no example row.
+- [ ] `templates/seeds/000-archive-ledger.md` -> No example row (its headings, tables and `Target Issue` header are there already).
 - [ ] `t/core/install.t` -> `test_template_shapes` and `test_init_issue_ledgers` follow the seeds; the fresh project's first issue is `#1`.
 - [ ] `lib/docs/core/install.md` -> Their contract lines.
-- [ ] `t/core/plan_resolver.t` -> `test_seed_issue_id` leaves for `t/core/issue_ledger.t` (§2.2c).
+- [ ] `t/core/plan_resolver.t` -> `test_seed_issue_id` and `test_issue_counter_peek_and_allocate` leave for `t/core/issue_ledger.t`; `test_release_bundles_resolved_and_seeded` calls `AAPP::Issue::seed_issue_id` (§2.2c). The plan counter tests stay until `P-229`.
 - [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Issue rows through `::Issues`.
 - [ ] `lib/AAPP/Paths.pm` -> State's ledger path and offline-location subs (§2.3).
 - [ ] `t/core/paths.t` -> Their tests.
@@ -200,13 +198,13 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [ ] `lib/docs/verbs/issue.md` -> `issue_records` named in `AAPP::Issue`.
 - [ ] `.agents/CODEMAP.md` -> The moved subs under their modules.
 - [ ] `ARCHITECTURE.md` -> State's line: no ledger reading.
-- [ ] `t/verb/offline.t` -> Ledger reads through the modules.
+- [ ] `t/verb/offline.t` -> `test_former_id_lookup_resolves_to_canonical` calls the issue lookup in `AAPP::Issue` (§2.2).
 - [ ] `lib/docs/core/plan_resolver.md` -> Its contract line.
 - [ ] `NEW FILE` -> `lib/AAPP/IssueId.pm` -> The issue-id rules (§2.2b).
 - [ ] `lib/AAPP/MiniPlan.pm` -> `issue_fix_name` and `issue_fix_id` (§2.2b).
 - [ ] `lib/AAPP/Ledger/Issues.pm` -> `find` normalises through `AAPP::IssueId` (§2.2b); nothing else changes.
 - [ ] `lib/docs/core/issue_id.md` -> Names `AAPP::IssueId`.
-- [ ] `t/core/issue_id.t` -> Calls `AAPP::IssueId`.
+- [ ] `t/core/issue_id.t` -> Calls `AAPP::IssueId`; `test_counter_ignores_key_ids` takes `ledger_ids` from `::Issues::ids` and `seed_issue_id` from `AAPP::Issue`; `issue_fix_name` / `issue_fix_id` from `AAPP::MiniPlan`.
 - [ ] `lib/AAPP/Tests.pm` -> Registers `AAPP::IssueId`.
 - [ ] `lib/AAPP/Runner/Issue.pm` -> Ids through `AAPP::IssueId`.
 - [ ] `lib/AAPP/Runner/Issue/List.pm` -> Ids through `AAPP::IssueId`.
