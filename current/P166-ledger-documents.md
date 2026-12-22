@@ -311,10 +311,10 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R1** 2026-12-22 · P-169 · `lib/AAPP/Ledger.pm` · §2.1's Branch column is added by the first write that names a branch; the base has no write that adds a column: column_add, one write under the lease — closed · landed `4d1ebafa`
 - **R2** 2026-12-22 · P-169 · `lib/docs/core/ledger.md` · column_add in the base's contract — closed · landed `4d1ebafa`
 - **R3** 2026-12-22 · P-169 · `t/core/ledger.t` · column_add's test beside the base's writes — closed · landed `4d1ebafa`
-- **R4** 2026-12-22 · P-170 · `templates/seeds/000-archive-ledger.md` · the resolver reads through ::Archive, which needs the Target Issue column and the Current Unreleased Cycle table: the seed gets the kit's layout and header — pending
-- **R5** 2026-12-22 · P-170 · `lib/AAPP/Runner/Plan/Abort.pm` · a new aborted ledger gets the Target Issue header, so ::Aborted reads it for restore — pending
-- **R6** 2026-12-22 · P-170 · `lib/AAPP/Runner/Release.pm` · the ledgers release writes get the Target Issue header, so the release scope reads them — pending
-- **R7** 2026-12-22 · P-170 · `t/verb/plan/abort.t` · its header expectation follows the Target Issue header — pending
+- **R4** 2026-12-22 · P-170 · `templates/seeds/000-archive-ledger.md` · the resolver reads through ::Archive, which needs the Target Issue column and the Current Unreleased Cycle table: the seed gets the kit's layout and header — approved (Lorand Veres)
+- **R5** 2026-12-22 · P-170 · `lib/AAPP/Runner/Plan/Abort.pm` · a new aborted ledger gets the Target Issue header, so ::Aborted reads it for restore — approved (Lorand Veres)
+- **R6** 2026-12-22 · P-170 · `lib/AAPP/Runner/Release.pm` · the ledgers release writes get the Target Issue header, so the release scope reads them — approved (Lorand Veres)
+- **R7** 2026-12-22 · P-170 · `t/verb/plan/abort.t` · its header expectation follows the Target Issue header — approved (Lorand Veres)
 
 ### Decisions
 
