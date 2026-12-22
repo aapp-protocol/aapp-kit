@@ -241,6 +241,9 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [ ] `examples/plugins/` -> The tracker providers' exchange is unchanged.
 - [ ] `templates/documents/` -> The plan templates keep their text.
 
+### Amendments
+- **DEV-1** 2026-12-22 · `lib/AAPP/State.pm` · §2.2b: AAPP::State keeps issue_id_body, a one-line call of AAPP::IssueId's, for AAPP::Ledger::IssueQueue: that file is Out of Bounds and 'amend request' refuses an Out of Bounds file.
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
