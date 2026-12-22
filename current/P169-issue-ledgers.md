@@ -119,6 +119,7 @@ While today's code exists, each row kind and write is checked against it on the 
 - **DEV-1** 2026-12-22 · `lib/AAPP/Ledger/Issues.pm` · active_parse and archive_parse take the row hash AAPP::Ledger gives, not the raw line sliced with index/rindex: the base already splits each row keeping escaped pipes and offers no raw-row read; a row with a bare pipe fails closed in the base (as P-168's Impact Summary)
 - **DEV-2** 2026-12-22 · `lib/AAPP/Ledger/Issues.pm` · renderers give cells by header name and add/replace take those cells (as P-168's DEV-1); the id field is the body (312); archive takes its date from the caller and leaves the work queue to IssueQueue::prune; set_cell also takes the archive's Target Commit / Release (archive_commit_cell)
 - **DEV-3** 2026-12-22 · writes refuse where today's pass: set_cell of an observation cell, drop of an id with no row, queue_add of an issue queued already (queue_set moves it), blocker_add with no Plan Blockers section (today creates it)
+- **DEV-4** 2026-12-22 · extras for P-171: parse, issues, active_table/archive_table, IssueQueue::done_ids (PreCommit's prune of ticked lines), prune's third value; the overflow is created with O_EXCL from the archive's head (the base creates no file), its rows then appended under the lease
 
 ---
 
