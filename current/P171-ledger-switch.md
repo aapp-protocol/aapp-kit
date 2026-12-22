@@ -108,10 +108,10 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Plan ledgers
-- [ ] Task 1.1: `done` and the squash's commit swap onto `::Archive` (§2.1).
-- [ ] Task 1.2: `abort` and `restore` onto `::Aborted`.
-- [ ] Task 1.3: `release` onto `::Archive`.
-- [ ] Task 1.4: `init`'s next plan id and `Health`'s archive ledger.
+- [x] Task 1.1: `done` and the squash's commit swap onto `::Archive` (§2.1).
+- [x] Task 1.2: `abort` and `restore` onto `::Aborted`.
+- [x] Task 1.3: `release` onto `::Archive`.
+- [x] Task 1.4: `init`'s next plan id and `Health`'s archive ledger.
 
 ### Phase 2: Issue ledgers
 - [ ] Task 2.1: `AAPP::State`'s issue ledger readers and their helpers leave; every caller reads `::Issues`' fields, none splits a row or tests a raw line; the lookup across the active ledger, offline staging and a former offline id moves to `AAPP::Issue` (§2.2).
