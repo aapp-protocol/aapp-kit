@@ -7,7 +7,7 @@
 * **Changelog:** Added: `AAPP::Ledger::Issues`, the active issue and issue archive row formats, defined once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Group:** P-166
 * **Commits:** none
@@ -107,6 +107,7 @@ While today's code exists, each row kind and write is checked against it on the 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-22:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 3 of `P-166`.
 * **2026-11-19:** `AAPP::Ledger::IssueQueue` for the work queue (group Q2).
