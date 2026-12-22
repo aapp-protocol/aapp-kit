@@ -51,6 +51,13 @@ A sub that only counts (`plan_emergency_hotfix_count`, `plan_progress`) may stay
 ### 2.4 Settings readers go to `AAPP::Config`
 Reading a setting is configuration, not repository state: `commit_mode`, `changelog_mode` and `subject_max_len` move from `AAPP::State` to `AAPP::Config`, names and behaviour unchanged, with every caller. `plan_commit_mode` returns `commit_mode()` (one setting for every plan): it leaves, and its callers call `AAPP::Config::commit_mode`. Their tests in `t/core/aapp_lib.t` follow to `AAPP::Config`'s contract.
 
+### 2.5 Other work that is not State's
+Each moves with every caller, names and behaviour unchanged, its tests to the new module's contract:
+- **Plan id allocators** (`next_plan_id`, `allocate_plan_id` with its `aapp-planid` provider step, `normalize_plan_id`) go to `AAPP::Plan`, on `AAPP::Util`'s counter (`P-171` §2.2c).
+- **The issue text store** (`issue_text_file`, `issue_text_get`, `issue_text_counts`, `issue_notes_counted`, `_issue_meta`) goes to `AAPP::Issue`; `state_file`, the per-machine state path, goes to `AAPP::Paths`.
+- **The file cache** (`file_lines`, `forget`'s file part) goes to `AAPP::Util`; `forget` keeps only the repository facts' cache (§2.2).
+- **Still to place** (§5): `is_shared_doc`, `resolve_plan_path` and its helpers.
+
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)` — no forwarding subs in State; every caller reads through the type modules.
@@ -72,6 +79,7 @@ Reading a setting is configuration, not repository state: `commit_mode`, `change
 - [ ] Task 2.3: Target Files and Out of Bounds.
 - [ ] Task 2.4: Required tests, sections and progress.
 - [ ] Task 2.5: The settings readers to `AAPP::Config`; `plan_commit_mode` leaves (§2.4).
+- [ ] Task 2.6: The plan id allocators to `AAPP::Plan`, the issue text store to `AAPP::Issue`, `state_file` to `AAPP::Paths`, the file cache to `AAPP::Util` (§2.5).
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: State's tests for the readers that left go; the type modules' tests cover them.
@@ -96,6 +104,7 @@ Reading a setting is configuration, not repository state: `commit_mode`, `change
 ## ❓ 5. Open Questions (Optional / Gate)
 * [ ] **Where each group goes:** for every group of §2.1, the document method that serves it and its owning module (e.g. ledger readers as `Doc::Ledger` functions over a document's section, Target Files paths in `Doc::Targets`, required tests and progress in `Doc::Plan`), and how a caller that holds no document today gets one (read it once where the command starts, and pass it on).
 * [ ] **The load-time snapshot:** what State records per document at load (Status; a hash of each locked section?), who checks it at save (`AAPP::Doc::save`, `plan_edit`), and whether it lands here or in a plan of its own.
+* [ ] **Homes still to settle (§2.5):** `is_shared_doc` (a path rule: `AAPP::Paths`?) and `resolve_plan_path` with `_scope_files`, `_name_glob`, `_find_plan_path` (finding a plan file: `AAPP::Plan`?), after `P-170` reworks the resolver.
 * [ ] **Caller scan (gate, before freeze):** after P-227 and group P-166 land, every call of the subs in §2.1 in `lib/`, `t/`, `aapp`; Target Files and the test inventory (new, altered, removed, checked unchanged) follow.
 
 ---
