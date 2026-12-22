@@ -109,3 +109,4 @@
 | 2026-12-20 | `P-175` | [`P175-group-docs-removals-and-overlap.md`](P175-group-docs-removals-and-overlap.md) | #248 | `717c4f8b` | Group Docs Removals And Overlap (tdd (47/47)) |
 | 2026-12-21 | `P-167` | [`P167-ledger-line-base.md`](P167-ledger-line-base.md) | none | `303f8008` | Ledger Line Base |
 | 2026-12-21 | `P-168` | [`P168-plan-ledgers.md`](P168-plan-ledgers.md) | none | `31a2bede` | Plan Ledgers |
+| 2026-12-22 | `P-169` | [`P169-issue-ledgers.md`](P169-issue-ledgers.md) | none | `4d1ebafa` | Issue Ledgers |

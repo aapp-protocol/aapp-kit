@@ -7,27 +7,12 @@
 * **Changelog:** Added: `AAPP::Ledger::Issues`, the active issue and issue archive row formats, defined once
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `31a2bede` (feature/ledger-documents)
 * **Worktree:** .workspace/P169 (plan/P169-issue-ledgers)
 * **Group:** P-166
-* **Commits:** `333f0cc5`
+* **Commits:** `4d1ebafa`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-INVARIANTS v0.9.0 -->
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit [ note "<text>" ] [ agent <Agent> vendor <Vendor> model <Model> ] "<msg>"` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking* (a bug, gap or stale text, including outside your Target Files): do not fix it; log it as an issue (`aapp issue log <sev> <type> file <path> [ file <path> ]... "<symptom>"`) and continue your plan.
->    - *Blocking and unrelated to this plan's change* (even in one of your own Target Files): run `aapp issue hotfix file <path> [ file <path> ]... "<symptom>"` (`plan` after `hotfix` when it clearly needs its own plan) and stop; it logs the issue, queues it and blocks this plan (in a single checkout it also stashes your uncommitted work in those files). The fix runs in the main checkout (`aapp issue fix next-blocker`).
->    - *Caused by this plan's change, or in code it must rewrite anyway*: that is plan work; fix it here.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants. A group member (`* **Group:**`) leaves both to its group plan's `## Architecture & Codemap` section, which the group's `done` applies.
-> 8. **Fail-Closed Invariant**: Silent fallbacks (`|| true`, `|| pwd`, unchecked defaults, empty catch blocks) are strictly prohibited. Every operation must fail closed with a clear diagnostic unless a fallback is explicitly justified in code comments and registered under §2's Fallback Inventory.
-> 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/pickup/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty, and update its `Handoff State` before yielding. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file; never cite the scratch file in a plan, a commit or the changelog.
-> 10. **Project Rules**: Apply every rule in `.agents/PROJECT.MD` while implementing: its conventions, checks and documentation targets bind this plan as much as the invariants above.
 <!-- AAPP-PROTOCOL:END -->
 
 ---
@@ -105,6 +90,9 @@ While today's code exists, each row kind and write is checked against it on the 
 - [ ] `NEW FILE` -> `lib/AAPP/Ledger/IssueQueue.pm` -> §2.2.
 - [ ] `NEW FILE` -> `lib/docs/core/ledger_issue_queue.md` -> Its contract.
 - [ ] `NEW FILE` -> `t/core/ledger_issue_queue.t` -> Its tests.
+- [x] `lib/AAPP/Ledger.pm` -> R1 (by P-169)
+- [x] `lib/docs/core/ledger.md` -> R2 (by P-169)
+- [x] `t/core/ledger.t` -> R3 (by P-169)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/State.pm` -> Its ledger code is the reference; `P-171` moves it.
@@ -120,6 +108,9 @@ While today's code exists, each row kind and write is checked against it on the 
 - **DEV-2** 2026-12-22 · `lib/AAPP/Ledger/Issues.pm` · renderers give cells by header name and add/replace take those cells (as P-168's DEV-1); the id field is the body (312); archive takes its date from the caller and leaves the work queue to IssueQueue::prune; set_cell also takes the archive's Target Commit / Release (archive_commit_cell)
 - **DEV-3** 2026-12-22 · writes refuse where today's pass: set_cell of an observation cell, drop of an id with no row, queue_add of an issue queued already (queue_set moves it), blocker_add with no Plan Blockers section (today creates it)
 - **DEV-4** 2026-12-22 · extras for P-171: parse, issues, active_table/archive_table, IssueQueue::done_ids (PreCommit's prune of ticked lines), prune's third value; the overflow is created with O_EXCL from the archive's head (the base creates no file), its rows then appended under the lease
+- R1 2026-12-22 · `lib/AAPP/Ledger.pm` · §2.1's Branch column is added by the first write that names a branch; the base has no write that adds a column: column_add, one write under the lease (by P-169, landed `4d1ebafa`)
+- R2 2026-12-22 · `lib/docs/core/ledger.md` · column_add in the base's contract (by P-169, landed `4d1ebafa`)
+- R3 2026-12-22 · `t/core/ledger.t` · column_add's test beside the base's writes (by P-169, landed `4d1ebafa`)
 
 ---
 
@@ -129,6 +120,7 @@ While today's code exists, each row kind and write is checked against it on the 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-22:** Plan implementation completed and archived to done/.
 * **2026-12-22:** Plan activated into ⚡ In Development via start.
 * **2026-12-22:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
