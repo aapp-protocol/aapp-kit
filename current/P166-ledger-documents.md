@@ -317,7 +317,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R7** 2026-12-22 · P-170 · `t/verb/plan/abort.t` · its header expectation follows the Target Issue header — closed · landed `3ce98644`
 - **R8** 2026-12-22 · P-171 · `lib/docs/verbs/offline.md` · test_former_id_lookup_resolves_to_canonical's contract line names ledger_locate and ledger_row, which leave AAPP::State; it names AAPP::Issue's lookup — committed
 - **R9** 2026-12-22 · P-171 · `t/verb/issue.t` · the sandbox seeds plan P-1 by hand; init's plan counter got 2 only from the archive seed's example row, which goes (#193); the sandbox sets aapp.planId 2 as it sets aapp.issueId — committed
-- **R10** 2026-12-22 · P-171 · `lib/AAPP/Runner/Amend.pm` · queue_file leaves AAPP::Plan (2a.2); _queue_keep reads AAPP::Paths::plans_queue — approved (Lorand Veres)
+- **R10** 2026-12-22 · P-171 · `lib/AAPP/Runner/Amend.pm` · queue_file leaves AAPP::Plan (2a.2); _queue_keep reads AAPP::Paths::plans_queue — committed
 - **R11** 2026-12-22 · P-171 · `lib/AAPP/Runner/Plan/Queue.pm` · plan queue writes through AAPP::Plan::queue_set; entries are hashes (2a.2) — approved (Lorand Veres)
 - **R12** 2026-12-22 · P-171 · `t/verb/plan/queue.t` · queue_entries gives hashes (2a.2) — approved (Lorand Veres)
 
