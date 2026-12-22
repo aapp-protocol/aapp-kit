@@ -36,6 +36,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #314 | `Low` | `CORE` | 2026-12-22 | `lib/AAPP/Issue.pm`, `lib/AAPP/Plan.pm` | today's date as the ledgers write it has several copies (AAPP::Issue::today, AAPP::Plan::today, inline strftime in Review.pm and TestRepo.pm); no one accessor |  | 🟡 `Incubated` |  |
 | #312 | `Low` | `CORE` | 2026-12-19 | `lib/AAPP/Plan.pm` | ig_decide reports "has no plan worktree: its commits are on the development branch already" whenever a plan has no worktree and integrate is requested, even if the plan is still unstarted or unimplemented in current. |  | 🟡 `Incubated` |  |
 | #310 | `Medium` | `CORE` | 2026-12-15 | `lib/AAPP/Runner/Plan/Done.pm` | done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked |  | 🟡 `Incubated` |  |
 | #303 | `Medium` | `CORE` | 2026-12-13 | `lib/AAPP/CommitEngine.pm` | A failed plans commit rolls the file back but leaves it staged in .plans |  | 🟡 `Incubated` |  |
