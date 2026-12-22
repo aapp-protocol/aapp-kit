@@ -243,6 +243,7 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 
 ### Amendments
 - **DEV-1** 2026-12-22 · `lib/AAPP/State.pm` · §2.2b: AAPP::State keeps issue_id_body, a one-line call of AAPP::IssueId's, for AAPP::Ledger::IssueQueue: that file is Out of Bounds and 'amend request' refuses an Out of Bounds file.
+- **DEV-2** 2026-12-22 · `lib/AAPP/Paths.pm` · §2.3: ledger_file gives the AAPP_LEDGER_* override, else the plans worktree given, else this repository's; ledger_path's flat fallbacks (<checkout>/.plans when unresolved, <root>/<file>) go. Health keeps its own <root> candidate, as for its other files.
 
 ---
 
