@@ -11,7 +11,7 @@
 * **Base:** `31a2bede` (feature/ledger-documents)
 * **Worktree:** .workspace/P169 (plan/P169-issue-ledgers)
 * **Group:** P-166
-* **Commits:** none
+* **Commits:** `333f0cc5`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
