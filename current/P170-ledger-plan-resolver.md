@@ -112,6 +112,7 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 
 ### Amendments
 - **DEV-1** 2026-12-22 · `lib/AAPP/State.pm` · a numeric query no Plan ID matches falls back to the slug match in a ledger scope, as current/ does; an empty query picks the only plan of a ledger scope; globs match file names in current/ only
+- **DEV-2** 2026-12-22 · `lib/AAPP/Runner/Plan.pm` · done: a done or release scope refusal (a row whose file is missing, a ledger the module refuses) is shown as it is, not as 'No plan P-<n> in .plans/current/.'
 
 ---
 
