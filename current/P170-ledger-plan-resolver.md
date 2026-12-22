@@ -11,7 +11,7 @@
 * **Base:** `4d1ebafa` (feature/ledger-documents)
 * **Worktree:** .workspace/P170 (plan/P170-ledger-plan-resolver)
 * **Group:** P-166
-* **Commits:** none
+* **Commits:** `75934e11`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
