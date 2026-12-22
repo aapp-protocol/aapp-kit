@@ -308,9 +308,9 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 ## 📋 Amendments Ledger
 
 ### Scope Requests
-- **R1** 2026-12-22 · P-169 · `lib/AAPP/Ledger.pm` · §2.1's Branch column is added by the first write that names a branch; the base has no write that adds a column: column_add, one write under the lease — pending
-- **R2** 2026-12-22 · P-169 · `lib/docs/core/ledger.md` · column_add in the base's contract — pending
-- **R3** 2026-12-22 · P-169 · `t/core/ledger.t` · column_add's test beside the base's writes — pending
+- **R1** 2026-12-22 · P-169 · `lib/AAPP/Ledger.pm` · §2.1's Branch column is added by the first write that names a branch; the base has no write that adds a column: column_add, one write under the lease — approved (Lorand Veres)
+- **R2** 2026-12-22 · P-169 · `lib/docs/core/ledger.md` · column_add in the base's contract — approved (Lorand Veres)
+- **R3** 2026-12-22 · P-169 · `t/core/ledger.t` · column_add's test beside the base's writes — approved (Lorand Veres)
 
 ### Decisions
 
