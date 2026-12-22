@@ -114,8 +114,8 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [x] Task 1.4: `init`'s next plan id and `Health`'s archive ledger.
 
 ### Phase 2: Issue ledgers
-- [ ] Task 2.1: `AAPP::State`'s issue ledger readers and their helpers leave; every caller reads `::Issues`' fields, none splits a row or tests a raw line; the lookup across the active ledger, offline staging and a former offline id moves to `AAPP::Issue` (§2.2).
-- [ ] Task 2.1a: The issue id allocators move to `AAPP::Issue`, `seed_issue_id` through `::Issues::ids`; the counter goes to `AAPP::Util`, the plan id allocators take it from there; tests in `t/core/issue_ledger.t` and `t/core/util.t` (§2.2c).
+- [x] Task 2.1: `AAPP::State`'s issue ledger readers and their helpers leave; every caller reads `::Issues`' fields, none splits a row or tests a raw line; the lookup across the active ledger, offline staging and a former offline id moves to `AAPP::Issue` (§2.2).
+- [x] Task 2.1a: The issue id allocators move to `AAPP::Issue`, `seed_issue_id` through `::Issues::ids`; the counter goes to `AAPP::Util`, the plan id allocators take it from there; tests in `t/core/issue_ledger.t` and `t/core/util.t` (§2.2c).
 - [x] Task 2.2: `AAPP::Issue`'s writers and `AAPP::Plan::ledger_relink` through `::Issues`.
 - [x] Task 2.3: The runners that split rows themselves read through `::Issues`.
 - [x] Task 2.3a: `AAPP::IssueId` (§2.2b): the seven id subs moved with every caller; `issue_fix_name` and `issue_fix_id` into `AAPP::MiniPlan`; `issue_id.md` and `issue_id.t` follow; `AAPP::Tests` registers the module.
@@ -130,7 +130,7 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [ ] Task 3.2: The kit's ledgers rewritten once: oldest first and the `Target Issue` header (§2.4); callers that list newest first reverse in memory.
 - [ ] Task 3.2a: `pickup.md`'s writers leased in `ledgers` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
 - [ ] Task 3.2b: The commit gate checks ledger files (§2.4a); `issue commit` and `pickup commit` commit `approved`; tests that a hand-edited ledger is refused by any other commit and passes through its own commit verb.
-- [ ] Task 3.2c: The seed ledgers of §2.4b; `seed_issue_id`'s example-row skip and `release`'s flat-ledger conversion removed; tests that a fresh `init` gives each ledger its table at the end, no example row, and that the first `aapp issue log` writes `#1` (#193).
+- [x] Task 3.2c: The seed ledgers of §2.4b; `seed_issue_id`'s example-row skip and `release`'s flat-ledger conversion removed; tests that a fresh `init` gives each ledger its table at the end, no example row, and that the first `aapp issue log` writes `#1` (#193).
 - [ ] Task 3.3: `ledger_calls.t`'s allow-list empty; the equivalence tests removed (§2.5).
 - [ ] Task 3.4: Tests that read the ledgers by hand through the modules; tests that expect the old order changed (§2.5).
 
