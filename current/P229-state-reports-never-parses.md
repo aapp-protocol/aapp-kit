@@ -26,7 +26,7 @@
 ### 2.1 What leaves `AAPP::State` (snapshot 2026-11-26, develop; calls in `lib/` and `t/`)
 | Group | State subs today | Calls |
 | :--- | :--- | :--- |
-| Header values | `plan_field` (91), `plan_id` (12), `plan_commits` (14), `plan_base` (5), `plan_base_branch` (13), `plan_worktree` (11), `plan_also_closes` (2), `plan_emergency_hotfix_count` (1), `plan_changelog_decl` (9), `plan_commit_mode` (4), `effective_status` (2), `header_lines` | ~165 |
+| Header values | `plan_field` (91), `plan_id` (12), `plan_commits` (14), `plan_base` (5), `plan_base_branch` (13), `plan_worktree` (11), `plan_also_closes` (2), `plan_emergency_hotfix_count` (1), `plan_changelog_decl` (9), `effective_status` (2), `header_lines` | ~165 |
 | Type | `is_group_plan` (36) | 36 |
 | Ledger lines | `amend_requests` (17), `amend_decisions` (3), `amend_deviations` (2), `parse_request` (4), `request_holders` (5), `granted_paths` (2), `claims_for_path` (3), `open_ledgers` (1), `ledger_file` | ~37 |
 | Target Files and Out of Bounds | `plan_target_paths` (36), `plan_oob_paths` (1), `oob_covered` (2), `text_section_paths` (2), `_section_paths`, `_paths_in` | ~41 |
@@ -34,7 +34,7 @@
 | Sections and progress | `plan_section` (3), `plan_progress` (1), `group_members` (8), `_subsection_lines`, `_sub_lines` | ~12 |
 | The copy | `_view` | — |
 
-Ledger files (`ledger_rel`, `ledger_path`, `ledger_archive_files`, `ledger_table`, `ledger_column`, `ledger_row*`, `ledger_rows`, `ledger_resolved_rows`) leave State with group P-166 (`AAPP::Ledger`).
+The issue ledger and work queue readers and the issue id counters leave State with group P-166 (`P-171` §2.2, §2.2a, §2.2c).
 
 A sub that only counts (`plan_emergency_hotfix_count`, `plan_progress`) may stay in State as a number it compounds from the `Doc::` modules' answers (§2.3); its parsing leaves.
 
@@ -46,7 +46,10 @@ A sub that only counts (`plan_emergency_hotfix_count`, `plan_progress`) may stay
 ### 2.3 What stays in `AAPP::State`
 - Each document's facts at load time (its file, type, Status as read), so a later change in the same process cannot use a changed header to escape its lock: a document loaded frozen or in development may not change its locked sections even if its Status was set later (the save path asks State; §5).
 - Numbers it compounds from the parsers' answers, as statistics of that moment (a plan's progress, its emergency hotfix count, its amendment requests by state from `Doc::Ledger`, the board's totals): it asks, it never parses, and keeps no rows.
-- The repository facts: `plans_root`, the plan lists (`current_plans`), branches, worktrees, buffers, the commit mode setting (`commit_mode`).
+- The repository facts: `plans_root`, the plan lists (`current_plans`), branches, worktrees, buffers.
+
+### 2.4 Settings readers go to `AAPP::Config`
+Reading a setting is configuration, not repository state: `commit_mode`, `changelog_mode` and `subject_max_len` move from `AAPP::State` to `AAPP::Config`, names and behaviour unchanged, with every caller. `plan_commit_mode` returns `commit_mode()` (one setting for every plan): it leaves, and its callers call `AAPP::Config::commit_mode`. Their tests in `t/core/aapp_lib.t` follow to `AAPP::Config`'s contract.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -68,6 +71,7 @@ A sub that only counts (`plan_emergency_hotfix_count`, `plan_progress`) may stay
 - [ ] Task 2.2: Ledger lines.
 - [ ] Task 2.3: Target Files and Out of Bounds.
 - [ ] Task 2.4: Required tests, sections and progress.
+- [ ] Task 2.5: The settings readers to `AAPP::Config`; `plan_commit_mode` leaves (§2.4).
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: State's tests for the readers that left go; the type modules' tests cover them.
