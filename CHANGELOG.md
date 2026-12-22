@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- `AAPP::Ledger::Issues`, the active issue and issue archive row formats, defined once (`P-169`)
 - `AAPP::Ledger::Archive` and `::Aborted`, the archive, release and aborted ledger row formats, defined once (`P-168`)
 - `AAPP::Ledger`, the one reader and one-row writer of the kit's ledger tables (`P-167`)
 - `aapp group merge <gid>` brings the parent into a group's feature branch, conflicts included; `group done` names it on a conflict and cleans up from any checkout (`P-231`)

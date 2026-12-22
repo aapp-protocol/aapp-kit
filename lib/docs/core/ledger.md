@@ -15,8 +15,9 @@ lines of a section, and writes one row or one line per call. Plain Perl over the
   it), `cell_link` (the first link's target), `cell_render` (every bare `|` escaped).
 - **Row writes, one per call:** `append` (at the table's end: one `print` when the table ends the file,
   else the file rewritten), `replace` (the first row whose cells equal the given row's; cells not given
-  keep their text), `remove`. A row is rendered `| a | b |`, its cells in header order, a missing one
-  empty; a cell naming no column is refused.
+  keep their text), `remove`. `column_add` adds a last column (its name in the header, `:---` in the
+  separator, an empty cell in each row; refused when the table has it). A row is rendered `| a | b |`,
+  its cells in header order, a missing one empty; a cell naming no column is refused.
 - **List sections:** `lines` (the section's `- …` lines as text), `line_add` (before the first line the
   type's sub matches, else after the section's last list line, else under the heading), `line_replace`,
   `line_remove` (the first list line the sub matches). The base never splits a line into fields.
@@ -34,6 +35,7 @@ Run: `aapp test ledger`
 - `t/core/ledger.t::test_read_refusals` -> several tables and no heading, a missing heading, no table, a missing column, a row wider than its header, a row not closed by `|` (`AAPP:`) and a missing file (`System:`) each die, saying which
 - `t/core/ledger.t::test_cells` -> `cell_text` takes off a link and backticks, `cell_link` gives the target or undef, `cell_render` escapes a bare pipe and keeps an escaped one
 - `t/core/ledger.t::test_one_row_writes` -> `append` to a table that ends the file adds one line and keeps the rest byte for byte; to a table in the middle, at its end with missing cells empty; `replace` keeps the cells not given; `remove` keeps the rest in order; a row gone or a cell naming no column is refused; no lease is left
+- `t/core/ledger.t::test_column_add` -> a last column added to the header, the separator and every row of a table in the middle of the file, the other lines byte for byte; an append then fills it; a column the table has already is refused; no lease is left
 - `t/core/ledger.t::test_list_sections` -> `lines` of a queue level in order and of an empty one; `line_add` at the end, before the matched line and under the heading of an empty section; `line_replace` and `line_remove` on the matched line; no match and a missing heading are refused
 - `t/core/ledger.t::test_write_reads_fresh` -> a write applies to the file as it is at the write; a second write in one command reads the first one's result
 - `t/core/ledger.t::test_command_without_commit_restores` -> a command dying after its write leaves the ledger as before and its lease released; a command that commits keeps its row and the commit releases the lease

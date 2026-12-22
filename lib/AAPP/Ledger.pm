@@ -189,6 +189,33 @@ sub remove
     );
 }
 
+# Usage     : my ( $rc, $message ) = column_add($file, $heading, 'Branch')
+# Purpose   : Adds a last column to the table: its name to the header, ':---' to the separator, an
+#             empty cell to each row; no other line changes.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message) when the lease is refused; dies when the table
+#             has the column already, and as append does.
+sub column_add
+{
+    my ( $file, $heading, $name ) = @_;
+    return _leased(
+        $file,
+        sub {
+            my ($lines) = @_;
+            my $t = _table( $lines, $heading, $file );
+            die "AAPP: the table in $file has a column '$name' already.\n" if grep { $_ eq $name } @{ $t->{columns} };
+            $lines->[ $t->{header} ] =~ s/\s+$//;
+            $lines->[ $t->{header} ] .= ' ' . cell_render($name) . ' |';
+            $lines->[ $t->{header} + 1 ] =~ s/\s+$//;
+            $lines->[ $t->{header} + 1 ] .= ' :--- |';
+            foreach my $i ( $t->{first} .. $t->{end} - 1 ) {
+                $lines->[$i] =~ s/\s+$//;
+                $lines->[$i] .= '  |';
+            }
+            return $lines;
+        }
+    );
+}
+
 # Usage     : my ( $rc, $message ) = line_add($file, $heading, $text [, sub { $_[0] =~ /#12 / }])
 # Purpose   : Adds a list line to the section under a heading: just before the first list line the sub
 #             matches, else after the section's last list line, else right under the heading.

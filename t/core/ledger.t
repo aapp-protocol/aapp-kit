@@ -210,6 +210,21 @@ sub test_one_row_writes
     return 1;
 }
 
+sub test_column_add
+{
+    my ($self) = @_;
+    my ($file) = project_ledger( $self, 'archive' );
+    my $before = AAPP::Tests::read_text($file);
+    $self->eq_or_die( $self->lib_call( 'ledger', 'column_add', $file, '🏷️ Shipped Releases', 'Branch' )->{ret}[0], RETURN_OK, 'column_add to a table in the middle' );
+    my $want = $before =~ s/(\| Impact Summary \|)\n/$1 Branch |\n/r =~ s/(\| :--- \| :--- \|)\n(\| `v0\.9\.0`)/$1 :--- |\n$2/r =~ s/(Release milestone v0\.9\.0 \|)\n/$1  |\n/r;
+    $self->eq_or_die( AAPP::Tests::read_text($file), $want, 'header, separator and every row get the column; the other lines byte for byte' );
+    $self->lib_call( 'ledger', 'append', $file, '🏷️ Shipped Releases', { Release => '`v1.0.0`', Branch => 'release/1' } );
+    $self->eq_or_die( join( ' ', map { "$_->{Release}=$_->{Branch}" } AAPP::Ledger::rows( $file, '🏷️ Shipped Releases' ) ), '`v0.9.0`= `v1.0.0`=release/1', 'an append fills the new column' );
+    $self->match_or_die( died( sub { $self->lib_call( 'ledger', 'column_add', $file, '🏷️ Shipped Releases', 'Branch' ) } ), qr/AAPP: the table in .* has a column 'Branch' already/, 'a column the table has: refused' );
+    $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'every lease released' );
+    return 1;
+}
+
 sub test_list_sections
 {
     my ($self) = @_;
