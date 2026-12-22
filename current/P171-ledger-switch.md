@@ -33,16 +33,20 @@ Member 5 of group `P-166` (*Ledger Documents*), last, after `P-170`. Read the wh
 - `init`: the next plan id from `::Archive::plan_ids`.
 - `Health`: the archive ledger from `AAPP::Paths`.
 
-### 2.2 Issue ledgers: the accessors keep their names
-As in `P-163`: the public `AAPP::State` ledger readers (`ledger_row`, `ledger_rows`, `ledger_cell`, `ledger_ids`, `ledger_resolved_rows`, `ledger_branch`, `ledger_branch_map`, `ledger_locate`, …) and `AAPP::Issue` writers (`ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row`, `ledger_archive_row`, `archive_add_row`, …) keep their names and signatures and go through `::Issues`, so their callers do not change. The private helpers (`split_row`, `_row_regex`, `ledger_table`, `ledger_column`, `_first_match`, `row_status`, `_cell_count`, `_pad_row`, `_set_row_cell`, `_new_row`) leave; `row_status`'s test in `t/core/issue_ledger.t` goes, `ledger_resolved_rows` keeps it covered.
-- **Raw-line readers:** `ledger_row` and `ledger_row_lines` still return the row as written (callers test it for presence or print it) and find it through `::Issues`; `ledger_row_lines`' Status filter compares the parsed status. No caller splits a returned line: `Health`'s `_taxonomy` and `_fix_cells` read `::Issues`' fields, not cells by position.
-- **Offline and alias lookups:** `ledger_locate`, `ledger_in_offline` and `ledger_alias` find rows through `::Issues` (`find`; the archive's rows for the "logged offline as" summary) instead of row patterns. `AAPP::Plan::ledger_relink` goes through `::Issues`. The runners that split rows themselves (`issue` `abort`, `branch`, `close`, `fix`, `queue`; `offline`; `plan draft`) move onto the accessors. `Health`'s issue checks read rows through `::Issues`. `AAPP::Adoption`'s issues-schema advisory (`_trig_issues_schema`, `_chk_issues_schema`) takes the path from `AAPP::Paths` and asks `::Issues` whether the table has its columns; its second header form (`Issue ID`) goes (#130).
+### 2.2 Issue ledgers: the readers leave `AAPP::State`
+The group's role is that only the ledger modules read a ledger, so `AAPP::State` keeps no issue ledger reader.
+- **Readers that leave:** `ledger_row`, `ledger_row_lines`, `ledger_rows`, `ledger_cell`, `ledger_ids`, `ledger_resolved_rows`, `ledger_branch`, `ledger_branch_map`, `ledger_locate`, with the private helpers (`split_row`, `_row_regex`, `ledger_table`, `ledger_column`, `_first_match`, `row_status`). Callers read through `::Issues` (`find`, `issues`, `ids`, `resolved`, `branch_of`, `branch_map`) and take its fields; no caller splits a row or tests a raw line (`Health`'s `_taxonomy` and `_fix_cells`, the `](aborted/…)` and `Planned` checks read the parsed fields). `row_status`'s test in `t/core/issue_ledger.t` goes.
+- **The issue lookup across ledgers:** finding an issue in the active ledger, then the offline staging, then under the id a former offline id now has (today `ledger_row`, `ledger_locate`, `ledger_in_offline`, `ledger_alias`) is the issue implementation's: it moves to `AAPP::Issue`, through `::Issues` (`find`; the archive's rows for the "logged offline as" summary), with no row patterns.
+- **Writers:** `AAPP::Issue`'s (`ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row`, `ledger_archive_row`, `archive_add_row`, …) are the issue implementation's own; they keep their names and go through `::Issues`. Their private helpers (`_cell_count`, `_pad_row`, `_set_row_cell`, `_new_row`) leave. `AAPP::Plan::ledger_relink` goes through `::Issues`. The runners that split rows themselves (`issue` `abort`, `branch`, `close`, `fix`, `queue`; `offline`; `plan draft`) read through `::Issues`. `Health`'s issue checks read rows through `::Issues`. `AAPP::Adoption`'s issues-schema advisory (`_trig_issues_schema`, `_chk_issues_schema`) takes the path from `AAPP::Paths` and asks `::Issues` whether the table has its columns; its second header form (`Issue ID`) goes (#130).
 
 ### 2.2b Issue-id rules: `AAPP::IssueId`
 What an issue id is (P-79) is an identifier rule, not a ledger format and not repository state: `issue_id_body`, `issue_id_normalize`, `issue_id_valid`, `issue_id_is_numeric`, `issue_id_refs`, `issue_id_at_start` and `issue_id_sort` move from `AAPP::State` to `AAPP::IssueId`, names and behaviour unchanged, with every caller (`State`, `Issue`, `Plan`, `Health`, `Runner::Issue` and its words, `Offline`, `Runner::Plan` and `Abort`, `Block`, `Closes`, `Draft`, `Unblock`, `Status`) and `::Issues`'s `find`. `issue_fix_name` and `issue_fix_id`, thin wrappers over `AAPP::MiniPlan::mini` and `of_name`, move to `AAPP::MiniPlan`. No alias stays in `AAPP::State`. The contract `lib/docs/core/issue_id.md` and `t/core/issue_id.t` become `AAPP::IssueId`'s.
 
-### 2.2a Queues: the accessors keep their names
-- **Work queue:** `AAPP::State`'s public readers (`roadmap_blockers`, `roadmap_queued`, `roadmap_queue_entries`, `roadmap_queue_level`, `roadmap_queue_date`, `roadmap_sections`, `roadmap_entries`, `queue_line_done`) and `AAPP::Issue`'s writers (`roadmap_queue_set`, `roadmap_queue_add`, `roadmap_add_blocker`, `roadmap_prune`) keep their names and go through `::IssueQueue`; the private helpers (`_roadmap_heading`, `_queue_entry_of`, `_roadmap_section_ids`) leave. `AAPP::Hooks::PreCommit`'s prune and `Health::check_roadmap_sections` read through `::IssueQueue`; `AAPP::TestRepo::roadmap_text` seeds its lines through it.
+### 2.2c Issue id counters: `AAPP::Issue`
+Allocating an issue id is the issue implementation's work, not a repository report: `seed_issue_id`, `_seed_issue_counter`, `next_issue_id` and `allocate_issue_id` move from `AAPP::State` to `AAPP::Issue`, names and behaviour unchanged (less §2.4b's example-row skip); `seed_issue_id` reads the ids through `::Issues::ids`. Their tests move with them, from `t/core/plan_resolver.t` to `t/core/issue_ledger.t`.
+
+### 2.2a Queues
+- **Work queue:** `AAPP::State`'s readers (`roadmap_blockers`, `roadmap_queued`, `roadmap_queue_entries`, `roadmap_queue_level`, `roadmap_queue_date`, `roadmap_sections`, `roadmap_entries`, `queue_line_done`) leave with their private helpers (`_roadmap_heading`, `_queue_entry_of`, `_roadmap_section_ids`); callers read through `::IssueQueue` (`blockers`, `queued`, `level_of`, `date_of`, `sections`, `done_ids`). `AAPP::Issue`'s writers (`roadmap_queue_set`, `roadmap_queue_add`, `roadmap_add_blocker`, `roadmap_prune`) keep their names and go through `::IssueQueue`. `AAPP::Hooks::PreCommit`'s prune and `Health::check_roadmap_sections` read through `::IssueQueue`; `AAPP::TestRepo::roadmap_text` seeds its lines through it.
 - **Plans queue:** `AAPP::Plan`'s `queue_entries`, `queue_set`, `queue_prune` keep their names and go through `::PlanQueue`; `queue_file` becomes `AAPP::Paths::plans_queue`. `Runner/Status.pm`'s hand read of the board order goes through `queue_entries`.
 
 ### 2.3 Paths
@@ -55,7 +59,7 @@ With the writers, the kit's own ledgers are rewritten once to oldest first (grou
 - **Unchanged:** the archive ledger's tables (`done` already appends under Current Unreleased Cycle; Shipped Releases holds one row per release, in release order).
 - **The `Target Issue` header** (P-168 §2.2a) replaces `Target Issue / Milestone` in the archive, release and aborted ledgers in the same rewrite; the writers' header templates go with the old code.
 
-The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm updater right after this member lands, before any other plan work, as P-227's plan headers were. Nothing detects or migrates an adopter's file (clean break). The §2.2 accessors that return rows newest first today keep that order by `reverse` in memory, so `status`, `queue`, `offline`, `release` and `Health` read them as before.
+The kit ships no migration: the kit's own ledgers are rewritten by an aapp-adm updater right after this member lands, before any other plan work, as P-227's plan headers were. Nothing detects or migrates an adopter's file (clean break). Where a list shows rows newest first today (`status`, `queue`, `offline`, `release`, `Health`), the caller reverses the module's rows in memory, so it shows them as before.
 
 ### 2.4a Leased writes (#251)
 - With every writer on the ledger modules, every ledger and queue file is leased in the `ledgers` domain from its first write to its commit, each change applied to a fresh read (group §2, `P-167` §2.1).
@@ -68,7 +72,7 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - `templates/seeds/issues.md`: the head the kit's own `ISSUES.md` has (the rules block, then the schema, then `---`), then the table; no example rows (#193: the first `aapp issue log` wrote a second `#1`).
 - `templates/seeds/done-issues-archive.md`: title, one line, the table; no example row.
 - `templates/seeds/000-archive-ledger.md`: the kit's own layout: title, `## 🏷️ Shipped Releases` with its empty table, `## ⚡ Current Unreleased Cycle` with its empty table (`Target Issue` column, P-168 §2.2a); no example row. `release`'s conversion of a flat archive ledger (the `else` branch of `roll_ledgers`) goes with the old code.
-- `AAPP::State::seed_issue_id`'s skip of `YYYY-MM-DD` example rows goes (clean break: no seed holds one).
+- `seed_issue_id`'s skip of `YYYY-MM-DD` example rows goes (clean break: no seed holds one).
 
 ### 2.5 Closing
 - `ledger_calls.t`'s allow-list is empty; the scan then refuses any new hand-written ledger code.
@@ -78,7 +82,7 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`. No old ledger function stays as a wrapper beyond the public accessors of §2.2, which keep their names on purpose.
+- **Fallback Inventory**: `None (Clean Break)`. No ledger reader stays in `AAPP::State`; `AAPP::Issue`'s writers keep their names on purpose (§2.2).
 
 ---
 
@@ -92,19 +96,20 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [ ] Task 1.4: `init`'s next plan id and `Health`'s archive ledger.
 
 ### Phase 2: Issue ledgers
-- [ ] Task 2.1: `AAPP::State`'s readers through `::Issues`, names kept; the private helpers leave; the raw-line readers and the offline and alias lookups find rows through `::Issues`; `Health`'s `_taxonomy` and `_fix_cells` read its fields (§2.2).
+- [ ] Task 2.1: `AAPP::State`'s issue ledger readers and their helpers leave; every caller reads `::Issues`' fields, none splits a row or tests a raw line; the lookup across the active ledger, offline staging and a former offline id moves to `AAPP::Issue` (§2.2).
+- [ ] Task 2.1a: The issue id counters move to `AAPP::Issue`, `seed_issue_id` through `::Issues::ids`; their tests move to `t/core/issue_ledger.t` (§2.2c).
 - [ ] Task 2.2: `AAPP::Issue`'s writers and `AAPP::Plan::ledger_relink` through `::Issues`.
-- [ ] Task 2.3: The runners that split rows themselves onto the accessors.
+- [ ] Task 2.3: The runners that split rows themselves read through `::Issues`.
 - [ ] Task 2.3a: `AAPP::IssueId` (§2.2b): the seven id subs moved with every caller; `issue_fix_name` and `issue_fix_id` into `AAPP::MiniPlan`; `issue_id.md` and `issue_id.t` follow; `AAPP::Tests` registers the module.
 - [ ] Task 2.4: `Health`'s issue checks and `AAPP::Adoption`'s issues-schema advisory through `::Issues` (#130).
 
 ### Phase 2a: Queues
-- [ ] Task 2a.1: The work queue's accessors, the pre-commit prune, `Health` and the test seed through `::IssueQueue` (§2.2a).
+- [ ] Task 2a.1: `AAPP::State`'s work queue readers leave, callers read `::IssueQueue`; `AAPP::Issue`'s queue writers, the pre-commit prune, `Health` and the test seed through `::IssueQueue` (§2.2a).
 - [ ] Task 2a.2: The plans queue's accessors and `status`'s board order through `::PlanQueue` (§2.2a).
 
 ### Phase 3: Paths and closing
 - [ ] Task 3.1: Every ledger path from `AAPP::Paths` (§2.3).
-- [ ] Task 3.2: The kit's ledgers rewritten once: oldest first and the `Target Issue` header (§2.4); the accessors `reverse` where they list newest first.
+- [ ] Task 3.2: The kit's ledgers rewritten once: oldest first and the `Target Issue` header (§2.4); callers that list newest first reverse in memory.
 - [ ] Task 3.2a: `pickup.md`'s writers leased in `ledgers` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
 - [ ] Task 3.2b: The commit gate checks ledger files (§2.4a); `issue commit` and `pickup commit` commit `approved`; tests that a hand-edited ledger is refused by any other commit and passes through its own commit verb.
 - [ ] Task 3.2c: The seed ledgers of §2.4b; `seed_issue_id`'s example-row skip and `release`'s flat-ledger conversion removed; tests that a fresh `init` gives each ledger its table at the end, no example row, and that the first `aapp issue log` writes `#1` (#193).
@@ -126,20 +131,20 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] `lib/AAPP/Plan.pm` -> Archive and aborted ledger code leaves; `ledger_relink` through `::Issues`; paths.
-- [ ] `lib/AAPP/State.pm` -> Issue ledger readers through `::Issues`; private helpers leave; paths.
-- [ ] `lib/AAPP/Issue.pm` -> Issue ledger writers through `::Issues`.
+- [ ] `lib/AAPP/State.pm` -> Issue ledger and work queue readers, their helpers and the issue id counters leave; paths.
+- [ ] `lib/AAPP/Issue.pm` -> Issue ledger writers through `::Issues`; the issue lookup across ledgers and the issue id counters (§2.2, §2.2c).
 - [ ] `lib/AAPP/Health.pm` -> Ledgers through the modules and `AAPP::Paths`.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Plan row through `::Archive`.
 - [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Row through `::Aborted`.
 - [ ] `lib/AAPP/Runner/Release.pm` -> Release rows through `::Archive`.
 - [ ] `lib/AAPP/Runner/Init.pm` -> Next plan id from `::Archive`.
-- [ ] `lib/AAPP/Runner/Issue/Abort.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Issue/Branch.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Issue/Queue.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Offline.pm` -> Rows through the accessors.
-- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Rows through the accessors.
+- [ ] `lib/AAPP/Runner/Issue/Abort.pm` -> Rows through `::Issues`.
+- [ ] `lib/AAPP/Runner/Issue/Branch.pm` -> Rows through `::Issues`.
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Rows through `::Issues`.
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Rows through `::Issues`.
+- [ ] `lib/AAPP/Runner/Issue/Queue.pm` -> Rows through `::Issues`.
+- [ ] `lib/AAPP/Runner/Offline.pm` -> Rows through `::Issues`.
+- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Rows through `::Issues`.
 - [ ] `t/core/ledger_calls.t` -> The allow-list empties.
 - [ ] `lib/docs/core/ledger_calls.md` -> Its test line says the list is empty.
 - [ ] `t/core/ledger_archive.t` -> Equivalence tests leave.
@@ -178,7 +183,9 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [ ] `templates/seeds/000-archive-ledger.md` -> Both headings and tables, `Target Issue`, no example row.
 - [ ] `t/core/install.t` -> `test_template_shapes` and `test_init_issue_ledgers` follow the seeds; the fresh project's first issue is `#1`.
 - [ ] `lib/docs/core/install.md` -> Their contract lines.
-- [ ] `t/core/plan_resolver.t` -> `test_seed_issue_id` without the example-row case.
+- [ ] `t/core/plan_resolver.t` -> `test_seed_issue_id` leaves for `t/core/issue_ledger.t` (§2.2c).
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Issue rows through `::Issues`.
+- [ ] `t/verb/offline.t` -> Ledger reads through the modules.
 - [ ] `lib/docs/core/plan_resolver.md` -> Its contract line.
 - [ ] `NEW FILE` -> `lib/AAPP/IssueId.pm` -> The issue-id rules (§2.2b).
 - [ ] `lib/AAPP/MiniPlan.pm` -> `issue_fix_name` and `issue_fix_id` (§2.2b).
