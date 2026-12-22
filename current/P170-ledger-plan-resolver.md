@@ -110,6 +110,9 @@ For every scope but `current`, the query is matched against the ledger rows (`AA
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> `plan status` over archived plans is `P-165`, which waits for this group.
 - [ ] `lib/AAPP/Ledger/` -> The type modules are used as `P-168` left them.
 
+### Amendments
+- **DEV-1** 2026-12-22 · `lib/AAPP/State.pm` · a numeric query no Plan ID matches falls back to the slug match in a ledger scope, as current/ does; an empty query picks the only plan of a ledger scope; globs match file names in current/ only
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
