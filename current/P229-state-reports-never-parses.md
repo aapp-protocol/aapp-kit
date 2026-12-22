@@ -102,7 +102,7 @@ Each moves with every caller, names and behaviour unchanged, its tests to the ne
 - [ ] `lib/docs/core/doc_targets.md` -> Their test lines.
 - [ ] `t/core/doc_plan.t` -> Takes the required tests, TDD correspondence, section and commit shapes `aapp_lib.t` checks and it lacks.
 - [ ] `lib/docs/core/doc_plan.md` -> Their test lines.
-- [ ] `t/core/config.t` -> `test_subject_max_len`, and the tests of `commit_mode` and `changelog_mode` (§2.4).
+- [ ] `t/core/config.t` -> `test_subject_max_len`; new tests for `commit_mode` and `changelog_mode`, which have no direct test (§2.4).
 - [ ] `lib/docs/core/config.md` -> Their test lines.
 - [ ] `t/core/plan_resolver.t` -> `test_get_plan_id` goes (`plan_id` leaves; `t/core/doc_head.t` reads header values); the resolver tests and the plan counter tests (`test_plan_counter_peek_and_allocate`, `test_normalize_plan_id`, `test_plan_id_provider`) call `AAPP::Plan`; `test_pair7_shared_docs_exempt` takes `is_shared_doc` from `AAPP::Paths` (§2.5).
 - [ ] `lib/docs/core/plan_resolver.md` -> Its test lines name the new modules.
