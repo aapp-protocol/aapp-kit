@@ -115,6 +115,9 @@ While today's code exists, each row kind and write is checked against it on the 
 - [ ] `examples/plugins/` -> The tracker providers' exchange is unchanged.
 - [ ] `templates/` -> The ledger templates keep their text.
 
+### Amendments
+- **DEV-1** 2026-12-22 · `lib/AAPP/Ledger/Issues.pm` · active_parse and archive_parse take the row hash AAPP::Ledger gives, not the raw line sliced with index/rindex: the base already splits each row keeping escaped pipes and offers no raw-row read; a row with a bare pipe fails closed in the base (as P-168's Impact Summary)
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
