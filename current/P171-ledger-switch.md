@@ -116,10 +116,10 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 ### Phase 2: Issue ledgers
 - [ ] Task 2.1: `AAPP::State`'s issue ledger readers and their helpers leave; every caller reads `::Issues`' fields, none splits a row or tests a raw line; the lookup across the active ledger, offline staging and a former offline id moves to `AAPP::Issue` (§2.2).
 - [ ] Task 2.1a: The issue id allocators move to `AAPP::Issue`, `seed_issue_id` through `::Issues::ids`; the counter goes to `AAPP::Util`, the plan id allocators take it from there; tests in `t/core/issue_ledger.t` and `t/core/util.t` (§2.2c).
-- [ ] Task 2.2: `AAPP::Issue`'s writers and `AAPP::Plan::ledger_relink` through `::Issues`.
-- [ ] Task 2.3: The runners that split rows themselves read through `::Issues`.
+- [x] Task 2.2: `AAPP::Issue`'s writers and `AAPP::Plan::ledger_relink` through `::Issues`.
+- [x] Task 2.3: The runners that split rows themselves read through `::Issues`.
 - [x] Task 2.3a: `AAPP::IssueId` (§2.2b): the seven id subs moved with every caller; `issue_fix_name` and `issue_fix_id` into `AAPP::MiniPlan`; `issue_id.md` and `issue_id.t` follow; `AAPP::Tests` registers the module.
-- [ ] Task 2.4: `Health`'s issue checks and `AAPP::Adoption`'s issues-schema advisory through `::Issues` (#130).
+- [x] Task 2.4: `Health`'s issue checks and `AAPP::Adoption`'s issues-schema advisory through `::Issues` (#130).
 
 ### Phase 2a: Queues
 - [ ] Task 2a.1: `AAPP::State`'s work queue readers leave, callers read `::IssueQueue`; `AAPP::Issue`'s queue writers, the pre-commit prune, `Health` and the test seed through `::IssueQueue` (§2.2a).
