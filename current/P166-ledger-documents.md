@@ -323,6 +323,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R13** 2026-12-22 · P-171 · `lib/AAPP/Runner/Pickup/Add.pm` · pickup add appends through the leased write_lines (3.2a) — committed
 - **R14** 2026-12-22 · P-171 · `lib/AAPP/Runner/Pickup/Edit.pm` · pickup edit replaces its line on a fresh read through write_lines (3.2a) — committed
 - **R15** 2026-12-23 · P-171 · `lib/AAPP/Ledger.pm` · headings match by name, a leading emoji decorative (user rule; IssueQueue and PlanQueue matched emoji exactly) — pending
+- **R16** 2026-12-23 · P-171 · `t/core/ledger.t` · test: a section found by name whatever its emoji — pending
 
 ### Decisions
 
