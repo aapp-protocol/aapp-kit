@@ -340,6 +340,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R30** 2026-12-23 · P-171 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · seed_issue_id moved from AAPP::State to AAPP::Issue — pending
 - **R31** 2026-12-23 · P-171 · § ## Ledger Documents (P-166) · the base's rewrite, headings matched by name, the commit gate over ledger files, State reading no ledger — pending
 - **R32** 2026-12-23 · P-171 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · State reads no ledger; Paths gains the ledger accessors moved from State — pending
+- **R33** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · issue_records and records_by_branch moved from AAPP::State to AAPP::Issue; the CODEMAP section follows — pending
 
 ### Decisions
 
