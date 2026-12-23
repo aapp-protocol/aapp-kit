@@ -129,15 +129,15 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [x] Task 3.1: Every ledger path from `AAPP::Paths`; State's path and offline-location subs move there, tests in `t/core/paths.t` (§2.3).
 - [ ] Task 3.2: The kit's ledgers rewritten once: oldest first and the `Target Issue` header (§2.4); callers that list newest first reverse in memory.
 - [x] Task 3.2a: `pickup.md`'s writers leased in `ledgers` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
-- [ ] Task 3.2b: The commit gate checks ledger files (§2.4a); `issue commit` and `pickup commit` commit `approved`; tests that a hand-edited ledger is refused by any other commit and passes through its own commit verb.
+- [x] Task 3.2b: The commit gate checks ledger files (§2.4a); `issue commit` and `pickup commit` commit `approved`; tests that a hand-edited ledger is refused by any other commit and passes through its own commit verb.
 - [x] Task 3.2c: The seed ledgers of §2.4b; `seed_issue_id`'s example-row skip and `release`'s flat-ledger conversion removed; tests that a fresh `init` gives each ledger its table at the end, no example row, and that the first `aapp issue log` writes `#1` (#193).
 - [x] Task 3.3: `ledger_calls.t`'s allow-list empty; the equivalence tests removed (§2.5).
 - [x] Task 3.4: Tests that read the ledgers by hand through the modules; tests that expect the old order changed (§2.5).
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Run the full suite; `issue_ledger.t`, `aapp_lib.t`, `issue.t`, `offline.t`, `release.t`, `kit_release_hook.t`, `plan_restore.t`, `plan/done.t`, `plan/abort.t` pass, changed only where the row order or a removed helper changed.
-- [ ] Task 4.2: Verify `CHANGELOG.md` updates and run syntax checks.
-- [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 4.1: Run the full suite; `issue_ledger.t`, `aapp_lib.t`, `issue.t`, `offline.t`, `release.t`, `kit_release_hook.t`, `plan_restore.t`, `plan/done.t`, `plan/abort.t` pass, changed only where the row order or a removed helper changed.
+- [x] Task 4.2: Verify `CHANGELOG.md` updates and run syntax checks.
+- [x] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
