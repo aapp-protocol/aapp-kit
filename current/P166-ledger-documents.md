@@ -198,7 +198,7 @@ AAPP structures project completion and releases into immutable milestone bundles
 
 * **Snapshot-Agnostic Milestone Bundles**: At release time, completed architecture blueprints in `.plans/done/` and defect records in `done/000-issues-archive.md` are moved into `.plans/release/<tag>/` (`plans/`, `000-archive-ledger.md`, `000-issues-archive.md`, `manifest.md`, `manifest.json`).
 * **Hierarchical Master Ledger Rollup**: Master archive `.plans/done/000-archive-ledger.md` is structured into `## 🏷️ Shipped Releases` (1-line summary row per release linking to `../release/<tag>/000-archive-ledger.md` with dynamic plan/issue counts) and `## ⚡ Current Unreleased Cycle`.
-* **Resolution & Seeding Through the Ledgers (P-166)**: `AAPP::State::resolve_plan_path` finds an archived plan through the ledgers (`done`, `aborted`, `release`, `all` scopes; by `Plan ID` or by the linked file's stem), never by scanning folders; `AAPP::Runner::Init::seed_plan_id` takes the ids from `AAPP::Ledger::Archive::plan_ids` and `AAPP::State::seed_issue_id` from the issue ledgers through `AAPP::Ledger::Issues`.
+* **Resolution & Seeding Through the Ledgers (P-166)**: `AAPP::State::resolve_plan_path` finds an archived plan through the ledgers (`done`, `aborted`, `release`, `all` scopes; by `Plan ID` or by the linked file's stem), never by scanning folders; `AAPP::Runner::Init::seed_plan_id` takes the ids from `AAPP::Ledger::Archive::plan_ids` and `AAPP::Issue::seed_issue_id` from the issue ledgers through `AAPP::Ledger::Issues`.
 * **Dual-Phase Architecture**: Releases execute Phase A (Read-Only Pre-Flight Gate & Simulation) before Phase B (Atomic Mutation Pipeline with fail-closed transactional rollback trap `_release_rollback()`).
 * **Hook-Delegated Versioning**: Language-agnostic version bumping dispatches `on-release` action delegate with Dual Delivery (`stdin` JSON + POSIX environment variables) rather than hardcoding application manifest files.
 ````
@@ -337,7 +337,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R27** 2026-12-23 · P-171 · `t/verb/issue.t` · test_no_ledgers_with_provider_allocates commits its hand-written ISSUES.md: the ledger gate (3.2b) refuses it uncommitted — committed
 - **R28** 2026-12-23 · P-171 · § #### The Issue Work Queue (P-89) · the work-queue readers moved from AAPP::State to AAPP::Issue (queue_*); roadmap_queue_set is gone — applied
 - **R29** 2026-12-23 · P-171 · § ## Issues: One View, One Definition, One Exchange (P-72) · AAPP::State holds no issue ledger accessor after P-171 — applied
-- **R30** 2026-12-23 · P-171 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · seed_issue_id moved from AAPP::State to AAPP::Issue — approved (Lorand Veres)
+- **R30** 2026-12-23 · P-171 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · seed_issue_id moved from AAPP::State to AAPP::Issue — applied
 - **R31** 2026-12-23 · P-171 · § ## Ledger Documents (P-166) · the base's rewrite, headings matched by name, the commit gate over ledger files, State reading no ledger — approved (Lorand Veres)
 - **R32** 2026-12-23 · P-171 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · State reads no ledger; Paths gains the ledger accessors moved from State — approved (Lorand Veres)
 - **R33** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · issue_records and records_by_branch moved from AAPP::State to AAPP::Issue; the CODEMAP section follows — approved (Lorand Veres)
@@ -345,6 +345,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 ### Decisions
 - **D1** 2026-12-23 · § #### The Issue Work Queue (P-89) · R28 · work-queue accessors named in AAPP::Issue
 - **D2** 2026-12-23 · § ## Issues: One View, One Definition, One Exchange (P-72) · R29 · issue ledger accessors live in AAPP::Issue only
+- **D3** 2026-12-23 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · R30 · seed_issue_id named in AAPP::Issue
 
 ---
 
