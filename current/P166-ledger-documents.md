@@ -325,7 +325,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R15** 2026-12-23 · P-171 · `lib/AAPP/Ledger.pm` · headings match by name, a leading emoji decorative (user rule; IssueQueue and PlanQueue matched emoji exactly) — committed
 - **R16** 2026-12-23 · P-171 · `t/core/ledger.t` · test: a section found by name whatever its emoji — committed
 - **R17** 2026-12-23 · P-171 · `lib/docs/core/ledger.md` · contract line of the heading-by-name test — committed
-- **R18** 2026-12-23 · P-171 · `t/core/test_repo.t` · TestRepo seeds its rows through AAPP::Ledger::Issues: the branch cell is the module's, backticked (3.3) — approved (Lorand Veres)
+- **R18** 2026-12-23 · P-171 · `t/core/test_repo.t` · TestRepo seeds its rows through AAPP::Ledger::Issues: the branch cell is the module's, backticked (3.3) — committed
 - **R19** 2026-12-23 · P-171 · `t/core/pre-commit.t` · the road-map prune fixture in the kit's layout: the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — approved (Lorand Veres)
 - **R20** 2026-12-23 · P-171 · `t/verb/issue.t` · board fixtures in the kit's layout (levels under Queued): the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — approved (Lorand Veres)
 - **R21** 2026-12-23 · P-171 · `t/core/plugin_protocol.t` · board fixture in the kit's layout (Plan Blockers, levels under Queued): the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — approved (Lorand Veres)
