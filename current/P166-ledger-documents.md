@@ -332,9 +332,9 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R22** 2026-12-23 · P-171 · `lib/AAPP/Ledger.pm` · rewrite: the leased whole-file change for the writers whose change is no row or line (relink, offline id rename, the plans queue's Corrections, the archive reset), so the commit gate can take ledgers in (3.2b) — approved (Lorand Veres)
 - **R23** 2026-12-23 · P-171 · `t/core/ledger.t` · test of rewrite on a fresh read under the lease (3.2b) — approved (Lorand Veres)
 - **R24** 2026-12-23 · P-171 · `lib/docs/core/ledger.md` · contract line of rewrite (3.2b) — approved (Lorand Veres)
-- **R25** 2026-12-23 · P-171 · `t/verb/pickup.t` · test_fingerprint_guard puts its hand edit of pickup.md back: the ledger gate (3.2b) refuses later commits over it — pending
-- **R26** 2026-12-23 · P-171 · `t/verb/plan/queue.t` · test_queue_ignores_corrections_section commits its hand-written Corrections fixture: the ledger gate (3.2b) refuses it uncommitted — pending
-- **R27** 2026-12-23 · P-171 · `t/verb/issue.t` · test_no_ledgers_with_provider_allocates commits its hand-written ISSUES.md: the ledger gate (3.2b) refuses it uncommitted — pending
+- **R25** 2026-12-23 · P-171 · `t/verb/pickup.t` · test_fingerprint_guard puts its hand edit of pickup.md back: the ledger gate (3.2b) refuses later commits over it — approved (Lorand Veres)
+- **R26** 2026-12-23 · P-171 · `t/verb/plan/queue.t` · test_queue_ignores_corrections_section commits its hand-written Corrections fixture: the ledger gate (3.2b) refuses it uncommitted — approved (Lorand Veres)
+- **R27** 2026-12-23 · P-171 · `t/verb/issue.t` · test_no_ledgers_with_provider_allocates commits its hand-written ISSUES.md: the ledger gate (3.2b) refuses it uncommitted — approved (Lorand Veres)
 
 ### Decisions
 
