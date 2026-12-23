@@ -338,6 +338,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R28** 2026-12-23 · P-171 · § #### The Issue Work Queue (P-89) · the work-queue readers moved from AAPP::State to AAPP::Issue (queue_*); roadmap_queue_set is gone — pending
 - **R29** 2026-12-23 · P-171 · § ## Issues: One View, One Definition, One Exchange (P-72) · AAPP::State holds no issue ledger accessor after P-171 — pending
 - **R30** 2026-12-23 · P-171 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · seed_issue_id moved from AAPP::State to AAPP::Issue — pending
+- **R31** 2026-12-23 · P-171 · § ## Ledger Documents (P-166) · the base's rewrite, headings matched by name, the commit gate over ledger files, State reading no ledger — pending
 
 ### Decisions
 
