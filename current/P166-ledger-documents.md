@@ -170,7 +170,7 @@ It starts after `P-180` (`AAPP::Paths::with_lock`, used by every ledger write) i
 <!-- aapp-base: 7b798d74246ff067d376ec99d057d0fab7dbe931 5f5fb49dd3ae1aa859dc6a8ec3de01480816f89f99ff1389c07678736c522d96 -->
 ````markdown
 #### The Issue Work Queue (P-89)
-An issue is cleared for work the way a plan is: by a person. `ISSUES.md` records every issue, in the order logged (`aapp issue list`; sorting is a plugin's job). `issues_road_map.md` is the work queue, with exactly two sections: `## 🧱 Plan Blockers`, written by `aapp issue hotfix`, and `## 📋 Queued`, written by `aapp issue queue <num> [urgent | low | remove]`, in three levels (Urgent, Normal, Low), oldest first in each, each line with its queue date. `aapp issue fix` opens only an issue in one of them (`fix next-blocker`: blockers first), so an agent cannot carry work through self-logged issues. `AAPP::Ledger::IssueQueue` owns its line formats; the accessors read and write through it (`AAPP::State::roadmap_entries` reads it; `AAPP::Issue::roadmap_queue_set`, `roadmap_queue_add`, `roadmap_add_blocker` and `roadmap_prune` write it); the lists show each issue with its row's facts and its queue date and level; planning health refuses any other section. Where a tracker keeps the record, the tracker's queue is the queue: the provider steps `issue.queue` / `issue.unqueue` must succeed, and each sync rebuilds the levels from the listing's `queued`, `priority` and `queued_at` fields.
+An issue is cleared for work the way a plan is: by a person. `ISSUES.md` records every issue, in the order logged (`aapp issue list`; sorting is a plugin's job). `issues_road_map.md` is the work queue, with exactly two sections: `## 🧱 Plan Blockers`, written by `aapp issue hotfix`, and `## 📋 Queued`, written by `aapp issue queue <num> [urgent | low | remove]`, in three levels (Urgent, Normal, Low), oldest first in each, each line with its queue date. `aapp issue fix` opens only an issue in one of them (`fix next-blocker`: blockers first), so an agent cannot carry work through self-logged issues. `AAPP::Ledger::IssueQueue` owns its line formats; `AAPP::Issue`'s accessors read and write through it (`queue_entries`, `queue_ids`, `queue_blocker_ids`, `queue_level` and `queue_date` read it; `roadmap_queue_add`, `roadmap_add_blocker` and `roadmap_prune` write it); the lists show each issue with its row's facts and its queue date and level; planning health refuses any other section. Where a tracker keeps the record, the tracker's queue is the queue: the provider steps `issue.queue` / `issue.unqueue` must succeed, and each sync rebuilds the levels from the listing's `queued`, `priority` and `queued_at` fields.
 ````
 
 <!-- aapp-base: 7b798d74246ff067d376ec99d057d0fab7dbe931 067a3be6d1d328e647b1d7ef56debe2d6be42275e1633ce9e311d15995729299 -->
@@ -335,7 +335,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R25** 2026-12-23 · P-171 · `t/verb/pickup.t` · test_fingerprint_guard puts its hand edit of pickup.md back: the ledger gate (3.2b) refuses later commits over it — committed
 - **R26** 2026-12-23 · P-171 · `t/verb/plan/queue.t` · test_queue_ignores_corrections_section commits its hand-written Corrections fixture: the ledger gate (3.2b) refuses it uncommitted — committed
 - **R27** 2026-12-23 · P-171 · `t/verb/issue.t` · test_no_ledgers_with_provider_allocates commits its hand-written ISSUES.md: the ledger gate (3.2b) refuses it uncommitted — committed
-- **R28** 2026-12-23 · P-171 · § #### The Issue Work Queue (P-89) · the work-queue readers moved from AAPP::State to AAPP::Issue (queue_*); roadmap_queue_set is gone — approved (Lorand Veres)
+- **R28** 2026-12-23 · P-171 · § #### The Issue Work Queue (P-89) · the work-queue readers moved from AAPP::State to AAPP::Issue (queue_*); roadmap_queue_set is gone — applied
 - **R29** 2026-12-23 · P-171 · § ## Issues: One View, One Definition, One Exchange (P-72) · AAPP::State holds no issue ledger accessor after P-171 — approved (Lorand Veres)
 - **R30** 2026-12-23 · P-171 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · seed_issue_id moved from AAPP::State to AAPP::Issue — approved (Lorand Veres)
 - **R31** 2026-12-23 · P-171 · § ## Ledger Documents (P-166) · the base's rewrite, headings matched by name, the commit gate over ledger files, State reading no ledger — approved (Lorand Veres)
@@ -343,6 +343,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R33** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · issue_records and records_by_branch moved from AAPP::State to AAPP::Issue; the CODEMAP section follows — approved (Lorand Veres)
 
 ### Decisions
+- **D1** 2026-12-23 · § #### The Issue Work Queue (P-89) · R28 · work-queue accessors named in AAPP::Issue
 
 ---
 
