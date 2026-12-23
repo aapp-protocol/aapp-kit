@@ -335,6 +335,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R25** 2026-12-23 · P-171 · `t/verb/pickup.t` · test_fingerprint_guard puts its hand edit of pickup.md back: the ledger gate (3.2b) refuses later commits over it — committed
 - **R26** 2026-12-23 · P-171 · `t/verb/plan/queue.t` · test_queue_ignores_corrections_section commits its hand-written Corrections fixture: the ledger gate (3.2b) refuses it uncommitted — committed
 - **R27** 2026-12-23 · P-171 · `t/verb/issue.t` · test_no_ledgers_with_provider_allocates commits its hand-written ISSUES.md: the ledger gate (3.2b) refuses it uncommitted — committed
+- **R28** 2026-12-23 · P-171 · § #### The Issue Work Queue (P-89) · the work-queue readers moved from AAPP::State to AAPP::Issue (queue_*); roadmap_queue_set is gone — pending
 
 ### Decisions
 
