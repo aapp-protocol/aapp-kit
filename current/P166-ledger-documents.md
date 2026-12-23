@@ -298,6 +298,10 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 * **Anti-Wrapper Warning:** A view never reads a ledger row or the note store itself: it reads records. No text of a description or note goes into a record.
 ````
 
+### Remove
+<!-- aapp-base: c654d55e268b8f8ff9867195ba6bfd3e8320731f fa7894f0d2fb8e2fa6bee13f8c4c14bce9f89965a9aa8e559097efd37df71bbd -->
+- `.agents/CODEMAP.md` · § ### 🧾 Issue Records (`lib/AAPP/State.pm`, `lib/AAPP/Output.pm`)
+
 <!-- AAPP-GROUP-SPEC:END -->
 
 ---
@@ -355,7 +359,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R31** 2026-12-23 · P-171 · § ## Ledger Documents (P-166) · the base's rewrite, headings matched by name, the commit gate over ledger files, State reading no ledger — applied
 - **R32** 2026-12-23 · P-171 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · State reads no ledger; Paths gains the ledger accessors moved from State — applied
 - **R33** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · issue_records and records_by_branch moved from AAPP::State to AAPP::Issue; the CODEMAP section follows — applied
-- **R34** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · the Issue Records section keeps the file's heading, so done replaces it in place (D6 named a new heading) — approved (Lorand Veres)
+- **R34** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · the Issue Records section keeps the file's heading, so done replaces it in place (D6 named a new heading) — applied
 
 ### Decisions
 - **D1** 2026-12-23 · § #### The Issue Work Queue (P-89) · R28 · work-queue accessors named in AAPP::Issue
@@ -364,6 +368,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **D4** 2026-12-23 · § ## Ledger Documents (P-166) · R31 · rewrite, headings by name, the ledger commit gate
 - **D5** 2026-12-23 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · R32 · State reads no ledger; Paths lists its ledger accessors
 - **D6** 2026-12-23 · § ### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · R33 · Issue Records section names AAPP::Issue's records
+- **D7** 2026-12-23 · § ### 🧾 Issue Records (`lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · R34 · the old Issue Records heading is removed; the section under its new heading replaces it
 
 ---
 
