@@ -284,6 +284,20 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 * **Consumers:** `aapp pickup commit` (`AAPP::Runner::Pickup::Commit`); the Pickup records of `AAPP::Runner::Status`.
 ````
 
+<!-- aapp-base: new -->
+````markdown
+### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`)
+* **Purpose:** One record per active issue for every issue view (P-92): `aapp issue list`, the Issues pillar of `aapp status`, and their JSON.
+* **Key Functions:**
+  * `AAPP::Issue::issue_records(@ids)` -> one hash per issue, fields as `AAPP::Output::ISSUE_FIELDS` names them; the active ledger in recorded order, then the issues staged offline; or the ids given, in order. Severity and status are lowercase slugs; location and symptom as written.
+  * `AAPP::Issue::records_by_branch(\@records, $current, $dev, $fill)` -> records reordered, this branch's first, once an issue names a branch; `$fill` shows `$dev` for an issue that names none, for the terminal.
+  * `AAPP::Output::issue_render_terminal(\@records, $width, $cut)` -> each issue as the views show it (P-93): the facts line, the tracker's names on a `· ` line, the symptom wrapped at 8 spaces, cut at `$cut` when above 0.
+  * `AAPP::Output::issue_render_json(\@records)` -> the JSON list of `issue` objects (P-94), for both commands.
+  * `AAPP::State::issue_text_counts` -> per issue, the count from the kit's store of descriptions and notes, no text; `issue_notes_counted` -> false where an `aapp-issue-tracker` provider is installed (the count is then unknown).
+  * `AAPP::State::state_file` -> a per-machine state file beside the repository's Git data (the tracker's names for issues, the sync stamp).
+* **Anti-Wrapper Warning:** A view never reads a ledger row or the note store itself: it reads records. No text of a description or note goes into a record.
+````
+
 <!-- AAPP-GROUP-SPEC:END -->
 
 ---
@@ -340,7 +354,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R30** 2026-12-23 · P-171 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · seed_issue_id moved from AAPP::State to AAPP::Issue — applied
 - **R31** 2026-12-23 · P-171 · § ## Ledger Documents (P-166) · the base's rewrite, headings matched by name, the commit gate over ledger files, State reading no ledger — applied
 - **R32** 2026-12-23 · P-171 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · State reads no ledger; Paths gains the ledger accessors moved from State — applied
-- **R33** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · issue_records and records_by_branch moved from AAPP::State to AAPP::Issue; the CODEMAP section follows — approved (Lorand Veres)
+- **R33** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · issue_records and records_by_branch moved from AAPP::State to AAPP::Issue; the CODEMAP section follows — applied
 
 ### Decisions
 - **D1** 2026-12-23 · § #### The Issue Work Queue (P-89) · R28 · work-queue accessors named in AAPP::Issue
@@ -348,6 +362,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **D3** 2026-12-23 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · R30 · seed_issue_id named in AAPP::Issue
 - **D4** 2026-12-23 · § ## Ledger Documents (P-166) · R31 · rewrite, headings by name, the ledger commit gate
 - **D5** 2026-12-23 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · R32 · State reads no ledger; Paths lists its ledger accessors
+- **D6** 2026-12-23 · § ### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · R33 · Issue Records section names AAPP::Issue's records
 
 ---
 
