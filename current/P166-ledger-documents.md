@@ -331,6 +331,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R21** 2026-12-23 · P-171 · `t/core/plugin_protocol.t` · board fixture in the kit's layout (Plan Blockers, levels under Queued): the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — committed
 - **R22** 2026-12-23 · P-171 · `lib/AAPP/Ledger.pm` · rewrite: the leased whole-file change for the writers whose change is no row or line (relink, offline id rename, the plans queue's Corrections, the archive reset), so the commit gate can take ledgers in (3.2b) — pending
 - **R23** 2026-12-23 · P-171 · `t/core/ledger.t` · test of rewrite on a fresh read under the lease (3.2b) — pending
+- **R24** 2026-12-23 · P-171 · `lib/docs/core/ledger.md` · contract line of rewrite (3.2b) — pending
 
 ### Decisions
 
