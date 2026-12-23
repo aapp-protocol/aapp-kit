@@ -325,7 +325,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R15** 2026-12-23 · P-171 · `lib/AAPP/Ledger.pm` · headings match by name, a leading emoji decorative (user rule; IssueQueue and PlanQueue matched emoji exactly) — committed
 - **R16** 2026-12-23 · P-171 · `t/core/ledger.t` · test: a section found by name whatever its emoji — committed
 - **R17** 2026-12-23 · P-171 · `lib/docs/core/ledger.md` · contract line of the heading-by-name test — committed
-- **R18** 2026-12-23 · P-171 · `t/core/test_repo.t` · TestRepo seeds its rows through AAPP::Ledger::Issues: the branch cell is the module's, backticked (3.3) — pending
+- **R18** 2026-12-23 · P-171 · `t/core/test_repo.t` · TestRepo seeds its rows through AAPP::Ledger::Issues: the branch cell is the module's, backticked (3.3) — approved (Lorand Veres)
 
 ### Decisions
 
