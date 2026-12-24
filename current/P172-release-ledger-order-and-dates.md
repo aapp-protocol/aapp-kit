@@ -1,6 +1,6 @@
 # 🗺️ Plan P-172: Release Ledger Order And Dates
 * **Created:** 2026-11-18
-* **Last Refined:** 2026-12-21
+* **Last Refined:** 2026-12-24
 * **Target Issue:** #241
 * **Plan ID:** P-172
 * **Changelog:** Changed: Release Ledger Order And Dates
@@ -121,6 +121,10 @@ Replace the silent fallback in `bundle` with `AAPP::Doc::Head->plan_read` (faili
     }
 ```
 
+### 2.4 Group Clean-up
+The group's last member takes the leftovers its members could not finish:
+- `P-171` DEV-1: `AAPP::Ledger::IssueQueue` calls `AAPP::IssueId::issue_id_body` (two calls) and `AAPP::State::issue_id_body`, the one-line forwarder kept for it, goes.
+
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
@@ -134,6 +138,9 @@ Replace the silent fallback in `bundle` with `AAPP::Doc::Head->plan_read` (faili
 - [ ] Task 1.1: Add `_done_rows` in `lib/AAPP/Runner/Release.pm` using native `open`, `$heading < 3` / `$parse_line < $.` and `substr`/`index`, rows oldest first (no epoch conversion, sorting or reversing).
 - [ ] Task 1.2: Update `phase_a` in `lib/AAPP/Runner/Release.pm` to build `plans_out` in `_done_rows` order (failing closed on ledger/folder mismatch).
 - [ ] Task 1.3: Update `bundle` in `lib/AAPP/Runner/Release.pm` to read plans via `AAPP::Doc::Head->plan_read` (failing closed), write `$p->{done_date}` into `Date Completed` and the `Target Issue` header.
+
+### Phase 1b: Group Clean-up
+- [ ] Task 1.4: `IssueQueue.pm`'s two `AAPP::State::issue_id_body` calls go to `AAPP::IssueId`; State's forwarder removed (§2.4, `P-171` DEV-1).
 
 ### Phase 2: Verification
 - [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering ledger-order (oldest first) bundling, `Date Completed` rendering, and fail-closed missing ledger/unreadable plan errors.
@@ -151,6 +158,8 @@ Replace the silent fallback in `bundle` with `AAPP::Doc::Head->plan_read` (faili
 - [ ] `lib/AAPP/Runner/Release.pm` -> Add `_done_rows`, build `plans_out` in ledger order (oldest first), fail-closed `plan_read`, `Date Completed` and the `Target Issue` header in `bundle`.
 - [ ] `t/core/release.t` -> Verify completion-date order, `Date Completed` column, and fail-closed behaviour.
 - [ ] `lib/docs/core/release.md` -> Declare contract tests for release ledger ordering and dates.
+- [ ] `lib/AAPP/Ledger/IssueQueue.pm` -> Its issue-id calls go to `AAPP::IssueId` (§2.4).
+- [ ] `lib/AAPP/State.pm` -> The `issue_id_body` forwarder removed (§2.4).
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.plans/release/v0.9.0/000-archive-ledger.md` -> Historical shipped release ledger stays untouched.
@@ -166,6 +175,7 @@ Replace the silent fallback in `bundle` with `AAPP::Doc::Head->plan_read` (faili
 *Tracks how the plan evolved across sessions.*
 * **2026-11-18:** Plan initialized from `pickup.md`.
 * **2026-11-18:** Refined blast radius and locked module boundaries.
+* **2026-12-24:** Last in the group; carries the group clean-up (§2.4).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
