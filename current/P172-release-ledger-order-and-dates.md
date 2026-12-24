@@ -16,110 +16,70 @@
 ---
 
 ## 1. Context & Architectural Goal
-A member of group `P-166` (Ledger Documents) resolving `#241`.
+A member of group `P-166` (Ledger Documents) resolving `#241`, and the group's last member, carrying its clean-up (§2.4).
 
 `lib/AAPP/Runner/Release.pm` currently:
 1. Collects `done/*.md` via `sort glob(...)` (lexicographical filename order, so `P100` sorts before `P10`), producing out-of-order `000-archive-ledger.md` and `manifest.md` entries.
 2. Writes `* **Created:**` into the `Date Completed` column of `release/<tag>/000-archive-ledger.md` instead of the plan's completion date.
 3. Falls back silently when a bundled plan cannot be read (`AAPP::Doc::Head->from_text( AAPP::Runner::Init::read_file(...) // '', '' )`, then `Created` and an empty title), violating `.agents/PROJECT.MD` §4 fail-closed error handling.
 
-This plan fixes `#241` and serves as the reference implementation pattern for `P-166` ledger plans: fast single-pass `substr`/`index` parsing over fixed-format ledger rows (reading `done/000-archive-ledger.md` in append order after `$parse_line`, oldest first as every ledger holds its rows, with no epoch conversion or sorting) and strict fail-closed I/O (`die "System: ..."` / `die "AAPP: ..."`).
+The fix reads the archive ledger through `AAPP::Ledger::Archive` (`P-168`), as every caller does after `P-171`: its rows come oldest first, each with its completion date, so the release keeps completion order with no parsing, sorting or epoch conversion of its own. Reads and writes fail closed (`die "System: ..."` / `die "AAPP: ..."`).
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 Fast Single-Pass Ledger Row Extraction (`_done_rows`)
-Read `done/000-archive-ledger.md` once using native `open` and `<$fh>`. Skip headings until the 3rd `#`-prefixed heading (`## ⚡ Current Unreleased Cycle`), set `$parse_line = $. + 2` to skip the table header and separator, and once `$heading >= 3` stop checking for headings (`if ($heading < 3) { ... } elsif ($parse_line < $.) { ... }`). Extract `Date Completed` and `Plan ID` via `substr`/`index`. `done` appends rows in completion order, so the rows come out oldest first, the order the release ledger keeps (group §2). `_done_rows` is on the source scan's allow-list (`P-167`); `P-171` moves it onto `AAPP::Ledger::Archive`:
+### 2.1 Ledger-Order Collection in `phase_a`
+`phase_a` reads the plan rows of Current Unreleased Cycle once, `AAPP::Ledger::Archive::plans( AAPP::Paths::archive_ledger( $r->{plans} ) )` (oldest first; a missing file, table, column or malformed row dies through the module). It builds `plans_out` in that order from each row's `plan_id`, `file` and `date` (`done_date`), and fails closed when the ledger and `done/` disagree:
+- a row whose `done/<file>` does not exist: `AAPP: <id> is in done/000-archive-ledger.md but done/<file> is missing`;
+- a `done/*.md` plan (not `000-*`) no row names: `AAPP: done/ plans missing from done/000-archive-ledger.md: <files>`.
 
-```perl
-# Usage     : my $rows = _done_rows($ledger_file)
-# Purpose   : Read (date, id) entries under '## ⚡ Current Unreleased Cycle' in
-#             done/000-archive-ledger.md, oldest first.
-# Returns   : Arrayref of { id => $id, date => $ymd }; dies on I/O or malformed row.
-sub _done_rows
-{
-    my ($ledger_file) = @_;
-    open my $fh, '<:encoding(UTF-8)', $ledger_file
-        or die "System: cannot open $ledger_file: $!\n";
-
-    my @rows;
-    my $heading    = 0;
-    my $parse_line = 0;
-
-    while ( my $line = <$fh> ) {
-        if ( $heading < 3 ) {
-            if ( substr( $line, 0, 1 ) eq '#' ) {
-                $heading++;
-                $parse_line = $. + 2 if $heading == 3;
-            }
-        } elsif ( $parse_line < $. ) {
-            next if substr( $line, 0, 2 ) ne '| ';
-
-            my $ymd = substr( $line, 2, 10 );
-            my $end = index( $line, '`', 16 );
-            die "AAPP: malformed ledger row at $ledger_file line $.\n" if $end < 0;
-            my $id = substr( $line, 16, $end - 16 );
-            push @rows, { id => $id, date => $ymd };
-        }
-    }
-
-    close $fh or die "System: cannot close $ledger_file: $!\n";
-    return \@rows;
-}
-```
-
-### 2.2 Ledger-Order Collection in `phase_a`
-Call `_done_rows("$r->{plans}/done/000-archive-ledger.md")` once in `phase_a`, map `done/*.md` by Plan ID, fail closed if any archived plan is missing from the ledger (or vice versa), and build `plans_out` in ledger order before the reachability checks, which stay as they are today:
+The plan id comes from the row, the commit from `AAPP::State::plan_commits` as today, the slug from the file name. The reachability checks run over `plans_out` unchanged. No hand-written ledger reader is added: the source scan (`t/core/ledger_calls.t`, its allow-list empty since `P-171`) refuses one.
 
 ```perl
     if ( !$opt->{'no-archive'} && -d "$r->{plans}/done" ) {
-        my %by_id;
-        foreach my $file ( glob("$r->{plans}/done/*.md") ) {
-            my $name = File::Basename::basename($file);
-            next if index( $name, '000-' ) == 0;
-            my $id = ( ( AAPP::State::plan_field( $file, 'Plan ID' ) // '' ) =~ /^(\S+)/ )[0]
-                // substr( $name, 0, length($name) - 3 );
-            my $sha  = ( AAPP::State::plan_commits($file) )[0] // 'none';
-            my $slug = $name;
-            $slug =~ s/\.md$//;
-            $slug =~ s/^[pP]-?[0-9]+-//;
-            $by_id{$id} = { file => $file, name => $name, id => $id, sha => $sha, slug => $slug };
+        my %listed;
+        foreach my $row ( AAPP::Ledger::Archive::plans( AAPP::Paths::archive_ledger( $r->{plans} ) ) ) {
+            my $file = "$r->{plans}/done/$row->{file}";
+            -f $file or die "AAPP: $row->{plan_id} is in done/000-archive-ledger.md but done/$row->{file} is missing\n";
+            $listed{ $row->{file} } = 1;
+            my $sha = ( AAPP::State::plan_commits($file) )[0] // 'none';
+            push @{ $r->{plans_out} }, { file => $file, name => $row->{file}, id => $row->{plan_id}, sha => $sha,
+                done_date => $row->{date}, slug => $row->{file} =~ s/\.md$//r =~ s/^[pP]-?[0-9]+-//r };
         }
-
-        my $done_rows = _done_rows("$r->{plans}/done/000-archive-ledger.md");
-        foreach my $row ( @{$done_rows} ) {
-            my $entry = delete $by_id{ $row->{id} }
-                // die "AAPP: $row->{id} is in done/000-archive-ledger.md but missing from done/\n";
-            $entry->{done_date} = $row->{date};
-            push @{ $r->{plans_out} }, $entry;
-        }
-        if (%by_id) {
-            my $extra = join( ', ', sort keys %by_id );
-            die "AAPP: done/ plans missing from done/000-archive-ledger.md: $extra\n";
-        }
-
+        my @extra = grep { !/^000-/ && !$listed{$_} } map { File::Basename::basename($_) } glob("$r->{plans}/done/*.md");
+        die 'AAPP: done/ plans missing from done/000-archive-ledger.md: ' . join( ', ', sort @extra ) . "\n" if @extra;
         # The reachability loop of today runs over @{ $r->{plans_out} }, unchanged.
     }
 ```
 
-### 2.3 Fail-Closed Plan Read & `Date Completed` in `bundle`
-Replace the silent fallback in `bundle` with `AAPP::Doc::Head->plan_read` (failing closed) and write `$p->{done_date}` into the `Date Completed` column; the release ledger's header names the `Target Issue` column (P-168 §2.2a):
+### 2.2 Fail-Closed Plan Read & `Date Completed` in `bundle`
+`bundle` reads each moved plan with `AAPP::Doc::Head->plan_read` and dies when it cannot (`AAPP: cannot read <path>: <message>`), instead of the silent `from_text(... // '')` fallback. The release ledger row, written by `AAPP::Ledger::Archive::plan_add` as today, takes `date => $p->{done_date}` (the completion date from §2.1), the plan's `Target Issue` header and its title:
 
 ```perl
-    my @rows;
     foreach my $p (@plans) {
-        my $plan_path = "$dir/plans/$p->{name}";
-        my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($plan_path);
-        $d_rc == RETURN_OK or die "AAPP: cannot read $plan_path: $doc\n";
+        my $path = "$dir/plans/$p->{name}";
+        my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($path);
+        $d_rc == RETURN_OK or die "AAPP: cannot read $path: $doc\n";
         my $issue = $doc->header('Target Issue') // '';
         my $title = $doc->title_name();
-        push @rows, "| $p->{done_date} | `$p->{id}` | [`$p->{name}`](plans/$p->{name}) | "
-            . ( $issue eq '' ? 'none' : $issue )
-            . " | `$p->{sha}` | "
-            . ( $title eq '' ? $p->{name} : $title ) . " |\n";
+        my ( $a_rc, $a_why ) = AAPP::Ledger::Archive::plan_add(
+            $ledger,
+            {   date         => $p->{done_date},
+                plan_id      => $p->{id},
+                file         => $p->{name},
+                link         => "plans/$p->{name}",
+                target_issue => $issue eq '' ? 'none' : $issue,
+                commit       => $p->{sha},
+                summary      => $title eq '' ? $p->{name} : $title,
+            }
+        );
+        $a_rc == RETURN_OK or die "Cannot add $p->{id} to $ledger: $a_why\n";
     }
 ```
+
+### 2.3 Manifest order
+`manifest.md` and `manifest.json` list `plans_out` as they do today, so they follow the ledger order of §2.1 with no change of their own.
 
 ### 2.4 Group Clean-up
 The group's last member takes the leftovers its members could not finish:
@@ -135,15 +95,14 @@ The group's last member takes the leftovers its members could not finish:
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Core Implementation
-- [ ] Task 1.1: Add `_done_rows` in `lib/AAPP/Runner/Release.pm` using native `open`, `$heading < 3` / `$parse_line < $.` and `substr`/`index`, rows oldest first (no epoch conversion, sorting or reversing).
-- [ ] Task 1.2: Update `phase_a` in `lib/AAPP/Runner/Release.pm` to build `plans_out` in `_done_rows` order (failing closed on ledger/folder mismatch).
-- [ ] Task 1.3: Update `bundle` in `lib/AAPP/Runner/Release.pm` to read plans via `AAPP::Doc::Head->plan_read` (failing closed), write `$p->{done_date}` into `Date Completed` and the `Target Issue` header.
+- [ ] Task 1.1: `phase_a` builds `plans_out` from `AAPP::Ledger::Archive::plans`, oldest first, with each row's completion date, failing closed on a ledger/folder mismatch (§2.1).
+- [ ] Task 1.2: `bundle` reads plans with `AAPP::Doc::Head->plan_read` (failing closed) and writes the completion date into `Date Completed` (§2.2).
 
 ### Phase 1b: Group Clean-up
-- [ ] Task 1.4: `IssueQueue.pm`'s two `AAPP::State::issue_id_body` calls go to `AAPP::IssueId`; State's forwarder removed (§2.4, `P-171` DEV-1).
+- [ ] Task 1.3: `IssueQueue.pm`'s two `AAPP::State::issue_id_body` calls go to `AAPP::IssueId`; State's forwarder removed (§2.4, `P-171` DEV-1).
 
 ### Phase 2: Verification
-- [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering ledger-order (oldest first) bundling, `Date Completed` rendering, and fail-closed missing ledger/unreadable plan errors.
+- [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering ledger-order (oldest first) bundling with `P10` before `P100` when completed so, `Date Completed` from the archive row, and the fail-closed errors: a row without its file, a plan no row names, an unreadable plan.
 - [ ] Task 2.2: Run `aapp test strict quiet` and verify `CHANGELOG.md` updates.
 
 ---
@@ -155,7 +114,7 @@ The group's last member takes the leftovers its members could not finish:
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `lib/AAPP/Runner/Release.pm` -> Add `_done_rows`, build `plans_out` in ledger order (oldest first), fail-closed `plan_read`, `Date Completed` and the `Target Issue` header in `bundle`.
+- [ ] `lib/AAPP/Runner/Release.pm` -> `plans_out` from `AAPP::Ledger::Archive::plans` in ledger order, failing closed on a mismatch; fail-closed `plan_read` and the completion date in `bundle`.
 - [ ] `t/core/release.t` -> Verify completion-date order, `Date Completed` column, and fail-closed behaviour.
 - [ ] `lib/docs/core/release.md` -> Declare contract tests for release ledger ordering and dates.
 - [ ] `lib/AAPP/Ledger/IssueQueue.pm` -> Its issue-id calls go to `AAPP::IssueId` (§2.4).
@@ -167,7 +126,7 @@ The group's last member takes the leftovers its members could not finish:
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [x] **P-227 names (gate, before freeze):** §2.3 reads plans through `AAPP::Doc::Head->plan_read` and `header('Target Issue')`; the release ledger keeps the group's oldest-first order (no reverse) and names the `Target Issue` column.
+* [x] **P-227 names (gate, before freeze):** §2.2 reads plans through `AAPP::Doc::Head->plan_read` and `header('Target Issue')`; the release ledger keeps the group's oldest-first order (no reverse) and names the `Target Issue` column.
 
 ---
 
@@ -176,6 +135,7 @@ The group's last member takes the leftovers its members could not finish:
 * **2026-11-18:** Plan initialized from `pickup.md`.
 * **2026-11-18:** Refined blast radius and locked module boundaries.
 * **2026-12-24:** Last in the group; carries the group clean-up (§2.4).
+* **2026-12-24:** §2.1 reads the archive ledger through `AAPP::Ledger::Archive` (the source scan's allow-list is empty since `P-171`); `_done_rows` dropped; the bundle keeps `plan_add`.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
