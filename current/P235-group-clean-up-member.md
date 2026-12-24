@@ -1,9 +1,9 @@
 # 🗺️ Plan P-235: Group Clean Up Member
 * **Created:** 2026-12-24
 * **Last Refined:** 2026-12-24
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-235
-* **Changelog:** Changed: Group Clean Up Member
+* **Changelog:** Changed: a group's last member carries its clean-up, the leftovers members could not finish; a large group ends with a clean-up member (best practice, no gate)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,37 +15,50 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+A group member sometimes cannot finish what the group set out to do: the rest of the work lies in a file outside its bounds. In `P-166`, `P-171` had to keep a one-line forwarder in `AAPP::State` (its DEV-1) because `AAPP::Ledger::IssueQueue` was Out of Bounds. Nothing in the protocol says where such a leftover goes, so it would have outlived the group.
+
+The protocol gains a best practice, written where planners and agents read it:
+- **The group's last member carries a clean-up task**: the leftovers its members logged (deviations, forwarders, dead code), with room for them in its Target Files.
+- **A large group ends with a dedicated clean-up member** instead.
+- **A member's leftover** is logged as a deviation that names it, and becomes a task of the clean-up member; it is never left as an issue for the group's own work.
+
+Advice only: no verb, gate or health check enforces it.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Group template (`templates/documents/group-template.md`)
+The guidance line under `## 3. Members & Order` gains one sentence: *The last member carries the group's clean-up: the leftovers its members could not finish (each logged as a deviation); a large group ends with a dedicated clean-up member.*
+
+### 2.2 Plan template (`templates/documents/plan-template.md`)
+§3 gains an optional italic hint after its phases: *A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+
+### 2.3 Agent rules (`templates/seeds/AGENTS.md`)
+The *A deviation* sub-bullet of **Plan groups** gains one sentence: *A leftover your member cannot finish (a file outside its bounds) is logged as a deviation naming it; it becomes a task of the group's clean-up member (its last), never an issue.* The kit's own `.agents/AGENTS.md` follows by the usual sync.
+
+### 2.4 Reference (`docs/reference/16-group-amendments.md`)
+`## 4. A deviation` gains a short paragraph: the leftover rule and the clean-up member, as best practice.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Text
+- [ ] Task 1.1: The group template's clean-up sentence (§2.1).
+- [ ] Task 1.2: The plan template's `### Clean-up` hint (§2.2).
+- [ ] Task 1.3: The agent rules' leftover sentence (§2.3).
+- [ ] Task 1.4: The reference paragraph (§2.4).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
-
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Verification
+- [ ] Task 2.1: Run the template and document tests (`template_sync.t`, `install.t`, `doc_group.t`), then the full suite.
+- [ ] Task 2.2: Verify `CHANGELOG.md` updates.
+- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -56,24 +69,21 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `templates/documents/group-template.md` -> The clean-up sentence under Members & Order (§2.1).
+- [ ] `templates/documents/plan-template.md` -> The optional `### Clean-up` hint in §3 (§2.2).
+- [ ] `templates/seeds/AGENTS.md` -> The leftover sentence under Plan groups (§2.3).
+- [ ] `docs/reference/16-group-amendments.md` -> The leftover paragraph in A deviation (§2.4).
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/` -> No verb, gate or health check: advice only.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-24:** Plan initialized from `pickup.md`.
-* **2026-12-24:** Refined blast radius and locked module boundaries.
-
+* **2026-12-24:** Drafted after `P-166`: `P-171`'s DEV-1 had no member to go to; `P-172` became the group's last member and took it.
