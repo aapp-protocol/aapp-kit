@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-24
 * **Target Issue:** #241
 * **Plan ID:** P-172
-* **Changelog:** Changed: Release Ledger Order And Dates
+* **Changelog:** Fixed: release builds from the archive ledger: plans in completion order with their completion date and recorded commit; a plan a done hook moved out is released with its link as written
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -22,30 +22,34 @@ A member of group `P-166` (Ledger Documents) resolving `#241`, and the group's l
 1. Collects `done/*.md` via `sort glob(...)` (lexicographical filename order, so `P100` sorts before `P10`), producing out-of-order `000-archive-ledger.md` and `manifest.md` entries.
 2. Writes `* **Created:**` into the `Date Completed` column of `release/<tag>/000-archive-ledger.md` instead of the plan's completion date.
 3. Falls back silently when a bundled plan cannot be read (`AAPP::Doc::Head->from_text( AAPP::Runner::Init::read_file(...) // '', '' )`, then `Created` and an empty title), violating `.agents/PROJECT.MD` §4 fail-closed error handling.
+4. Checks reachability with a plan's **first** recorded commit, while `done` records its **last** (or, after a squash, the squash commit) in the archive ledger's Verification Commit.
+5. Needs every plan file in `done/`: a plan a `done` hook moved out of the repository stops the release.
 
-The fix reads the archive ledger through `AAPP::Ledger::Archive` (`P-168`), as every caller does after `P-171`: its rows come oldest first, each with its completion date, so the release keeps completion order with no parsing, sorting or epoch conversion of its own. Reads and writes fail closed (`die "System: ..."` / `die "AAPP: ..."`).
+The release is built from the archive ledger alone, read through `AAPP::Ledger::Archive` (`P-168`) as every caller does after `P-171`. Its rows come oldest first and hold everything a release needs: completion date, id, file, link, target issue, commit and summary. No plan file is read; one still in `done/` is moved into the bundle. Errors fail closed (`die "System: ..."` / `die "AAPP: ..."`).
 
 ---
 
 ## 2. Technical Blueprint
 
-### 2.1 Ledger-Order Collection in `phase_a`
-`phase_a` reads the plan rows of Current Unreleased Cycle once, `AAPP::Ledger::Archive::plans( AAPP::Paths::archive_ledger( $r->{plans} ) )` (oldest first; a missing file, table, column or malformed row dies through the module). It builds `plans_out` in that order from each row's `plan_id`, `file` and `date` (`done_date`), and fails closed when the ledger and `done/` disagree:
-- a row whose `done/<file>` does not exist: `AAPP: <id> is in done/000-archive-ledger.md but done/<file> is missing`;
-- a `done/*.md` plan (not `000-*`) no row names: `AAPP: done/ plans missing from done/000-archive-ledger.md: <files>`.
+### 2.1 The release's plans from the archive rows (`phase_a`)
+`phase_a` reads the plan rows of Current Unreleased Cycle once, `AAPP::Ledger::Archive::plans( AAPP::Paths::archive_ledger( $r->{plans} ) )` (oldest first; a missing file, table, column or malformed row dies through the module), and builds `plans_out` in that order, one entry per row:
+- `id`, `name` (the row's file), `done_date`, `sha` (the row's commit), `issue`, `summary`, `link`;
+- `file`: `done/<name>` when that file exists, else undef (moved out by a hook; §2.2).
 
-The plan id comes from the row, the commit from `AAPP::State::plan_commits` as today, the slug from the file name. The reachability checks run over `plans_out` unchanged. No hand-written ledger reader is added: the source scan (`t/core/ledger_calls.t`, its allow-list empty since `P-171`) refuses one.
+Reachability checks each entry's `sha`, the commit `done` recorded, as today's loop does (a `none` commit skips it). The one refusal on the folder: a `done/*.md` plan (not `000-*`) that no row names, `AAPP: done/ plans missing from done/000-archive-ledger.md: <files>`. No hand-written ledger reader is added: the source scan (`t/core/ledger_calls.t`, its allow-list empty since `P-171`) refuses one.
 
 ```perl
     if ( !$opt->{'no-archive'} && -d "$r->{plans}/done" ) {
         my %listed;
         foreach my $row ( AAPP::Ledger::Archive::plans( AAPP::Paths::archive_ledger( $r->{plans} ) ) ) {
             my $file = "$r->{plans}/done/$row->{file}";
-            -f $file or die "AAPP: $row->{plan_id} is in done/000-archive-ledger.md but done/$row->{file} is missing\n";
             $listed{ $row->{file} } = 1;
-            my $sha = ( AAPP::State::plan_commits($file) )[0] // 'none';
-            push @{ $r->{plans_out} }, { file => $file, name => $row->{file}, id => $row->{plan_id}, sha => $sha,
-                done_date => $row->{date}, slug => $row->{file} =~ s/\.md$//r =~ s/^[pP]-?[0-9]+-//r };
+            push @{ $r->{plans_out} }, {
+                id => $row->{plan_id}, name => $row->{file}, file => ( -f $file ? $file : undef ),
+                done_date => $row->{date}, sha => $row->{commit}, issue => $row->{target_issue},
+                summary => $row->{summary}, link => $row->{link},
+                slug => $row->{file} =~ s/\.md$//r =~ s/^[pP]-?[0-9]+-//r,
+            };
         }
         my @extra = grep { !/^000-/ && !$listed{$_} } map { File::Basename::basename($_) } glob("$r->{plans}/done/*.md");
         die 'AAPP: done/ plans missing from done/000-archive-ledger.md: ' . join( ', ', sort @extra ) . "\n" if @extra;
@@ -53,33 +57,30 @@ The plan id comes from the row, the commit from `AAPP::State::plan_commits` as t
     }
 ```
 
-### 2.2 Fail-Closed Plan Read & `Date Completed` in `bundle`
-`bundle` reads each moved plan with `AAPP::Doc::Head->plan_read` and dies when it cannot (`AAPP: cannot read <path>: <message>`), instead of the silent `from_text(... // '')` fallback. The release ledger row, written by `AAPP::Ledger::Archive::plan_add` as today, takes `date => $p->{done_date}` (the completion date from §2.1), the plan's `Target Issue` header and its title:
+### 2.2 The bundle (`bundle`)
+- **Plan files:** an entry with a `file` is moved into `release/<tag>/plans/` (`AAPP::Plan::plan_move`) as today; one without is skipped with a notice naming the plan (`P-12: not in done/, its link kept as written`). The issue archive's `done/<name>` links are rewritten for the moved plans only.
+- **The release ledger rows** are written by `AAPP::Ledger::Archive::plan_add` from the entry alone: `date => done_date`, the row's `issue`, `sha` and `summary`. No plan is read, so the silent `from_text(... // '')` fallback goes with it.
+- **Links:** the kit rewrites only the links it owns. A moved plan gets `plans/<name>`. Any other link is copied as written: a hook that moved a plan out may have written a URL or a server path, and the kit neither reads nor checks it. How a plan kept outside the repository is linked is not settled here (pickup: *Plans kept outside the repository*).
 
 ```perl
     foreach my $p (@plans) {
-        my $path = "$dir/plans/$p->{name}";
-        my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($path);
-        $d_rc == RETURN_OK or die "AAPP: cannot read $path: $doc\n";
-        my $issue = $doc->header('Target Issue') // '';
-        my $title = $doc->title_name();
         my ( $a_rc, $a_why ) = AAPP::Ledger::Archive::plan_add(
             $ledger,
             {   date         => $p->{done_date},
                 plan_id      => $p->{id},
                 file         => $p->{name},
-                link         => "plans/$p->{name}",
-                target_issue => $issue eq '' ? 'none' : $issue,
+                link         => defined $p->{file} ? "plans/$p->{name}" : $p->{link},
+                target_issue => $p->{issue},
                 commit       => $p->{sha},
-                summary      => $title eq '' ? $p->{name} : $title,
+                summary      => $p->{summary},
             }
         );
         $a_rc == RETURN_OK or die "Cannot add $p->{id} to $ledger: $a_why\n";
     }
 ```
 
-### 2.3 Manifest order
-`manifest.md` and `manifest.json` list `plans_out` as they do today, so they follow the ledger order of §2.1 with no change of their own.
+### 2.3 Manifest
+`manifest.md` and `manifest.json` list `plans_out` as they do today, so they follow the ledger order and name each plan's recorded commit, with no change of their own.
 
 ### 2.4 Group Clean-up
 The group's last member takes the leftovers its members could not finish:
@@ -95,14 +96,14 @@ The group's last member takes the leftovers its members could not finish:
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Core Implementation
-- [ ] Task 1.1: `phase_a` builds `plans_out` from `AAPP::Ledger::Archive::plans`, oldest first, with each row's completion date, failing closed on a ledger/folder mismatch (§2.1).
-- [ ] Task 1.2: `bundle` reads plans with `AAPP::Doc::Head->plan_read` (failing closed) and writes the completion date into `Date Completed` (§2.2).
+- [ ] Task 1.1: `phase_a` builds `plans_out` from the archive rows, oldest first, reachability on the recorded commit, refusing a `done/` plan no row names (§2.1).
+- [ ] Task 1.2: `bundle` moves the plan files still in `done/` (a notice for the others) and writes the release rows from the entries, links rewritten only for moved plans (§2.2).
 
 ### Phase 1b: Group Clean-up
 - [ ] Task 1.3: `IssueQueue.pm`'s two `AAPP::State::issue_id_body` calls go to `AAPP::IssueId`; State's forwarder removed (§2.4, `P-171` DEV-1).
 
 ### Phase 2: Verification
-- [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering ledger-order (oldest first) bundling with `P10` before `P100` when completed so, `Date Completed` from the archive row, and the fail-closed errors: a row without its file, a plan no row names, an unreadable plan.
+- [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering: ledger order (oldest first, `P10` before `P100` when completed so); `Date Completed`, commit and summary from the archive row; reachability on the last recorded commit; a plan moved out of `done/` released with a notice and its link kept as written; a `done/` plan no row names refused.
 - [ ] Task 2.2: Run `aapp test strict quiet` and verify `CHANGELOG.md` updates.
 
 ---
@@ -114,7 +115,7 @@ The group's last member takes the leftovers its members could not finish:
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `lib/AAPP/Runner/Release.pm` -> `plans_out` from `AAPP::Ledger::Archive::plans` in ledger order, failing closed on a mismatch; fail-closed `plan_read` and the completion date in `bundle`.
+- [ ] `lib/AAPP/Runner/Release.pm` -> The release built from the archive rows (§2.1, §2.2): ledger order, recorded commit, plan files moved when present, links kept unless the kit moved the file.
 - [ ] `t/core/release.t` -> Verify completion-date order, `Date Completed` column, and fail-closed behaviour.
 - [ ] `lib/docs/core/release.md` -> Declare contract tests for release ledger ordering and dates.
 - [ ] `lib/AAPP/Ledger/IssueQueue.pm` -> Its issue-id calls go to `AAPP::IssueId` (§2.4).
@@ -126,7 +127,7 @@ The group's last member takes the leftovers its members could not finish:
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [x] **P-227 names (gate, before freeze):** §2.2 reads plans through `AAPP::Doc::Head->plan_read` and `header('Target Issue')`; the release ledger keeps the group's oldest-first order (no reverse) and names the `Target Issue` column.
+* [x] **P-227 names (gate, before freeze):** the release reads no plan (§2.2); the release ledger keeps the group's oldest-first order (no reverse) and names the `Target Issue` column.
 
 ---
 
@@ -136,6 +137,7 @@ The group's last member takes the leftovers its members could not finish:
 * **2026-11-18:** Refined blast radius and locked module boundaries.
 * **2026-12-24:** Last in the group; carries the group clean-up (§2.4).
 * **2026-12-24:** §2.1 reads the archive ledger through `AAPP::Ledger::Archive` (the source scan's allow-list is empty since `P-171`); `_done_rows` dropped; the bundle keeps `plan_add`.
+* **2026-12-24:** The release is built from the archive rows alone: the recorded commit, plans moved out by a hook released with their link as written (defects 4 and 5).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
