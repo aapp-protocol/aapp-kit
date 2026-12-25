@@ -202,28 +202,28 @@ Low
 - **Fixture:** A002 (`t/actions/E0.pm`) takes its overview with `aapp plan list` in place of `aapp plan status`.
 
 ### Phase 1: Readers
-- [ ] Task 1.1: `AAPP::Doc::Plan::next_task` (§2.4); its contract line and `test_next_task` in `doc_plan`.
-- [ ] Task 1.2: `log_lines` `no_walk` with `revs` (§2.4); its contract line in `git.md` and the `test_log_reads` case.
+- [x] Task 1.1: `AAPP::Doc::Plan::next_task` (§2.4); its contract line and `test_next_task` in `doc_plan`.
+- [x] Task 1.2: `log_lines` `no_walk` with `revs` (§2.4); its contract line in `git.md` and the `test_log_reads` case.
 
 ### Phase 2: The report
-- [ ] Task 2.1: `plan_report` prints the summary of §2.1 from the readers of §2.4, each line with detail naming its token; a member's requests from its group's ledger, counted by state; a group plan's counts.
-- [ ] Task 2.2: The detail tokens, `all` and `json` (§2.2); the JSON fields in `08-output-json.md`.
-- [ ] Task 2.3: Archived plans (§2.3): lookup through the `all` scope; the Status line from the ledger row that lists the plan; live-only lines dropped.
-- [ ] Task 2.4: The `status.t` tests of the inventory, `plan status` without an id refused; contract lines in `plan.md`.
+- [x] Task 2.1: `plan_report` prints the summary of §2.1 from the readers of §2.4, each line with detail naming its token; a member's requests from its group's ledger, counted by state; a group plan's counts.
+- [x] Task 2.2: The detail tokens, `all` and `json` (§2.2); the JSON fields in `08-output-json.md`.
+- [x] Task 2.3: Archived plans (§2.3): lookup through the `all` scope; the Status line from the ledger row that lists the plan; live-only lines dropped.
+- [x] Task 2.4: The `status.t` tests of the inventory, `plan status` without an id refused; contract lines in `plan.md`.
 
 ### Phase 3: `aapp plan list`
-- [ ] Task 3.1: `list` a plan word; `AAPP::Runner::Plan::List` prints the lanes from the registry in queue order (§2.6), text and `json`; the lane view leaves `Status.pm`; A002 lists with `plan list`; `list.t` lane tests (`test_lanes_by_status`, `test_lanes_from_the_registry`, `test_lanes_in_queue_order`, `test_list_json`); contract lines in `plan.md`; the fields in `08-output-json.md`.
-- [ ] Task 3.2: `aapp plan list queue` (§2.6), text and `json`; `test_list_queue`, `test_list_queue_json`; contract lines in `plan.md`; the fields in `08-output-json.md`.
+- [x] Task 3.1: `list` a plan word; `AAPP::Runner::Plan::List` prints the lanes from the registry in queue order (§2.6), text and `json`; the lane view leaves `Status.pm`; A002 lists with `plan list`; `list.t` lane tests (`test_lanes_by_status`, `test_lanes_from_the_registry`, `test_lanes_in_queue_order`, `test_list_json`); contract lines in `plan.md`; the fields in `08-output-json.md`.
+- [x] Task 3.2: `aapp plan list queue` (§2.6), text and `json`; `test_list_queue`, `test_list_queue_json`; contract lines in `plan.md`; the fields in `08-output-json.md`.
 
 ### Phase 4: The switchboard
-- [ ] Task 4.1: The switchboard's four changes (§2.5).
-- [ ] Task 4.2: The `plan.t` tests of the inventory, the `plugin_protocol.t` reading verb; contract lines in `plan.md` and `plugin_protocol.md`.
+- [x] Task 4.1: The switchboard's four changes (§2.5).
+- [x] Task 4.2: The `plan.t` tests of the inventory, the `plugin_protocol.t` reading verb; contract lines in `plan.md` and `plugin_protocol.md`.
 
 ### Phase 5: Verification & Documentation
-- [ ] Task 5.1: Full suite.
-- [ ] Task 5.2: `CHEATSHEET.md` and `docs/reference/02-cli-commands-and-verbs.md`: what `plan status <id>` shows, its tokens, `json`, archived plans; `plan list` and `plan list queue`; the switchboard's refusal. `docs/reference/16-group-amendments.md`: `plan status <id>` counts the requests, `amendments` lists them. `AGENTS.md` (`.agents/` and `templates/seeds/`), `docs/guides/01-troubleshooting.md` and the plans queue seed's header: `plan list` for the lanes, `plan list queue` for the queue.
-- [ ] Task 5.3: `.agents/CODEMAP.md`: `next_task` in the `Doc/Plan.pm` entry; the `Runner/Plan/List.pm` entry.
-- [ ] Task 5.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 5.1: Full suite.
+- [x] Task 5.2: `CHEATSHEET.md` and `docs/reference/02-cli-commands-and-verbs.md`: what `plan status <id>` shows, its tokens, `json`, archived plans; `plan list` and `plan list queue`; the switchboard's refusal. `docs/reference/16-group-amendments.md`: `plan status <id>` counts the requests, `amendments` lists them. `AGENTS.md` (`.agents/` and `templates/seeds/`), `docs/guides/01-troubleshooting.md` and the plans queue seed's header: `plan list` for the lanes, `plan list queue` for the queue.
+- [x] Task 5.3: `.agents/CODEMAP.md`: `next_task` in the `Doc/Plan.pm` entry; the `Runner/Plan/List.pm` entry.
+- [x] Task 5.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
