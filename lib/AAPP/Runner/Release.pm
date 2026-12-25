@@ -12,7 +12,6 @@ use POSIX          ();
 use AAPP::CommitEngine ();
 use AAPP::Config       ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_PROTECTED_BRANCHES);
-use AAPP::Doc::Head    ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
@@ -101,6 +100,39 @@ sub run
     my $post = _payload( $r, 'post-release', commitSha => $r->{head} );
     AAPP::HookDispatcher::dispatch_hook( 'post-release', $post, $r->{root} );
     return _result( $r, 'released', 0, $message );
+}
+
+# Usage     : my ( $rc, $message ) = _plans_from_ledger($r)
+# Purpose   : The release's plans from the archive ledger's Current Unreleased Cycle, oldest first, into
+#             $r->{plans_out}: each row's id, file, date, commit, issue, summary and link; the file in
+#             done/ when it is there (a hook may have moved it out). A done/ plan no row names refuses.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, why).
+sub _plans_from_ledger
+{
+    my ($r) = @_;
+    require AAPP::Ledger::Archive;
+    my @rows = eval { AAPP::Ledger::Archive::plans( AAPP::Paths::archive_ledger( $r->{plans} ) ) };
+    return ( RETURN_FAIL, ( $@ =~ s/^AAPP: //r =~ s/\n+\z//r ) ) if $@;
+    my %listed;
+    foreach my $row (@rows) {
+        my $file = "$r->{plans}/done/$row->{file}";
+        $listed{ $row->{file} } = 1;
+        push @{ $r->{plans_out} },
+            {
+            id        => $row->{plan_id},
+            name      => $row->{file},
+            file      => ( -f $file ? $file : undef ),
+            done_date => $row->{date},
+            sha       => $row->{commit},
+            issue     => $row->{target_issue},
+            summary   => $row->{summary},
+            link      => $row->{link},
+            slug      => $row->{file} =~ s/\.md$//r =~ s/^[pP]-?[0-9]+-//r,
+            };
+    }
+    my @extra = sort grep { !/^000-/ && !$listed{$_} } map { File::Basename::basename($_) } glob("$r->{plans}/done/*.md");
+    return ( RETURN_FAIL, 'done/ plans missing from done/000-archive-ledger.md: ' . join( ', ', @extra ) ) if @extra;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my $ok = version_or_bump('1.2.0')
@@ -267,12 +299,13 @@ sub phase_a
     }
     my $branch = $r->{multi} ? $r->{dev} : $r->{current};
     if ( !$opt->{'no-archive'} && -d "$r->{plans}/done" ) {
-        foreach my $file ( sort glob("$r->{plans}/done/*.md") ) {
-            my $name = File::Basename::basename($file);
-            next if $name =~ /^000-/;
-            my $id  = ( ( AAPP::State::plan_field( $file, 'Plan ID' ) // '' ) =~ /^(\S+)/ )[0] // $name =~ s/\.md$//r;
-            my $sha = ( AAPP::State::plan_commits($file) )[0] // 'none';
-            push @{ $r->{plans_out} }, { file => $file, name => $name, id => $id, sha => $sha, slug => $name =~ s/\.md$//r =~ s/^[pP]-?[0-9]+-//r };
+        my ( $p_rc, $p_why ) = _plans_from_ledger($r);
+        if ( $p_rc != RETURN_OK ) {
+            _refuse($p_why);
+            return 0;
+        }
+        foreach my $p ( @{ $r->{plans_out} } ) {
+            my ( $id, $sha ) = ( $p->{id}, $p->{sha} );
             if ( $sha eq 'none' ) {
                 _say( $r, "[Reachability] Plan $id has no recorded code commits; skipping reachability check." );
                 next;
@@ -444,14 +477,19 @@ sub bundle
     File::Path::make_path("$dir/plans");
     my @paths;
     foreach my $p (@plans) {
+        if ( !defined $p->{file} ) {
+            _say( $r, "$p->{id}: not in done/, its link kept as written." );
+            next;
+        }
         my ( $m_rc, $m_why ) = AAPP::Plan::plan_move( $p->{file}, "$dir/plans/$p->{name}" );
         $m_rc == RETURN_OK or die "Cannot move $p->{file}: $m_why\n";
         push @paths, "$rel/plans/$p->{name}", "done/$p->{name}";
     }
+    my @moved   = grep { defined $_->{file} } @plans;
     my $archive = AAPP::Paths::issues_archive( $r->{plans} );
     if ( -f $archive ) {
         my $text = AAPP::Runner::Init::read_file($archive) // die "Cannot read $archive.\n";
-        $text =~ s{\Qdone/$_->{name}\E}{$rel/plans/$_->{name}}g foreach @plans;
+        $text =~ s{\Qdone/$_->{name}\E}{$rel/plans/$_->{name}}g foreach @moved;
         AAPP::Runner::Init::write_file( AAPP::Paths::release_issues_archive( $r->{tag}, $r->{plans} ), $text ) or die "Cannot write the bundle's issue archive.\n";
         require AAPP::Ledger;
         require AAPP::Ledger::Issues;
@@ -464,19 +502,15 @@ sub bundle
     _write( $ledger, "# 🏛️ Archival Ledger ($r->{tag})\n\nVerified, shipped, and archived architecture blueprints for milestone `$r->{tag}`.\n\n",
         map {"$_\n"} AAPP::Ledger::Archive::plan_table() );
     foreach my $p (@plans) {
-        my ( $d_rc, $doc ) = AAPP::Doc::Head->from_text( AAPP::Runner::Init::read_file("$dir/plans/$p->{name}") // '', '' );
-        my $read  = $d_rc == RETURN_OK;
-        my $issue = ( $read ? $doc->header('Target Issue') : undef ) // '';
-        my $title = $read ? $doc->title_name() : '';
         my ( $a_rc, $a_why ) = AAPP::Ledger::Archive::plan_add(
             $ledger,
-            {   date         => ( $read ? $doc->header('Created') : undef ) // $r->{day},
+            {   date         => $p->{done_date},
                 plan_id      => $p->{id},
                 file         => $p->{name},
-                link         => "plans/$p->{name}",
-                target_issue => $issue eq '' ? 'none' : $issue,
+                link         => defined $p->{file} ? "plans/$p->{name}" : $p->{link},
+                target_issue => $p->{issue},
                 commit       => $p->{sha},
-                summary      => $title eq '' ? $p->{name} : $title,
+                summary      => $p->{summary},
             }
         );
         $a_rc == RETURN_OK or die "Cannot add $p->{id} to $ledger: $a_why\n";

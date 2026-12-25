@@ -6,8 +6,8 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK);
-use AAPP::Ledger ();
-use AAPP::State  ();
+use AAPP::IssueId ();
+use AAPP::Ledger  ();
 
 # The issue work queue (issues_road_map.md), a kind of AAPP::Ledger over its list sections (P-166): the
 # blocker line '- [ ] #<n> -> <text> (blocks P-<id>)' under 🧱 Plan Blockers and the queued line
@@ -231,7 +231,7 @@ sub _split
     my $end  = index( $rest, ' ' );
     my $word = $end >= 0 ? substr( $rest, 0, $end ) : $rest;
     die "AAPP: malformed issue queue line: $line\n" if substr( $word, 0, 1 ) ne '#';
-    my ( $rc, $id ) = AAPP::State::issue_id_body($word);
+    my ( $rc, $id ) = AAPP::IssueId::issue_id_body($word);
     die "AAPP: malformed issue queue line: $line\n" if $rc != RETURN_OK;
     my $text = $end >= 0 ? substr( $rest, $end ) : '';
     $text = index( $text, $ARROW ) == 0 ? substr( $text, length $ARROW ) : $text =~ s/^ //r;
@@ -276,7 +276,7 @@ sub _is
 sub _body
 {
     my ($id) = @_;
-    my ( $rc, $body ) = AAPP::State::issue_id_body($id);
+    my ( $rc, $body ) = AAPP::IssueId::issue_id_body($id);
     die "AAPP: $body\n" if $rc != RETURN_OK;
     return $body;
 }

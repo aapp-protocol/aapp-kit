@@ -1004,11 +1004,6 @@ sub plan_held_by
     return;
 }
 
-# Usage     : my ($rc, $body) = issue_id_body($text)
-# Purpose   : AAPP::IssueId::issue_id_body, for AAPP::Ledger::IssueQueue, which calls it here.
-# Returns   : What AAPP::IssueId::issue_id_body returns.
-sub issue_id_body { return AAPP::IssueId::issue_id_body(@_); }
-
 # ------------------------------------------------------------------------------
 # Issue text store (description and notes, outside Git) and per-machine state
 # ------------------------------------------------------------------------------

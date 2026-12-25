@@ -28,15 +28,41 @@ sub fixture
     $self->ok_cmd( 'git', 'commit', '-qm', 'initial commit' );
     $self->ok_cmd( 'git', 'branch', '-M', 'main' );
     File::Path::make_path( '.plans/current', '.plans/done' );
-    AAPP::Tests::write_text( '.plans/done/000-archive-ledger.md',
-        "# 🏛️ Archival Ledger (Completed Plans DB)\n\n## 🏷️ Shipped Releases\n"
-          . "| Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |\n| :--- | :--- | :--- | :---: | :---: | :--- | :--- |\n\n"
-          . "## ⚡ Current Unreleased Cycle\n"
-          . "| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n" );
+    archive_rows();
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
         "# 🏛️ Master Issue Archive Ledger\n\n| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n" );
     return 1;
 }
+
+# Usage     : archive_rows({ id, file, date, commit, summary [, link] }, ...)
+# Purpose   : Writes the master archive ledger with the plan rows given under Current Unreleased Cycle, in order.
+# Returns   : 1
+sub archive_rows
+{
+    my (@rows) = @_;
+    AAPP::Tests::write_text( '.plans/done/000-archive-ledger.md',
+        "# 🏛️ Archival Ledger (Completed Plans DB)\n\n## 🏷️ Shipped Releases\n"
+          . "| Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |\n| :--- | :--- | :--- | :---: | :---: | :--- | :--- |\n\n"
+          . "## ⚡ Current Unreleased Cycle\n"
+          . "| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n"
+          . join( '', map { "| $_->{date} | `$_->{id}` | [`$_->{file}`](" . ( $_->{link} // $_->{file} ) . ") | none | `$_->{commit}` | $_->{summary} |\n" } @rows ) );
+    return 1;
+}
+
+# Usage     : done_plan($id, $file)
+# Purpose   : A done plan file with its id.
+# Returns   : 1
+sub done_plan
+{
+    my ( $id, $file ) = @_;
+    AAPP::Tests::plan_write( ".plans/done/$file", AAPP::Tests::plan_fixture( "🗺️ Plan $id: Test", [ 'Plan ID' => $id, Status => '✅ Done' ] ) );
+    return 1;
+}
+
+# Usage     : my $sha = head_sha($self)
+# Purpose   : The short hash of HEAD.
+# Returns   : The hash.
+sub head_sha { my ($self) = @_; return $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r; }
 
 # Usage     : my $r = release($self, @args)
 # Purpose   : Runs aapp release.
@@ -112,23 +138,18 @@ sub test_phase_a_gates
 sub test_reachability_and_bundling
 {
     my ($self) = @_;
-    my $sha  = $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r;
+    my $sha  = head_sha($self);
     my $plan = '.plans/done/P10-feature.md';
-    AAPP::Tests::plan_write(
-        $plan,
-        AAPP::Tests::plan_fixture(
-            '🗺️ Plan P-10: Feature Plan',
-            [ 'Plan ID' => 'P-10', Commits => "`$sha`", Status => '✅ Done' ],
-            [ 'Technical Blueprint', AAPP::Tests::field_line( 'Plan ID', 'P-X' ), AAPP::Tests::field_line( 'Commits', '`cafe123`' ) ]
-        )
-    );
+    my %row  = ( id => 'P-10', file => 'P10-feature.md', date => '2026-10-05', commit => $sha, summary => 'Feature Plan' );
+    done_plan( 'P-10', 'P10-feature.md' );
+    archive_rows( \%row );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
         AAPP::Tests::read_text('.plans/done/000-issues-archive.md') . "| #42 | `Low` | `CORE` | 2026-10-01 | 2026-10-05 | `0000000` | [`P10-feature.md`](done/P10-feature.md) |\n" );
     $self->eq_or_die( release( $self, '1.0.0', 'check' )->{exit}, 0, 'an ancestor commit passes' );
-    AAPP::Tests::plan_set( $plan, Commits => '`deadbeef`' );
-    $self->eq_or_die( release( $self, '1.0.0', 'check' )->{exit},               1, 'a foreign commit refuses' );
+    archive_rows( { %row, commit => 'deadbeef' } );
+    $self->eq_or_die( release( $self, '1.0.0', 'check' )->{exit},               1, 'a foreign recorded commit refuses' );
     $self->eq_or_die( release( $self, '1.0.0', 'check', 'unverified' )->{exit}, 0, 'unverified lifts it' );
-    AAPP::Tests::plan_set( $plan, Commits => "`$sha`" );
+    archive_rows( \%row );
     my $r = release( $self, '1.0.0', 'yes' );
     $self->eq_or_die( $r->{exit}, 0, 'the release runs', $r->{all} );
     $self->eq_or_die( tag_of( $self, 'v1.0.0' ), 'v1.0.0', 'the tag' );
@@ -187,12 +208,55 @@ sub test_rollback_on_hook_failure
     chmod( 0755, 'fail_hook.sh' ) or die "cannot chmod the hook: $!\n";
     my $sha = Digest::SHA->new(256)->addfile( 'fail_hook.sh', 'b' )->hexdigest;
     AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-release\tfail_hook.sh\tsha256:$sha\t10\tgate\n" );
-    AAPP::Tests::plan_write( '.plans/done/P20-test.md', AAPP::Tests::plan_fixture( '🗺️ Plan P-20: Test', [ 'Plan ID' => 'P-20', Commits => 'none', Status => '✅ Done' ] ) );
+    done_plan( 'P-20', 'P20-test.md' );
+    archive_rows( { id => 'P-20', file => 'P20-test.md', date => '2026-10-05', commit => head_sha($self), summary => 'Test' } );
     my $r = release( $self, '1.0.0', 'yes' );
     $self->eq_or_die( $r->{exit}, 1, 'the release aborts' );
     $self->event_or_die( $r, 'hook', 'dispatch', kind => 'hook', name => 'fail_hook.sh', step => 'on-release', called => 1, status => 'failed' );
     $self->eq_or_die( tag_of( $self, 'v1.0.0' ), '', 'no tag is left' );
     $self->true_or_die( !-d '.plans/release/v1.0.0', 'no bundle is left' );
+    return 1;
+}
+
+sub test_bundle_in_ledger_order
+{
+    my ($self) = @_;
+    my $sha = head_sha($self);
+    done_plan( 'P-100', 'P100-first.md' );
+    done_plan( 'P-10',  'P10-second.md' );
+    archive_rows(
+        { id => 'P-100', file => 'P100-first.md', date => '2026-10-01', commit => $sha, summary => 'First done' },
+        { id => 'P-10',  file => 'P10-second.md', date => '2026-10-02', commit => $sha, summary => 'Second done' }
+    );
+    my $r = release( $self, '1.0.0', 'yes' );
+    $self->eq_or_die( $r->{exit}, 0, 'the release runs', $r->{all} );
+    my $ledger = AAPP::Tests::read_text('.plans/release/v1.0.0/000-archive-ledger.md');
+    $self->match_or_die( $ledger, qr/\| 2026-10-01 \| `P-100` .*First done \|\n\| 2026-10-02 \| `P-10` .*Second done \|/s, 'rows in completion order, with the completion date and summary from the archive rows', $ledger );
+    my $manifest = AAPP::Tests::read_text('.plans/release/v1.0.0/manifest.md');
+    $self->true_or_die( index( $manifest, 'P-100' ) < index( $manifest, 'P-10`' ), 'the manifest in the same order', $manifest );
+    return 1;
+}
+
+sub test_plan_moved_out_keeps_its_link
+{
+    my ($self) = @_;
+    my $link = 'https://plans.example/P30-away.md';
+    archive_rows( { id => 'P-30', file => 'P30-away.md', date => '2026-10-03', commit => head_sha($self), summary => 'Moved out', link => $link } );
+    my $r = release( $self, '1.0.0', 'yes' );
+    $self->eq_or_die( $r->{exit}, 0, 'a plan a hook moved out does not stop the release', $r->{all} );
+    $self->true_or_die( index( $r->{all}, 'P-30: not in done/, its link kept as written.' ) >= 0, 'a notice names it', $r->{all} );
+    my $ledger = AAPP::Tests::read_text('.plans/release/v1.0.0/000-archive-ledger.md');
+    $self->true_or_die( index( $ledger, "[`P30-away.md`]($link)" ) >= 0, 'its release row keeps the link as written', $ledger );
+    return 1;
+}
+
+sub test_done_plan_without_row_refused
+{
+    my ($self) = @_;
+    done_plan( 'P-40', 'P40-unlisted.md' );
+    my $r = release( $self, '1.0.0', 'check' );
+    $self->eq_or_die( $r->{exit}, 1, 'a done/ plan no archive row names is refused' );
+    $self->true_or_die( index( $r->{all}, 'done/ plans missing from done/000-archive-ledger.md: P40-unlisted.md' ) >= 0, 'naming it', $r->{all} );
     return 1;
 }
 
