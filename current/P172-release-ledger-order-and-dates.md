@@ -112,16 +112,16 @@ The group's last member takes the leftovers its members could not finish:
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Core Implementation
-- [ ] Task 1.1: `phase_a` builds `plans_out` from the archive rows, oldest first, reachability on the recorded commit, refusing a `done/` plan no row names (§2.1).
-- [ ] Task 1.2: `bundle` moves the plan files still in `done/` (a notice for the others) and writes the release rows from the entries, links rewritten only for moved plans (§2.2).
+- [x] Task 1.1: `phase_a` builds `plans_out` from the archive rows, oldest first, reachability on the recorded commit, refusing a `done/` plan no row names (§2.1).
+- [x] Task 1.2: `bundle` moves the plan files still in `done/` (a notice for the others) and writes the release rows from the entries, links rewritten only for moved plans (§2.2).
 
 ### Phase 1b: Group Clean-up
-- [ ] Task 1.3: `IssueQueue.pm`'s two `AAPP::State::issue_id_body` calls go to `AAPP::IssueId`; State's forwarder removed (§2.4, `P-171` DEV-1).
+- [x] Task 1.3: `IssueQueue.pm`'s two `AAPP::State::issue_id_body` calls go to `AAPP::IssueId`; State's forwarder removed (§2.4, `P-171` DEV-1).
 
 ### Phase 2: Verification
-- [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering: ledger order (oldest first, `P10` before `P100` when completed so); `Date Completed`, commit and summary from the archive row; reachability on the last recorded commit; a plan moved out of `done/` released with a notice and its link kept as written; a `done/` plan no row names refused.
-- [ ] Task 2.2: `docs/reference/02-cli-commands-and-verbs.md`: the `aapp release` section says the release takes the plans the archive ledger lists, in completion order, and that a plan moved out of `done/` is released with a notice and its link as written.
-- [ ] Task 2.3: Run `aapp test strict quiet` and verify `CHANGELOG.md` updates.
+- [x] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering: ledger order (oldest first, `P10` before `P100` when completed so); `Date Completed`, commit and summary from the archive row; reachability on the last recorded commit; a plan moved out of `done/` released with a notice and its link kept as written; a `done/` plan no row names refused.
+- [x] Task 2.2: `docs/reference/02-cli-commands-and-verbs.md`: the `aapp release` section says the release takes the plans the archive ledger lists, in completion order, and that a plan moved out of `done/` is released with a notice and its link as written.
+- [x] Task 2.3: Run `aapp test strict quiet` and verify `CHANGELOG.md` updates.
 
 ---
 
