@@ -102,3 +102,4 @@ Append-only historical ledger of verified and resolved issues.
 | #317 | `Low` | `CORE` | 2026-12-25 | 2026-12-25 | `e988c747` | issues seed and Two-Lane page: issue log usage names branch, unknown types are refused |  |
 | #303 | `Medium` | `CORE` | 2026-12-13 | 2026-12-25 | `328e7f89` | a failed plans commit leaves nothing staged in .plans |  |
 | #326 | `High` | `CORE` | 2026-12-25 | 2026-12-25 | `9d11476c` | [P-239](P239-a-documents-sub-blocks-break-after-edits.md) - A Documents Sub Blocks Break After Edits |  |
+| #239 | `Medium` | `BUG` | 2026-11-17 | 2026-12-25 | `5513cda5` | Direct fix (no plan) |  |
