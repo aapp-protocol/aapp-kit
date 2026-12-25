@@ -64,8 +64,8 @@ A summary: one line per fact, each shown only when the plan has it, no lists. A 
 - **Targets:** the count (`AAPP::Doc::Targets::paths`), those added by an amendment (`(R<n> (by …))` in the entry), and those another plan holds by the start gate's own check (`AAPP::Amend::claims_for_path`: a plan in development, or an open request); a shared doc is not counted as held.
 
 ### 2.2 Detail tokens, `all` and `json`
-`aapp plan status <id> [tasks | questions | amendments | review | targets | members | all] [json]`:
-- **A token** prints its full list after the summary's line for it: `tasks` every task with its tick; `questions` the unresolved ones; `amendments` the requests, decisions (group) and deviations, whole lines; `review` findings and fixes; `targets` every target, `(R<n>)` marking one added by an amendment and `shared with P-<n>` an overlap; `members` (group) each member with its Status, in order.
+`aapp plan status <id> [tasks | questions | amendments | review | targets | commits | members | all] [json]`:
+- **A token** prints its full list after the summary's line for it: `tasks` every task with its tick; `questions` the unresolved ones; `amendments` the requests, decisions (group) and deviations, whole lines; `review` findings and fixes; `targets` every target, `(R<n>)` marking one added by an amendment and `shared with P-<n>` an overlap; `commits` each recorded commit as `<sha> <subject>`, in the Commits order (`(not found)` for a hash git cannot find); `members` (group) each member with its Status, in order.
 - **`all`:** every list.
 - **`json`:** the kit's envelope with the plan's facts; without a token every section is in it, with a token only that one. Emit `status` (slug) + `status_label` (plain text without emoji, matching `aapp status json`), strip emoji from `title` (`#322`), and emit repo-relative `file` (the `plan status` half of `#323`; `plan active`'s `buffer` stays in `P-236`). The fields go in `docs/reference/08-output-json.md`.
 - A token the plan has no data for prints `(none)`; a token for another kind (`members` on a plan in no group) is refused, exit 1, naming the tokens that fit.
@@ -83,6 +83,7 @@ The report asks the document and the module that owns each fact; the runner hold
 - **Body** (`AAPP::Doc::Body`): `open_questions`, `section_lines`, `body_lines`, `checkbox_parse`.
 - **Lines:** `AAPP::Doc::Targets::paths` and `target_parse`; `AAPP::Amend` (`requests`, `decisions`, `deviations`, `ledger_file`, `claims_for_path`); `AAPP::Review` (`findings`, `counts`); `AAPP::Doc::Group::members_order`.
 - **Numbers:** `AAPP::State::plan_progress` (tasks, a group's members done).
+- **Commit subjects:** `AAPP::Git::History::log_lines` with a new `no_walk` option: `revs` (the hashes of `commits`) read as given, no history walked, one git call (`log --no-walk=unsorted --format='%h %s'`); a hash git cannot find is named by `missing_commits` first and left out of the call.
 - **Archived rows:** `AAPP::Ledger::Archive::find_by_id` and `AAPP::Ledger::Aborted::find_by_id`.
 - **New:** `AAPP::Doc::Plan::next_task($doc)`: the first unticked `Task` checkbox of §3, through `body_lines` and `checkbox_parse`; undef when every task is ticked.
 
@@ -108,13 +109,14 @@ The report asks the document and the module that owns each fact; the runner hold
 
 ### Test inventory
 - **New**, `t/core/doc_plan.t`: `test_next_task` (the first unticked `Task` line; undef when all are ticked; a Required Tests box is no task).
-- **New**, `t/verb/plan/status.t`: `test_member_summary` (place in group, requests from the group ledger counted by state, a deviation), `test_plan_in_no_group_summary`, `test_group_summary_and_members`, `test_review_counts`, `test_blocked_plan_issues_line`, `test_target_held_by_another_plan`, `test_detail_tokens` (each token; `(none)`), `test_all_token`, `test_token_of_another_kind_refused`, `test_json_sections` (with and without a token; `status` slug, `status_label`, plain `title`, repo-relative `file`), `test_archived_plans` (`done/`, `aborted/`, a release folder), `test_lanes_from_the_registry` (a blocked plan in the Blocked lane with its issues; a declared `aapp.planState` status in its own lane by rank; `json` `lanes`).
+- **New**, `t/verb/plan/status.t`: `test_member_summary` (place in group, requests from the group ledger counted by state, a deviation), `test_plan_in_no_group_summary`, `test_group_summary_and_members`, `test_review_counts`, `test_blocked_plan_issues_line`, `test_target_held_by_another_plan`, `test_detail_tokens` (each token; `(none)`), `test_commits_token` (sha and subject in Commits order; a hash git cannot find), `test_all_token`, `test_token_of_another_kind_refused`, `test_json_sections` (with and without a token; `status` slug, `status_label`, plain `title`, repo-relative `file`), `test_archived_plans` (`done/`, `aborted/`, a release folder), `test_lanes_from_the_registry` (a blocked plan in the Blocked lane with its issues; a declared `aapp.planState` status in its own lane by rank; `json` `lanes`).
 - **New**, `t/verb/plan.t`: `test_switchboard_archived_plan`, `test_switchboard_near_word`, `test_switchboard_tokens_after_plan`.
-- **Altered:** `status.t::test_overview_buckets_by_status` (lanes from the registry; `json` `lanes`), `status.t::test_single_plan_lists_targets` (the list moves to the `targets` token; the summary shows the count), `status.t::test_plan_status_lists_requests` (the summary counts; the lines under `amendments`), `plan.t::test_plan_unknown_id_refused` (the new refusal with the plan words).
+- **Altered:** `t/core/git/history.t::test_log_reads` (`no_walk` with `revs`: the given commits in the given order, no history walked), `status.t::test_overview_buckets_by_status` (lanes from the registry; `json` `lanes`), `status.t::test_single_plan_lists_targets` (the list moves to the `targets` token; the summary shows the count), `status.t::test_plan_status_lists_requests` (the summary counts; the lines under `amendments`), `plan.t::test_plan_unknown_id_refused` (the new refusal with the plan words).
 - **Unchanged, run:** `status.t::test_refuses_unknown_plan`, `status.t::test_status_unreadable_header_refused`, `plan.t::test_prints_switchboard`, `plan.t::test_changes_nothing`, `plan.t::test_plan_status_and_draft_alias`.
 
 ### Phase 1: Readers
 - [ ] Task 1.1: `AAPP::Doc::Plan::next_task` (§2.4); its contract line and `test_next_task` in `doc_plan`.
+- [ ] Task 1.2: `log_lines` `no_walk` with `revs` (§2.4); its contract line in `git.md` and the `test_log_reads` case.
 
 ### Phase 2: The report
 - [ ] Task 2.1: `plan_report` prints the summary of §2.1 from the readers of §2.4, each line with detail naming its token; a member's requests from its group's ledger, counted by state; a group plan's counts.
@@ -155,6 +157,9 @@ The report asks the document and the module that owns each fact; the runner hold
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `plan status` and the switchboard.
 - [ ] `docs/reference/16-group-amendments.md` -> `plan status <id>` counts the requests; `amendments` lists them.
 - [ ] `.agents/CODEMAP.md` -> `next_task` in the `Doc/Plan.pm` entry.
+- [ ] `lib/AAPP/Git/History.pm` -> `log_lines` `no_walk` with `revs`.
+- [ ] `lib/docs/core/git.md` -> Its contract line.
+- [ ] `t/core/git/history.t` -> The `test_log_reads` case.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Amend.pm` -> `aapp amend status` keeps its full listing.
@@ -181,6 +186,7 @@ The report asks the document and the module that owns each fact; the runner hold
 * **2026-12-25:** Refined against the code: readers by their current names (§2.4, `next_task` the one new reader), overlaps by the start gate's check, the switchboard's remaining changes (§2.5), test inventory, `16-group-amendments.md` in the targets.
 * **2026-12-25:** Absorbed `#322` (`status` slug + `status_label`, strip emoji from `title`) and `plan status` repo-relative `file` (half of `#323`) from `P-236`; noted `P-229` prerequisite (`P-229` → `P-165` → `P-236`).
 * **2026-12-25:** The lane view takes its lanes from the status registry; a blocked plan has its lane and its issues (§2.6).
+* **2026-12-25:** The `commits` token lists each recorded commit with its subject (§2.2), read through `log_lines` `no_walk` (§2.4), as the review skill expects.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
