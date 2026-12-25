@@ -162,7 +162,7 @@ The report asks the document and the module that owns each fact; the runner hold
 *Do NOT populate with already-decided choices or answer questions yourself.*
 * [x] **Question 1:** Targets: a count and the overlaps in the summary; `targets` lists them (§2.2).
 * [x] **Question 2:** `json` now, every section or one, for a later web interface (§2.2).
-* [ ] **Question 3:** #239 (blank title and Status for an unreadable plan) is in the same reader: close it here (`aapp plan closes`), or leave it to the issue lane?
+* [x] **Question 3:** #239 was already fixed (the unreadable header refused, `status.t::test_status_unreadable_header_refused`) and is closed on its own; not this plan's.
 * [x] **Reader names (gate):** §2–§4 name the readers as the code has them (§2.4); the caller scan is redone.
 
 ---
