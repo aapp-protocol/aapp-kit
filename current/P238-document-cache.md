@@ -29,12 +29,15 @@ Reads stay fresh: each read still reads the file and compares its text, so a cha
 ## 2. Technical Blueprint
 
 ### 2.1 `AAPP::Cache`
-- Loads no other `AAPP::` module, so `Doc`, `State` and every other module can use it without a loop.
+- Loads only `AAPP::LockBroker` (which loads only `AAPP::Constants`), so `Doc`, `State` and every other module can use it without a loop.
 - **Parsed documents:** keyed by reader class and file, holding the text and the document.
   - `doc_cached($class, $file, $text)`: a deep copy of the stored document when the stored text equals `$text`; else undef.
   - `doc_keep($class, $file, $text, $doc)`: stores the text and a deep copy of the document.
   - Callers always get a copy, so a change made in memory and never saved does not leak into the next read.
-- **First read:** `as_loaded($file)` gives a deep copy of the document as first read in this call, or undef. Recorded once by the first `doc_keep` for a file; a save or `forget` never replaces it.
+- **First read:** recorded once by the first `doc_keep` for a file; a save or `forget` never replaces it.
+  - `as_loaded($file)`: a deep copy of the document as first read in this call, or undef; for comparing what this call changed in memory (any item, or the whole text).
+  - `as_loaded_state($file)`: the file's identity (device:inode), size, mtime and content hash at that read, taken with `AAPP::LockBroker::file_state` and `file_hash` (the lock's own facts, one implementation).
+  - `changed_on_disk($file)`: whether the file changed since its first read, checked as the lock checks: identity, size and mtime first, the hash only when those agree.
 - **File lines:** `file_lines($path)` and `forget($path)`, moved from `AAPP::Util` as they are. `forget` drops the file's lines and its parsed document, never its first read.
 
 ### 2.2 `AAPP::Doc`
@@ -48,7 +51,7 @@ Reads stay fresh: each read still reads the file and compares its text, so a cha
 - `AAPP::Tests` resets the cache between tests.
 
 ### 2.4 Comparisons against load time
-- `as_loaded` answers "what did this file say when this call first read it". Which checks use it (e.g. a Status change in memory that would escape its lock) is §5 Q1.
+- `as_loaded` answers "what did this file say when this call first read it"; `changed_on_disk` answers "did it change on disk since". Status alone is not enough: any item can matter. Which checks use them is §5 Q1.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`
@@ -64,6 +67,7 @@ Reads stay fresh: each read still reads the file and compares its text, so a cha
 - [ ] `t/core/cache.t`: `test_doc_copy_isolated`: a change in memory to a returned document does not reach the next read.
 - [ ] `t/core/cache.t`: `test_save_writes_through`: after `save`, the next read returns the document as written without parsing.
 - [ ] `t/core/cache.t`: `test_as_loaded_survives_save`: after a save that changes Status, `as_loaded` still gives the first-read Status.
+- [ ] `t/core/cache.t`: `test_changed_on_disk`: false for an untouched file; true after an outside edit of the same size and mtime (hash decides), after a size change, and after the file is replaced (new inode).
 - [ ] `t/core/cache.t`: `test_forget_keeps_first_read`: `forget` drops lines and document but not the first read.
 - [ ] `t/core/cache.t`: `test_file_lines_cached`: `file_lines` reads once until `forget`.
 
@@ -122,10 +126,11 @@ Reads stay fresh: each read still reads the file and compares its text, so a cha
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** Which checks compare against `as_loaded`? Candidate: a plan operation refusing when the document's Status differs from the first-read Status.
+* [ ] **Question 1:** Which checks compare against the first read (`as_loaded`, `changed_on_disk`)? Settled: what is recorded (the whole document, and identity, size, mtime, hash checked in the lock's order).
 * [ ] **Question 2:** `file_lines` skips the read entirely and trusts `forget`, unlike the document cache, which compares the text. Keep it as is, or check it the same way?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 * **2026-12-25:** Drafted: content-checked document cache with write-through on save, first reads, file lines from `AAPP::Util`.
+* **2026-12-25:** First read records the whole document and the lock's file facts (identity, size, mtime, hash last); Status alone is not enough.
