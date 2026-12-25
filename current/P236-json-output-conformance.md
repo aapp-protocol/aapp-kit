@@ -81,6 +81,10 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 - [ ] `lib/AAPP/Hook.pm` -> Coerce `hooks[].timeout` to a number in `hook_list()` (`#321`).
 - [ ] `lib/AAPP/Runner/Plan/Active.pm` -> Emit repo-relative `buffer` (`#323`).
 - [ ] `docs/reference/08-output-json.md` -> Document `offline status`, add `corrections` to `status` summary, and note external-path exception for `hooks list` and `plugins list` (`#320`, `#324`).
+- [ ] `t/core/output_json.t` -> Covers the new `offline status` table: the test keeps the page equal to the code and fails on a documented table it never sees (`#320`, `#324`).
+- [ ] `t/verb/offline.t` -> `offline status json`: boolean `mounted`, `command` `"offline status"`, key order (`#320`).
+- [ ] `t/verb/hooks.t` -> `hooks list json` `timeout` is a number; today's joined-text check passes for a string too (`#321`).
+- [ ] `t/verb/ai.t` -> `ai status json` types: `subject_max_len` a number, `ai_notes` and `credits` booleans (`#319`).
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plugins.pm` -> External plugin/skills paths remain absolute by design.
@@ -91,7 +95,7 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** Which of these candidate test files should be added to Target Files before freeze if they assert old JSON shapes/types: `t/verb/ai.t`, `t/verb/offline.t`, `t/verb/hooks.t`, `t/core/hooks.t`, `t/core/runner.t`, `t/core/ai_attribution.t`?
+*(None — design is fully specified)*
 
 ---
 
@@ -102,4 +106,5 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 * **2026-12-25:** Resolved Q1: `aapp plan status <id> json` emits `status` (slug) + `status_label` (plain text) to match `aapp status json`.
 * **2026-12-25:** Replaced `lib/AAPP/Runner/Hooks/List.pm` with `lib/AAPP/Hook.pm` (where `hook_list()` serializes `timeout`) and narrowed remaining open question to candidate `t/` test files.
 * **2026-12-25:** Moved `#322` and `plan status` repo-relative `file` (half of `#323`) to `P-165`, removing `lib/AAPP/Runner/Plan/Status.pm` from Target Files; sequencing order `P-229` → `P-165` → `P-236`.
+* **2026-12-25:** Resolved Q1 from the code: `t/core/output_json.t`, `t/verb/offline.t`, `t/verb/hooks.t`, `t/verb/ai.t` join Target Files; `t/core/aapp_lib.t` tests the `subject_max_len` function, not the JSON, and stays out. `P-237` shares `lib/AAPP/Runner/Offline.pm` and `t/verb/offline.t` and follows this plan.
 
