@@ -233,6 +233,7 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 - **DEV-6** 2026-12-25 · `lib/AAPP/State.pm` · plan_held_by takes the document, not the file; plan_progress keeps its file argument (t/actions/E0.pm calls it by file)
 - **DEV-7** 2026-12-25 · `lib/AAPP/State.pm` · _view and the State readers leave after every caller reads the document, not first as Phase 1 orders, so each step keeps the suites green
 - **DEV-8** 2026-12-25 · `lib/AAPP/Governance.pm` · check_gate reads title and Status from the document: it called AAPP::State::plan_title and plan_status, which do not exist, so a governance handler died
+- **DEV-9** 2026-12-25 · `lib/AAPP/State.pm` · integrate_target leaves State: every caller reads base_branch() from the document, so it had none left
 
 ---
 
