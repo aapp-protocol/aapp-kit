@@ -1,9 +1,9 @@
 # 🗺️ Plan P-238: Document Cache
 * **Created:** 2026-12-25
 * **Last Refined:** 2026-12-25
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-238
-* **Changelog:** Changed: Document Cache
+* **Changelog:** Changed: a document unchanged on disk is parsed once per aapp call, and a saved one is kept as written
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,65 +15,117 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Every `AAPP::Doc::doc_read` reads the file and parses it again, so one `aapp` call parses the same plan many times. Parsing costs about 2 ms per plan, reading the file about 0.07 ms, and a deep copy of a parsed document about 0.05 ms (16 plans, measured 2026-12-25). After `save` the next read parses the text just written. `aapp status` still reads each plan twice per pass.
+
+**Goal:** a small module, `AAPP::Cache`, that keeps per `aapp` call:
+- each document as parsed, reused while its file's text is unchanged, and stored as written on save;
+- each document as first read in the call, never replaced, for comparisons against load time;
+- the raw file lines (`file_lines`, `forget`), moved from `AAPP::Util`.
+
+Reads stay fresh: each read still reads the file and compares its text, so a change by git, a hook, a child `aapp` or another session is seen at once. Only the parse is skipped. Runs after P-229 (`plan_doc`, the file cache in `AAPP::Util`).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 `AAPP::Cache`
+- Loads no other `AAPP::` module, so `Doc`, `State` and every other module can use it without a loop.
+- **Parsed documents:** keyed by reader class and file, holding the text and the document.
+  - `doc_cached($class, $file, $text)`: a deep copy of the stored document when the stored text equals `$text`; else undef.
+  - `doc_keep($class, $file, $text, $doc)`: stores the text and a deep copy of the document.
+  - Callers always get a copy, so a change made in memory and never saved does not leak into the next read.
+- **First read:** `as_loaded($file)` gives a deep copy of the document as first read in this call, or undef. Recorded once by the first `doc_keep` for a file; a save or `forget` never replaces it.
+- **File lines:** `file_lines($path)` and `forget($path)`, moved from `AAPP::Util` as they are. `forget` drops the file's lines and its parsed document, never its first read.
+
+### 2.2 `AAPP::Doc`
+- `doc_read`: reads the text (`_slurp`), asks `doc_cached`; on a miss parses (`from_text`) and calls `doc_keep`.
+- `save`: after a successful write, calls `doc_keep` with the text it wrote and itself, so the next read reuses the document as written (write-through). A failed write calls `forget`.
+- `_saved` goes: `save` talks to `AAPP::Cache` directly.
+- `move`: forgets the old path.
+
+### 2.3 Callers
+- Every `AAPP::Util::file_lines` and `AAPP::Util::forget` caller switches to `AAPP::Cache::`. A `forget` that only followed a `save` goes; one that follows a change outside `save` stays.
+- `AAPP::Tests` resets the cache between tests.
+
+### 2.4 Comparisons against load time
+- `as_loaded` answers "what did this file say when this call first read it". Which checks use it (e.g. a Status change in memory that would escape its lock) is §5 Q1.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### 🧪 Required Tests (Failure & Boundary Assertions)
+- [ ] `t/core/cache.t`: `test_doc_reused_while_text_unchanged`: a second read of an unchanged file returns an equal document without parsing.
+- [ ] `t/core/cache.t`: `test_doc_reparsed_after_outside_change`: a file changed outside `save` is parsed again.
+- [ ] `t/core/cache.t`: `test_doc_copy_isolated`: a change in memory to a returned document does not reach the next read.
+- [ ] `t/core/cache.t`: `test_save_writes_through`: after `save`, the next read returns the document as written without parsing.
+- [ ] `t/core/cache.t`: `test_as_loaded_survives_save`: after a save that changes Status, `as_loaded` still gives the first-read Status.
+- [ ] `t/core/cache.t`: `test_forget_keeps_first_read`: `forget` drops lines and document but not the first read.
+- [ ] `t/core/cache.t`: `test_file_lines_cached`: `file_lines` reads once until `forget`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 1: The module
+- [ ] Task 1.1: `AAPP::Cache` with the file lines moved from `AAPP::Util`; callers switched.
+- [ ] Task 1.2: Parsed documents and first read in `AAPP::Cache`; `AAPP::Doc` `doc_read`, `save` and `move` use them.
+
+### Phase 2: Callers
+- [ ] Task 2.1: `forget` calls that only followed a `save` go; the rest stay (grep listed in the commit).
+- [ ] Task 2.2: The checks settled in §5 Q1 read `as_loaded`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Full suite; time `aapp status` and the suite before and after, numbers in the commit.
+- [ ] Task 3.2: Contracts: `cache.md` new; `util.md`, `doc.md` updated.
+- [ ] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the new module.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `lib/AAPP/Cache.pm` -> parsed documents, first reads, file lines.
+- [ ] `NEW FILE` -> `t/core/cache.t` -> the required tests.
+- [ ] `NEW FILE` -> `lib/docs/core/cache.md` -> its contract.
+- [ ] `lib/AAPP/Util.pm` -> the file cache leaves.
+- [ ] `lib/AAPP/Doc.pm` -> `doc_read`, `save`, `move` use the cache; `_saved` goes.
+- [ ] `lib/AAPP/Tests.pm` -> resets the cache.
+- [ ] `lib/AAPP/Plan.pm` -> callers.
+- [ ] `lib/AAPP/Issue.pm` -> callers.
+- [ ] `lib/AAPP/Health.pm` -> callers.
+- [ ] `lib/AAPP/Lease.pm` -> callers.
+- [ ] `lib/AAPP/Ledger.pm` -> callers.
+- [ ] `lib/AAPP/Pickup.pm` -> callers.
+- [ ] `lib/AAPP/CommitEngine.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Amend.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Plan.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Review/Draft.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Group/Start.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Group/Done.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Plan/Freeze.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Plan/Block.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Plan/Unblock.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> callers.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> callers.
+- [ ] `lib/docs/core/util.md` -> the file cache leaves.
+- [ ] `lib/docs/core/doc.md` -> reads and saves through the cache.
+- [ ] `ARCHITECTURE.md` -> the new module.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/State.pm` -> keeps repository facts; it reads documents through `plan_doc`, nothing else.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** Which checks compare against `as_loaded`? Candidate: a plan operation refusing when the document's Status differs from the first-read Status.
+* [ ] **Question 2:** `file_lines` skips the read entirely and trusts `forget`, unlike the document cache, which compares the text. Keep it as is, or check it the same way?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-12-25:** Plan initialized from `pickup.md`.
-* **2026-12-25:** Refined blast radius and locked module boundaries.
-
+* **2026-12-25:** Drafted: content-checked document cache with write-through on save, first reads, file lines from `AAPP::Util`.
