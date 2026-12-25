@@ -35,13 +35,14 @@ The archive row carries both observation cells, verbatim from the active row. Th
 ### 2.2 Every way into the archive
 All of them build the archive row from the active row's fields, so the observation travels with it:
 - `AAPP::Ledger::Issues::archive` (`aapp issue close`, a plan's `done` and its `Also Closes`, a tracker sync's `closed`): passes `location` and `symptom` from `active_parse`.
-- `AAPP::Issue::archive_add_row` (an offline issue published under its real id, `AAPP::Runner::Offline`): its issue hash carries `location` and `symptom` from the offline row.
+- `AAPP::Issue::archive_add_row` (an offline issue published under its real id, `AAPP::Runner::Offline`): its issue hash comes from the offline archive row, which carries `location` and `symptom` once that archive has the new columns; no change there.
+- The `issue.log` hand-off of an issue closed offline (`AAPP::Runner::Offline`, publishing it to a provider): when its original active row (`closed.rows`) is gone, it sends today `location` `—` and the resolution summary as `symptom`. It sends the archive row's `location` and `symptom` instead.
 - The overflow (`_roll_overflow`) and a release's issues archive (`AAPP::Runner::Release`) take the archive's head, so they get the new columns with it.
 
 ### 2.3 Readers
 Every reader of archive rows goes through `archive_parse`; the new fields are there for any that wants them. No reader changes its output in this plan.
 
-**JSON:** no document changes. `aapp status json` and `aapp issue list json` list open issues only, and their `issue` object already carries `location` and `symptom` from the active row. The `issue.close` hand-off to a provider is built from the active row as it was before the close, plus `commit` and `summary`; the offline sync's `archived` holds ids only. `docs/reference/08-output-json.md` stays as it is.
+**JSON:** no command document changes; one provider payload does (§2.2, the offline `issue.log` hand-off). `aapp status json` and `aapp issue list json` list open issues only, and their `issue` object already carries `location` and `symptom` from the active row. The `issue.close` hand-off to a provider is built from the active row as it was before the close, plus `commit` and `summary`; the offline sync's `archived` holds ids only. `docs/reference/08-output-json.md` stays as it is.
 
 ### 2.4 Existing archives
 A repository's archives in the old form (the live archive, its overflow files, each release's issues archive) are refused by the new reader. Bringing them over is `aapp-adm`'s job, as P-166's ledger form was (`aapp-adm ledger update`, a separate aapp-adm plan): add the two columns, and fill each old row from the issue's last active row in `ISSUES.md`'s git history where one is found. This plan's run order: that aapp-adm job lands before this plan's `done`, and runs right after it.
@@ -63,7 +64,7 @@ A repository's archives in the old form (the live archive, its overflow files, e
 ### Phase 1: The row, test first
 - [ ] Task 1.1: `@ARCHIVE_COLUMNS`, `archive_parse`, `archive_render` and the shared cell form (§2.1), in `t/core/ledger_issues.t`.
 - [ ] Task 1.2: `archive` keeps the observation (§2.2): `aapp issue close` and a plan's `done` write it, in `t/verb/issue.t` and `t/core/issue_ledger.t`.
-- [ ] Task 1.3: The offline path (`archive_add_row`), in `t/verb/offline.t`; the overflow and a release's issues archive carry the columns, in `t/core/ledger_issues.t` and `t/core/release.t`.
+- [ ] Task 1.3: The offline path (`archive_add_row`, and the `issue.log` hand-off without `closed.rows`), in `t/verb/offline.t`; the overflow and a release's issues archive carry the columns, in `t/core/ledger_issues.t` and `t/core/release.t`.
 - [ ] Task 1.4: The fixtures of the other suites that hold archive tables (`t/core/plan_resolver.t`, `t/core/issue_id.t`, `t/core/ledger.t`, `t/core/install.t`) take the new header.
 
 ### Phase 2: Docs and verification
@@ -87,7 +88,7 @@ Test inventory: `t/core/ledger_issues.t`, `t/core/issue_ledger.t`, `t/verb/issue
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] `lib/AAPP/Ledger/Issues.pm` -> The archive row: columns, parse, render, the shared cell form, `archive`.
 - [ ] `lib/AAPP/Issue.pm` -> `archive_add_row` takes the observation.
-- [ ] `lib/AAPP/Runner/Offline.pm` -> Passes the offline row's observation.
+- [ ] `lib/AAPP/Runner/Offline.pm` -> The offline `issue.log` hand-off sends the archive row's observation.
 - [ ] `templates/seeds/done-issues-archive.md` -> The new header.
 - [ ] `lib/docs/core/ledger_issues.md` -> The archive row.
 - [ ] `docs/concepts/03-two-lane-governance.md` -> The Archive Schema; the hand-move line.
