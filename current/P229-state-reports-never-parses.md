@@ -227,6 +227,7 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 ### Amendments
 - **DEV-1** 2026-12-25 · `lib/AAPP/Doc/Head.pm` · Doc::Head also gives plan_doc (empty document for a missing file), plan_id, status_slug, base, base_branch, commits, worktree and emergency_hotfixes, so the parsed header values have one reader each
 - **DEV-2** 2026-12-25 · `lib/AAPP/Doc/Head.pm` · Doc::Head gains sub_lines (the lines under a level-3 heading, by name, in one section or all): the one reader Doc::Targets, Doc::Plan and AAPP::Amend share, as State's _sub_lines and _subsection_lines were
+- **DEV-3** 2026-12-25 · `t/core/doc_head.t` · test_parse_plan_commits moves to doc_head.t, beside commits(), which Doc::Head owns, not doc_plan.t
 
 ---
 
