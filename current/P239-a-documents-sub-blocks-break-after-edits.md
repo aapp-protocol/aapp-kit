@@ -66,7 +66,7 @@ Every read parsed the file again, which hid both. P-238 (Document Cache) keeps a
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Full suite.
 - [ ] Task 3.2: Contracts: `doc_head.md` (`sub_blocks`, `body_lines`, the new tests).
-- [ ] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md` where they describe sub-blocks.
+- [ ] Task 3.3: `.agents/CODEMAP.md`: `body_lines` in the `Doc::Head` entry.
 - [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
@@ -83,8 +83,6 @@ Every read parsed the file again, which hid both. P-238 (Document Cache) keeps a
 - [ ] `lib/AAPP/Amend.pm` -> the claims walk with `body_lines`.
 - [ ] `t/core/doc_head.t` -> the required tests.
 - [ ] `lib/docs/core/doc_head.md` -> `sub_blocks`, `body_lines`, the tests.
-- [ ] `ARCHITECTURE.md` -> sub-blocks, if described.
-
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Doc.pm` -> P-238 changes it in development; nothing here needs it.
 - [ ] `lib/AAPP/Cache.pm` -> P-238's.
