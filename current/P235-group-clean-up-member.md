@@ -21,6 +21,7 @@ The protocol gains a best practice, written where planners and agents read it:
 - **The group's last member carries a clean-up task**: the leftovers its members logged (deviations, forwarders, dead code), with room for them in its Target Files.
 - **A large group ends with a dedicated clean-up member** instead.
 - **A member's leftover** is logged as a deviation that names it, and becomes a task of the clean-up member; it is never left as an issue for the group's own work.
+- **Work that can run only after the group lands** (a one-off rewrite of the project's own files once the new code is live) goes to a plan outside the group, run right after the group's `done`; never to a member's task left unticked.
 
 Advice only: no verb, gate or health check enforces it.
 
@@ -29,16 +30,16 @@ Advice only: no verb, gate or health check enforces it.
 ## 2. Technical Blueprint
 
 ### 2.1 Group template (`templates/documents/group-template.md`)
-The guidance line under `## 3. Members & Order` gains one sentence: *The last member carries the group's clean-up: the leftovers its members could not finish (each logged as a deviation); a large group ends with a dedicated clean-up member.*
+The guidance line under `## 3. Members & Order` gains one sentence: *The last member carries the group's clean-up: the leftovers its members could not finish (each logged as a deviation); a large group ends with a dedicated clean-up member. Work that can run only after the group lands goes to a plan outside the group, run right after its `done`.*
 
 ### 2.2 Plan template (`templates/documents/plan-template.md`)
 §3 gains an optional italic hint after its phases: *A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
 
 ### 2.3 Agent rules (`templates/seeds/AGENTS.md`)
-The *A deviation* sub-bullet of **Plan groups** gains one sentence: *A leftover your member cannot finish (a file outside its bounds) is logged as a deviation naming it; it becomes a task of the group's clean-up member (its last), never an issue.* The kit's own `.agents/AGENTS.md` follows by the usual sync.
+The *A deviation* sub-bullet of **Plan groups** gains one sentence: *A leftover your member cannot finish (a file outside its bounds) is logged as a deviation naming it; it becomes a task of the group's clean-up member (its last), never an issue. Work that can run only after the group lands goes to a plan outside the group; a task is never left unticked for it.* The kit's own `.agents/AGENTS.md` follows by the usual sync.
 
 ### 2.4 Reference (`docs/reference/16-group-amendments.md`)
-`## 4. A deviation` gains a short paragraph: the leftover rule and the clean-up member, as best practice.
+`## 4. A deviation` gains a short paragraph: the leftover rule, the clean-up member, and the plan outside the group for work after its landing, as best practice.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -86,4 +87,5 @@ The *A deviation* sub-bullet of **Plan groups** gains one sentence: *A leftover 
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-25:** Work that runs only after the group lands goes to a plan outside it (`P-171` 3.2 → aapp-adm `P-4`, DEV-4).
 * **2026-12-24:** Drafted after `P-166`: `P-171`'s DEV-1 had no member to go to; `P-172` became the group's last member and took it.
