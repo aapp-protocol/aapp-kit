@@ -103,4 +103,5 @@
 | #319 | `Low` | `CORE` | 2026-12-25 | `lib/AAPP/Runner/Ai/Status.pm` | aapp ai status json returns subject_max_len as a string instead of a number (per docs/reference/08-output-json.md), and ai_notes/credits as strings instead of booleans. |  | 🟡 `Incubated` |  |
 | #320 | `Low` | `CORE` | 2026-12-25 | `lib/AAPP/Runner/Offline.pm`, `lib/docs/verbs/offline.md`, `docs/reference/08-output-json.md` | aapp offline status json reports command as offline, returns integer 0 for mounted instead of boolean false, sorts keys alphabetically instead of verb-doc order, and is missing from 08-output-json.md. |  | 🟡 `Incubated` |  |
 | #321 | `Low` | `CORE` | 2026-12-25 | `lib/AAPP/Runner/Hooks/List.pm` | aapp hooks list json returns hooks[].timeout as a string instead of a number, inconsistent with aapp hooks hash json. |  | 🟡 `Incubated` |  |
+| #322 | `Low` | `CORE` | 2026-12-25 | `lib/AAPP/Runner/Plan/Status.pm` | aapp plan status <id> json retains emoji prefixes in status and title instead of plain text/slugs (unlike aapp status json). |  | 🟡 `Incubated` |  |
 
