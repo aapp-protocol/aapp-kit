@@ -116,3 +116,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-25 | `P-171` | [`P171-ledger-switch.md`](P171-ledger-switch.md) | none | `16f141e6` | Ledger Switch |
 | 2026-12-25 | `P-172` | [`P172-release-ledger-order-and-dates.md`](P172-release-ledger-order-and-dates.md) | #241 | `80027d2c` | Release Ledger Order And Dates |
 | 2026-12-25 | `P-166` | [`P166-ledger-documents.md`](P166-ledger-documents.md) | None | `3cf544a` | Ledger Documents |
+| 2026-12-25 | `P-229` | [`P229-state-reports-never-parses.md`](P229-state-reports-never-parses.md) | none | `e1e6ce34` | State Reports Never Parses |
