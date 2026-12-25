@@ -6,7 +6,9 @@
 * **Changelog:** Changed: a document unchanged on disk is parsed once per aapp call, and a saved one is kept as written
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🟥 BLOCKED
+* **Emergency Hotfixes:** #326
+* **Blocked On:** #326 (was ⚡ In Development)
 * **Base:** `e1e6ce34` (develop)
 * **Worktree:** .workspace/P238 (plan/P238-document-cache)
 * **Commits:** `1293e4c0`
