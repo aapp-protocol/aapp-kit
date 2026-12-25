@@ -16,8 +16,7 @@ Verified, shipped, and archived architecture blueprints for milestone `v0.9.0`.
 | 2026-09-10 | `P-10` | [`P10-remote-sync.md`](plans/P10-remote-sync.md) | Milestone v1.1.0 (Remote Worktree Automation) | `none` | Remote Worktree Synchronization (`aapp push`, `aapp pull`, `aapp sync`) |
 | 2026-10-19 | `P-110` | [`P110-docs-reference-renumber.md`](plans/P110-docs-reference-renumber.md) | #172 | `156739a` | Docs Reference Renumber & Modular Adoption Links |
 | 2026-09-10 | `P-12` | [`P12-lifecycle-hooks.md`](plans/P12-lifecycle-hooks.md) | Milestone v1.2.0 (Lifecycle Extension Engine) | `none` | Lifecycle Plugin Hooks Architecture (`.agents/skills/aapp-hooks/`) |
-| 2026-09-15 | `P-13` | [`P13-plan-ids-and-shorthand-resolution.md`](plans/P13-plan-ids-and-shorthand-resolution.md) | Ergonomic Enhancement (Plan Lane Identity & CLI/Skill Shorthand)
-#[Issue ID or Milestone] | `none` | Plan IDs, ADR-Style Filenames & Command Shorthand Resolution |
+| 2026-09-15 | `P-13` | [`P13-plan-ids-and-shorthand-resolution.md`](plans/P13-plan-ids-and-shorthand-resolution.md) | Ergonomic Enhancement (Plan Lane Identity & CLI/Skill Shorthand) #[Issue ID or Milestone] | `none` | Plan IDs, ADR-Style Filenames & Command Shorthand Resolution |
 | 2026-09-15 | `P14-ai-attribution-suite` | [`P14-ai-attribution-suite.md`](plans/P14-ai-attribution-suite.md) | #66 | `none` | 🗺️ Plan: P-14 AI Attribution Suite, Safe-by-Default Protocol & Historical Scrubber |
 | 2026-09-16 | `P-16` | [`P16-frozen-plan-immutability.md`](plans/P16-frozen-plan-immutability.md) | `#68` | `none` | 🗺️ Plan: P-16 Frozen Plan Immutability & Design-Lock Enforcement |
 | 2026-09-16 | `P-17` | [`P17-blast-radius-precision-and-isolation.md`](plans/P17-blast-radius-precision-and-isolation.md) | #57 *(Superseded: dissolved by Single-Active-Plan Architecture)* | `none` | Multi-Agent Lifecycle Switchboard & Worktree Isolation |
