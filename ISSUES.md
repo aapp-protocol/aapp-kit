@@ -106,4 +106,5 @@
 | #322 | `Low` | `CORE` | 2026-12-25 | `lib/AAPP/Runner/Plan/Status.pm` | aapp plan status <id> json retains emoji prefixes in status and title instead of plain text/slugs (unlike aapp status json). |  | 🟡 `Incubated` |  |
 | #323 | `Low` | `CORE` | 2026-12-25 | `lib/AAPP/Runner/Plan/Status.pm`, `lib/AAPP/Runner/Plan/Active.pm` | aapp plan status <id> json (file) and aapp plan active json (buffer) return absolute paths for in-repo files instead of repo-relative paths. |  | 🟡 `Incubated` |  |
 | #324 | `Low` | `CORE` | 2026-12-25 | `docs/reference/08-output-json.md` | 08-output-json.md omits corrections from the status summary line and should clarify that hooks list and plugins list may return absolute paths for external directories. |  | 🟡 `Incubated` |  |
+| #325 | `Low` | `CORE` | 2026-12-25 | `lib/AAPP/Plan.pm` | aapp done with an integration word on a plan without a plan worktree refuses (has no plan worktree); there is nothing to integrate, so done should archive the plan, skip integration and warn |  | 🟡 `Incubated` |  |
 
