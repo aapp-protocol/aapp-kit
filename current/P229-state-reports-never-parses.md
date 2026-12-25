@@ -224,6 +224,9 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Ledger/` -> The ledger type modules (P-166) are not part of this pass.
 
+### Amendments
+- **DEV-1** 2026-12-25 · `lib/AAPP/Doc/Head.pm` · Doc::Head also gives plan_doc (empty document for a missing file), plan_id, status_slug, base, base_branch, commits, worktree and emergency_hotfixes, so the parsed header values have one reader each
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
