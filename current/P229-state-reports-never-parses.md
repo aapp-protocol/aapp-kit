@@ -236,6 +236,7 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 - **DEV-9** 2026-12-25 · `lib/AAPP/State.pm` · integrate_target leaves State: every caller reads base_branch() from the document, so it had none left
 - **DEV-10** 2026-12-25 · `lib/AAPP/Health.pm` · The pickup routing check calls AAPP::IssueId::issue_id_body: it called AAPP::State::_id_body, which does not exist
 - **DEV-11** 2026-12-25 · `lib/AAPP/Issue.pm` · plan_blocked_ids takes the document, and plan_progress takes the document its caller holds (file argument kept): status read each plan four times with no cache, 0.40s against 0.30s; now twice, 0.33s
+- **R1** 2026-12-25 · P-229 · `t/core/issue_ledger.t` · Its state_call helper calls AAPP::State readers that P-229 moved out; nothing uses it now, so it goes — pending
 
 ---
 
