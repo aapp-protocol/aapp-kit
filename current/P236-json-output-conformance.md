@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-25
 * **Target Issue:** #318
 * **Plan ID:** P-236
-* **Changelog:** Changed: Json Output Conformance
+* **Changelog:** Fixed: JSON output conformance across error messages, `ai status`, `offline status`, `hooks list`, `plan status`, `plan active`, and `docs/reference/08-output-json.md`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -16,37 +16,56 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+A read-only audit of all `aapp` view/status/list/inspect commands confirmed that stdout is strictly valid JSON across the CLI, using the trailing `json` token and shared `AAPP::Runner::render()`. However, several commands diverge from `docs/reference/08-output-json.md` in error-message sanitization, JSON field types, emoji prefixes, in-repo absolute paths, command names, key ordering, and documentation.
+
+This plan brings all seven findings (`#318`–`#324`) into conformance with `docs/reference/08-output-json.md` in one cohesive pass, keeping the existing external-path behavior for `hooks list` (`samples.dir`) and `plugins list` (`skills`, `samples.dir`) since hooks and plugins may legitimately reside outside the repository.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+1. **`#318` — Preserve `<` in `AAPP::JSON::plain()` (`lib/AAPP/JSON.pm`, `lib/AAPP/Util.pm`)**
+   - `AAPP::JSON::plain()` (`lib/AAPP/JSON.pm`) runs `$text =~ s/^[^\]\[A-Za-z0-9(#`.]+//;` which strips leading `<` from `AAPP::Util::args_read()` error messages (e.g. `<id> is missing` → `id> is missing`).
+   - Add `<` to the kept leading character class in `plain()`.
+2. **`#319` — Numeric/boolean types in `aapp ai status json` (`lib/AAPP/Runner/Ai/Status.pm`)**
+   - `subject_max_len` is currently serialized as a string (`"72"`) rather than a number (`72`), and `ai_notes`/`credits` as strings (`"false"`/`"true"`) rather than JSON booleans (`false`/`true`).
+   - Ensure `subject_max_len` is emitted as an integer (`$max + 0`) and `ai_notes`/`credits` as `AAPP::JSON` booleans in the JSON payload while keeping the human status view readable.
+3. **`#320` — `aapp offline status json` conformance (`lib/AAPP/Runner/Offline.pm`, `lib/docs/verbs/offline.md`, `docs/reference/08-output-json.md`)**
+   - Emit `mounted` as a JSON boolean (`false`/`true`) instead of integer `0`/`1`.
+   - Report `command` as `"offline status"` (instead of `"offline"`), emit keys in verb-doc order (`word`, `mounted`, `mode`, `staged`), and document `offline status` in `docs/reference/08-output-json.md`.
+4. **`#321` — Numeric `timeout` in `aapp hooks list json` (`lib/AAPP/Runner/Hooks/List.pm`)**
+   - `hooks[].timeout` is currently a string (e.g. `"900"`), inconsistent with `aapp hooks hash json` (`10`). Emit it as a number.
+5. **`#322` — Strip emojis from `aapp plan status <id> json` (`lib/AAPP/Runner/Plan/Status.pm`)**
+   - Strip leading emoji prefixes from `status` and `title` in the JSON payload (keep emojis in the human terminal view).
+6. **`#323` — Repo-relative paths in `plan status <id>` and `plan active` (`lib/AAPP/Runner/Plan/Status.pm`, `lib/AAPP/Runner/Plan/Active.pm`)**
+   - Convert in-repo `file` (`plan status <id>`) and `buffer` (`plan active`) fields to repository-relative paths in JSON output (keeping human view unchanged).
+7. **`#324` — Reference doc updates (`docs/reference/08-output-json.md`)**
+   - Add `corrections` to the `aapp status json` summary line (~line 498).
+   - Clarify under the path rule (~line 23) that `hooks list` (`samples.dir`) and `plugins list` (`skills`, `samples.dir`) may return absolute paths when those directories live outside the repository.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Shared Helper & Error Formatting
+- [ ] Task 1.1: Fix `AAPP::JSON::plain()` so leading `<` is preserved in `error.message` (`#318`).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Command JSON Payloads
+- [ ] Task 2.1: Fix `subject_max_len`, `ai_notes`, and `credits` JSON types in `lib/AAPP/Runner/Ai/Status.pm` (`#319`).
+- [ ] Task 2.2: Fix `mounted` boolean, `command` string, and key order in `lib/AAPP/Runner/Offline.pm` (`#320`).
+- [ ] Task 2.3: Emit `hooks[].timeout` as a number in `lib/AAPP/Runner/Hooks/List.pm` / its underlying hook data builder (`#321`).
+- [ ] Task 2.4: Strip emojis from `status` and `title` in `aapp plan status <id> json` (`#322`).
+- [ ] Task 2.5: Normalize `file` and `buffer` to repo-relative paths in `lib/AAPP/Runner/Plan/Status.pm` and `lib/AAPP/Runner/Plan/Active.pm` (`#323`).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Update `docs/reference/08-output-json.md` (add `offline status`, add `corrections` to `status` summary line, document external-path exception for `hooks list` and `plugins list`) and align `lib/docs/verbs/offline.md` (`#320`, `#324`).
+- [ ] Task 3.2: Run automated test suites and update any JSON contract assertions impacted by the corrected types, relative paths, and stripped emojis.
+- [ ] Task 3.3: Verify `aapp status json`, `aapp ai status json`, `aapp offline status json`, `aapp hooks list json`, `aapp plan status <id> json`, `aapp plan active json`, and missing-arg error messages via `python3 -m json.tool`.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -57,24 +76,33 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/JSON.pm` -> Preserve leading `<` in `plain()` (`#318`).
+- [ ] `lib/AAPP/Util.pm` -> Review `args_read()` error formatting alongside `plain()` if needed (`#318`).
+- [ ] `lib/AAPP/Runner/Ai/Status.pm` -> Emit `subject_max_len` as number and `ai_notes`/`credits` as booleans (`#319`).
+- [ ] `lib/AAPP/Runner/Offline.pm` -> Emit boolean `mounted`, `command: "offline status"`, and doc-order keys (`#320`).
+- [ ] `lib/docs/verbs/offline.md` -> Align `offline status` verb documentation (`#320`).
+- [ ] `lib/AAPP/Runner/Hooks/List.pm` -> Ensure `hooks[].timeout` is serialized as a number (`#321`).
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Strip emojis from `status`/`title` and emit repo-relative `file` (`#322`, `#323`).
+- [ ] `lib/AAPP/Runner/Plan/Active.pm` -> Emit repo-relative `buffer` (`#323`).
+- [ ] `docs/reference/08-output-json.md` -> Document `offline status`, add `corrections` to `status` summary, and note external-path exception for `hooks list` and `plugins list` (`#320`, `#324`).
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Plugins.pm` -> External plugin/skills paths remain absolute by design.
+- [ ] `lib/AAPP/Runner/Hooks.pm` -> External `samples.dir` remains absolute by design.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** For `aapp plan status <id> json`, should `status` be a single plain-text field without emoji (e.g. `"Under Review"`), or split into `status` (slug) + `status_label` to match `aapp status json`?
+* [ ] **Question 2:** Which test files (if any) assert the old string types, emojis, or absolute paths? Confirm before freeze so they can be listed in `### 📂 Target Files`.
+* [ ] **Question 3:** Does `hooks[].timeout` stringification originate in `lib/AAPP/Hook.pm` (`hook_list()`) rather than `lib/AAPP/Runner/Hooks/List.pm`? If so, add `lib/AAPP/Hook.pm` to Target Files before freeze.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-25:** Plan initialized from `pickup.md`.
-* **2026-12-25:** Refined blast radius and locked module boundaries.
+* **2026-12-25:** Plan initialized from `#318` with `#319`–`#324` attached via `Also Closes`.
+* **2026-12-25:** Authored initial blueprint, target files, and open questions from the read-only JSON output audit.
 
