@@ -292,7 +292,7 @@ sub test_flag_appends_signed_finding
     my ($self) = @_;
     my ( $r, $f ) = step( $self, 'A611', 'flag1' );
     $self->eq_or_die( $r->{exit}, 0, 'flag exits 0' );
-    $self->eq_or_die( heading_of( $f->{after}, 'Implementation Review' ), AAPP::Doc::Plan::default_heading('Implementation Review'), '§7 heading written' );
+    $self->eq_or_die( heading_of( $f->{after}, 'Implementation Review' ), AAPP::Doc::Plan->default_heading('Implementation Review'), '§7 heading written' );
     my $f1 = finding( $f->{after}, 1 );
     $self->eq_or_die( join( ' / ', map { $_ // '' } @{$f1}{qw(reviewer state)} ), 'TestAgent / open', 'F1 is signed and open' );
     $self->match_or_die( $f1->{text} // '', qr/^\d{4}-\d\d-\d\d · TestAgent · the widget leaks a handle$/, 'F1 dated, with its text' );
@@ -332,7 +332,7 @@ sub test_fix_task_plans_finding
     my ($self) = @_;
     my ( $r, $f ) = step( $self, 'A611', 'fix1' );
     $self->eq_or_die( $r->{exit}, 0, 'fix exits 0' );
-    $self->eq_or_die( heading_of( $f->{after}, 'Review Fixes' ), AAPP::Doc::Plan::default_heading('Review Fixes'), '§8 heading written' );
+    $self->eq_or_die( heading_of( $f->{after}, 'Review Fixes' ), AAPP::Doc::Plan->default_heading('Review Fixes'), '§8 heading written' );
     my $t1 = fix_task( $f->{after}, 1 );
     $self->eq_or_die( join( ' / ', map { $_ // '' } @{$t1}{qw(done task)} ), '0 / close the handle in finally', 'the task is written' );
     $self->eq_or_die( finding( $f->{after}, 1 )->{state}, 'planned', 'F1 is planned' );

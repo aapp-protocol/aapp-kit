@@ -280,7 +280,7 @@ sub test_block_order_rules
     }
     my $fenced = $GROUP =~ s/(### ARCHITECTURE\.md\n)No changes\.\n/$1````markdown\n## 1. Goal\n````\n/r;
     $self->eq_or_die( $problems->($fenced), '', 'a heading inside a fence is text' );
-    $self->eq_or_die( join( ' | ', AAPP::Doc::Group::order_check( group_doc( $GROUP =~ s/^# 🧩 Group Plan P-40/# 🗺️ Plan P-40/r ) ) ), '', 'another type is not checked by the group rules' );
+    $self->eq_or_die( join( ',', AAPP::Doc::Group->checked_types() ), 'group', 'another type is not checked by the group rules' );
     return 1;
 }
 

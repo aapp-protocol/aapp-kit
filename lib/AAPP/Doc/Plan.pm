@@ -5,13 +5,14 @@ use warnings;
 use utf8;
 use 5.026;
 
-use parent 'AAPP::Doc::Head';
+use parent 'AAPP::Doc::Body';
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Doc::Targets ();
 
 # The plan body, read for the types plan, miniplan and amendment (AAPP::Doc::Head reads the document and
-# owns its doc header): the default sections, their order check, and the review lines (findings, fixes).
+# owns its head; AAPP::Doc::Body its sections): the default sections, their order check, and the review
+# lines (findings, fixes).
 
 # A plan's default sections in their order: [ number, name (the key it is found by), heading, optional ].
 our @HEADERS = (
@@ -35,124 +36,32 @@ our @FINDING_STATES = ( 'open', 'planned', 'done', 'declined: ' );
 # Sections
 # ------------------------------------------------------------------------------
 
-# Usage     : my $key = $doc->section_key('## 📦 6. Change Log & Refinement History')
-# Purpose   : The name a section is found by: a default section's name when the heading's name is it or
-#             starts with it, else the heading's own name (glyph and number removed).
-# Returns   : The key.
-sub section_key
+# Usage     : my @rows = AAPP::Doc::Plan->section_table()
+# Purpose   : The plan's section table (@HEADERS), which AAPP::Doc::Body's section code reads.
+# Returns   : The rows.
+sub section_table
 {
-    my ( $self, $line ) = @_;
-    my $name = AAPP::Doc::section_key( $self, $line );
-    foreach my $h (@HEADERS) {
-        my $key = $h->[1];
-        return $key if $name eq $key || index( $name, "$key " ) == 0;
-    }
-    return $name;
+    return @HEADERS;
 }
 
-# Usage     : my $heading = default_heading('Blast Radius')
-# Purpose   : A default section's heading line (without its ending), by its name.
-# Returns   : The heading; undef for a name that is no default section.
-sub default_heading
+# Usage     : my @types = $doc->checked_types()
+# Purpose   : The types the plan's block order check applies to: 'plan', and a document of no type read as
+#             a plan.
+# Returns   : ('plan', '').
+sub checked_types
 {
-    my ($key) = @_;
-    my ($def) = grep { $_->[1] eq $key } @HEADERS;
-    return $def ? $def->[2] : undef;
-}
-
-# Usage     : my $order = $doc->add_section('Implementation Review')
-# Purpose   : A default section placed at its place by @HEADERS (before the first section with a higher
-#             number, else before the custom block), its heading and a blank line; nothing when it is there.
-# Returns   : The section's block order; undef for a name that is no default section.
-sub add_section
-{
-    my ( $self, $key ) = @_;
-    my $have = $self->section($key);
-    return $have if defined $have;
-    my ($def) = grep { $_->[1] eq $key } @HEADERS;
-    return if !$def;
-    my $eol = $self->{eol};
-    my %num = map { $_->[1] => $_->[0] } @HEADERS;
-    my $last = defined $self->{custom} ? $self->{custom} : scalar( @{ $self->{blocks} } );
-    my $at   = $last;
-    foreach my $b ( 1 .. $last - 1 ) {
-        my $n = $num{ $self->section_key( $self->{blocks}[$b][0] ) };
-        if ( defined $n && $n > $def->[0] ) {
-            $at = $b;
-            last;
-        }
-    }
-    my $prev = $self->{blocks}[ $at - 1 ];
-    while ( ref( $prev->[-1] ) eq 'ARRAY' ) {
-        $prev = $prev->[-1];
-    }
-    if ( !ref( $prev->[-1] ) && AAPP::Doc::bare( $prev->[-1] // '' ) ne '' ) {
-        AAPP::Doc::append( $prev, $eol );
-    }
-    AAPP::Doc::insert( $self->{blocks}, $self->{headers}, $at, [ $def->[2] . $eol, $eol ] );
-    $self->{custom}++ if defined $self->{custom};
-    $self->{headers}{$key} = $at;
-    return $at;
+    return ( 'plan', '' );
 }
 
 # ------------------------------------------------------------------------------
-# The block order check
+# The plan's part of the block order check (AAPP::Doc::Body::order_check)
 # ------------------------------------------------------------------------------
 
-# Usage     : my @problems = $doc->order_check()
-# Purpose   : The block order check of a plan (type 'plan', or a document of no type read as a plan): the
-#             title first, the protocol block opening with its start marker, default sections once each in
-#             order, numbers only on default sections, structured lines that parse. The doc header is in
-#             order by its reader.
-# Returns   : The problems, each "line <n>: <what>"; none for a standard plan or another type.
-sub order_check
-{
-    my ($self) = @_;
-    return () if defined $self->{type} && $self->{type} ne 'plan';
-    my @problems;
-    my $head = $self->{blocks}[0];
-    my $note = sub { my ( $order, $i, $what ) = @_; push @problems, 'line ' . $self->line_number( $order, $i ) . ": $what" };
-    if ( !@{$head} || ref( $head->[0] ) || substr( $head->[0], 0, 2 ) ne '# ' ) {
-        $note->( 0, 0, 'the plan does not open with its level-1 heading' );
-    }
-    my ($p) = grep { ref( $head->[$_] ) eq 'HASH' && $head->[$_]{kind} eq 'protocol' } 0 .. $#{$head};
-    if ( defined $p && index( $head->[$p]{lines}[0], $AAPP::Doc::Head::PROTOCOL_START ) != 0 ) {
-        $note->( 0, $p, "the protocol block does not open with its start marker ($AAPP::Doc::Head::PROTOCOL_START … -->)" );
-    }
-    my %num  = map { $_->[1] => $_->[0] } @HEADERS;
-    my %name = map { $_->[0] => $_->[1] } @HEADERS;
-    my %seen;
-    my $prev = 0;
-    my $end  = defined $self->{custom} ? $self->{custom} - 1 : $#{ $self->{blocks} };
-    foreach my $b ( 1 .. $end ) {
-        my $line = $self->{blocks}[$b][0];
-        my $key  = $self->section_key($line);
-        my $n    = AAPP::Doc::heading_number($line);
-        if ( defined $num{$key} ) {
-            $note->( $b, 0, "the section '$key' appears twice" ) if $seen{$key}++;
-            $note->( $b, 0, "the section '$key' is out of order" ) if $num{$key} < $prev;
-            $prev = $num{$key} if $num{$key} > $prev;
-            if ( defined $n && $n != $num{$key} ) {
-                $note->( $b, 0, "the section '$key' carries the number $n, not $num{$key}" );
-            }
-        } elsif ( defined $n ) {
-            $note->( $b, 0, "the section '$key' carries the number $n of '" . ( $name{$n} // 'no default section' ) . "'; a plan's own sections carry no number" );
-        }
-    }
-    foreach my $d ( grep { !$_->[3] } @HEADERS ) {
-        if ( !defined $self->section( $d->[1] ) ) {
-            $note->( 0, 0, "the section '$d->[1]' is missing" );
-        }
-    }
-    push @problems, $self->_lines_check();
-    return @problems;
-}
-
-# Usage     : my @problems = $doc->_lines_check()
+# Usage     : my @problems = $doc->lines_check()
 # Purpose   : The structured lines of the known sections that do not read back through their parsers:
 #             Target Files and Out of Bounds entries, findings, fix tasks.
 # Returns   : The problems, each "line <n>: <what>".
-sub _lines_check
+sub lines_check
 {
     my ($self) = @_;
     my @problems;
@@ -265,17 +174,6 @@ sub fix_render
 # What a document's sections say (functions over a document of any type)
 # ------------------------------------------------------------------------------
 
-# Usage     : my @lines = section_text($doc, 'Implementation Review')
-# Purpose   : A section found by name (its document type's key), heading included, lines bare; a heading
-#             inside a code fence neither starts nor ends one.
-# Returns   : List of lines (none when the document has no such section).
-sub section_text
-{
-    my ( $doc, $key ) = @_;
-    my $list = $doc->section_list($key) // return ();
-    return ( AAPP::Doc::bare( $list->[0] ), map { AAPP::Doc::bare($_) } $doc->section_lines($key) );
-}
-
 # Usage     : my @files = required_tests($doc)
 # Purpose   : The test files §3's Required Tests checkboxes name (the part before '::'), each once.
 # Returns   : List of paths.
@@ -284,9 +182,8 @@ sub required_tests
     my ($doc) = @_;
     my ( %seen, @tests );
     foreach my $line ( $doc->sub_lines( $REQUIRED_TESTS_HEADING, 1, 'Implementation Steps' ) ) {
-        my $item = $line =~ s/^\s+//r;
-        next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']' || index( ' xX', substr( $item, 3, 1 ) ) < 0;
-        $item = substr( $item, 5 );
+        my $box  = AAPP::Doc::Body::checkbox_parse($line) // next;
+        my $item = $box->{text};
         my $arrow = index( $item, '->' );
         $item = substr( $item, 0, $arrow ) if $arrow >= 0;
         my $open  = index( $item, '`' );
@@ -341,13 +238,10 @@ sub task_counts
     my ($doc) = @_;
     my ( $done, $total ) = ( 0, 0 );
     my $list = $doc->section_list('Implementation Steps') // return ( 0, 0 );
-    foreach my $line ( map { AAPP::Doc::bare($_) } grep { !ref($_) } @{$list}[ 1 .. $#{$list} ] ) {
-        my $item = $line =~ s/^\s+//r;
-        next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']';
-        my $tick = substr( $item, 3, 1 );
-        next if index( ' xX', $tick ) < 0;
+    foreach my $line ( AAPP::Doc::Body::body_lines($list) ) {
+        my $box = AAPP::Doc::Body::checkbox_parse($line) // next;
         $total++;
-        $done++ if $tick ne ' ';
+        $done++ if $box->{ticked};
     }
     return ( $done, $total );
 }

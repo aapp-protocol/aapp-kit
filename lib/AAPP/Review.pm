@@ -116,7 +116,7 @@ sub findings
 {
     my ($file) = @_;
     my @found;
-    foreach my $line ( AAPP::Doc::Plan::section_text( AAPP::Doc::Head->plan_doc($file), 'Implementation Review' ) ) {
+    foreach my $line ( AAPP::Doc::Head->plan_doc($file)->section_text('Implementation Review') ) {
         my $f = AAPP::Doc::Plan::finding_parse($line) // next;
         push @found, { %{$f}, line => $line };
     }
@@ -130,7 +130,7 @@ sub tasks
 {
     my ($file) = @_;
     my @found;
-    foreach my $line ( AAPP::Doc::Plan::section_text( AAPP::Doc::Head->plan_doc($file), 'Review Fixes' ) ) {
+    foreach my $line ( AAPP::Doc::Head->plan_doc($file)->section_text('Review Fixes') ) {
         my $t = AAPP::Doc::Plan::fix_parse($line) // next;
         push @found, { %{$t}, line => $line };
     }
@@ -329,7 +329,7 @@ sub _append_to
 }
 
 # Usage     : my $ok = _replace($file, $old_line, $new_line)
-# Purpose   : Replaces one line of the plan (AAPP::Doc::Head::replace_line).
+# Purpose   : Replaces one line of the plan (AAPP::Doc::Body::replace_line).
 # Returns   : 1 when the line was there and the file was written; 0 otherwise.
 sub _replace
 {

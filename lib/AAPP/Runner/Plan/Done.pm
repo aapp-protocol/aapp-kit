@@ -10,6 +10,7 @@ use AAPP::CommitEngine ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Amend ();
+use AAPP::Doc::Body ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
 use AAPP::Issue  ();
@@ -241,13 +242,11 @@ sub required_ticks
     my @open;
     my ( $d_rc, $doc ) = -f $pf ? AAPP::Doc::Head->plan_read($pf) : (RETURN_FAIL);
     my $sub   = $d_rc == RETURN_OK ? $doc->sub_block( 'Implementation Steps', 'Required Tests' ) : undef;
-    my @lines = $sub ? map { AAPP::Doc::bare($_) } grep { !ref($_) } @{$sub}[ 1 .. $#{$sub} ] : ();
+    my @lines = $sub ? map { AAPP::Doc::bare($_) } AAPP::Doc::Body::body_lines($sub) : ();
     foreach my $line (@lines) {
-        my $item = $line =~ s/^\s+//r;
-        next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']';
-        my $tick = substr( $item, 3, 1 );
-        push @open, $line if $tick eq ' ';
-        $ticked++ if $tick eq 'x' || $tick eq 'X';
+        my $box = AAPP::Doc::Body::checkbox_parse($line) // next;
+        push @open, $line if !$box->{ticked};
+        $ticked++ if $box->{ticked};
     }
     return ( \@open, $ticked );
 }

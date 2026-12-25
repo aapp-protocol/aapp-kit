@@ -8,10 +8,12 @@ use 5.026;
 use parent 'AAPP::Doc';
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Util ();
 
-# The one reader of plan documents. Line 1 (the title) gives the document's type and the module that
-# reads it; the lines under the title are the doc header, owned here; the protocol marker ends it; the
-# type's module cuts the body. Read with AAPP::Doc::Head->plan_read($file) or from_text($text, $file).
+# The one reader of plan documents, and the document's head. Line 1 (the title) gives the document's type
+# and the module that reads it; the lines under the title are the doc header, owned here; the protocol
+# marker ends it. The body is AAPP::Doc::Body's and its type's module's. Read with
+# AAPP::Doc::Head->plan_read($file) or from_text($text, $file).
 
 # The types a title names: [ the start of its name (glyph removed), the type, the module reading it ].
 our @TYPES = (
@@ -56,6 +58,9 @@ our $PROTOCOL_MARK  = '<!-- AAPP-PROTOCOL';
 our $PROTOCOL_START = '<!-- AAPP-PROTOCOL:START';
 our $PROTOCOL_END   = '<!-- AAPP-PROTOCOL:END -->';
 
+# The values of a group's '* **Landing:**' field: where its members start and land.
+our @LANDINGS = ( 'feature', 'parent' );
+
 # The custom section's marker and the heading the reader gives it.
 our $CUSTOM_MARKER  = '<!-- AAPP-CUSTOM -->';
 our $CUSTOM_HEADING = 'Custom project additions';
@@ -74,15 +79,23 @@ sub plan_read
 }
 
 # Usage     : my $module = AAPP::Doc::Head->type_module($first_line)
-# Purpose   : The module that reads a document, by its title's type (loaded here, when needed); the
-#             module called for a title of no type.
+# Purpose   : The module that reads a document, by its title's type (loaded here, when needed); for a
+#             title of no type the module called, or AAPP::Doc::Body when that is this head module (a
+#             document has a body even without a type).
 # Returns   : The module name.
 sub type_module
 {
     my ( $class, $first ) = @_;
-    my $type = type_of_title($first) // return $class;
-    my ($row) = grep { $_->[1] eq $type } @TYPES;
-    my $module = $row->[2];
+    my $type   = type_of_title($first);
+    my $module = $class;
+    if ( defined $type ) {
+        my ($row) = grep { $_->[1] eq $type } @TYPES;
+        $module = $row->[2];
+    } elsif ( $class eq __PACKAGE__ ) {
+        $module = 'AAPP::Doc::Body';
+    } else {
+        return $class;
+    }
     ( my $path = "$module.pm" ) =~ s{::}{/}g;
     require $path;
     return $module;
@@ -442,6 +455,74 @@ sub changelog_decl
     return $value =~ /^(Added|Changed|Fixed):\s*(.+)$/ ? ( $1, $2 ) : ();
 }
 
+# Usage     : my @ids = $doc->header_members()
+# Purpose   : The IDs a group's '* **Members:**' value lists, in their order.
+# Returns   : List of 'P-<n>'.
+sub header_members
+{
+    my ($self) = @_;
+    my $value = $self->header('Members') // '';
+    return grep { $_ ne '' && $_ ne 'none' } map { s/^\s+//r =~ s/\s+\z//r } split( /,/, $value );
+}
+
+# Usage     : my $landing = $doc->landing()
+# Purpose   : Where a group's members start and land: its Landing value, or the first of @LANDINGS
+#             ('feature') when it has none.
+# Returns   : 'feature' or 'parent'.
+sub landing
+{
+    my ($self) = @_;
+    my $value = $self->header('Landing') // '';
+    return $value ne '' ? $value : $LANDINGS[0];
+}
+
+# Usage     : my $branch = $doc->landing_branch()
+# Purpose   : The branch a group's members start from and land on: its Feature Branch under 'feature',
+#             its parent (the branch its Base records) under 'parent'.
+# Returns   : The branch, or undef while the group has none (not started, or Feature Branch none).
+sub landing_branch
+{
+    my ($self) = @_;
+    return $self->base_branch() if $self->landing() eq 'parent';
+    my $fb = $self->header('Feature Branch') // '';
+    return $fb ne '' && $fb ne 'none' ? $fb : undef;
+}
+
+# ------------------------------------------------------------------------------
+# The head check
+# ------------------------------------------------------------------------------
+
+# Usage     : my @problems = $doc->head_check()
+# Purpose   : The head part of the block order check: the title opens the document; a plan's protocol
+#             block opens with its start marker; a group's Landing value is one of @LANDINGS. The doc
+#             header is in order by its reader.
+# Returns   : The problems, each "line <n>: <what>".
+sub head_check
+{
+    my ($self) = @_;
+    my @problems;
+    my $head = $self->{blocks}[0];
+    my $note = sub { my ( $i, $what ) = @_; push @problems, 'line ' . $self->line_number( 0, $i ) . ": $what" };
+    if ( !@{$head} || ref( $head->[0] ) || substr( $head->[0], 0, 2 ) ne '# ' ) {
+        $note->( 0, 'the document does not open with its level-1 heading' );
+    }
+    my $type = $self->type() // '';
+    my ($p) = grep { ref( $head->[$_] ) eq 'HASH' && $head->[$_]{kind} eq 'protocol' } 0 .. $#{$head};
+    if ( ( $type eq 'plan' || $type eq '' ) && defined $p && index( $head->[$p]{lines}[0], $PROTOCOL_START ) != 0 ) {
+        $note->( $p, "the protocol block does not open with its start marker ($PROTOCOL_START … -->)" );
+    }
+    my $landing = $type eq 'group' ? $self->header('Landing') // '' : '';
+    if ( $landing ne '' ) {
+        my ( $ok, $why ) = AAPP::Util::allow_list( $landing, \@LANDINGS );
+        if ( $ok != RETURN_OK ) {
+            my @lines = $self->lines();
+            my ($at) = grep { index( $lines[$_], '* **Landing:**' ) == 0 } 0 .. $#lines;
+            push @problems, 'line ' . ( $at + 1 ) . ": the Landing value $why";
+        }
+    }
+    return @problems;
+}
+
 # Usage     : my @lines = $doc->doc_header_lines()
 # Purpose   : The doc header's lines for save: each item of the type in declared order (a mandatory one
 #             always, an optional one only with a value), then the protocol lines.
@@ -678,287 +759,6 @@ sub protocol_empty
     return @faults if @faults;
     splice( @{ $entry->{lines} }, $ps + 1, $pe - $ps - 1 );
     return ();
-}
-
-# ------------------------------------------------------------------------------
-# Sections by name
-# ------------------------------------------------------------------------------
-
-# Usage     : my $order = $doc->section('Implementation Review')
-# Purpose   : A section's block order, found by name.
-# Returns   : The order, or undef when the section is not there.
-sub section
-{
-    my ( $self, $key ) = @_;
-    return $self->{headers}{$key};
-}
-
-# Usage     : my @keys = $doc->sections()
-# Purpose   : The level-2 sections in their order in the file (by key), the custom section left out.
-# Returns   : The keys.
-sub sections
-{
-    my ($self) = @_;
-    my $last = defined $self->{custom} ? $self->{custom} - 1 : $#{ $self->{blocks} };
-    return map { $self->section_key( $self->{blocks}[$_][0] ) } 1 .. $last;
-}
-
-# Usage     : my ($key, $heading) = $doc->section_of_line(42)
-# Purpose   : The section a line of the file (1-based) is in: its key and heading line; block 0 gives
-#             ('header', 'header').
-# Returns   : (key, heading without its ending).
-sub section_of_line
-{
-    my ( $self, $n ) = @_;
-    my $count = 0;
-    foreach my $b ( 0 .. $#{ $self->{blocks} } ) {
-        my @lines = $self->_flatten( $self->{blocks}[$b] );
-        $count += @lines;
-        next if $count < $n && $b < $#{ $self->{blocks} };
-        return ( 'header', 'header' ) if $b == 0;
-        my $heading = AAPP::Doc::bare( $lines[0] );
-        return ( $self->section_key($heading), $heading );
-    }
-    return ( 'header', 'header' );
-}
-
-# Usage     : my @lines = $doc->section_lines('Change Log')
-# Purpose   : A section's lines after its heading, each with its ending (fence items as their lines).
-# Returns   : The lines (none when the section is not there).
-sub section_lines
-{
-    my ( $self, $key ) = @_;
-    my $order = $self->section($key) // return ();
-    my @lines = $self->_flatten( $self->{blocks}[$order] );
-    shift @lines;
-    return @lines;
-}
-
-# Usage     : my $list = $doc->section_list('Change Log')
-# Purpose   : A section's own list (its heading line first), for the forms.
-# Returns   : The array ref, or undef when the section is not there.
-sub section_list
-{
-    my ( $self, $key ) = @_;
-    my $order = $self->section($key) // return;
-    return $self->{blocks}[$order];
-}
-
-# Usage     : my @lines = $doc->sub_lines('Scope Requests' [, $with_note [, $key]])
-# Purpose   : The lines under each level-3 heading of that name (glyph removed; with $with_note also the
-#             name followed by ' (…)'), up to the next heading, in the section found by $key or in every
-#             section before the custom one; heading lines and fence items left out, lines bare.
-# Returns   : List of lines.
-sub sub_lines
-{
-    my ( $self, $name, $with_note, $key ) = @_;
-    my $last = defined $self->{custom} ? $self->{custom} - 1 : $#{ $self->{blocks} };
-    my @orders = defined $key ? grep {defined} $self->section($key) : 1 .. $last;
-    my @out;
-    foreach my $order (@orders) {
-        my $in = 0;
-        foreach my $line ( map { AAPP::Doc::bare($_) } grep { !ref($_) } @{ $self->{blocks}[$order] }[ 1 .. $#{ $self->{blocks}[$order] } ] ) {
-            my ( $level, $text ) = AAPP::Doc::heading($line);
-            if ( defined $level ) {
-                $in = $level == 3 && ( $text eq $name || ( $with_note && ( index( $text, "$name (" ) == 0 || index( $text, "$name(" ) == 0 ) ) ) ? 1 : 0;
-                next;
-            }
-            push @out, $line if $in;
-        }
-    }
-    return @out;
-}
-
-# Usage     : my $ok = $doc->remove_section('Architecture & Codemap')
-# Purpose   : Removes a section (its heading and every line up to the next level-2 heading).
-# Returns   : 1, or 0 when the section is not there.
-sub remove_section
-{
-    my ( $self, $key ) = @_;
-    my $order = $self->section($key) // return 0;
-    delete $self->{subs}{ $self->{blocks}[$order] };
-    AAPP::Doc::remove( $self->{blocks}, $self->{headers}, $order, 1 );
-    $self->{custom}-- if defined $self->{custom} && $self->{custom} > $order;
-    return 1;
-}
-
-# Usage     : my ($list, $index) = $doc->sub_blocks('Blast Radius')
-# Purpose   : Cuts a section into its level-3 sub-blocks (once): the section's list keeps its heading and
-#             the items before the first '### ', then one list per level-3 heading line (a fence item
-#             stays in the sub-block it sits in); the index gives each sub-block's name (glyph removed)
-#             its position.
-# Returns   : (the section's list, its index hash), or () when the section is not there.
-sub sub_blocks
-{
-    my ( $self, $key ) = @_;
-    my $order = $self->section($key) // return ();
-    my $list  = $self->{blocks}[$order];
-    if ( $self->{subs}{$list} ) {
-        return ( $list, $self->{subs}{$list} );
-    }
-    my ( @out, %index, $cur );
-    foreach my $item ( @{$list} ) {
-        my ( $level, $name ) = ref($item) ? () : AAPP::Doc::heading($item);
-        if ( defined $level && $level == 3 ) {
-            $cur = [$item];
-            push @out, $cur;
-            $index{$name} //= $#out;
-            next;
-        }
-        push @{ $cur // \@out }, $item;
-    }
-    @{$list} = @out;
-    $self->{subs}{$list} = \%index;
-    return ( $list, \%index );
-}
-
-# Usage     : my $sub = $doc->sub_block('Blast Radius', 'Target Files')
-# Purpose   : A level-3 sub-block of a section, found by the start of its name ('Target Files' finds
-#             '### 📂 Target Files (Modifications & Additions)').
-# Returns   : The sub-block's list (its heading first), or undef.
-sub sub_block
-{
-    my ( $self, $key, $name ) = @_;
-    my ( $list, $index ) = $self->sub_blocks($key);
-    return if !$list;
-    foreach my $n ( sort { $index->{$a} <=> $index->{$b} } keys %{$index} ) {
-        return $list->[ $index->{$n} ] if $n eq $name || index( $n, "$name " ) == 0;
-    }
-    return;
-}
-
-# Usage     : my $ok = $doc->sub_append('Blast Radius', 'Target Files', $line)
-# Purpose   : Adds a line after the last entry of a level-3 sub-block (found by the start of its name).
-# Returns   : 1, or 0 when the section or sub-block is missing.
-sub sub_append
-{
-    my ( $self, $key, $name, $line ) = @_;
-    my $sub = $self->sub_block( $key, $name ) or return 0;
-    AAPP::Doc::insert( $sub, undef, AAPP::Doc::content_end($sub), $line . $self->{eol} );
-    return 1;
-}
-
-# Usage     : my $ok = $doc->add_sub('Blast Radius', '### Amendments')
-# Purpose   : Adds an empty level-3 sub-block at the end of a section's content (a blank line, its heading);
-#             nothing when the section has one of that name.
-# Returns   : 1, or 0 when the section is missing.
-sub add_sub
-{
-    my ( $self, $key, $heading ) = @_;
-    my ( $list, $index ) = $self->sub_blocks($key);
-    return 0 if !$list;
-    my ( undef, $name ) = AAPP::Doc::heading($heading);
-    return 1 if defined $index->{$name};
-    my $eol  = $self->{eol};
-    my $host = ref( $list->[-1] ) eq 'ARRAY' ? $list->[-1] : $list;
-    my @tail = splice( @{$host}, AAPP::Doc::content_end($host) );
-    push @{$host}, $eol;
-    AAPP::Doc::append( $list, [ $heading . $eol, @tail ] );
-    $index->{$name} = $#{$list};
-    return 1;
-}
-
-# Usage     : my $order = $doc->add_section_before('## 📋 Amendments Ledger', 'Change Log', @lines)
-# Purpose   : A section of the given heading and lines (without endings) placed before the section named
-#             (else before the custom block, else at the end); nothing when a section of that name is there.
-# Returns   : The section's block order.
-sub add_section_before
-{
-    my ( $self, $heading, $before, @lines ) = @_;
-    my $key  = $self->section_key($heading);
-    my $have = $self->section($key);
-    return $have if defined $have;
-    my $at = $self->section($before) // $self->{custom} // scalar( @{ $self->{blocks} } );
-    AAPP::Doc::insert( $self->{blocks}, $self->{headers}, $at, [ map { $_ . $self->{eol} } $heading, @lines ] );
-    $self->{custom}++ if defined $self->{custom} && $at <= $self->{custom};
-    $self->{headers}{$key} = $at;
-    return $at;
-}
-
-# Usage     : my $ok = $doc->replace_line($old, $new)
-# Purpose   : Replaces the first line of a section (or sub-block) that reads $old (endings aside) by $new.
-# Returns   : 1, or 0 when no line reads $old.
-sub replace_line
-{
-    my ( $self, $old, $new ) = @_;
-    return $self->_line_at(
-        $old,
-        sub {
-            my ( $list, $i ) = @_;
-            my $end = substr( $list->[$i], length( AAPP::Doc::bare( $list->[$i] ) ) );
-            $list->[$i] = $new . ( $end eq '' ? '' : $end );
-            return 1;
-        }
-    );
-}
-
-# Usage     : my $ok = $doc->remove_line($old)
-# Purpose   : Removes the first line of a section (or sub-block) that reads $old (endings aside).
-# Returns   : 1, or 0 when no line reads $old.
-sub remove_line
-{
-    my ( $self, $old ) = @_;
-    return $self->_line_at( $old, sub { my ( $list, $i ) = @_; splice( @{$list}, $i, 1 ); return 1; } );
-}
-
-# Usage     : my $ok = $doc->_line_at($old, sub { my ($list, $index) = @_; ... })
-# Purpose   : Finds the first line after block 0 that reads $old (endings aside), fence items skipped,
-#             and hands its list and index to the code.
-# Returns   : The code's answer, or 0 when no line reads $old.
-sub _line_at
-{
-    my ( $self, $old, $code ) = @_;
-    my $walk;
-    $walk = sub {
-        my ($list) = @_;
-        foreach my $i ( 0 .. $#{$list} ) {
-            my $item = $list->[$i];
-            if ( ref($item) eq 'ARRAY' ) {
-                my $found = $walk->($item);
-                return $found if $found;
-                next;
-            }
-            next if ref($item) || AAPP::Doc::bare($item) ne $old;
-            return $code->( $list, $i );
-        }
-        return 0;
-    };
-    foreach my $b ( 1 .. $#{ $self->{blocks} } ) {
-        my $found = $walk->( $self->{blocks}[$b] );
-        return $found if $found;
-    }
-    return 0;
-}
-
-# Usage     : my @lines = $doc->open_questions()
-# Purpose   : The unchecked questions ('* [ ]') of the Open Questions section, fence items skipped.
-# Returns   : The lines, without their endings.
-sub open_questions
-{
-    my ($self) = @_;
-    my $list = $self->section_list('Open Questions') // return ();
-    my @lines = grep { !ref($_) } map { ref($_) eq 'ARRAY' ? @{$_} : $_ } @{$list}[ 1 .. $#{$list} ];
-    return map { AAPP::Doc::bare($_) } grep { ( $_ =~ s/^\s+//r ) =~ /^\*\s*\[\s\]/ } @lines;
-}
-
-# Usage     : $doc->change_log_add('2026-11-16', 'Plan frozen.')
-# Purpose   : '* **<date>:** <text>' right under the Change Log heading (the newest first).
-# Returns   : 1, or 0 when the document has no Change Log.
-sub change_log_add
-{
-    my ( $self, $date, $text ) = @_;
-    my $list = $self->section_list('Change Log') or return 0;
-    AAPP::Doc::insert( $list, undef, 1, _change_log_line( $date, $text ) . $self->{eol} );
-    return 1;
-}
-
-# Usage     : my $line = _change_log_line('2026-11-16', 'Plan frozen.')
-# Purpose   : A Change Log line (without its ending).
-# Returns   : '* **<date>:** <text>'.
-sub _change_log_line
-{
-    my ( $date, $text ) = @_;
-    return "* **$date:** $text";
 }
 
 1;

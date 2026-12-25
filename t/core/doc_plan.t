@@ -80,43 +80,6 @@ sub problems
     return join( ' | ', plan_doc($text)->order_check() );
 }
 
-sub test_sub_blocks_keep_fence_items
-{
-    my ($self) = @_;
-    my $fence = "```text\n### 🛑 Out of Bounds (Do Not Touch)\n- [ ] `lib/x.pm` -> inside a fence.\n```\n";
-    my $text  = $PLAN =~ s/(- \[ \] `lib\/AAPP\/State\.pm` -> Accessors\.\n)/$1$fence/r;
-    my $doc   = plan_doc($text);
-    my ( $list, $index ) = $doc->sub_blocks('Blast Radius');
-    $self->eq_or_die( join( ' ', map {"$_=$index->{$_}"} sort keys %{$index} ), 'Out of Bounds (Do Not Touch)=2 Target Files (Modifications & Additions)=1', 'the heading in the fence opens no sub-block' );
-    my $t = $doc->sub_block( 'Blast Radius', 'Target Files' );
-    $self->eq_or_die( scalar( grep { ref($_) eq 'HASH' && $_->{kind} eq 'fence' } @{$t} ), 1, 'the fence item stays inside its sub-block' );
-    $self->eq_or_die( scalar( grep { !ref($_) && defined AAPP::Doc::Targets::target_parse($_) } @{$t} ), 2, 'its entries are the two outside the fence' );
-    $self->eq_or_die( $doc->text(), $text, 'cutting sub-blocks changes no text' );
-    return 1;
-}
-
-sub test_open_questions_skip_fences
-{
-    my ($self) = @_;
-    my $open = "## ❓ 5. Open Questions (Optional / Gate)\n* [ ] **Question 1:** open.\n```markdown\n* [ ] **Question 2:** an example.\n```\n* [x] **Question 3:** settled.\n\n";
-    my $doc  = plan_doc( $PLAN =~ s/(## 📊 Test Rewrite Reference)/$open$1/r );
-    $self->eq_or_die( join( ' | ', $doc->open_questions() ), '* [ ] **Question 1:** open.', 'only the unchecked question outside the fence' );
-    return 1;
-}
-
-sub test_missing_section_placed_by_headers
-{
-    my ($self) = @_;
-    my $doc = plan_doc( $PLAN . "<!-- AAPP-CUSTOM -->\n## Custom project additions\n* **Owner:** team\n" );
-    $doc->add_section('Open Questions');
-    $doc->add_section('Implementation Review');
-    $self->eq_or_die( join( ' / ', $doc->sections() ), 'Context & Architectural Goal / Technical Blueprint / Implementation Steps / Blast Radius / Test Rewrite Reference / Open Questions / Change Log / Implementation Review', 'placed by @HEADERS' );
-    my $fresh = plan_doc( $doc->text() );
-    $self->eq_or_die( join( ',', map {"$_=$doc->{headers}{$_}"} sort keys %{ $doc->{headers} } ), join( ',', map {"$_=$fresh->{headers}{$_}"} sort keys %{ $fresh->{headers} } ), 'the index equals a fresh read' );
-    $self->match_or_die( $doc->text(), qr/## 🔍 7\. Implementation Review\n\n<!-- AAPP-CUSTOM -->\n/, 'before the custom block' );
-    return 1;
-}
-
 sub test_order_check_rules
 {
     my ($self) = @_;
@@ -133,8 +96,7 @@ sub test_order_check_rules
     foreach my $k ( 0 .. $#cases ) {
         $self->match_or_die( problems( $cases[$k][0]->($PLAN) ), $cases[$k][1], "rule $k refuses its fixture" );
     }
-    my $group = $PLAN =~ s/^# 🗺️ Plan P-7/# 🧩 Group Plan P-7/r =~ s/## 💥 4\./## 1./r;
-    $self->eq_or_die( join( ' | ', AAPP::Doc::Plan::order_check( plan_doc($group) ) ), '', 'a group plan is not checked by the plan rules' );
+    $self->eq_or_die( join( ',', AAPP::Doc::Plan->checked_types() ), 'plan,', 'the plan rules check a plan and a document of no type, never a group plan' );
     $self->eq_or_die( problems("# 🩹 Issue Fix #3\n* **Plan ID:** #3\n<!-- AAPP-PROTOCOL v0.9.0 -->\n\nnote\n"), '', 'a mini plan is not checked' );
     return 1;
 }
@@ -233,20 +195,6 @@ sub test_validate_tdd_correspondence_opted_out
 EOF
     $self->eq_or_die( ( AAPP::Doc::Plan::tdd_correspondence( file_doc('tdd_opt_out.md') ) )[0], RETURN_OK, 'an opted-out plan passes' );
     $self->eq_or_die( AAPP::Doc::Targets::has_required_test_files( file_doc('tdd_opt_out.md') ), 0, 'it declares no test files' );
-    return 1;
-}
-
-sub test_extract_plan_section
-{
-    my ($self) = @_;
-    AAPP::Tests::plan_hand_edit( 's.md', $HEAD . join( "\n", '## 🔨 3. Steps', '- s3', '## 💥 4. Blast Radius', '### 📂 Target Files', '- [ ] `src/a.py`', '## ❓ 5. Questions', '- s5' ) . "\n" );
-    $self->eq_or_die( join( "\n", AAPP::Doc::Plan::section_text( file_doc('s.md'), 'Blast Radius' ) ),
-        join( "\n", '## 💥 4. Blast Radius', '### 📂 Target Files', '- [ ] `src/a.py`' ), 'section 4' );
-    AAPP::Tests::plan_hand_edit( 'f.md', $HEAD . join( "\n", '## 2. Decisions', '- d', '## 4. Docs', '```markdown', '## ⚙️ 2. Codemap', '- c', '```', '## 5. Q' ) . "\n" );
-    $self->eq_or_die( join( "\n", AAPP::Doc::Plan::section_text( file_doc('f.md'), 'Decisions' ) ), join( "\n", '## 2. Decisions', '- d' ),
-        'a fenced heading is not section 2' );
-    $self->eq_or_die( join( "\n", AAPP::Doc::Plan::section_text( file_doc('f.md'), 'Docs' ) ),
-        join( "\n", '## 4. Docs', '```markdown', '## ⚙️ 2. Codemap', '- c', '```' ), 'a fenced heading does not end section 4' );
     return 1;
 }
 

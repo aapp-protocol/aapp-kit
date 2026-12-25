@@ -364,7 +364,7 @@ sub test_hooks_path_interop
     File::Path::make_path("$p19/.plans/current");
     AAPP::Tests::plan_hand_edit(
         "$p19/.plans/current/plan.md",
-        join( '', map {"$_\n"} AAPP::Doc::Plan::default_heading('Blast Radius'),
+        join( '', map {"$_\n"} AAPP::Doc::Plan->default_heading('Blast Radius'),
             $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'a.py', why => 'modify' } ), $AAPP::Doc::Targets::OOB_HEADING )
     );
     AAPP::Tests::write_text( "$p19/forbidden.py", "unauthorized\n" );

@@ -62,6 +62,7 @@ our %LIBRARIES = (
     group_docs      => 'AAPP::GroupDocs',
     doc             => 'AAPP::Doc',
     doc_head        => 'AAPP::Doc::Head',
+    doc_body        => 'AAPP::Doc::Body',
     doc_targets     => 'AAPP::Doc::Targets',
     doc_ledger      => 'AAPP::Doc::Ledger',
     doc_plan        => 'AAPP::Doc::Plan',
@@ -1511,7 +1512,7 @@ sub plan_fixture
     my $text = $doc->text();
     foreach my $section (@sections) {
         my ( $key, @lines ) = @{$section};
-        my $heading = AAPP::Doc::Plan::default_heading($key) // $key;
+        my $heading = AAPP::Doc::Plan->default_heading($key) // $key;
         $text .= join( '', map {"$_\n"} '', $heading, @lines );
     }
     return $text;

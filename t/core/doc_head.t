@@ -9,7 +9,6 @@ use Encode ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Doc::Head ();
 use AAPP::Doc::Plan ();
-use AAPP::Doc::Targets ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/doc_head.md. Run alone: prove -l t/core/doc_head.t
@@ -155,7 +154,7 @@ sub test_reader_blesses_by_type
         $self->eq_or_die( ref($d) . ' ' . $d->type(), $want{$text}, "the title gives $want{$text}" );
     }
     my $other = doc( "# Notes\n* **Plan ID:** x\n<!-- AAPP-PROTOCOL v0.9.0 -->\n" );
-    $self->eq_or_die( ref($other) . ' ' . ( $other->type() // 'none' ), 'AAPP::Doc::Head none', 'an unknown title: the header module, no type' );
+    $self->eq_or_die( ref($other) . ' ' . ( $other->type() // 'none' ), 'AAPP::Doc::Body none', 'an unknown title: the body module, no type' );
     return 1;
 }
 
@@ -354,53 +353,32 @@ sub test_header_values_round_trip
     return 1;
 }
 
-sub test_headings_by_name
+sub test_head_owns_no_body
 {
     my ($self) = @_;
-    my $text = $FULL =~ s/## 📊 Test Rewrite Reference/## 📊 7. Test Rewrite Reference/r;
-    my $doc  = doc($text);
-    $self->eq_or_die( join( ' / ', $doc->sections() ), 'Context & Architectural Goal / Technical Blueprint / Implementation Steps / Blast Radius / Test Rewrite Reference / Change Log', 'sections by name' );
-    $self->true_or_die( !defined $doc->section('Implementation Review'), 'an own numbered section is not Implementation Review' );
-    $doc->add_section('Implementation Review');
-    $self->eq_or_die( join( '', $doc->section_lines('Test Rewrite Reference') ), "- reference\n\n", 'the own section keeps its lines' );
-    $self->eq_or_die( join( '', $doc->section_lines('Implementation Review') ), "\n", 'Implementation Review is its own section' );
-    $self->eq_or_die( join( '', $doc->section_lines('Change Log') ), "* **2026-11-01:** Drafted.\n\n", 'a default section by name; a blank line before the section added after it' );
+    my @moved = qw(section sections section_of_line section_lines section_list sub_lines remove_section sub_blocks sub_block sub_append add_sub
+        add_section_before replace_line remove_line _line_at open_questions change_log_add _change_log_line section_key default_heading add_section
+        section_text order_check);
+    require AAPP::Doc::Group;
+    no strict 'refs';
+    $self->eq_or_die( join( ' ', grep { defined &{"AAPP::Doc::Head::$_"} } @moved ), '', 'AAPP::Doc::Head defines none of the body subs' );
+    foreach my $type (qw(AAPP::Doc::Plan AAPP::Doc::Group)) {
+        $self->true_or_die( $type->isa('AAPP::Doc::Body'), "$type is an AAPP::Doc::Body" );
+        $self->eq_or_die( join( ' ', grep { defined &{"${type}::$_"} } qw(section_key order_check default_heading add_section) ), '', "$type has no section_key or order_check of its own" );
+    }
     return 1;
 }
 
-sub test_level3_inside_their_section
+sub test_head_check
 {
     my ($self) = @_;
-    my $doc = doc($FULL);
-    my $a   = $doc->sub_block( 'Technical Blueprint',  'Phase 1' );
-    my $b   = $doc->sub_block( 'Implementation Steps', 'Phase 1' );
-    $self->eq_or_die( $a->[1]{lines}[0], "```\n", "the blueprint's Phase 1, its fence one item" );
-    $self->eq_or_die( $b->[1], "- [ ] Task 1.1\n", "the steps' Phase 1" );
-    my $t = $doc->sub_block( 'Blast Radius', 'Target Files' );
-    $self->eq_or_die( scalar( grep { defined AAPP::Doc::Targets::target_parse($_) } @{$t} ), 2, 'Target Files by the start of its name' );
-    $self->eq_or_die( $doc->text(), $FULL, 'cutting sub-blocks changes no text' );
-    return 1;
-}
-
-sub test_sections_added_and_removed_keep_sub_blocks
-{
-    my ($self) = @_;
-    my $doc = doc( $FULL . "<!-- AAPP-CUSTOM -->\n## Custom project additions\n* **Owner:** team\n" );
-    $self->eq_or_die( AAPP::Doc::Plan::default_heading('Change Log'), '## 📦 6. Change Log & Refinement History', 'a default heading by name' );
-    $self->true_or_die( !defined AAPP::Doc::Plan::default_heading('Test Rewrite Reference'), 'none for a plan\'s own section' );
-    my $targets = $doc->sub_block( 'Blast Radius', 'Target Files' );
-    $doc->add_section('Open Questions');
-    $doc->add_section_before( '## 📋 Amendments Ledger', 'Change Log' );
-    $self->true_or_die( $doc->sub_block( 'Blast Radius', 'Target Files' ) == $targets, 'a sub-block cut before a section is added stays found' );
-    $self->eq_or_die( $doc->remove_section('Technical Blueprint'), 1, 'a section removed' );
-    $self->eq_or_die( $doc->remove_section('Technical Blueprint'), 0, 'a missing one is not' );
-    $self->true_or_die( $doc->sub_block( 'Blast Radius', 'Target Files' ) == $targets, 'and after one is removed' );
-    $doc->sub_append( 'Blast Radius', 'Target Files', '- [ ] `lib/x.pm` -> added.' );
-    my $fresh = doc( $doc->text() );
-    $self->eq_or_die( join( ' / ', $fresh->sections() ), 'Context & Architectural Goal / Implementation Steps / Blast Radius / Test Rewrite Reference / Open Questions / Amendments Ledger / Change Log', 'the sections in order' );
-    $self->eq_or_die( join( ',', map {"$_=$doc->{headers}{$_}"} sort keys %{ $doc->{headers} } ), join( ',', map {"$_=$fresh->{headers}{$_}"} sort keys %{ $fresh->{headers} } ), 'the index equals a fresh read' );
-    $self->eq_or_die( $doc->{custom}, $fresh->{custom}, 'the custom block where a fresh read finds it' );
-    $self->eq_or_die( scalar( grep { defined AAPP::Doc::Targets::target_parse($_) } @{ $fresh->sub_block( 'Blast Radius', 'Target Files' ) } ), 3, 'the entry in its sub-block' );
+    $self->eq_or_die( join( ' | ', doc($PLAN)->head_check() ),  '', 'a standard plan head passes' );
+    $self->eq_or_die( join( ' | ', doc($GROUP)->head_check() ), '', 'a standard group head passes' );
+    $self->eq_or_die( join( ' | ', doc( "intro\n" . $PLAN )->head_check() ), 'line 1: the document does not open with its level-1 heading', 'a missing title is named' );
+    my $bad = $PLAN =~ s/<!-- AAPP-PROTOCOL:START v0\.9\.0 -->\n<!-- AAPP-PROTOCOL:END -->/<!-- AAPP-PROTOCOL v0.9.0 -->/r;
+    $self->match_or_die( join( ' | ', doc($bad)->head_check() ), qr/^line 12: the protocol block does not open with its start marker/, "a plan's protocol block without its start marker is named" );
+    my $landing = $GROUP =~ s/(\* \*\*Landing:\*\* )feature/${1}Parent/r;
+    $self->eq_or_die( join( ' | ', doc($landing)->head_check() ), "line 10: the Landing value 'Parent' is not one of: feature, parent", "a group's unknown Landing value is named" );
     return 1;
 }
 

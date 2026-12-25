@@ -7,7 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK);
-use AAPP::Doc::Group ();
+use AAPP::Doc::Head ();
 use AAPP::Plan ();
 use AAPP::Runner ();
 use AAPP::Runner::Group ();
@@ -19,7 +19,7 @@ our %SPEC = (
     verb     => 'group landing',
     targets  => [$AAPP::Runner::Group::GROUP_ID],
     keywords => {},
-    tokens   => [@AAPP::Doc::Group::LANDINGS],
+    tokens   => [@AAPP::Doc::Head::LANDINGS],
     texts    => 0,
 );
 
@@ -42,12 +42,12 @@ sub payload_keys
 sub run
 {
     my ( $class, @args ) = @_;
-    my $values = join( ', ', @AAPP::Doc::Group::LANDINGS );
+    my $values = join( ', ', @AAPP::Doc::Head::LANDINGS );
     my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal("$parsed; the landing is one of: $values");
     }
-    my @given = grep { $parsed->{tokens}{$_} } @AAPP::Doc::Group::LANDINGS;
+    my @given = grep { $parsed->{tokens}{$_} } @AAPP::Doc::Head::LANDINGS;
     if ( @given != 1 ) {
         return AAPP::Runner::refusal("Give one landing, one of: $values; see 'aapp help group'");
     }

@@ -1,20 +1,22 @@
 # doc_group
 
-`AAPP::Doc::Group` (`use parent 'AAPP::Doc::Head'`): the group type's body. `AAPP::Doc::Head` reads a
-group plan (`plan_read`, `from_text`) into this module and owns its doc header, protocol line and
-sections by name (`lib/docs/core/doc_head.md`); decision lines come from `AAPP::Doc::Ledger`. This
+`AAPP::Doc::Group` (`use parent 'AAPP::Doc::Body'`): the group type's body. `AAPP::Doc::Head` reads a
+group plan (`plan_read`, `from_text`) into this module and owns its doc header and protocol line
+(`lib/docs/core/doc_head.md`); `AAPP::Doc::Body` its sections by name (`lib/docs/core/doc_body.md`);
+decision lines come from `AAPP::Doc::Ledger`. This
 module adds what a group plan holds. `AAPP::Doc::Group->group_doc($file)` gives the file's document
 when it is a group, else an empty group document (landing `feature`, no landing branch, no members).
 
 - **Sections:** `@SECTIONS`, the group's default sections in their order (Goal, Shared Decisions,
-  Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Amendments Ledger, Change Log);
-  `section_key` finds them by name. `chapter($name)` gives a chapter's lines (`header`, `goal`,
+  Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Amendments Ledger, Change Log),
+  given as `section_table`; `checked_types` is `group`. `AAPP::Doc::Body`'s `section_key`,
+  `default_heading`, `add_section` and section check read them. `chapter($name)` gives a chapter's lines (`header`, `goal`,
   `decisions`, `members_order`, `architecture_codemap`, `blast_radius`, `open_questions`, `ledger`,
   `change_log`).
 - **Members:** a member line of `## 3. Members & Order` is `<n>. **P-<id>** (`<file>`): <text>`, read by
   `member_parse` and written by `member_render` on their separators (`index`/`substr`).
   `members_order` gives `{ order, n, id, number, file, slug, description }` in their order;
-  `header_members` the `* **Members:**` IDs; `sync_members` writes that item from §3;
+  `header_members` (`AAPP::Doc::Head`'s) the `* **Members:**` IDs; `sync_members` writes that item from §3;
   `add_member($pid, $file, $where, $anchor, $text)`, `reorder_member($pid, $where, $anchor)` and
   `remove_member($pid)` (`$where`: `top`, `last`, `before`, `after`) renumber the lines and sync the
   item, returning `(RETURN_OK, '')` or `(RETURN_FAIL, $message)` with the document unchanged.
@@ -30,10 +32,10 @@ when it is a group, else an empty group document (landing `feature`, no landing 
   `## Approved Decisions` and the ledger's decision lines (`decision_lines`) after it, never a request
   line or the change log; `spec_data` the same as `goal`, `shared_decisions`, `members`,
   `architecture_and_codemap`, `decisions`. Both refuse a plan without the delimiter.
-- **Block order check:** `order_check` (group type only): default sections once each, in order, the
-  required ones present; a numbered heading carries its default section's number; the group's own
-  sections carry none; headings inside code fences are text; a non-empty Landing value is one of
-  `@LANDINGS` (`feature`, `parent`, matched exactly). Each problem is `line <n>: <what>`.
+- **Block order check:** `AAPP::Doc::Body::order_check` (group type only): the head check (a non-empty
+  Landing value is one of `@AAPP::Doc::Head::LANDINGS`, `feature` or `parent`, matched exactly) and the
+  body's section check; a group has no `lines_check` of its own. Each problem is `line <n>: <what>`.
+  `landing` and `landing_branch` are `AAPP::Doc::Head`'s.
 
 ## Tests
 Run: `aapp test doc_group`

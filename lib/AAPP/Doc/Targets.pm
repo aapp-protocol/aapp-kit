@@ -7,6 +7,7 @@ use 5.026;
 
 use AAPP::Constants qw(RETURN_OK);
 use AAPP::Doc ();
+use AAPP::Doc::Body ();
 
 # The Blast Radius lines of every plan document (Target Files, Out of Bounds): one parser and one
 # renderer each, by index and substr.
@@ -151,7 +152,7 @@ sub has_required_test_files
 {
     my ($doc) = @_;
     my $list = $doc->section_list('Blast Radius') // return 0;
-    foreach my $line ( map { AAPP::Doc::bare($_) } grep { !ref($_) } @{$list} ) {
+    foreach my $line ( map { AAPP::Doc::bare($_) } AAPP::Doc::Body::body_lines($list) ) {
         my ( $level, $name ) = AAPP::Doc::heading($line);
         if ( defined $level && $level == 3 && ( $name eq $REQUIRED_FILES_HEADING || index( $name, "$REQUIRED_FILES_HEADING (" ) == 0 ) ) {
             return 1;

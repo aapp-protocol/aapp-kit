@@ -155,7 +155,7 @@ sub group_check
 {
     my ($pf) = @_;
     my $doc = AAPP::Doc::Head->plan_doc($pf);
-    if ( ( $doc->type() // '' ) ne 'group' || AAPP::Doc::Plan::section_text( $doc, 'Architecture & Codemap' ) ) {
+    if ( ( $doc->type() // '' ) ne 'group' || $doc->section_text('Architecture & Codemap') ) {
         return ( RETURN_OK, '' );
     }
     return ( RETURN_FAIL, "Group plan " . File::Basename::basename( $pf, '.md' )

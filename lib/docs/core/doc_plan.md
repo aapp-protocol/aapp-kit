@@ -1,14 +1,16 @@
 # doc_plan
 
-`AAPP::Doc::Plan` (`use parent 'AAPP::Doc::Head'`): the plan body, read also for the `miniplan` and
-`amendment` types. `AAPP::Doc::Head` reads the document, its doc header, protocol block, custom section
-and sections by name (`lib/docs/core/doc_head.md`); this module knows the plan's default sections.
+`AAPP::Doc::Plan` (`use parent 'AAPP::Doc::Body'`): the plan body, read also for the `miniplan` and
+`amendment` types. `AAPP::Doc::Head` reads the document, its doc header, protocol block and custom
+section (`lib/docs/core/doc_head.md`); `AAPP::Doc::Body` its sections, blocks and sub-blocks
+(`lib/docs/core/doc_body.md`); this module knows the plan's default sections.
 
-- **Default sections:** `@HEADERS` (number, name, heading, optional), `section_key`, `default_heading`,
-  `add_section` (placed by `@HEADERS`, before the custom section).
-- **Block order check:** `order_check` (the `plan` type, or a document of no type read as a plan) lists
-  each problem as `line <n>: <what>`: the title first, the protocol block opening with its start marker,
-  default sections once each in order, numbers only on default sections, structured lines that parse.
+- **Default sections:** `@HEADERS` (number, name, heading, optional), given as `section_table`;
+  `checked_types` is `plan` and a document of no type read as a plan. `AAPP::Doc::Body`'s
+  `section_key`, `default_heading`, `add_section` and section check read them.
+- **Block order check:** `AAPP::Doc::Body::order_check` (head check, section check) with the plan's
+  `lines_check`: Target Files entries, findings and fix tasks that parse. Each problem is
+  `line <n>: <what>`.
 - **Review lines:** `finding_parse` / `finding_render`, `fix_parse` / `fix_render`, `@FINDING_STATES`,
   by `index`/`substr` on their fixed separators. Target Files lines live in `AAPP::Doc::Targets`,
   amendment lines in `AAPP::Doc::Ledger`.
@@ -16,16 +18,12 @@ and sections by name (`lib/docs/core/doc_head.md`); this module knows the plan's
 ## Tests
 Run: `aapp test doc_plan`
 
-- `t/core/doc_plan.t::test_sub_blocks_keep_fence_items` -> a fence item stays inside its sub-block; a heading in it opens none
-- `t/core/doc_plan.t::test_open_questions_skip_fences` -> an unchecked question inside a fence is not listed
-- `t/core/doc_plan.t::test_missing_section_placed_by_headers` -> a missing default section is placed by `@HEADERS`, before the custom block; the index equals a fresh read
 - `t/core/doc_plan.t::test_order_check_rules` -> a standard plan passes; each rule refuses its fixture (title, protocol start marker, section order, twice, number, own numbered section, Target Files entry); a group plan and a mini plan are not checked by the plan rules
 - `t/core/doc_plan.t::test_line_kinds_round_trip` -> findings and fix tasks render and parse back unchanged; a decline reason with ` — ` and a quoted `` · `x` · `` read right
 - `t/core/doc_plan.t::test_standard_plan_round_trip` -> a standard plan read and saved with no change is byte-identical
 - `t/core/doc_plan.t::test_parse_required_tests` -> `required_tests` lists the files the §3 Required Tests name, backticked or not
 - `t/core/doc_plan.t::test_validate_tdd_correspondence_matches` -> `tdd_correspondence`: §3 tests and §4 test files that match pass, and the plan declares test files
 - `t/core/doc_plan.t::test_validate_tdd_correspondence_opted_out` -> a plan with neither section passes and declares no test files
-- `t/core/doc_plan.t::test_extract_plan_section` -> `section_text` finds a section by name and gives it up to the next `## ` heading; a heading inside a fenced block neither starts nor ends a section
 - `t/core/doc_plan.t::test_save_outside_lease_dies` -> `AAPP::Doc::Plan` and `AAPP::Doc` save of a plan file without a lease die, the plan untouched; a file outside the plan folders saves
 - `t/core/doc_plan.t::test_plan_edit_stale_precondition_writes_nothing` -> `plan_edit` hands the code the plan read fresh; the code returning false writes nothing and leaves no lock
 - `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder` -> an approved plans commit of a hand edit waits while another command holds the file, then commits the edit as found

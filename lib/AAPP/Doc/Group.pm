@@ -5,11 +5,10 @@ use warnings;
 use utf8;
 use 5.026;
 
-use parent 'AAPP::Doc::Head';
+use parent 'AAPP::Doc::Body';
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Doc::Ledger ();
-use AAPP::Util ();
 
 # A group plan's default sections in their order: [ number (undef: none), name (the key it is found by),
 # heading, optional ].
@@ -47,26 +46,24 @@ our $REMOVE_NAME = 'Remove';
 our $BASE_OPEN   = '<!-- aapp-base: ';
 our $BASE_CLOSE  = ' -->';
 
-# The values of a group's '* **Landing:**' field: where its members start and land.
-our @LANDINGS = ( 'feature', 'parent' );
-
-# The group body over AAPP::Doc::Head, which reads the document and owns its doc header and sections by
-# name; it adds the group's own sections, its members and its specification. Read with
+# The group body over AAPP::Doc::Body (its sections by name) and AAPP::Doc::Head (it reads the document
+# and owns its head); it adds the group's own sections, its members and its specification. Read with
 # AAPP::Doc::Head->plan_read($file) or from_text($text, $file).
 
-# Usage     : my $key = $doc->section_key('## 3. Members & Order')
-# Purpose   : The name a section is found by: a group default section's name when the heading's name is
-#             it or starts with it, else the heading's own name (glyph and number removed).
-# Returns   : The key.
-sub section_key
+# Usage     : my @rows = AAPP::Doc::Group->section_table()
+# Purpose   : The group's section table (@SECTIONS), which AAPP::Doc::Body's section code reads.
+# Returns   : The rows.
+sub section_table
 {
-    my ( $self, $line ) = @_;
-    my $name = AAPP::Doc::section_key( $self, $line );
-    foreach my $s (@SECTIONS) {
-        my $key = $s->[1];
-        return $key if $name eq $key || index( $name, "$key " ) == 0;
-    }
-    return $name;
+    return @SECTIONS;
+}
+
+# Usage     : my @types = $doc->checked_types()
+# Purpose   : The types the group's block order check applies to.
+# Returns   : ('group').
+sub checked_types
+{
+    return ('group');
 }
 
 # Usage     : my @lines = $doc->chapter('members_order')
@@ -165,39 +162,6 @@ sub group_doc
     return $doc if $doc->isa($class);
     my ( undef, $empty ) = $class->from_text( '', $file );
     return $empty;
-}
-
-# Usage     : my @ids = $doc->header_members()
-# Purpose   : The IDs the '* **Members:**' field lists, in their order.
-# Returns   : List of 'P-<n>'.
-sub header_members
-{
-    my ($self) = @_;
-    my $value = $self->header('Members') // '';
-    return grep { $_ ne '' && $_ ne 'none' } map { s/^\s+//r =~ s/\s+\z//r } split( /,/, $value );
-}
-
-# Usage     : my $landing = $doc->landing()
-# Purpose   : Where the group's members start and land: its Landing value, or the first of @LANDINGS
-#             ('feature') when it has none.
-# Returns   : 'feature' or 'parent'.
-sub landing
-{
-    my ($self) = @_;
-    my $value = $self->header('Landing') // '';
-    return $value ne '' ? $value : $LANDINGS[0];
-}
-
-# Usage     : my $branch = $doc->landing_branch()
-# Purpose   : The branch the group's members start from and land on: its Feature Branch under 'feature',
-#             its parent (the branch its Base records) under 'parent'.
-# Returns   : The branch, or undef while the group has none (not started, or Feature Branch none).
-sub landing_branch
-{
-    my ($self) = @_;
-    return $self->base_branch() if $self->landing() eq 'parent';
-    my $fb = $self->header('Feature Branch') // '';
-    return $fb ne '' && $fb ne 'none' ? $fb : undef;
 }
 
 # Usage     : $doc->sync_members()
@@ -551,58 +515,6 @@ sub spec_data
         decisions                => [ map { AAPP::Doc::Ledger::decision_parse($_) } $self->decision_lines() ],
     );
     return ( RETURN_OK, \%data );
-}
-
-# ------------------------------------------------------------------------------
-# The block order check
-# ------------------------------------------------------------------------------
-
-# Usage     : my @problems = $doc->order_check()
-# Purpose   : The block order check of a group plan: its default sections once each, in their order, the
-#             required ones present; a numbered level-2 heading carries its default section's name; the
-#             group's own sections carry no number; a Landing field holds a value of @LANDINGS. Headings
-#             inside code fences are text.
-# Returns   : The problems, each "line <n>: <what>"; none for a standard group plan.
-sub order_check
-{
-    my ($self) = @_;
-    return () if ( $self->{type} // '' ) ne 'group';
-    my @problems;
-    my $landing = $self->header('Landing');
-    my ( $ok, $why ) = defined $landing && $landing ne '' ? AAPP::Util::allow_list( $landing, \@LANDINGS ) : (RETURN_OK);
-    if ( $ok != RETURN_OK ) {
-        my @lines = $self->lines();
-        my ($at) = grep { index( $lines[$_], '* **Landing:**' ) == 0 } 0 .. $#lines;
-        push @problems, 'line ' . ( $at + 1 ) . ": the Landing value $why";
-    }
-    my $note = sub { my ( $order, $what ) = @_; push @problems, 'line ' . $self->line_number( $order, 0 ) . ": $what" };
-    my %rank = map { $SECTIONS[$_][1] => $_ } 0 .. $#SECTIONS;
-    my %num  = map { defined $_->[0] ? ( $_->[1] => $_->[0] ) : () } @SECTIONS;
-    my %name = map { defined $_->[0] ? ( $_->[0] => $_->[1] ) : () } @SECTIONS;
-    my %seen;
-    my $prev = -1;
-    my $end  = defined $self->{custom} ? $self->{custom} - 1 : $#{ $self->{blocks} };
-    foreach my $b ( 1 .. $end ) {
-        my $line = $self->{blocks}[$b][0];
-        my $key  = $self->section_key($line);
-        my $n    = AAPP::Doc::heading_number($line);
-        if ( defined $rank{$key} ) {
-            $note->( $b, "the section '$key' appears twice" ) if $seen{$key}++;
-            $note->( $b, "the section '$key' is out of order" ) if $rank{$key} < $prev;
-            $prev = $rank{$key} if $rank{$key} > $prev;
-            if ( defined $n && ( $num{$key} // -1 ) != $n ) {
-                $note->( $b, "the section '$key' carries the number $n" . ( defined $num{$key} ? ", not $num{$key}" : '; it carries none' ) );
-            }
-        } elsif ( defined $n ) {
-            $note->( $b, "the section '$key' carries the number $n of '" . ( $name{$n} // 'no default section' ) . "'; a group's own sections carry no number" );
-        }
-    }
-    foreach my $s ( grep { !$_->[3] } @SECTIONS ) {
-        if ( !defined $self->section( $s->[1] ) ) {
-            $note->( 0, "the section '$s->[1]' is missing" );
-        }
-    }
-    return @problems;
 }
 
 1;

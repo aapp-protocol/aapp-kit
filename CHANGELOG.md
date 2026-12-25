@@ -112,6 +112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- the document body has its own module, AAPP::Doc::Body, driven by each type's section table; an edited document, and a copy of it, read the same as its saved text read fresh (`P-239`)
 - a failed plans commit leaves nothing staged in .plans (`#303`)
 - issues seed and Two-Lane page: issue log usage names branch, unknown types are refused (`#317`)
 - release builds from the archive ledger: plans in completion order with their completion date and recorded commit; a plan a done hook moved out is released with its link as written (`P-172`)

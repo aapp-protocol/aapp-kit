@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Doc ();
+use AAPP::Doc::Body ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Ledger ();
 use AAPP::Doc::Targets ();
@@ -179,7 +180,7 @@ sub claims_for_path
             next;
         }
         my $landed = grep { my $e = AAPP::Doc::Targets::target_parse($_); $e && $e->{done} && $e->{path} eq $path && $e->{why} =~ /^R[0-9]+ \(by / }
-            map { my $l = $doc->section_list($_); grep { !ref($_) } @{$l}[ 1 .. $#{$l} ] } $doc->sections();
+            map { AAPP::Doc::Body::body_lines( $doc->section_list($_) ) } $doc->sections();
         if ( ( grep { $_ eq $path } AAPP::Doc::Targets::paths( $doc, 'targets' ) ) && !$landed ) {
             my $id = $doc->header('Plan ID') // File::Basename::basename( $doc->{file}, '.md' );
             push @claims, { plan => $id, via => 'target', n => '', state => '', ledger => '' };
