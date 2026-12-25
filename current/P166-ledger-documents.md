@@ -333,26 +333,26 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R5** 2026-12-22 · P-170 · `lib/AAPP/Runner/Plan/Abort.pm` · a new aborted ledger gets the Target Issue header, so ::Aborted reads it for restore — closed · landed `3ce98644`
 - **R6** 2026-12-22 · P-170 · `lib/AAPP/Runner/Release.pm` · the ledgers release writes get the Target Issue header, so the release scope reads them — closed · landed `3ce98644`
 - **R7** 2026-12-22 · P-170 · `t/verb/plan/abort.t` · its header expectation follows the Target Issue header — closed · landed `3ce98644`
-- **R8** 2026-12-22 · P-171 · `lib/docs/verbs/offline.md` · test_former_id_lookup_resolves_to_canonical's contract line names ledger_locate and ledger_row, which leave AAPP::State; it names AAPP::Issue's lookup — committed
-- **R9** 2026-12-22 · P-171 · `t/verb/issue.t` · the sandbox seeds plan P-1 by hand; init's plan counter got 2 only from the archive seed's example row, which goes (#193); the sandbox sets aapp.planId 2 as it sets aapp.issueId — committed
-- **R10** 2026-12-22 · P-171 · `lib/AAPP/Runner/Amend.pm` · queue_file leaves AAPP::Plan (2a.2); _queue_keep reads AAPP::Paths::plans_queue — committed
-- **R11** 2026-12-22 · P-171 · `lib/AAPP/Runner/Plan/Queue.pm` · plan queue writes through AAPP::Plan::queue_set; entries are hashes (2a.2) — committed
-- **R12** 2026-12-22 · P-171 · `t/verb/plan/queue.t` · queue_entries gives hashes (2a.2) — committed
-- **R13** 2026-12-22 · P-171 · `lib/AAPP/Runner/Pickup/Add.pm` · pickup add appends through the leased write_lines (3.2a) — committed
-- **R14** 2026-12-22 · P-171 · `lib/AAPP/Runner/Pickup/Edit.pm` · pickup edit replaces its line on a fresh read through write_lines (3.2a) — committed
-- **R15** 2026-12-23 · P-171 · `lib/AAPP/Ledger.pm` · headings match by name, a leading emoji decorative (user rule; IssueQueue and PlanQueue matched emoji exactly) — committed
-- **R16** 2026-12-23 · P-171 · `t/core/ledger.t` · test: a section found by name whatever its emoji — committed
-- **R17** 2026-12-23 · P-171 · `lib/docs/core/ledger.md` · contract line of the heading-by-name test — committed
-- **R18** 2026-12-23 · P-171 · `t/core/test_repo.t` · TestRepo seeds its rows through AAPP::Ledger::Issues: the branch cell is the module's, backticked (3.3) — committed
-- **R19** 2026-12-23 · P-171 · `t/core/pre-commit.t` · the road-map prune fixture in the kit's layout: the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — committed
-- **R20** 2026-12-23 · P-171 · `t/verb/issue.t` · board fixtures in the kit's layout (levels under Queued): the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — committed
-- **R21** 2026-12-23 · P-171 · `t/core/plugin_protocol.t` · board fixture in the kit's layout (Plan Blockers, levels under Queued): the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — committed
-- **R22** 2026-12-23 · P-171 · `lib/AAPP/Ledger.pm` · rewrite: the leased whole-file change for the writers whose change is no row or line (relink, offline id rename, the plans queue's Corrections, the archive reset), so the commit gate can take ledgers in (3.2b) — committed
-- **R23** 2026-12-23 · P-171 · `t/core/ledger.t` · test of rewrite on a fresh read under the lease (3.2b) — committed
-- **R24** 2026-12-23 · P-171 · `lib/docs/core/ledger.md` · contract line of rewrite (3.2b) — committed
-- **R25** 2026-12-23 · P-171 · `t/verb/pickup.t` · test_fingerprint_guard puts its hand edit of pickup.md back: the ledger gate (3.2b) refuses later commits over it — committed
-- **R26** 2026-12-23 · P-171 · `t/verb/plan/queue.t` · test_queue_ignores_corrections_section commits its hand-written Corrections fixture: the ledger gate (3.2b) refuses it uncommitted — committed
-- **R27** 2026-12-23 · P-171 · `t/verb/issue.t` · test_no_ledgers_with_provider_allocates commits its hand-written ISSUES.md: the ledger gate (3.2b) refuses it uncommitted — committed
+- **R8** 2026-12-22 · P-171 · `lib/docs/verbs/offline.md` · test_former_id_lookup_resolves_to_canonical's contract line names ledger_locate and ledger_row, which leave AAPP::State; it names AAPP::Issue's lookup — closed · landed `16f141e6`
+- **R9** 2026-12-22 · P-171 · `t/verb/issue.t` · the sandbox seeds plan P-1 by hand; init's plan counter got 2 only from the archive seed's example row, which goes (#193); the sandbox sets aapp.planId 2 as it sets aapp.issueId — closed · landed `16f141e6`
+- **R10** 2026-12-22 · P-171 · `lib/AAPP/Runner/Amend.pm` · queue_file leaves AAPP::Plan (2a.2); _queue_keep reads AAPP::Paths::plans_queue — closed · landed `16f141e6`
+- **R11** 2026-12-22 · P-171 · `lib/AAPP/Runner/Plan/Queue.pm` · plan queue writes through AAPP::Plan::queue_set; entries are hashes (2a.2) — closed · landed `16f141e6`
+- **R12** 2026-12-22 · P-171 · `t/verb/plan/queue.t` · queue_entries gives hashes (2a.2) — closed · landed `16f141e6`
+- **R13** 2026-12-22 · P-171 · `lib/AAPP/Runner/Pickup/Add.pm` · pickup add appends through the leased write_lines (3.2a) — closed · landed `16f141e6`
+- **R14** 2026-12-22 · P-171 · `lib/AAPP/Runner/Pickup/Edit.pm` · pickup edit replaces its line on a fresh read through write_lines (3.2a) — closed · landed `16f141e6`
+- **R15** 2026-12-23 · P-171 · `lib/AAPP/Ledger.pm` · headings match by name, a leading emoji decorative (user rule; IssueQueue and PlanQueue matched emoji exactly) — closed · landed `16f141e6`
+- **R16** 2026-12-23 · P-171 · `t/core/ledger.t` · test: a section found by name whatever its emoji — closed · landed `16f141e6`
+- **R17** 2026-12-23 · P-171 · `lib/docs/core/ledger.md` · contract line of the heading-by-name test — closed · landed `16f141e6`
+- **R18** 2026-12-23 · P-171 · `t/core/test_repo.t` · TestRepo seeds its rows through AAPP::Ledger::Issues: the branch cell is the module's, backticked (3.3) — closed · landed `16f141e6`
+- **R19** 2026-12-23 · P-171 · `t/core/pre-commit.t` · the road-map prune fixture in the kit's layout: the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — closed · landed `16f141e6`
+- **R20** 2026-12-23 · P-171 · `t/verb/issue.t` · board fixtures in the kit's layout (levels under Queued): the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — closed · landed `16f141e6`
+- **R21** 2026-12-23 · P-171 · `t/core/plugin_protocol.t` · board fixture in the kit's layout (Plan Blockers, levels under Queued): the work queue reads through AAPP::Ledger::IssueQueue (2a.1) — closed · landed `16f141e6`
+- **R22** 2026-12-23 · P-171 · `lib/AAPP/Ledger.pm` · rewrite: the leased whole-file change for the writers whose change is no row or line (relink, offline id rename, the plans queue's Corrections, the archive reset), so the commit gate can take ledgers in (3.2b) — closed · landed `16f141e6`
+- **R23** 2026-12-23 · P-171 · `t/core/ledger.t` · test of rewrite on a fresh read under the lease (3.2b) — closed · landed `16f141e6`
+- **R24** 2026-12-23 · P-171 · `lib/docs/core/ledger.md` · contract line of rewrite (3.2b) — closed · landed `16f141e6`
+- **R25** 2026-12-23 · P-171 · `t/verb/pickup.t` · test_fingerprint_guard puts its hand edit of pickup.md back: the ledger gate (3.2b) refuses later commits over it — closed · landed `16f141e6`
+- **R26** 2026-12-23 · P-171 · `t/verb/plan/queue.t` · test_queue_ignores_corrections_section commits its hand-written Corrections fixture: the ledger gate (3.2b) refuses it uncommitted — closed · landed `16f141e6`
+- **R27** 2026-12-23 · P-171 · `t/verb/issue.t` · test_no_ledgers_with_provider_allocates commits its hand-written ISSUES.md: the ledger gate (3.2b) refuses it uncommitted — closed · landed `16f141e6`
 - **R28** 2026-12-23 · P-171 · § #### The Issue Work Queue (P-89) · the work-queue readers moved from AAPP::State to AAPP::Issue (queue_*); roadmap_queue_set is gone — applied
 - **R29** 2026-12-23 · P-171 · § ## Issues: One View, One Definition, One Exchange (P-72) · AAPP::State holds no issue ledger accessor after P-171 — applied
 - **R30** 2026-12-23 · P-171 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · seed_issue_id moved from AAPP::State to AAPP::Issue — applied

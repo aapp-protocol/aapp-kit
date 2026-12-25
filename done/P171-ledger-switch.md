@@ -7,28 +7,13 @@
 * **Changelog:** Changed: every plan and issue ledger is read and written through the ledger modules; the hand-written ledger code is removed
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Also Closes:** #251, #130, #193
 * **Base:** `3ce98644` (feature/ledger-documents)
 * **Worktree:** .workspace/P171 (plan/P171-ledger-switch)
 * **Group:** P-166
-* **Commits:** `5653f6fb`, `c07a9787`, `2b481730`, `f8f98094`, `4c14b15c`, `bb2f72db`, `635c2c90`, `65011637`, `00c06dbc`, `c63ed416`, `3d8dd532`, `a3c43690`, `56a74590`, `52c496e2`, `ad32ddc9`
+* **Commits:** `16f141e6`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-INVARIANTS v0.9.0 -->
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit [ note "<text>" ] [ agent <Agent> vendor <Vendor> model <Model> ] "<msg>"` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking* (a bug, gap or stale text, including outside your Target Files): do not fix it; log it as an issue (`aapp issue log <sev> <type> file <path> [ file <path> ]... "<symptom>"`) and continue your plan.
->    - *Blocking and unrelated to this plan's change* (even in one of your own Target Files): run `aapp issue hotfix file <path> [ file <path> ]... "<symptom>"` (`plan` after `hotfix` when it clearly needs its own plan) and stop; it logs the issue, queues it and blocks this plan (in a single checkout it also stashes your uncommitted work in those files). The fix runs in the main checkout (`aapp issue fix next-blocker`).
->    - *Caused by this plan's change, or in code it must rewrite anyway*: that is plan work; fix it here.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants. A group member (`* **Group:**`) leaves both to its group plan's `## Architecture & Codemap` section, which the group's `done` applies.
-> 8. **Fail-Closed Invariant**: Silent fallbacks (`|| true`, `|| pwd`, unchecked defaults, empty catch blocks) are strictly prohibited. Every operation must fail closed with a clear diagnostic unless a fallback is explicitly justified in code comments and registered under §2's Fallback Inventory.
-> 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/pickup/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty, and update its `Handoff State` before yielding. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file; never cite the scratch file in a plan, a commit or the changelog.
-> 10. **Project Rules**: Apply every rule in `.agents/PROJECT.MD` while implementing: its conventions, checks and documentation targets bind this plan as much as the invariants above.
 <!-- AAPP-PROTOCOL:END -->
 
 ---
@@ -232,6 +217,26 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - [ ] `lib/AAPP/Adoption.pm` -> The issues-schema advisory through `AAPP::Paths` and `::Issues` (§2.2).
 - [ ] `t/core/adoption.t` -> Its advisory tests pass, changed only where the `Issue ID` header form went.
 - [ ] `t/actions/E6.pm` -> `ledger_sha` and `row_sha` through the modules (§2.5).
+- [x] `lib/docs/verbs/offline.md` -> R8 (by P-171)
+- [x] `t/verb/issue.t` -> R9 (by P-171)
+- [x] `lib/AAPP/Runner/Amend.pm` -> R10 (by P-171)
+- [x] `lib/AAPP/Runner/Plan/Queue.pm` -> R11 (by P-171)
+- [x] `t/verb/plan/queue.t` -> R12 (by P-171)
+- [x] `lib/AAPP/Runner/Pickup/Add.pm` -> R13 (by P-171)
+- [x] `lib/AAPP/Runner/Pickup/Edit.pm` -> R14 (by P-171)
+- [x] `lib/AAPP/Ledger.pm` -> R15 (by P-171)
+- [x] `t/core/ledger.t` -> R16 (by P-171)
+- [x] `lib/docs/core/ledger.md` -> R17 (by P-171)
+- [x] `t/core/test_repo.t` -> R18 (by P-171)
+- [x] `t/core/pre-commit.t` -> R19 (by P-171)
+- [x] `t/verb/issue.t` -> R20 (by P-171)
+- [x] `t/core/plugin_protocol.t` -> R21 (by P-171)
+- [x] `lib/AAPP/Ledger.pm` -> R22 (by P-171)
+- [x] `t/core/ledger.t` -> R23 (by P-171)
+- [x] `lib/docs/core/ledger.md` -> R24 (by P-171)
+- [x] `t/verb/pickup.t` -> R25 (by P-171)
+- [x] `t/verb/plan/queue.t` -> R26 (by P-171)
+- [x] `t/verb/issue.t` -> R27 (by P-171)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Ledger/Archive.pm` -> Used as `P-168` left it; a gap is an amendment request.
@@ -246,6 +251,26 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 - **DEV-2** 2026-12-22 · `lib/AAPP/Paths.pm` · §2.3: ledger_file gives the AAPP_LEDGER_* override, else the plans worktree given, else this repository's; ledger_path's flat fallbacks (<checkout>/.plans when unresolved, <root>/<file>) go. Health keeps its own <root> candidate, as for its other files.
 - **DEV-3** 2026-12-24 · 2.4: the kit-ledger rewrite runs right after the group's done, when the new code reaches develop; until then develop's writers keep the old order
 - **DEV-4** 2026-12-25 · 3.2: the kit-ledger rewrite belongs to aapp-adm P-4 (ledger update), run right after the group's done; this plan's share, the in-memory reversals, is done
+- R8 2026-12-25 · `lib/docs/verbs/offline.md` · test_former_id_lookup_resolves_to_canonical's contract line names ledger_locate and ledger_row, which leave AAPP::State; it names AAPP::Issue's lookup (by P-171, landed `16f141e6`)
+- R9 2026-12-25 · `t/verb/issue.t` · the sandbox seeds plan P-1 by hand; init's plan counter got 2 only from the archive seed's example row, which goes (#193); the sandbox sets aapp.planId 2 as it sets aapp.issueId (by P-171, landed `16f141e6`)
+- R10 2026-12-25 · `lib/AAPP/Runner/Amend.pm` · queue_file leaves AAPP::Plan (2a.2); _queue_keep reads AAPP::Paths::plans_queue (by P-171, landed `16f141e6`)
+- R11 2026-12-25 · `lib/AAPP/Runner/Plan/Queue.pm` · plan queue writes through AAPP::Plan::queue_set; entries are hashes (2a.2) (by P-171, landed `16f141e6`)
+- R12 2026-12-25 · `t/verb/plan/queue.t` · queue_entries gives hashes (2a.2) (by P-171, landed `16f141e6`)
+- R13 2026-12-25 · `lib/AAPP/Runner/Pickup/Add.pm` · pickup add appends through the leased write_lines (3.2a) (by P-171, landed `16f141e6`)
+- R14 2026-12-25 · `lib/AAPP/Runner/Pickup/Edit.pm` · pickup edit replaces its line on a fresh read through write_lines (3.2a) (by P-171, landed `16f141e6`)
+- R15 2026-12-25 · `lib/AAPP/Ledger.pm` · headings match by name, a leading emoji decorative (user rule; IssueQueue and PlanQueue matched emoji exactly) (by P-171, landed `16f141e6`)
+- R16 2026-12-25 · `t/core/ledger.t` · test: a section found by name whatever its emoji (by P-171, landed `16f141e6`)
+- R17 2026-12-25 · `lib/docs/core/ledger.md` · contract line of the heading-by-name test (by P-171, landed `16f141e6`)
+- R18 2026-12-25 · `t/core/test_repo.t` · TestRepo seeds its rows through AAPP::Ledger::Issues: the branch cell is the module's, backticked (3.3) (by P-171, landed `16f141e6`)
+- R19 2026-12-25 · `t/core/pre-commit.t` · the road-map prune fixture in the kit's layout: the work queue reads through AAPP::Ledger::IssueQueue (2a.1) (by P-171, landed `16f141e6`)
+- R20 2026-12-25 · `t/verb/issue.t` · board fixtures in the kit's layout (levels under Queued): the work queue reads through AAPP::Ledger::IssueQueue (2a.1) (by P-171, landed `16f141e6`)
+- R21 2026-12-25 · `t/core/plugin_protocol.t` · board fixture in the kit's layout (Plan Blockers, levels under Queued): the work queue reads through AAPP::Ledger::IssueQueue (2a.1) (by P-171, landed `16f141e6`)
+- R22 2026-12-25 · `lib/AAPP/Ledger.pm` · rewrite: the leased whole-file change for the writers whose change is no row or line (relink, offline id rename, the plans queue's Corrections, the archive reset), so the commit gate can take ledgers in (3.2b) (by P-171, landed `16f141e6`)
+- R23 2026-12-25 · `t/core/ledger.t` · test of rewrite on a fresh read under the lease (3.2b) (by P-171, landed `16f141e6`)
+- R24 2026-12-25 · `lib/docs/core/ledger.md` · contract line of rewrite (3.2b) (by P-171, landed `16f141e6`)
+- R25 2026-12-25 · `t/verb/pickup.t` · test_fingerprint_guard puts its hand edit of pickup.md back: the ledger gate (3.2b) refuses later commits over it (by P-171, landed `16f141e6`)
+- R26 2026-12-25 · `t/verb/plan/queue.t` · test_queue_ignores_corrections_section commits its hand-written Corrections fixture: the ledger gate (3.2b) refuses it uncommitted (by P-171, landed `16f141e6`)
+- R27 2026-12-25 · `t/verb/issue.t` · test_no_ledgers_with_provider_allocates commits its hand-written ISSUES.md: the ledger gate (3.2b) refuses it uncommitted (by P-171, landed `16f141e6`)
 
 ---
 
@@ -255,6 +280,7 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-25:** Plan implementation completed and archived to done/.
 * **2026-12-22:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-11-17:** Drafted as member 5 of `P-166`: the switch.

@@ -111,3 +111,4 @@
 | 2026-12-21 | `P-168` | [`P168-plan-ledgers.md`](P168-plan-ledgers.md) | none | `31a2bede` | Plan Ledgers |
 | 2026-12-22 | `P-169` | [`P169-issue-ledgers.md`](P169-issue-ledgers.md) | none | `4d1ebafa` | Issue Ledgers |
 | 2026-12-22 | `P-170` | [`P170-ledger-plan-resolver.md`](P170-ledger-plan-resolver.md) | none | `3ce98644` | Ledger Plan Resolver |
+| 2026-12-25 | `P-171` | [`P171-ledger-switch.md`](P171-ledger-switch.md) | none | `16f141e6` | Ledger Switch |
