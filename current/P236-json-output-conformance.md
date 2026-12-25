@@ -7,7 +7,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
-* **Also Closes:** #319, #320, #321, #322, #323, #324
+* **Also Closes:** #319, #320, #321, #323, #324
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
