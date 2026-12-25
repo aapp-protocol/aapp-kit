@@ -25,7 +25,7 @@ The switchboard (`aapp plan <query>`) echoes any query into `plan status <query>
 
 `plan status` finds plans in `current/` only; an archived plan (`done/`, `aborted/`, `release/<version>/plans/`) must be opened by hand.
 
-**Waits for group `P-166`** (*Ledger Documents*): its ledger modules and the ledger lookup (`P-168`, `P-170`) are what §2.3 reads. P-165 is not a member; it starts after the group's `done`.
+**Waits for group `P-166`** (*Ledger Documents*, shipped) and **`P-229`** (*State Reports Never Parses*): `P-229` removes the `AAPP::State` readers this plan previously named; refine §2–§4 against the post-`P-229` `Doc::*` readers before freeze. P-165 is not a member of either.
 
 **Goal:** `plan status <id>` gives any plan, live or archived, in one screen: counts and the next step, each with the token that lists its detail. Every hint names a command that works. `json` gives the same facts to tools (a later web interface).
 
@@ -67,7 +67,7 @@ A summary: one line per fact, each shown only when the plan has it, no lists. A 
 `aapp plan status <id> [tasks | questions | amendments | review | targets | members | all] [json]`:
 - **A token** prints its full list after the summary's line for it: `tasks` every task with its tick; `questions` the unresolved ones; `amendments` the requests, decisions (group) and deviations, whole lines; `review` findings and fixes; `targets` every target, `(R<n>)` marking one added by an amendment and `shared with P-<n>` an overlap; `members` (group) each member with its Status, in order.
 - **`all`:** every list.
-- **`json`:** the kit's envelope with the plan's facts; without a token every section is in it, with a token only that one. The fields go in `docs/reference/08-output-json.md`.
+- **`json`:** the kit's envelope with the plan's facts; without a token every section is in it, with a token only that one. Emit `status` (slug) + `status_label` (plain text without emoji, matching `aapp status json`), strip emoji from `title` (`#322`), and emit repo-relative `file` (the `plan status` half of `#323`; `plan active`'s `buffer` stays in `P-236`). The fields go in `docs/reference/08-output-json.md`.
 - A token the plan has no data for prints `(none)`; a token for another kind (`members` on a plan in no group) is refused, exit 1, naming the tokens that fit.
 
 ### 2.3 Archived plans
@@ -158,6 +158,7 @@ Every reader exists: `AAPP::State` (`plan_field`, `plan_commits`, `amend_request
 * **2026-11-17:** Drafted: `plan status <id>` shows the whole plan; the switchboard resolves its query.
 * **2026-11-17:** Summary with detail tokens, `all` and `json`; archived plans in `done/`, `aborted/` and the release folders (Q1, Q2).
 * **2026-11-17:** Waits for group `P-166`; the lookup is its `P-170`, the resolver leaves this plan's targets.
+* **2026-12-25:** Absorbed `#322` (`status` slug + `status_label`, strip emoji from `title`) and `plan status` repo-relative `file` (half of `#323`) from `P-236`; noted `P-229` prerequisite (`P-229` → `P-165` → `P-236`).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
