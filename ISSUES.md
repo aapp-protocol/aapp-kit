@@ -99,4 +99,5 @@
 | #312 | `Low` | `CORE` | 2026-12-19 | `lib/AAPP/Plan.pm` | ig_decide reports "has no plan worktree: its commits are on the development branch already" whenever a plan has no worktree and integrate is requested, even if the plan is still unstarted or unimplemented in current. |  | 🟡 `Incubated` |  |
 | #314 | `Low` | `CORE` | 2026-12-22 | `lib/AAPP/Issue.pm`, `lib/AAPP/Plan.pm` | today's date as the ledgers write it has several copies (AAPP::Issue::today, AAPP::Plan::today, inline strftime in Review.pm and TestRepo.pm); no one accessor |  | 🟡 `Incubated` |  |
 | #315 | `Low` | `CORE` | 2026-12-22 | `lib/AAPP/Plan.pm` | archived_file scans done/ and release/*/plans/ itself: a second matcher beside the resolver's done and release scopes (P-170) |  | 🟡 `Incubated` |  |
+| #318 | `Medium` | `CORE` | 2026-12-25 | `lib/AAPP/JSON.pm`, `lib/AAPP/Util.pm` | AAPP::JSON::plain() strips leading < from args_read() error messages, turning <id>/<path>/<num> into id>/path>/num> across JSON error output. |  | 🟡 `Incubated` |  |
 
