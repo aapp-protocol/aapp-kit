@@ -276,6 +276,7 @@ Low
 - **DEV-2** 2026-12-25 · `lib/AAPP/Runner/Plan/Status.pm` · Review line reads 'N findings (M open); fixes d/t'; Target Issue read via AAPP::IssueId::issue_id_refs, so a template placeholder gives none
 - **DEV-3** 2026-12-25 · `lib/AAPP/Runner/Plan.pm` · Switchboard 'To inspect plans' drops the 'aapp status plans' line for plan list, plan list queue and plan status <plan-id>
 - **DEV-4** 2026-12-25 · `lib/AAPP/Runner/Plan/Status.pm` · An aborted plan's Status line starts with the 🚫 glyph: '🚫 Aborted <date>: <reason>'
+- **DEV-5** 2026-12-25 · `lib/AAPP/Runner/Plan/Status.pm` · Targets adds the files of the plan's approved, committed or landed requests apart ('N + M by amendment', listed under 'by amendment:'); json targets gain source and request_state
 
 ---
 
