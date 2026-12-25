@@ -267,6 +267,9 @@ Low
 - [ ] `lib/AAPP/Runner/Plan/Queue.pm` -> `aapp plan queue` still places plans; listing is `plan list queue`.
 - [ ] `lib/AAPP/Runner/Status.pm` -> `aapp status` and its plan board keep their output.
 
+### Amendments
+- **R1** 2026-12-25 · P-165 · `lib/AAPP/Config.pm` · plan_state_slugs($heading): the registry's slugs under a heading, for the lanes of plan list (§2.6) — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
