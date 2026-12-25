@@ -235,6 +235,7 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 - **DEV-8** 2026-12-25 · `lib/AAPP/Governance.pm` · check_gate reads title and Status from the document: it called AAPP::State::plan_title and plan_status, which do not exist, so a governance handler died
 - **DEV-9** 2026-12-25 · `lib/AAPP/State.pm` · integrate_target leaves State: every caller reads base_branch() from the document, so it had none left
 - **DEV-10** 2026-12-25 · `lib/AAPP/Health.pm` · The pickup routing check calls AAPP::IssueId::issue_id_body: it called AAPP::State::_id_body, which does not exist
+- **DEV-11** 2026-12-25 · `lib/AAPP/Issue.pm` · plan_blocked_ids takes the document, and plan_progress takes the document its caller holds (file argument kept): status read each plan four times with no cache, 0.40s against 0.30s; now twice, 0.33s
 
 ---
 
