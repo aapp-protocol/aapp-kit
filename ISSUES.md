@@ -99,4 +99,5 @@
 | #312 | `Low` | `CORE` | 2026-12-19 | `lib/AAPP/Plan.pm` | ig_decide reports "has no plan worktree: its commits are on the development branch already" whenever a plan has no worktree and integrate is requested, even if the plan is still unstarted or unimplemented in current. |  | 🟡 `Incubated` |  |
 | #314 | `Low` | `CORE` | 2026-12-22 | `lib/AAPP/Issue.pm`, `lib/AAPP/Plan.pm` | today's date as the ledgers write it has several copies (AAPP::Issue::today, AAPP::Plan::today, inline strftime in Review.pm and TestRepo.pm); no one accessor |  | 🟡 `Incubated` |  |
 | #315 | `Low` | `CORE` | 2026-12-22 | `lib/AAPP/Plan.pm` | archived_file scans done/ and release/*/plans/ itself: a second matcher beside the resolver's done and release scopes (P-170) |  | 🟡 `Incubated` |  |
+| #317 | `Low` | `CORE` | 2026-12-25 | `templates/seeds/issues.md` | the issues seed text is stale: its aapp issue log usage lacks [ branch <name> ], and its Type Extensibility Rule says unknown types only warn, while issue log refuses a type not on aapp.issueTypes |  | 🟡 `Incubated` |  |
 
