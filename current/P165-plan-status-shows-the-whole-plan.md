@@ -271,6 +271,7 @@ Low
 - **R1** 2026-12-25 · P-165 · `lib/AAPP/Config.pm` · plan_state_slugs($heading): the registry's slugs under a heading, for the lanes of plan list (§2.6) — committed
 - **R2** 2026-12-25 · P-165 · `lib/docs/core/plan_states.md` · contract line for plan_state_slugs — committed
 - **R3** 2026-12-25 · P-165 · `t/core/plan_states.t` · test_sections_in_rank_order covers plan_state_slugs — committed
+- **R4** 2026-12-25 · P-165 · `aapp` · plan list joins @PLUGIN_STEP_READS: a reading word, as plan status is — pending
 
 ---
 
