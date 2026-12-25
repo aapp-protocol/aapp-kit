@@ -165,6 +165,9 @@ Function-style calls of moved subs become method calls: `AAPP::Doc::Plan::sectio
 - [ ] `lib/AAPP/Doc.pm` -> P-238 changes it in development; nothing here needs it.
 - [ ] `lib/AAPP/Cache.pm` -> P-238's.
 
+### Amendments
+- **DEV-1** 2026-12-25 · `lib/AAPP/Doc/Head.pm` · A title of no type reads into AAPP::Doc::Body, not Doc::Head: untyped and empty documents get section calls
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
