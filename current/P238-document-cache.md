@@ -116,9 +116,9 @@ Reads stay fresh: each read still reads the file and compares its text, so a cha
 
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Question 1:** A first-read record per file? No: no check needs it (the lock already refuses outside changes while held, and hooks change plans under a lent lock); hooks would be served by the lock's snapshot, not the cache.
-* [ ] **Question 2:** `file_lines` skips the read entirely and trusts `forget`, unlike the document cache, which compares the text. Keep it as is, or check it the same way?
+* [x] **Question 2:** `file_lines` checked like documents? No: it parses nothing, so its only saving is the read a text check would repeat; it moves as is and trusts `forget` from every writer of its files.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-12-25:** Drafted: content-checked document cache with write-through on save, file lines from `AAPP::Util`; no first-read record (Q1).
+* **2026-12-25:** Drafted: content-checked document cache with write-through on save, file lines from `AAPP::Util`; no first-read record (Q1); `file_lines` moves unchecked (Q2).
