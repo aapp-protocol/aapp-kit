@@ -81,7 +81,7 @@ AAPP enforces a strict conceptual separation between **fixing what exists** and 
     - `DOCS`: Documentation, README, user manuals, starter templates.
     - `TEST`: Test suites, regression harnesses, CI/CD pipelines, assertions.
     - `PERF`: Performance, memory leaks, latency, caching, stream buffering.
-  - **Extensibility Rule**: Projects may declare custom domain tags (e.g., `ML`, `AUDIO`, `3D`). Linters warn on unknown tokens, never block.
+  - **Your own types**: add them to `aapp.issueTypes` (e.g., `ML`, `AUDIO`, `3D`); `aapp issue log` refuses a type not on the list.
 - **`Date`**: Date discovered (`YYYY-MM-DD`).
 - **`Location`**: File path and line reference (`path/to/file.ext:123`).
 - **`Symptom / Problem`**: Exact defect description (2–3 concise sentences maximum).

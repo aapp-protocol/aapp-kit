@@ -1,6 +1,6 @@
 # 🐛 Issues: Active Technical Backlog
 
-> **Rows are written by `aapp issue log`, never by hand:** `aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] [ note "<text>" ] "<symptom>"` takes the id and writes the row (queueing for work is a person's step with `aapp issue queue <num>`).
+> **Rows are written by `aapp issue log`, never by hand:** `aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] [ branch <name> ] [ note "<text>" ] "<symptom>"` takes the id and writes the row (queueing for work is a person's step with `aapp issue queue <num>`).
 >
 > **Active Backlog Only:** Every row below is an unresolved defect or gap. When resolved, issues are relocated to `.plans/done/000-issues-archive.md` and their line, if they were on the work queue (`issues_road_map.md`), goes.
 
@@ -24,7 +24,7 @@
     - `DOCS`: Documentation, README, user manuals, starter templates.
     - `TEST`: Test suites, regression harnesses, CI/CD pipelines, assertions.
     - `PERF`: Performance, memory leaks, latency, caching, stream buffering.
-  - **Extensibility Rule**: Projects may declare custom domain tags (e.g., `ML`, `AUDIO`, `3D`). Linters warn on unknown tokens, never block.
+  - **Your own types**: add them to `aapp.issueTypes` (e.g., `ML`, `AUDIO`, `3D`); `aapp issue log` refuses a type not on the list.
 * **`Date`**: Date discovered (`YYYY-MM-DD`).
 * **`Location`**: File path and line reference (`path/to/file.ext:123`).
 * **`Symptom / Problem`**: What is wrong, in one line of at most 250 characters. **No real data**: nothing copied from a live system (record contents, log lines, identifiers, host names). Real data goes in the note (`aapp issue log … note "<text>"`, or later `aapp issue note <num> "<text>"`), which is kept outside Git and never in this file.
