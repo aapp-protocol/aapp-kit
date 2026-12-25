@@ -6,6 +6,8 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_WARN);
+use AAPP::Amend ();
+use AAPP::Doc::Head ();
 use AAPP::JSON ();
 use AAPP::Plan ();
 use AAPP::Runner ();
@@ -52,16 +54,17 @@ sub run
     }
     my %roster = map { ( $_ => 1 ) } @order, @header;
     foreach my $pf ( AAPP::Plan::current_files() ) {
-        my $id = AAPP::State::plan_id($pf) // next;
+        my $pdoc = AAPP::Doc::Head->plan_doc($pf);
+        my $id   = $pdoc->plan_id() // next;
         next if $id eq $gid;
-        my $claims = ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) eq $gid;
+        my $claims = ( $pdoc->header('Group') // '' ) eq $gid;
         if ( $claims && !$roster{$id} ) {
             $add->( 'orphan', "$id names $gid in its Group field but is not in its roster" );
         } elsif ( !$claims && $roster{$id} ) {
             $add->( 'orphan', "$id is in the roster but does not name $gid in its Group field" );
         }
     }
-    foreach my $r ( AAPP::State::amend_requests($file) ) {
+    foreach my $r ( AAPP::Amend::requests($doc) ) {
         next if ( $r->{path} // '' ) eq '';
         my $state = ( split( / /, $r->{state} // '' ) )[0] // '';
         next if !grep { $_ eq $state } @OPEN_STATES;
@@ -72,8 +75,8 @@ sub run
     foreach my $row ( grep { $_->{status_name} ne 'Done' } @board ) {
         $add->( 'open', "$row->{id} is not done ($row->{status_name})" );
     }
-    my $lb = AAPP::State::group_branch($file);
-    if ( AAPP::State::group_landing($file) eq 'feature' && AAPP::Runner::Group::status_name( $doc->header('Status') ) eq 'In Development' ) {
+    my $lb = $doc->landing_branch();
+    if ( $doc->landing() eq 'feature' && AAPP::Runner::Group::status_name( $doc->header('Status') ) eq 'In Development' ) {
         if ( !defined $lb || !defined AAPP::State::branch_ref($lb) ) {
             $add->( 'branch', 'its feature branch ' . ( defined $lb ? "'$lb' does not exist" : 'is not recorded' ) );
         }
@@ -83,7 +86,7 @@ sub run
         return AAPP::Runner::refusal($drift);
     }
     $add->( 'drift', $_ ) foreach @{$drift};
-    foreach my $u ( grep { $_->{open} } AAPP::State::amend_refreshes($file) ) {
+    foreach my $u ( grep { $_->{open} } AAPP::Amend::refreshes($doc) ) {
         $add->( 'refresh', "U$u->{n} is open: `$u->{file}` § $u->{heading}, $u->{change} by $u->{by}; run 'aapp group refresh $gid'" );
     }
 

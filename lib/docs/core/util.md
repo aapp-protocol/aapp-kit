@@ -33,7 +33,7 @@
   `(RETURN_FAIL, $message)` naming the allowed values. Issue severity and type are checked by it (P-213).
 - **`plan_number($item)`** gives the number of a plan from its id (`128`, `P-128`, `P128`, `p-128`,
   zero-padded) or its file name (`P128-slug.md`, with or without a folder); nothing for any other text.
-  `AAPP::State::resolve_plan_path` reads a plan id through it.
+  `AAPP::Plan::resolve_plan_path` reads a plan id through it.
 - **`plan_sort(@items)`** sorts plans by their number as a number; ties, and items naming no plan (last),
   by their text.
 - **`counter_peek($key, $label, $seeder)`** reads an id counter's git setting fresh (another process may
@@ -42,7 +42,10 @@
 - **`counter_claim($key, $label, $seeder)`** gives the value `counter_peek` reads and stores the next one.
 - **`counter_past($key, $n)`** moves a counter past an id a provider issued: it stores `$n + 1` when the
   counter is unset, not a whole number, or at most `$n`, so the local claim never gives that id again.
-  `AAPP::Issue`'s issue ids and `AAPP::State`'s plan ids both count through these three.
+  `AAPP::Issue`'s issue ids and `AAPP::Plan`'s plan ids both count through these three.
+- **File cache:** `file_lines($path)` gives a text file's lines (no newlines), read once per process as
+  UTF-8 and kept in `%AAPP::Util::files`; undef when the file does not exist. `forget($path)` drops a
+  file after a writer changed it, so its next read sees the change.
 
 ## Tests
 Run: `aapp test util`

@@ -9,7 +9,9 @@ use File::Basename ();
 use AAPP::CommitEngine ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
+use AAPP::Amend ();
 use AAPP::Doc::Head ();
+use AAPP::Doc::Targets ();
 use AAPP::Issue  ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
@@ -110,7 +112,7 @@ sub done_steps
     if ( $i_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $i_why );
     }
-    if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
+    if ( ( AAPP::Doc::Head->plan_doc($pf)->status_slug() // '' ) ne 'in-development' ) {
         return ( RETURN_FAIL, 'Plan is not ⚡ In Development (current status: ' . AAPP::Config::plan_status_text($pf) . ").\n"
                 . "   Start it with 'aapp plan start $query' and implement it before archiving." );
     }
@@ -148,7 +150,7 @@ sub done_steps
             return ( RETURN_FAIL, $f_why );
         }
         if ( $ig->{auto_rebased} ) {
-            AAPP::State::forget($pf);
+            AAPP::Util::forget($pf);
             read_commits( \%d );
         }
     }
@@ -203,7 +205,8 @@ sub tdd_gate
     my ($d) = @_;
     my $pf = $d->{pf};
     $d->{badge} = '';
-    if ( !AAPP::State::plan_has_required_test_files($pf) ) {
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    if ( !AAPP::Doc::Targets::has_required_test_files($doc) ) {
         return ( RETURN_OK, '' );
     }
     my ( $open, $ticked ) = required_ticks($pf);
@@ -216,7 +219,7 @@ sub tdd_gate
     }
     my $paths = AAPP::Paths::resolve();
     my $root  = defined $d->{wt} && -d $d->{wt} ? $d->{wt} : $paths->{root};
-    foreach my $f ( AAPP::State::plan_required_test_files($pf) ) {
+    foreach my $f ( AAPP::Doc::Targets::paths( $doc, 'req_files' ) ) {
         if ( !-f "$root/$f" && !-f "$paths->{primary_root}/$f" && !-f $f ) {
             return ( RETURN_FAIL, "Required test file '$f' is missing from disk." );
         }
@@ -255,7 +258,7 @@ sub required_ticks
 sub read_commits
 {
     my ($d) = @_;
-    my @shas = AAPP::State::plan_commits( $d->{pf} );
+    my @shas = AAPP::Doc::Head->plan_doc( $d->{pf} )->commits();
     $d->{commits} = \@shas;
     $d->{sha}     = @shas ? $shas[-1] : ( AAPP::Git::Refs::short( 'HEAD', { len => 7 } ) )[1] || '0000000';
     $d->{kind}{commits}->($d) if $d->{kind} && $d->{kind}{commits};
@@ -271,12 +274,13 @@ sub commits_gate
     my ($d) = @_;
     my $root = AAPP::Paths::resolve()->{root};
     read_commits($d);
-    my @shas = AAPP::State::plan_commits( $d->{pf} );
+    my $doc  = AAPP::Doc::Head->plan_doc( $d->{pf} );
+    my @shas = $doc->commits();
     if ( !@shas && !$d->{group} ) {
         my @lines = ("Plan '$d->{pid}' has no recorded commits under '* **Commits:**'.");
-        my @targets = AAPP::State::plan_target_paths( $d->{pf} );
+        my @targets = AAPP::Doc::Targets::paths( $doc, 'targets' );
         if (@targets) {
-            my $base  = AAPP::State::plan_base( $d->{pf} );
+            my $base  = ( $doc->base() )[0];
             my $range = defined $base ? "$base..HEAD" : 'HEAD';
             my ( undef, $log ) = AAPP::Git::History::log_lines( { range => $range, format => '%h %s', paths => \@targets, dir => $root } );
             my @cand = @{$log}[ 0 .. 4 ];
@@ -405,9 +409,10 @@ sub archive
         }
         push @amend_rels, grep { $_ ne "done/$bname" } @rels;
     }
-    my $own_ledger   = AAPP::State::ledger_file($done);
-    my @own_requests = defined $own_ledger ? grep { $_->{requester} eq $pid && ( $_->{path} ne '' || $_->{heading} ne '' ) } AAPP::State::amend_requests($own_ledger) : ();
-    AAPP::State::forget($done);
+    AAPP::Util::forget($done);
+    my $ddoc         = AAPP::Doc::Head->plan_doc($done);
+    my $own_ledger   = AAPP::Amend::ledger_file($ddoc);
+    my @own_requests = defined $own_ledger ? grep { $_->{requester} eq $pid && ( $_->{path} ne '' || $_->{heading} ne '' ) } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc($own_ledger) ) : ();
     my ( $l_rc, $l_why ) = AAPP::Plan::change_log_add( $done, 'Plan implementation completed and archived to done/.' );
     AAPP::Logger::print_msg( RETURN_WARN, $l_why, 1 ) if $l_rc != RETURN_OK;
     my $ledger = AAPP::Paths::archive_ledger($plans);
@@ -433,8 +438,8 @@ sub archive
         }
         push @unblocked, AAPP::Issue::unblock_plans( $close, $d->{sha} );
     }
-    my $parent = AAPP::State::plan_base_branch($done) // '';
-    foreach my $an ( map { s/^#//r } AAPP::State::plan_also_closes($done) ) {
+    my $parent = $ddoc->base_branch() // '';
+    foreach my $an ( map { s/^#//r } $ddoc->also_closes() ) {
         if ( !defined AAPP::Issue::issue_row($an) ) {
             push @notes, "   Also closes : #$an is already archived; skipped.";
             push @skipped, "#$an";
@@ -506,7 +511,7 @@ sub archive
             closed_requests  => [ map {"R$_->{n}"} grep { $_->{state} =~ /^closed\b/ } @own_requests ],
         } );
     };
-    AAPP::Plan::freed_notice( AAPP::State::plan_target_paths($done), map { $_->{path} } grep { $_->{path} ne '' } @own_requests );
+    AAPP::Plan::freed_notice( AAPP::Doc::Targets::paths( $ddoc, 'targets' ), map { $_->{path} } grep { $_->{path} ne '' } @own_requests );
     if ( $ig->{do} ) {
         my ( $ran, $r_why ) = AAPP::Plan::ig_run( $done, $pid, $ig );
         $event->();
@@ -538,7 +543,8 @@ sub archive
 sub standalone
 {
     my ( $pf, $ig ) = @_;
-    my $pid = AAPP::Plan::id_of($pf);
+    my $pid  = AAPP::Plan::id_of($pf);
+    my $type = ( AAPP::Doc::Head->plan_doc($pf)->type() // '' ) eq 'group' ? 'group' : 'plan';
     $ig->{req} = 1;
     my ( $i_rc, $i_why ) = AAPP::Plan::ig_decide( $pf, $ig );
     if ( $i_rc != RETURN_OK ) {
@@ -557,7 +563,7 @@ sub standalone
         my $data = AAPP::Plan::pre_done_data(
             plan_id     => $pid,
             plan_file   => $pf,
-            type        => ( AAPP::State::is_group_plan($pf) ? 'group' : 'plan' ),
+            type        => $type,
             commit_hash => $tip // '',
             commits     => [],
             worktree    => $ig->{wt} // '',
@@ -567,7 +573,7 @@ sub standalone
             return AAPP::Plan::ig_release( $ig, RETURN_FAIL, '[Integrate] pre-done hook vetoed integration after rebase.' );
         }
     }
-    my $sq = AAPP::Plan::sq_decide( $pf, $pid, AAPP::State::is_group_plan($pf) ? 1 : 0, 0, $ig );
+    my $sq = AAPP::Plan::sq_decide( $pf, $pid, $type eq 'group' ? 1 : 0, 0, $ig );
     if ( $sq->{do} ) {
         my ( $s_rc, $s_why ) = AAPP::Plan::sq_run( $pf, $pid, $sq );
         if ( $s_rc != RETURN_OK ) {
@@ -586,7 +592,7 @@ sub standalone
         }
     }
     unblock_landed();
-    AAPP::Logger::log_event( 'done', 'done', { id => $pid, type => AAPP::State::is_group_plan($pf) ? 'group' : 'plan', integrate => $ig->{mode},
+    AAPP::Logger::log_event( 'done', 'done', { id => $pid, type => $type, integrate => $ig->{mode},
         recorded_sha => $sq->{do} ? $sq->{new} : '', parent_branch => $ig->{target_br},
         worktree_removed => ( defined $ig->{wt} && $ig->{wt} ne '' && !-d $ig->{wt} ) ? '1' : '0' } );
     my ( $cm_rc, $cm_why ) = codemap_outcome($ig);

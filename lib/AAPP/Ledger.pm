@@ -10,6 +10,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Lease ();
 use AAPP::State ();
 use AAPP::Text ();
+use AAPP::Util ();
 
 # The ledger base (P-166): the rows of a Markdown table under a heading, and the list lines of a
 # section, read and written one per call. Plain Perl over the built-in open, no AAPP::Doc layer. It
@@ -301,7 +302,7 @@ sub _leased
     my ( $lines, $ends_nl ) = _read($file);
     my $out = $code->( $lines, $ends_nl );
     _write( $file, $out, $ends_nl ) if defined $out;
-    AAPP::State::forget($file);
+    AAPP::Util::forget($file);
     AAPP::Lease::lease_stamp($entry);
     return ( RETURN_OK, '' );
 }

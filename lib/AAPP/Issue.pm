@@ -13,12 +13,14 @@ use File::Temp     ();
 use POSIX          ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND ISSUE_TEXT_MAX_LINES DEFAULT_SUBJECT_MAX_LEN
     ISSUE_SYMPTOM_MAX DEFAULT_ISSUE_FIX_WAIT DEFAULT_OFFLINE_ID_OFFSET DEFAULT_ISSUE_SYNC_WINDOW DEFAULT_ISSUE_CACHE_MAX
-    DEFAULT_FIX_MAX_FILES DEFAULT_FIX_MAX_LINES DEFAULT_FIX_COLLISION ISSUE_SEVERITIES ISSUE_TYPE_MAX_LEN);
+    DEFAULT_FIX_MAX_FILES DEFAULT_FIX_MAX_LINES DEFAULT_FIX_COLLISION ISSUE_SEVERITIES ISSUE_TYPE_MAX_LEN STATE_HOME_DEFAULT DEFAULT_REMOTE);
 use AAPP::Attribution    ();
 use AAPP::CommitEngine   ();
 use AAPP::IssueId        ();
 use AAPP::Config         ();
+use AAPP::Doc::Group     ();
 use AAPP::Doc::Head      ();
+use AAPP::Doc::Targets   ();
 use AAPP::Health         ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
@@ -113,7 +115,7 @@ sub _write
         unlink($tmp);
         return ( RETURN_ERROR, $why );
     }
-    AAPP::State::forget($file);
+    AAPP::Util::forget($file);
     return ( RETURN_OK, '' );
 }
 
@@ -414,8 +416,8 @@ sub issue_records
     my %blocker = map { ( "#$_" => 1 ) } queue_blocker_ids();
     my %branch  = map { ( $_->[0] => $_->[1] ) } issue_branch_map();
     my %meta    = _issue_meta();
-    my $counted = AAPP::State::issue_notes_counted();
-    my %counts  = $counted ? AAPP::State::issue_text_counts() : ();
+    my $counted = issue_notes_counted();
+    my %counts  = $counted ? issue_text_counts() : ();
 
     my %records;
     my @order;
@@ -478,7 +480,7 @@ sub issue_records
 # Returns   : Hash of '#<n>' => [name, url, release].
 sub _issue_meta
 {
-    my $file = AAPP::State::state_file('aapp_issue_meta');
+    my $file = AAPP::Paths::state_file('aapp_issue_meta');
     my %meta;
     if ( !defined $file ) {
         return %meta;
@@ -804,6 +806,118 @@ sub _queue_write
 # The issue-text store (description and notes, outside Git)
 # ------------------------------------------------------------------------------
 
+# Usage     : my $path = issue_text_file()
+# Purpose   : The project's issue text store: <state dir>/aapp/<key>/issues-data.md, the key from the
+#             remote URL, or the checkout's folder name without a remote.
+# Returns   : The path (it may not exist).
+sub issue_text_file
+{
+    my $base = $ENV{AAPP_STATE_DIR} // $ENV{XDG_STATE_HOME} // ( ( $ENV{HOME} // '' ) . '/' . STATE_HOME_DEFAULT );
+    my $name = AAPP::Config::get('aapp.remote') // DEFAULT_REMOTE;
+    my $url = AAPP::Config::remote_url($name) // '';
+    my $key;
+    if ( $url ne '' ) {
+        $key = $url;
+        $key =~ s{^[a-z+]+://}{};
+        $key =~ s{^[^/@]*@}{};
+        $key =~ s{\.git$}{};
+    } else {
+        my $primary = AAPP::Paths::resolve()->{primary_root} // '';
+        $key = $primary =~ s{.*/}{}r;
+    }
+    {
+        use bytes;
+        $key =~ s/[^A-Za-z0-9._-]/-/g;
+    }
+    $key =~ s/-+/-/g;
+    $key =~ s/^-//;
+    $key =~ s/-$//;
+    if ( $key eq '' ) {
+        $key = 'project';
+    }
+    return "$base/aapp/$key/issues-data.md";
+}
+
+# Usage     : my ($rc, $text) = issue_text_get('46')
+# Purpose   : The description and notes of #<n>, in the order written, each under a '[...]' line naming it.
+# Returns   : (RETURN_OK, $text) ('' when there is none), or (RETURN_ERROR, undef) when the store cannot be read.
+sub issue_text_get
+{
+    my ($n) = @_;
+    my $file = issue_text_file();
+    if ( !-e $file ) {
+        return ( RETURN_OK, '' );
+    }
+    my $lines = AAPP::Util::file_lines($file);
+    if ( !defined $lines ) {
+        return ( RETURN_ERROR, undef );
+    }
+    my $on   = 0;
+    my $seen = 0;
+    my $held = 0;
+    my @out;
+    foreach my $line ( @{$lines} ) {
+        if ( $line =~ /^## #/ ) {
+            $on = $line eq "## #$n" ? 1 : 0;
+            next;
+        }
+        if ( !$on ) {
+            next;
+        }
+        if ( $line =~ /^### (.*)$/ ) {
+            if ($seen) {
+                push @out, '';
+            }
+            push @out, "[$1]";
+            $seen = 1;
+            $held = 0;
+            next;
+        }
+        if ( $line =~ /^\s*$/ ) {
+            $held++;
+            next;
+        }
+        while ( $held > 0 ) {
+            push @out, '';
+            $held--;
+        }
+        push @out, $line =~ /^ ###? / ? substr( $line, 1 ) : $line;
+    }
+    if ( !@out ) {
+        return ( RETURN_OK, '' );
+    }
+    return ( RETURN_OK, join( "\n", @out ) . "\n" );
+}
+
+# Usage     : my %counts = issue_text_counts()
+# Purpose   : How many entries (description and notes) the store holds per issue; no text is read out.
+# Returns   : Hash of '#<n>' => count.
+sub issue_text_counts
+{
+    my $file = issue_text_file();
+    my %counts;
+    my $id = '';
+    foreach my $line ( @{ AAPP::Util::file_lines($file) // [] } ) {
+        if ( $line =~ /^## (#.*)$/ ) {
+            $id = $1;
+            next;
+        }
+        if ( $line =~ /^### / && $id ne '' ) {
+            $counts{$id}++;
+        }
+    }
+    return %counts;
+}
+
+# Usage     : if ( issue_notes_counted() ) { ... }
+# Purpose   : Tells whether the kit's store holds every description and note: no aapp-issue-tracker provider is installed.
+# Returns   : 1 when counted here, 0 otherwise.
+sub issue_notes_counted
+{
+    my $root = AAPP::Paths::resolve()->{root} // '.';
+    return -d "$root/.agents/skills/aapp-issue-tracker" ? 0 : 1;
+}
+
 # Usage     : my ( $rc, $message ) = issue_text_add($n, 'description'|'note', $text, $author)
 # Purpose   : Appends a description or a dated, signed note of #<n> to the per-project store (directory
 #             0700, file 0600); a text line that looks like one of the store's headings is indented.
@@ -811,7 +925,7 @@ sub _queue_write
 sub issue_text_add
 {
     my ( $n, $kind, $text, $author ) = @_;
-    my $file = AAPP::State::issue_text_file();
+    my $file = issue_text_file();
     my $dir  = File::Basename::dirname($file);
     File::Path::make_path( $dir, { error => \my $err } );
     if ( !-d $dir || !chmod( 0700, $dir ) ) {
@@ -834,7 +948,7 @@ sub issue_text_add
 sub issue_text_rename
 {
     my ( $old, $new ) = @_;
-    my $file = AAPP::State::issue_text_file();
+    my $file = issue_text_file();
     my ( $rc, $lines ) = _read($file);
     if ( $rc != RETURN_OK ) {
         return $rc == RETURN_ERROR ? ( $rc, $lines ) : ( RETURN_OK, '' );
@@ -873,7 +987,7 @@ sub forget_ledgers
 {
     foreach my $which (qw(issues archive roadmap)) {
         my $path = AAPP::Paths::ledger_file( $AAPP::Paths::ISSUE_LEDGERS{$which} );
-        AAPP::State::forget($path) if defined $path;
+        AAPP::Util::forget($path) if defined $path;
     }
     return RETURN_OK;
 }
@@ -1454,7 +1568,7 @@ sub issue_sync
     if ( !$force && !$external ) {
         return ( RETURN_OK, '' );
     }
-    my $stamp = AAPP::State::state_file('aapp_issue_sync');
+    my $stamp = AAPP::Paths::state_file('aapp_issue_sync');
     if ( !defined $stamp ) {
         return ( RETURN_OK, '' );
     }
@@ -1567,9 +1681,10 @@ sub dependent_ids
             }
             next;
         }
-        push @ids, plan_blocked_ids($pf);
-        push @ids, AAPP::IssueId::issue_id_refs( AAPP::State::plan_field( $pf, 'Also Closes' ) // '' );
-        my $t = AAPP::IssueId::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
+        my $doc = AAPP::Doc::Head->plan_doc($pf);
+        push @ids, plan_blocked_ids($doc);
+        push @ids, AAPP::IssueId::issue_id_refs( $doc->header('Also Closes') // '' );
+        my $t = AAPP::IssueId::issue_id_at_start( $doc->header('Target Issue') // '' );
         push @ids, "#$t" if defined $t;
     }
     return grep { defined && $_ ne '' && !$seen{$_}++ } @ids;
@@ -1762,12 +1877,12 @@ sub _sync_apply
         $count--;
     }
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
-        my $t = AAPP::IssueId::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
+        my $t = AAPP::IssueId::issue_id_at_start( AAPP::Doc::Head->plan_doc($pf)->header('Target Issue') // '' );
         my $issue = defined $t ? issue_active($t) : undef;
         if ( !defined $issue ) {
             next;
         }
-        my $pid  = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // '' ) =~ s/\s.*//r;
+        my $pid  = ( AAPP::Doc::Head->plan_doc($pf)->header('Plan ID') // '' ) =~ s/\s.*//r;
         my $link = "[$pid](current/" . File::Basename::basename($pf) . ')';
         if ( $issue->{link} ne $link ) {
             ledger_set_cell( $t, 'link', $link );
@@ -1948,7 +2063,7 @@ sub keep_text
 {
     my ( $n, $kind, $text ) = @_;
     if ( ( issue_text_add( $n, $kind, $text, issue_author() ) )[0] != RETURN_OK ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "#${n}'s $kind could not be kept: the store (" . AAPP::State::issue_text_file() . ') is not writable here.', 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, "#${n}'s $kind could not be kept: the store (" . issue_text_file() . ') is not writable here.', 1 );
     }
     return RETURN_OK;
 }
@@ -1997,7 +2112,7 @@ sub filter_note
 sub text_view
 {
     my ( $n, $extra, $url ) = @_;
-    my ( $rc, $text ) = AAPP::State::issue_text_get($n);
+    my ( $rc, $text ) = issue_text_get($n);
     if ( $rc != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_OK, "#${n}'s description and notes cannot be read here: the store is unreachable.", 1 );
         $text = '';
@@ -2080,7 +2195,7 @@ sub issue_fields
 sub issue_state_set
 {
     my ( $name, $n, @fields ) = @_;
-    my $file = AAPP::State::state_file($name);
+    my $file = AAPP::Paths::state_file($name);
     if ( !defined $file ) {
         return ( RETURN_OK, '' );
     }
@@ -2101,7 +2216,7 @@ sub issue_state_set
 sub issue_meta
 {
     my ($n) = @_;
-    my $file = AAPP::State::state_file('aapp_issue_meta');
+    my $file = AAPP::Paths::state_file('aapp_issue_meta');
     my ( $rc, $lines ) = defined $file ? _read($file) : (RETURN_NOT_FOUND);
     if ( $rc != RETURN_OK ) {
         return ( '', '', '' );
@@ -2273,7 +2388,7 @@ sub issue_branch_cell
 sub issue_plan_parent
 {
     my ($pf) = @_;
-    return AAPP::State::plan_base_branch($pf) // issue_dev_branch();
+    return AAPP::Doc::Head->plan_doc($pf)->base_branch() // issue_dev_branch();
 }
 
 # Usage     : my $branch = issue_view_branch()
@@ -2495,11 +2610,12 @@ sub check_collisions
     my $setting = AAPP::Config::get('aapp.fixCollision') // DEFAULT_FIX_COLLISION;
     my @hits;
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
-        if ( !AAPP::State::is_in_flight($pf) || grep { $_ eq "#$n" } plan_blocked_ids($pf) ) {
+        my $doc = AAPP::Doc::Head->plan_doc($pf);
+        if ( !$doc->in_flight() || grep { $_ eq "#$n" } plan_blocked_ids($doc) ) {
             next;
         }
-        my $pid = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' ) ) =~ s/\s.*//r;
-        my %own = map { $_ => 1 } AAPP::State::plan_target_paths($pf);
+        my $pid = ( $doc->header('Plan ID') // File::Basename::basename( $pf, '.md' ) ) =~ s/\s.*//r;
+        my %own = map { $_ => 1 } AAPP::Doc::Targets::paths( $doc, 'targets' );
         push @hits, map { [ $pid, $_ ] } grep { $own{$_} } @paths;
     }
     if ( !@hits ) {
@@ -2576,7 +2692,7 @@ sub fix_abort
     if ( !-f $mp ) {
         return ( RETURN_FAIL, "#$n has no open fix." );
     }
-    if ( AAPP::State::plan_commits($mp) && !fix_over_limits($mp) && !fix_has_undeclared($mp) && !$force ) {
+    if ( AAPP::Doc::Head->plan_doc($mp)->commits() && !fix_over_limits($mp) && !fix_has_undeclared($mp) && !$force ) {
         return ( RETURN_FAIL, "#${n}'s fix has recorded commits; close it with 'aapp issue close $n'." );
     }
     my ( $d_rc, $d_why ) = AAPP::MiniPlan::discard( $plans, AAPP::MiniPlan::mini( 'issue', $n ), "fix(abort): #$n" );
@@ -2607,12 +2723,13 @@ sub fix_changes
 sub fix_target_branch
 {
     my ($mp) = @_;
-    my $b = AAPP::State::plan_base_branch($mp);
+    my $doc = AAPP::Doc::Head->plan_doc($mp);
+    my $b   = $doc->base_branch();
     if ( !defined $b ) {
-        my $gid = AAPP::State::plan_field( $mp, 'Group' );
-        my ( $rc, $gf ) = defined $gid ? AAPP::State::resolve_plan_path( $gid, 'close' ) : (RETURN_FAIL);
+        my $gid = $doc->header('Group');
+        my ( $rc, $gf ) = defined $gid ? AAPP::Plan::resolve_plan_path( $gid, 'close' ) : (RETURN_FAIL);
         if ( $rc == RETURN_OK ) {
-            $b = AAPP::State::group_branch( AAPP::Paths::resolve()->{root} . "/$gf" );
+            $b = AAPP::Doc::Group->group_doc( AAPP::Paths::resolve()->{root} . "/$gf" )->landing_branch();
         }
     }
     $b //= issue_dev_branch();
@@ -2657,7 +2774,7 @@ sub fix_over_limits
 sub fix_has_undeclared
 {
     my ($mp) = @_;
-    my $n = ( AAPP::State::plan_field( $mp, 'Plan ID' ) // '' ) =~ tr/#//dr;
+    my $n = ( AAPP::Doc::Head->plan_doc($mp)->header('Plan ID') // '' ) =~ tr/#//dr;
     return AAPP::MiniPlan::undeclared( $mp, fix_target_branch($mp), location_paths( issue_row($n) ) ) ? 1 : 0;
 }
 
@@ -2674,7 +2791,7 @@ sub plan_of_this_worktree
         return;
     }
     foreach my $pf ( grep { $with_fixes || !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
-        my ($rel) = AAPP::State::plan_worktree($pf);
+        my ($rel) = AAPP::Doc::Head->plan_doc($pf)->worktree();
         if ( !defined $rel ) {
             next;
         }
@@ -2697,20 +2814,20 @@ sub group_hint
     if ( !defined $dev ) {
         return RETURN_OK;
     }
-    my @groups = grep { AAPP::State::is_group_plan($_) } _current_plans($plans);
-    my %fb     = map { $_ => AAPP::State::plan_field( $_, 'Feature Branch' ) // '' } @groups;
+    my @groups = grep { ( $_->type() // '' ) eq 'group' } map { AAPP::Doc::Head->plan_doc($_) } _current_plans($plans);
+    my %fb     = map { $_->{file} => $_->header('Feature Branch') // '' } @groups;
     my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ map {"refs/heads/$_"} grep { $_ ne '' } values %fb ] );
-    foreach my $pf (@groups) {
-        my $fb  = $fb{$pf};
+    foreach my $gdoc (@groups) {
+        my $fb  = $fb{ $gdoc->{file} };
         my $has = $fb ne '' && $found->{"refs/heads/$fb"};
-        if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' || !$has ) {
+        if ( ( $gdoc->status_slug() // '' ) ne 'in-development' || !$has ) {
             next;
         }
         my ( undef, $same ) = AAPP::Git::History::same_tree( $dev, $fb, { paths => \@paths } );
         if ($same) {
             next;
         }
-        my $gid = AAPP::State::plan_field( $pf, 'Plan ID' ) // '';
+        my $gid = $gdoc->header('Plan ID') // '';
         AAPP::Logger::print_msg( RETURN_OK, "Group $gid changes these files on '$fb'. If its work caused the bug, fix it there: 'aapp issue fix <num> group $gid' (abort this one first).", 1 );
     }
     return RETURN_OK;
@@ -2814,7 +2931,7 @@ sub check_subject
     if ( $msg =~ /[\r\n]/ ) {
         return ( RETURN_FAIL, 'The message must be a single line (it becomes the commit subject).' );
     }
-    my ( $rc, $max ) = AAPP::State::subject_max_len();
+    my ( $rc, $max ) = AAPP::Config::subject_max_len();
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, $max );
     }
@@ -2835,7 +2952,7 @@ sub check_subject
 sub fix_subject
 {
     my ( $n, $entry ) = @_;
-    my ( $rc, $max ) = AAPP::State::subject_max_len();
+    my ( $rc, $max ) = AAPP::Config::subject_max_len();
     if ( $rc != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
         $max = DEFAULT_SUBJECT_MAX_LEN;
@@ -2856,7 +2973,7 @@ sub fix_subject
 sub land_fix
 {
     my ( $n, $mp ) = @_;
-    my ( undef, $entry ) = AAPP::State::plan_changelog_decl($mp);
+    my ( undef, $entry ) = AAPP::Doc::Head->plan_doc($mp)->changelog_decl();
     $entry //= 'fixed';
     return AAPP::MiniPlan::land( AAPP::MiniPlan::mini( 'issue', $n ), $mp, fix_target_branch($mp), fix_subject( $n, $entry ), $entry );
 }
@@ -2872,11 +2989,11 @@ sub unblock_plans
     my $plans = AAPP::State::plans_root();
     my @paths;
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
-        if ( !grep { $_ eq "#$n" } plan_blocked_ids($pf) ) {
+        if ( !grep { $_ eq "#$n" } plan_blocked_ids( AAPP::Doc::Head->plan_doc($pf) ) ) {
             next;
         }
         if ( defined $sha && !fix_in_parent( $pf, $sha ) ) {
-            my $pid    = AAPP::State::plan_field( $pf, 'Plan ID' ) // '';
+            my $pid    = AAPP::Doc::Head->plan_doc($pf)->header('Plan ID') // '';
             my $parent = issue_plan_parent($pf) // '';
             AAPP::Logger::print_msg( RETURN_OK, "$pid stays blocked: #${n}'s fix (`$sha`) is not yet in its parent branch '$parent'; 'aapp status' unblocks it once it is.", 1 );
             next;
@@ -2900,7 +3017,7 @@ sub archive_active
 {
     my ( $n, $cell, $summary, $subject, $mp, $entry ) = @_;
     my @touched = unblock_plans( $n, $cell eq 'aborted' || $cell eq '' ? undef : $cell );
-    my @names   = map { AAPP::State::plan_field( AAPP::State::plans_root() . "/$_", 'Plan ID' ) // '' } @touched;
+    my @names   = map { AAPP::Doc::Head->plan_doc( AAPP::State::plans_root() . "/$_" )->header('Plan ID') // '' } @touched;
     if ( ( $summary // '' ) eq '' && defined $mp ) {
         $summary = ( $entry // '' ) . ( @names ? '; unblocks ' . join( ', ', @names ) : '' );
     }
@@ -2941,11 +3058,12 @@ sub report_unblocked
         my $pf   = "$plans/$p";
         my $name = File::Basename::basename( $p, '.md' );
         if ( AAPP::Config::plan_status_is( $pf, 'blocked' ) ) {
-            $text .= "\n   $name is still blocked: " . ( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
+            $text .= "\n   $name is still blocked: " . ( AAPP::Doc::Head->plan_doc($pf)->header('Blocked On') // '' );
             next;
         }
-        my $wt  = AAPP::State::plan_field( $pf, 'Worktree' );
-        my $pid = AAPP::State::plan_id($pf) // $name;
+        my $doc = AAPP::Doc::Head->plan_doc($pf);
+        my $wt  = $doc->header('Worktree');
+        my $pid = $doc->plan_id() // $name;
         $text .= "\n   $name is unblocked." . ( defined $wt ? " Next: aapp plan rebase $pid (onto its parent branch '" . ( issue_plan_parent($pf) // '' ) . "')." : '' );
     }
     return $text;
@@ -2960,11 +3078,13 @@ sub notice_listing_plans
     my (@files) = @_;
     my %fixed = map { $_ => 1 } @files;
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans( AAPP::State::plans_root() ) ) {
-        if ( !AAPP::Config::plan_status_is( $pf, 'in-development', 'blocked' ) ) {
+        my $doc  = AAPP::Doc::Head->plan_doc($pf);
+        my $slug = $doc->status_slug() // '';
+        if ( $slug ne 'in-development' && $slug ne 'blocked' ) {
             next;
         }
-        my $pid = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' ) ) =~ s/\s.*//r;
-        AAPP::Logger::print_msg( RETURN_OK, "$pid also lists $_: it picks this fix up at its next rebase.", 1 ) foreach grep { $fixed{$_} } AAPP::State::plan_target_paths($pf);
+        my $pid = ( $doc->header('Plan ID') // File::Basename::basename( $pf, '.md' ) ) =~ s/\s.*//r;
+        AAPP::Logger::print_msg( RETURN_OK, "$pid also lists $_: it picks this fix up at its next rebase.", 1 ) foreach grep { $fixed{$_} } AAPP::Doc::Targets::paths( $doc, 'targets' );
     }
     return RETURN_OK;
 }
@@ -3007,7 +3127,7 @@ sub plan_unblock
     if ( !-f $pf ) {
         return ( RETURN_ERROR, "$pf not found." );
     }
-    my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
+    my $value = AAPP::Doc::Head->plan_doc($pf)->header('Blocked On');
     my ( $ids, $was, $perm ) = blocked_on_parse( $value // '' );
     if ( !defined $value || !grep { $_ eq "#$n" } @{$ids} ) {
         return ( RETURN_NOT_FOUND, "$name is not blocked on #$n." );
@@ -3037,15 +3157,15 @@ sub plan_block_on
 {
     my ( $pf, $n ) = @_;
     $n =~ s/^#//;
-    my $status = AAPP::Config::plan_status_line($pf);
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
     if ( !AAPP::IssueId::issue_id_valid($n) ) {
         return ( RETURN_FAIL, "'#$n' is not an issue id." );
     }
-    if ( !defined $status ) {
+    if ( !defined $doc->header('Status') ) {
         return ( RETURN_FAIL, File::Basename::basename($pf) . ' has no Status line.' );
     }
-    my $prev  = AAPP::State::plan_field( $pf, 'Status' ) // '';
-    my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
+    my $prev  = $doc->header('Status');
+    my $value = $doc->header('Blocked On');
     my $new;
     if ( defined $value ) {
         my ( $ids, $was, $perm ) = blocked_on_parse($value);
@@ -3053,7 +3173,7 @@ sub plan_block_on
             return ( RETURN_OK, '' );
         }
         $new = AAPP::Doc::Head::blocked_on_render( [ @{$ids}, "#$n" ], $was, $perm );
-    } elsif ( AAPP::Config::plan_status_is( $pf, 'blocked' ) ) {
+    } elsif ( ( $doc->status_slug() // '' ) eq 'blocked' ) {
         $new = AAPP::Doc::Head::blocked_on_render( ["#$n"], '', '' );
     } else {
         $new = AAPP::Doc::Head::blocked_on_render( ["#$n"], $prev, '' );
@@ -3071,7 +3191,7 @@ sub plan_block_on
 sub hotfix_list
 {
     my ($pf) = @_;
-    my $value = AAPP::State::plan_field( $pf, 'Emergency Hotfixes' ) // '';
+    my $value = AAPP::Doc::Head->plan_doc($pf)->header('Emergency Hotfixes') // '';
     return grep { /^#(?:[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)$/ } map { tr/ //dr } split( /,/, $value );
 }
 
@@ -3095,7 +3215,7 @@ sub record_hotfix
 sub mark_hotfix_limit
 {
     my ( $pf, $ids ) = @_;
-    my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
+    my $value = AAPP::Doc::Head->plan_doc($pf)->header('Blocked On');
     return ( RETURN_OK, '' ) if !defined $value;
     return _plan_set_header( $pf, 'Blocked On', "$value; hotfix limit reached (" . join( ', ', @{$ids} ) . ')' );
 }
@@ -3110,7 +3230,7 @@ sub plan_file_for
     my $num = $want =~ s/^P-//r;
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
         my $base = File::Basename::basename( $pf, '.md' );
-        my $pid  = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // '' ) =~ s/\s.*//r;
+        my $pid  = ( AAPP::Doc::Head->plan_doc($pf)->header('Plan ID') // '' ) =~ s/\s.*//r;
         if ( $pid eq $want || $pid eq "P-$want" || $base eq $want || index( $base, "$want-" ) == 0 || index( $base, "P$num-" ) == 0 ) {
             return $pf;
         }
@@ -3118,13 +3238,13 @@ sub plan_file_for
     return;
 }
 
-# Usage     : my @ids = plan_blocked_ids($plan_file)
+# Usage     : my @ids = plan_blocked_ids($plan_doc)
 # Purpose   : The issues a plan waits for, from its Blocked On line.
 # Returns   : List of ids ('#<n>').
 sub plan_blocked_ids
 {
-    my ($pf) = @_;
-    my $value = AAPP::State::plan_field( $pf, 'Blocked On' );
+    my ($doc) = @_;
+    my $value = $doc->header('Blocked On');
     if ( !defined $value ) {
         return ();
     }
@@ -3147,18 +3267,20 @@ sub issue_bring_fix_to_groups
     my @current = _current_plans($plans);
     my %seen;
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } @current ) {
-        if ( !grep { $_ eq "#$n" } plan_blocked_ids($pf) ) {
+        my $doc = AAPP::Doc::Head->plan_doc($pf);
+        if ( !grep { $_ eq "#$n" } plan_blocked_ids($doc) ) {
             next;
         }
-        my $parent = AAPP::State::plan_base_branch($pf);
+        my $parent = $doc->base_branch();
         if ( !defined $parent ) {
             next;
         }
-        my ($gf) = grep { AAPP::State::is_group_plan($_) && ( AAPP::State::plan_field( $_, 'Feature Branch' ) // '' ) eq $parent } @current;
-        if ( !defined $gf || $seen{$gf}++ || ( AAPP::Config::plan_status_slug($gf) // '' ) ne 'in-development' ) {
+        my ($gdoc) = grep { ( $_->type() // '' ) eq 'group' && ( $_->header('Feature Branch') // '' ) eq $parent } map { AAPP::Doc::Head->plan_doc($_) } @current;
+        my $gf = defined $gdoc ? $gdoc->{file} : undef;
+        if ( !defined $gf || $seen{$gf}++ || ( $gdoc->status_slug() // '' ) ne 'in-development' ) {
             next;
         }
-        my $gparent = AAPP::State::plan_base_branch($gf);
+        my $gparent = $gdoc->base_branch();
         my $gref    = defined $gparent ? AAPP::State::branch_ref($gparent) : undef;
         if ( !defined $gref ) {
             next;
@@ -3169,7 +3291,7 @@ sub issue_bring_fix_to_groups
             next;
         }
         my ($merged) = AAPP::Plan::group_merge_parent($gf);
-        my $gid = AAPP::State::plan_field( $gf, 'Plan ID' ) // File::Basename::basename( $gf, '.md' );
+        my $gid = AAPP::Doc::Head->plan_doc($gf)->header('Plan ID') // File::Basename::basename( $gf, '.md' );
         if ( $merged == RETURN_OK ) {
             AAPP::Logger::print_msg( RETURN_OK, "Merged '$gparent' into '$parent': #${n}'s fix is there for the members of $gid.", 1 );
         } else {
@@ -3211,9 +3333,10 @@ sub issue_unblock_landed
     }
     my @paths;
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans($plans) ) {
-        my $pid = AAPP::State::plan_field( $pf, 'Plan ID' ) // File::Basename::basename( $pf, '.md' );
+        my $doc = AAPP::Doc::Head->plan_doc($pf);
+        my $pid = $doc->header('Plan ID') // File::Basename::basename( $pf, '.md' );
         $pid =~ s/\s.*//;
-        foreach my $id ( plan_blocked_ids($pf) ) {
+        foreach my $id ( plan_blocked_ids($doc) ) {
             my $n = $id =~ s/^#//r;
             if ( ( issue_locate($n) // '' ) ne 'archive' ) {
                 next;

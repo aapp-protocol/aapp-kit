@@ -27,7 +27,7 @@ markdown selectors (heading, list line). It knows nothing of what the lines say.
 - `save`: writes into the file itself (read-write, cut to length: the inode stays); dies for a plan
   file (`is_plan_file`: directly in `current/`, `done/` or `aborted/` of a plans root, not a `000-`
   ledger) unless this process holds its lease; for a file under the plans root it records the hash of
-  what it wrote under `AAPP::Paths::doc_hash_dir`, and tells `AAPP::State` to forget the file. It
+  what it wrote under `AAPP::Paths::doc_hash_dir`, and tells the file cache (`AAPP::Util::forget`) to drop the file. It
   returns `(RETURN_OK, '')`, or `(RETURN_ERROR, $message)` when the file cannot be written.
 - `move($from, $to)`: renames (the same inode) and carries the recorded hash; a move across file
   systems is refused, never copied. It returns `(rc, $message)`, as `save` does.

@@ -6,7 +6,10 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
+use AAPP::Amend ();
 use AAPP::Config ();
+use AAPP::Doc::Head ();
+use AAPP::Doc::Targets ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::MiniPlan ();
 use AAPP::Plan  ();
@@ -65,12 +68,13 @@ sub plan_report
         push @out, '   Open Questions: All resolved';
     }
     push @out, '   Declared Targets:';
-    my @targets = AAPP::State::plan_target_paths($pf);
+    my $doc     = AAPP::Doc::Head->plan_doc($pf);
+    my @targets = AAPP::Doc::Targets::paths( $doc, 'targets' );
     push @out, @targets ? map {"     • $_"} @targets : '     (none declared)';
-    my $is_group = AAPP::State::is_group_plan($pf);
-    my @r = ( $is_group || ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) eq '' ) ? AAPP::State::amend_requests($pf) : ();
-    my @d = $is_group ? AAPP::State::amend_decisions($pf) : ();
-    my @v = AAPP::State::amend_deviations($pf);
+    my $is_group = ( $doc->type() // '' ) eq 'group';
+    my @r = ( $is_group || ( $doc->header('Group') // '' ) eq '' ) ? AAPP::Amend::requests($doc) : ();
+    my @d = $is_group ? AAPP::Amend::decisions($doc) : ();
+    my @v = AAPP::Amend::deviations($doc);
     push @out, '   Requests:', @r ? map { '     • ' . $_->{line} =~ s/^- \*\*(R[0-9]+)\*\* /$1 /r } @r : '     (none)' if $is_group || @r;
     push @out, '   Decisions:',  map { '     • ' . $_->{line} =~ s/^- \*\*(D[0-9]+)\*\* /$1 /r } @d if @d;
     push @out, '   Deviations:', map { '     • ' . $_->{line} =~ s/^- \*\*(DEV-[0-9]+)\*\* /$1 /r } @v if @v;

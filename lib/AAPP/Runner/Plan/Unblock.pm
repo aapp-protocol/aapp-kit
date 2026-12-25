@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_NOT_FOUND);
+use AAPP::Doc::Head ();
 use AAPP::Issue  ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
@@ -71,12 +72,12 @@ sub unblock
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, "Could not update $rel.\n   $why" );
     }
-    AAPP::State::forget($pf);
+    AAPP::Util::forget($pf);
     my ( $ok, $sha ) = AAPP::Plan::edit_commit( "plan(unblock): $pid from #$num", \%edit, $rel );
     if ( $ok != RETURN_OK ) {
         return ( RETURN_FAIL, $sha );
     }
-    my $still = AAPP::State::plan_field( $pf, 'Blocked On' );
+    my $still = AAPP::Doc::Head->plan_doc($pf)->header('Blocked On');
     %{$data} = ( plan_id => $pid, issue => "#$num", commit => $sha, blocked_on => $still // '' );
     return ( RETURN_OK, "$pid committed ($sha): unblocked from #$num" . ( defined $still ? "\n   Still blocked: $still" : '' ) );
 }

@@ -13,6 +13,8 @@ use Cwd ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_CHANGELOG_MAX_LEN DEFAULT_PROTECTED_BRANCHES);
 use AAPP::Paths ();
 use AAPP::Config ();
+use AAPP::Amend ();
+use AAPP::Doc::Head ();
 use AAPP::Doc::Plan ();
 use AAPP::Doc::Group ();
 use AAPP::Doc::Ledger ();
@@ -147,7 +149,7 @@ sub _split_amendments
     my ($doc) = @_;
     my ($list) = $doc->sub_blocks('Blast Radius');
     return ('') if !$list;
-    my $sub = $doc->sub_block( 'Blast Radius', ( AAPP::Doc::heading($AAPP::State::AMENDS_HEADING) )[1] );
+    my $sub = $doc->sub_block( 'Blast Radius', ( AAPP::Doc::heading($AAPP::Amend::AMENDS_HEADING) )[1] );
     my ( @rest, @am );
     foreach my $item ( @{$list} ) {
         if ( !$sub || !ref($item) || $item != $sub ) {
@@ -193,10 +195,10 @@ sub _lock_amendments_only
         return 0 if !$t || !$record{"$t->{n}|$t->{path}|$t->{requester}"};
     }
     foreach my $line ( grep { $_ !~ /^\s*$/ } @i_am ) {
-        return 0 if !defined AAPP::Doc::Ledger::deviation_parse($line) && !defined AAPP::State::parse_request($line) && !defined AAPP::Doc::Ledger::owner_record_parse($line);
+        return 0 if !defined AAPP::Doc::Ledger::deviation_parse($line) && !defined AAPP::Amend::parse_request($line) && !defined AAPP::Doc::Ledger::owner_record_parse($line);
     }
     my %now = map { $_ => 1 } @i_am;
-    foreach my $line ( grep { $_ !~ /^\s*$/ && !defined AAPP::State::parse_request($_) } @h_am ) {
+    foreach my $line ( grep { $_ !~ /^\s*$/ && !defined AAPP::Amend::parse_request($_) } @h_am ) {
         return 0 if !$now{$line};
     }
     return 1;
@@ -232,8 +234,8 @@ sub decide_boundary
 {
     my ( $text, $staged, $opt ) = @_;
     $opt //= {};
-    my @targets = ( AAPP::State::text_section_paths( $text, 'targets' ), @{ $opt->{granted} // [] } );
-    my @oob     = AAPP::State::text_section_paths( $text, 'oob' );
+    my @targets = ( AAPP::Doc::Targets::text_paths( $text, 'targets' ), @{ $opt->{granted} // [] } );
+    my @oob     = AAPP::Doc::Targets::text_paths( $text, 'oob' );
     my @mini    = @{ $opt->{mini} // [] };
     my @decisions;
     foreach my $path ( @{$staged} ) {
@@ -421,6 +423,10 @@ sub run
     my $active_plan_path = '';
     my $active_id        = '';
 
+    # Each plan read once, when first needed.
+    my %docs;
+    my $doc_of = sub { my ($pf) = @_; return $docs{$pf} //= AAPP::Doc::Head->plan_doc($pf) };
+
     if ( $designated_id ne '' && $plans_dir ne '' ) {
         opendir( my $dh, "$plans_dir/current" );
         my @pfs = sort grep { /\.md$/ && !/^000-/ } readdir($dh);
@@ -429,7 +435,7 @@ sub run
         foreach my $pf (@pfs) {
             my $full = "$plans_dir/current/$pf";
             my $b    = File::Basename::basename( $full, '.md' );
-            my $pid  = AAPP::State::plan_id($full) // '';
+            my $pid  = $doc_of->($full)->plan_id() // '';
             if ( $pid eq $designated_id || $b eq $designated_id || $b =~ /^\Q$designated_id\E-/ ||
                  $b =~ /^P\Q$designated_id\E-/ || $b =~ /^P-\Q$designated_id\E-/ ) {
                 $active_plan_path = $full;
@@ -451,17 +457,18 @@ sub run
         my @dev_plans;
         foreach my $pf (@pfs) {
             my $full    = "$plans_dir/current/$pf";
-            my $st      = AAPP::Config::plan_status_slug($full);
-            my $st_line = AAPP::Config::plan_status_line($full);
+            my $doc     = $doc_of->($full);
+            my $st      = $doc->status_slug();
+            my $st_line = $doc->header('Status');
             my $b       = File::Basename::basename( $full, '.md' );
 
             if ( ( defined $st && $st eq 'in-development' ) || !defined $st_line ) {
-                my $holder = AAPP::State::plan_held_by( $full, @held );
+                my $holder = AAPP::State::plan_held_by( $doc, @held );
                 if ( defined $holder && $holder ne '' ) {
-                    my @ht = AAPP::State::plan_target_paths($full);
+                    my @ht = AAPP::Doc::Targets::paths( $doc, 'targets' );
                     if (@ht) {
                         foreach my $staged (@staged_files) {
-                            next if AAPP::State::is_shared_doc($staged);
+                            next if AAPP::Paths::is_shared_doc($staged);
                             if ( AAPP::Paths::match_pattern_list( $staged, @ht ) ) {
                                 return AAPP::Logger::hook_refuse( "[Blast Radius] Staged file '$staged' belongs to $b (in $holder).",
                                     'Commit it from that worktree, or make the fix inside that plan.' );
@@ -476,7 +483,7 @@ sub run
 
         if ( scalar(@dev_plans) == 1 ) {
             $active_plan_path = $dev_plans[0];
-            $active_id        = AAPP::State::plan_id($active_plan_path) // File::Basename::basename( $active_plan_path, '.md' );
+            $active_id        = $doc_of->($active_plan_path)->plan_id() // File::Basename::basename( $active_plan_path, '.md' );
         } elsif ( scalar(@dev_plans) > 1 ) {
             if ( $non_bypass_count > 0 ) {
                 my $list = join( ',', map { File::Basename::basename( $_, '.md' ) } @dev_plans );
@@ -616,7 +623,7 @@ sub run
                 $mini_file = AAPP::MiniPlan::binding_file( $plans_dir, $designated_id );
             }
             if ( defined $mini_file ) {
-                @mini_targets = AAPP::State::plan_target_paths($mini_file);
+                @mini_targets = AAPP::Doc::Targets::paths( $doc_of->($mini_file), 'targets' );
             }
         }
 
@@ -624,8 +631,9 @@ sub run
         if ( $active_plan_path eq '' ) {
             foreach my $pf (@all_pfs) {
                 my $full = "$plans_dir/current/$pf";
-                next unless AAPP::Config::plan_status_is( $full, 'blocked' ) && AAPP::State::is_in_flight($full);
-                my @bt = AAPP::State::plan_target_paths($full);
+                my $doc = $doc_of->($full);
+                next unless ( $doc->status_slug() // '' ) eq 'blocked' && $doc->in_flight();
+                my @bt = AAPP::Doc::Targets::paths( $doc, 'targets' );
                 next unless @bt;
                 foreach my $staged (@staged_files) {
                     next if $staged =~ $ALWAYS_ALLOWED_REGEX;
@@ -645,17 +653,18 @@ sub run
 
         if ( $active_plan_path ne '' ) {
             my $active_bname = File::Basename::basename($active_plan_path);
-            if ( AAPP::Config::plan_status_is( $active_plan_path, 'blocked' ) ) {
+            my $active_doc   = $doc_of->($active_plan_path);
+            if ( ( $active_doc->status_slug() // '' ) eq 'blocked' ) {
                 AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => '', active_plan => $active_id, reason => 'blocked' } );
                 return AAPP::Logger::hook_refuse( "[Blast Radius] Active plan '$active_bname' is BLOCKED!",
                     'All commits are refused while a plan is marked 🟥 BLOCKED.' );
             }
 
             # TDD checks
-            if ( AAPP::State::plan_has_required_test_files($active_plan_path) ) {
-                my $plan_st = AAPP::Config::plan_status_slug($active_plan_path) // '';
+            if ( AAPP::Doc::Targets::has_required_test_files($active_doc) ) {
+                my $plan_st = $active_doc->status_slug() // '';
                 if ( $plan_st eq 'frozen' || $plan_st eq 'in-development' ) {
-                    my ( $rc, $why ) = AAPP::State::plan_tdd_correspondence($active_plan_path);
+                    my ( $rc, $why ) = AAPP::Doc::Plan::tdd_correspondence($active_doc);
                     if ( $rc != RETURN_OK ) {
                         AAPP::Logger::print_msg( $rc, $why, 0 );
                         AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => '', active_plan => $active_id, reason => 'tdd_correspondence' } );
@@ -664,7 +673,7 @@ sub run
                     if ( $plan_st eq 'in-development' && $current_wt_name ne '.plans' && $current_wt_name ne '.agents' ) {
                         my $paths = AAPP::Paths::resolve();
                         my $primary_root = $paths ? ( $paths->{primary_root} // '' ) : '';
-                        my @req_test_files = AAPP::State::plan_required_test_files($active_plan_path);
+                        my @req_test_files = AAPP::Doc::Targets::paths( $active_doc, 'req_files' );
                         foreach my $tf (@req_test_files) {
                             if ( !-f "$repo_root/$tf" && ( $primary_root eq '' || !-f "$primary_root/$tf" ) && !-f $tf ) {
                                 AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => $tf, active_plan => $active_id, reason => 'missing_test_file' } );
@@ -680,7 +689,7 @@ sub run
             my $decisions = decide_boundary(
                 _read_text($active_plan_path),
                 \@staged_files,
-                {   granted   => [ AAPP::State::granted_paths($active_plan_path) ],
+                {   granted   => [ AAPP::Amend::granted_paths($active_doc) ],
                     mini      => \@mini_targets,
                     kit_mount => ( $current_wt_name eq '.plans' || $current_wt_name eq '.agents' ) ? 1 : 0,
                 }
@@ -794,7 +803,7 @@ sub run
 
     # Group member ARCHITECTURE.md rule
     if ( $active_plan_path ne '' ) {
-        my $member_group = AAPP::State::plan_field( $active_plan_path, 'Group' );
+        my $member_group = $doc_of->($active_plan_path)->header('Group');
         if ( defined $member_group && $member_group ne '' ) {
             foreach my $f (@staged_files) {
                 if ( $f eq 'ARCHITECTURE.md' ) {
@@ -820,7 +829,7 @@ sub run
     }
     my $docs_gov = AAPP::Config::get('aapp.docs') // 'true';
     if ( $docs_gov ne 'false' ) {
-        my $member_group = $active_plan_path ne '' ? AAPP::State::plan_field( $active_plan_path, 'Group' ) : undef;
+        my $member_group = $active_plan_path ne '' ? $doc_of->($active_plan_path)->header('Group') : undef;
         if ( $staged_core_count > 0 && defined $member_group && $member_group ne '' ) {
             AAPP::Logger::print_msg( RETURN_OK, "ARCHITECTURE.md and CODEMAP.md changes for this work go into ${member_group}'s '## Architecture & Codemap' section.", 1 );
         } elsif ( $staged_core_count > 0 && !$docs_updated ) {
@@ -858,11 +867,11 @@ sub run
 
     # Atomic commit mode check
     if ( ( $ENV{AAPP_COMMIT_HELPER} // '0' ) ne '1' && $active_plan_path ne '' ) {
-        my $active_st = AAPP::Config::plan_status_slug($active_plan_path) // '';
+        my $active_st = $doc_of->($active_plan_path)->status_slug() // '';
         if ( $active_st eq 'in-development' ) {
             my $commit_mode = AAPP::Config::get('aapp.commitMode') // 'atomic';
             if ( $commit_mode eq 'atomic' ) {
-                my @commits = AAPP::State::plan_commits($active_plan_path);
+                my @commits = $doc_of->($active_plan_path)->commits();
                 if (@commits) {
                     my $first_sha = $commits[0];
                     my $touches_code = 0;

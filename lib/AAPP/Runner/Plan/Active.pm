@@ -8,6 +8,8 @@ use 5.026;
 use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
+use AAPP::Doc::Head    ();
+use AAPP::Doc::Targets ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
@@ -79,7 +81,7 @@ sub bind_plan
     }
     observe( 'set', 'bind', $pid, 'none', $was );
     return ( RETURN_OK, join( "\n", "Active plan set to '$pid'.", "   Blueprint: $pf", "   Buffer   : $buf", '   Declared Targets:',
-        map {"     • $_"} AAPP::State::plan_target_paths($pf) ) );
+        map {"     • $_"} AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc($pf), 'targets' ) ) );
 }
 
 # Usage     : observe('swap', 'swap', $active, $previous, $before)
@@ -148,23 +150,24 @@ sub show
         my $num = $id =~ s/^P-//r;
         foreach my $pf ( AAPP::Plan::current_files() ) {
             my $name = File::Basename::basename( $pf, '.md' );
-            my $pid  = AAPP::State::plan_id($pf) // '';
+            my $doc  = AAPP::Doc::Head->plan_doc($pf);
+            my $pid  = $doc->plan_id() // '';
             if ( $pid eq $id || $name eq $id || index( $name, "$id-" ) == 0 || index( $name, "P$id-" ) == 0 ) {
-                push @out, "   Blueprint File    : $pf", '   Status            : ' . AAPP::Config::plan_status_text($pf), '   Declared Targets  :',
-                    map {"     • $_"} AAPP::State::plan_target_paths($pf);
+                push @out, "   Blueprint File    : $pf", '   Status            : ' . ( $doc->header('Status') // '' ), '   Declared Targets  :',
+                    map {"     • $_"} AAPP::Doc::Targets::paths( $doc, 'targets' );
                 last;
             }
         }
         return ( \@out, '' );
     }
     my @held = AAPP::State::held_plans();
-    my @dev  = grep { ( AAPP::Config::plan_status_slug($_) // '' ) eq 'in-development' && !defined AAPP::State::plan_held_by( $_, @held ) } AAPP::Plan::current_files();
+    my @dev  = grep { ( $_->status_slug() // '' ) eq 'in-development' && !defined AAPP::State::plan_held_by( $_, @held ) } map { AAPP::Doc::Head->plan_doc($_) } AAPP::Plan::current_files();
     if ( @dev == 1 ) {
-        return ( [ "🎯 Active Plan Buffer: '" . AAPP::Plan::id_of( $dev[0] ) . "' (auto-discovered in ⚡ In Development)", "   Blueprint File    : $dev[0]",
-            '   Declared Targets  :', map {"     • $_"} AAPP::State::plan_target_paths( $dev[0] ) ], '' );
+        return ( [ "🎯 Active Plan Buffer: '" . AAPP::Plan::id_of( $dev[0]{file} ) . "' (auto-discovered in ⚡ In Development)", "   Blueprint File    : $dev[0]{file}",
+            '   Declared Targets  :', map {"     • $_"} AAPP::Doc::Targets::paths( $dev[0], 'targets' ) ], '' );
     }
     if ( @dev > 1 ) {
-        return ( [ '⚠️  Multiple plans are currently in development:', ( map { '     • ' . File::Basename::basename( $_, '.md' ) } @dev ),
+        return ( [ '⚠️  Multiple plans are currently in development:', ( map { '     • ' . File::Basename::basename( $_->{file}, '.md' ) } @dev ),
             "   Run 'aapp plan active <id>' to designate the active execution plan." ], '' );
     }
     return ( [], 'No active plan in buffer or in development. (Auto-discovery / fail-open mode)' );

@@ -8,6 +8,7 @@ use 5.026;
 use Cwd            ();
 use File::Basename ();
 use File::Copy     ();
+use File::Find     ();
 use File::Path     ();
 use File::Spec     ();
 use File::Temp     ();
@@ -17,7 +18,10 @@ use AAPP::Config ();
 use AAPP::IssueId ();
 use AAPP::Lease ();
 use AAPP::Ledger::PlanQueue ();
+use AAPP::Amend ();
+use AAPP::Doc::Group ();
 use AAPP::Doc::Head ();
+use AAPP::Doc::Targets ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND
     DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
     DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN);
@@ -47,6 +51,11 @@ our @SENSITIVE_IGNORED = ( qr/^\.env/, qr/\.pem$/, qr/\.key$/, qr/secret/ );
 # The values aapp.integrate takes.
 our %INTEGRATE_MODES = ( squash => 1, ff => 1, hook => 1, manual => 1 );
 
+# The plan resolver's scopes: current/ by its files, the ledger scopes by their rows; 'all' searches
+# current/ and then each ledger scope, in this order.
+our @LEDGER_SCOPES = qw(done aborted release);
+our @PLAN_SCOPES   = ( 'current', @LEDGER_SCOPES, 'all' );
+
 # A restored plan's doc header: what a run wrote, set to a fresh draft's value (undef removes the line);
 # every other value is the plan's intent, kept. 'Status' and 'Last Refined' are rendered by the restore
 # itself (Under Review, today), and 'Group' is taken away.
@@ -60,6 +69,376 @@ our %RESTORE_RESET = (
     'Abort Reason'       => undef,
     'Emergency Hotfixes' => undef,
 );
+
+# ------------------------------------------------------------------------------
+# Plan ID allocation (the aapp.planId counter, AAPP::Util)
+# ------------------------------------------------------------------------------
+
+# Usage     : my ($rc, $id) = _allocate_id($key, $prefix, $plugin, $label, $seeder, $event)
+# Purpose   : Claims the next id from a counter and stores the increment. An installed provider
+#             plugin takes precedence via the plugin protocol (action=allocate, event=$event).
+# Returns   : (RETURN_OK, $id), or (RETURN_ERROR, $message).
+sub _allocate_id
+{
+    my ( $key, $prefix, $plugin, $label, $seeder, $event ) = @_;
+    my $root = AAPP::Paths::resolve()->{root};
+    if ( !defined $root ) {
+        return ( RETURN_ERROR, "$label: not inside a Git repository." );
+    }
+    if ( defined $plugin && $plugin ne '' && -d "$root/.agents/skills/$plugin" ) {
+        require AAPP::HookDispatcher;
+        my $pdir  = "$root/.agents/skills/$plugin";
+        my $entry = AAPP::HookDispatcher::resolve_plugin_entrypoint( $pdir, $plugin );
+        if ( defined $entry && -f $entry ) {
+            my $ev = $event // 'plan.allocate';
+            my ( $rc, $stdout, $stderr ) = AAPP::HookDispatcher::run_action_plugin( $entry, $root, 'allocate', $ev, '{}' );
+            if ( $rc != 0 ) {
+                my ( $p_ok, $d ) = AAPP::JSON::decode( $stdout // '' );
+                my $err_msg = ( $p_ok && ref($d) eq 'HASH' && defined $d->{error} && $d->{error} ne '' ) ? $d->{error} : 'no error text';
+                return ( RETURN_ERROR, "$label: Provider plugin failed ($err_msg); refusing to allocate locally." );
+            }
+            my ( $j_ok, $res ) = AAPP::JSON::decode( $stdout // '' );
+            if ( !$j_ok || ref($res) ne 'HASH' || !defined $res->{id} || $res->{id} eq '' ) {
+                my $clean_out = ( $stdout // '' ) =~ s/\r?\n\z//r;
+                return ( RETURN_ERROR, "$label: Provider must print {\"id\": ...} (got: '$clean_out')" );
+            }
+            my ( $norm_rc, $norm_id );
+            if ( $prefix eq 'P-' ) {
+                ( $norm_rc, $norm_id ) = normalize_plan_id( $res->{id} );
+            } else {
+                ( $norm_rc, $norm_id ) = ( RETURN_OK, "$prefix$res->{id}" );
+            }
+            if ( $norm_rc != RETURN_OK ) {
+                return ( RETURN_ERROR, $norm_id );
+            }
+            # Ratchet the local counter past the issued id so the fallback never regresses
+            my $issued = $norm_id =~ s/^\Q$prefix\E//r;
+            if ( $issued =~ /^[0-9]+$/ ) {
+                my ( $set_rc, $set_msg ) = AAPP::Util::counter_past( $key, $issued );
+                AAPP::Logger::print_msg( $set_rc, $set_msg, 1 ) if $set_rc != RETURN_OK;
+            }
+            return ( RETURN_OK, $norm_id );
+        }
+    }
+    my ( $rc, $cur ) = AAPP::Util::counter_claim( $key, $label, $seeder );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $cur );
+    }
+    return ( RETURN_OK, "$prefix$cur" );
+}
+
+# Usage     : my ($rc, $id) = next_plan_id()
+# Purpose   : The next plan ID, read only (aapp.planId, 1 when unset).
+# Returns   : (RETURN_OK, 'P-<n>'), or (RETURN_ERROR, $message).
+sub next_plan_id
+{
+    my ( $rc, $n ) = AAPP::Util::counter_peek( 'aapp.planId', 'Plan ID', undef );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_ERROR, $n );
+    }
+    return ( RETURN_OK, "P-$n" );
+}
+
+# Usage     : my ($rc, $id) = allocate_plan_id()
+# Purpose   : Claims the next plan ID (aapp.planId).
+# Returns   : (RETURN_OK, 'P-<n>'), or (RETURN_ERROR, $message).
+sub allocate_plan_id
+{
+    return _allocate_id( 'aapp.planId', 'P-', 'aapp-planid', 'Plan ID', undef, 'plan.allocate' );
+}
+
+# Usage     : my ($rc, $id) = normalize_plan_id('P-42')
+# Purpose   : A provider's plan id as 'P-<n>'; anything but an integer is refused.
+# Returns   : (RETURN_OK, 'P-<n>'), or (RETURN_FAIL, $message).
+sub normalize_plan_id
+{
+    my ($raw) = @_;
+    my $n = ( $raw // '' ) =~ s/^P-//r;
+    if ( $n !~ /^[0-9]+$/ ) {
+        return ( RETURN_FAIL, "Plan ID: the provider must return an integer id (got: '" . ( $raw // '' ) . "')." );
+    }
+    return ( RETURN_OK, "P-$n" );
+}
+
+# ------------------------------------------------------------------------------
+# Plan resolver: P-9, 9, a file name or a slug to one plan file
+# ------------------------------------------------------------------------------
+
+# Usage     : my @files = _scope_files(@dirs)
+# Purpose   : The plan files under the search directories (recursive), registers and mini plans left out.
+# Returns   : List of paths.
+sub _scope_files
+{
+    my (@dirs) = @_;
+    require AAPP::MiniPlan;
+    my @found;
+    foreach my $dir ( grep { -d } @dirs ) {
+        File::Find::find(
+            {
+                no_chdir => 1,
+                wanted   => sub {
+                    my $name = $_ =~ s{.*/}{}r;
+                    if ( -f $_ && $name =~ /\.md$/ && $name !~ /^000-/ && !AAPP::MiniPlan::is_mini($name) ) {
+                        push @found, $_;
+                    }
+                },
+            },
+            $dir
+        );
+    }
+    my @sorted = sort @found;
+    return @sorted;
+}
+
+# Usage     : my $re = _name_glob($pattern)
+# Purpose   : A file-name glob (* ? [..]) as an anchored regex, as find -name reads it.
+# Returns   : A compiled regex.
+sub _name_glob
+{
+    my ($glob) = @_;
+    my $re = join( '', map { $_ eq '*' ? '.*' : $_ eq '?' ? '.' : $_ =~ /^\[/ ? $_ : quotemeta($_) } $glob =~ /(\[[^\]]*\]|\*|\?|.)/gs );
+    return qr/^$re$/s;
+}
+
+# Usage     : my ($rc, $path) = resolve_plan_path($query, $verb, $scope, $root)
+# Purpose   : Resolves a plan reference: a path, a file name, P-9 / p9 / 9, or a slug, in a scope:
+#             current/ (by its files), done, aborted or release (by the ledgers' rows), or all (current/,
+#             then each ledger). An empty query picks the only plan for read-only verbs; '#9' is refused
+#             as an issue. The plan found is read once; an unreadable one is refused before anything
+#             else reads it.
+# Returns   : (RETURN_OK, path relative to the checkout), or (RETURN_NOT_FOUND or RETURN_FAIL, $message).
+sub resolve_plan_path
+{
+    my ( $query, $verb, $scope, $root ) = @_;
+    $root //= AAPP::Paths::resolve()->{root};
+    my ( $rc, $path ) = _find_plan_path( $query, $verb, $scope, $root );
+    if ( $rc != RETURN_OK ) {
+        return ( $rc, $path );
+    }
+    my $file = -f "$root/$path" ? "$root/$path" : $path;
+    my $error = AAPP::Doc::Head->plan_doc($file)->{error};
+    if ( defined $error ) {
+        return ( RETURN_FAIL, $error );
+    }
+    return ( RETURN_OK, $path );
+}
+
+# Usage     : my ($rc, $path) = _find_plan_path($query, $verb, $scope, $root)
+# Purpose   : The plan file a reference names (see resolve_plan_path), without reading it: the first scope
+#             of the order that finds it wins.
+# Returns   : (RETURN_OK, path relative to the checkout), or (RETURN_NOT_FOUND or RETURN_FAIL, $message).
+sub _find_plan_path
+{
+    my ( $query, $verb, $scope, $root ) = @_;
+    $query //= '';
+    $verb  //= 'inspect';
+    $scope //= 'current';
+    if ( !defined $root ) {
+        return ( RETURN_FAIL, 'Plan resolver: not inside a Git repository.' );
+    }
+    my $plans = "$root/.plans";
+    if ( !-d $plans ) {
+        return ( RETURN_FAIL, "Plan resolver: .plans/ directory not found in '$root'." );
+    }
+    if ( !grep { $_ eq $scope } @PLAN_SCOPES ) {
+        return ( RETURN_FAIL, "Plan resolver: invalid search scope '$scope' (must be " . join( ', ', @PLAN_SCOPES ) . ').' );
+    }
+    my @order = $scope eq 'all' ? ( 'current', @LEDGER_SCOPES ) : ($scope);
+    my $rel   = sub { my ($p) = @_; return index( $p, "$root/" ) == 0 ? substr( $p, length($root) + 1 ) : $p };
+
+    if ( $query ne '' && -f $query ) {
+        return ( RETURN_OK, $rel->($query) );
+    }
+    if ( $query =~ /^#/ ) {
+        my ( $b_rc, $body ) = AAPP::IssueId::issue_id_body($query);
+        if ( $b_rc == RETURN_OK && "#$body" eq $query ) {
+            my $hint = AAPP::IssueId::issue_id_is_numeric($query) ? ' Did you mean ' . ( 'P-' . substr( $query, 1 ) ) . '?' : '';
+            return ( RETURN_FAIL, "Plan resolver: '$query' is an issue reference, not a plan.$hint" );
+        }
+    }
+    if ( $query ne '' ) {
+        foreach my $where (@order) {
+            my ( $rc, $found ) = $where eq 'current' ? _find_in_current( $query, $plans ) : _find_in_ledgers( $query, $where, $plans );
+            if ( $rc == RETURN_OK ) {
+                return ( RETURN_OK, $rel->($found) );
+            }
+            if ( $rc != RETURN_NOT_FOUND ) {
+                return ( $rc, $found );
+            }
+        }
+    }
+
+    my @files;
+    foreach my $where (@order) {
+        my ( $rc, $found ) = _scope_plans( $where, $plans );
+        if ( $rc != RETURN_OK ) {
+            return ( $rc, $found );
+        }
+        push @files, @{$found};
+    }
+    my %seen;
+    my @names = grep { !$seen{$_}++ } sort map { File::Basename::basename($_) } @files;
+    my $avail = @names ? join( ', ', @names ) : '(none)';
+    if ( $query ne '' ) {
+        return ( RETURN_NOT_FOUND, "Plan resolver: plan '$query' not found. Plans in $scope/: $avail" );
+    }
+    if ( $verb eq 'freeze' || $verb eq 'done' ) {
+        return ( RETURN_FAIL, "Plan resolver: name the plan for '$verb'. Plans in $scope/: $avail" );
+    }
+    if ( @files == 1 ) {
+        return ( RETURN_OK, $rel->( $files[0] ) );
+    }
+    if ( !@files ) {
+        return ( RETURN_NOT_FOUND, "Plan resolver: no blueprints found in $scope/." );
+    }
+    return ( RETURN_FAIL, "Plan resolver: several blueprints in $scope/; name one: $avail" );
+}
+
+# Usage     : my ($rc, $file) = _find_in_current($query, $plans)
+# Purpose   : The plan in current/ a query names: a file name (or a glob of one), P-9 / p9 / 9 by the file
+#             name or its Plan ID, else a slug part of one file name.
+# Returns   : (RETURN_OK, path), (RETURN_NOT_FOUND), or (RETURN_FAIL, $message) when it is ambiguous.
+sub _find_in_current
+{
+    my ( $query, $plans ) = @_;
+    my $dir = "$plans/current";
+    if ( -f "$dir/$query" ) {
+        return ( RETURN_OK, "$dir/$query" );
+    }
+    my @files = _scope_files($dir);
+    my $glob  = _name_glob($query);
+    my ($named) = grep { ( $_ =~ s{.*/}{}r ) =~ $glob } @files;
+    if ( defined $named ) {
+        return ( RETURN_OK, $named );
+    }
+    my $num = AAPP::Util::plan_number($query);
+    my @matches;
+    if ( defined $num ) {
+        foreach my $file (@files) {
+            my $name = $file =~ s{.*/}{}r;
+            if ( $name =~ /^[pP]0*\Q$num\E-/ ) {
+                push @matches, $file;
+                next;
+            }
+            my $id = ( AAPP::Doc::Head->plan_doc($file)->header('Plan ID') // '' ) =~ tr/`//dr;
+            if ( substr( $id, 0, 2 ) eq 'P-' && substr( $id, 2 ) ne '' && substr( $id, 2 ) !~ /[^0-9]/ && substr( $id, 2 ) == $num ) {
+                push @matches, $file;
+            }
+        }
+    }
+    if ( !@matches ) {
+        my $lower = lc $query;
+        @matches = grep { index( lc( $_ =~ s{.*/}{}r ), $lower ) >= 0 } @files;
+    }
+    if ( !@matches ) {
+        return (RETURN_NOT_FOUND);
+    }
+    if ( @matches > 1 ) {
+        my $root = File::Basename::dirname($plans);
+        return ( RETURN_FAIL, "Plan resolver: '$query' is ambiguous: " . join( ', ', map { substr( $_, length($root) + 1 ) } @matches ) );
+    }
+    return ( RETURN_OK, $matches[0] );
+}
+
+# Usage     : my ($rc, $file) = _find_in_ledgers($query, 'done', $plans)
+# Purpose   : The plan a ledger scope's rows name: P-9 / p9 / 9 against the Plan ID cell, else a file name
+#             or stem against the linked file's stem (exact first, then part of it); the first matching
+#             row in the ledgers' order wins (a release's ledgers newest first).
+# Returns   : (RETURN_OK, the linked file), (RETURN_NOT_FOUND), or (RETURN_FAIL, $message) for a row whose
+#             file is missing or a ledger that cannot be read.
+sub _find_in_ledgers
+{
+    my ( $query, $scope, $plans ) = @_;
+    my $num = AAPP::Util::plan_number($query);
+    foreach my $ledger ( _scope_ledgers( $scope, $plans ) ) {
+        my @hits;
+        if ( defined $num ) {
+            my ( $rc, $rows ) = _ledger_call( $scope, $ledger, 'find_by_id', "P-$num" );
+            if ( $rc != RETURN_OK ) {
+                return ( $rc, $rows );
+            }
+            @hits = grep {defined} @{$rows};
+        }
+        if ( !@hits ) {
+            my ( $rc, $rows ) = _ledger_call( $scope, $ledger, 'find_by_slug', File::Basename::basename($query) );
+            if ( $rc != RETURN_OK ) {
+                return ( $rc, $rows );
+            }
+            @hits = @{$rows};
+        }
+        if ( !@hits ) {
+            next;
+        }
+        my $file = _linked_file( $ledger, $hits[0] );
+        if ( !-f $file ) {
+            my $at = substr( $ledger, length( File::Basename::dirname($plans) ) + 1 );
+            return ( RETURN_FAIL, "Plan resolver: the row of $hits[0]{plan_id} in $at links $hits[0]{link}, which is missing." );
+        }
+        return ( RETURN_OK, $file );
+    }
+    return (RETURN_NOT_FOUND);
+}
+
+# Usage     : my ($rc, $files) = _scope_plans('done', $plans)
+# Purpose   : The plan files a scope holds: current/'s files; a ledger scope's rows' linked files.
+# Returns   : (RETURN_OK, [paths]), or (RETURN_FAIL, $message) for a ledger that cannot be read.
+sub _scope_plans
+{
+    my ( $scope, $plans ) = @_;
+    if ( $scope eq 'current' ) {
+        return ( RETURN_OK, [ _scope_files("$plans/current") ] );
+    }
+    my @files;
+    foreach my $ledger ( _scope_ledgers( $scope, $plans ) ) {
+        my ( $rc, $rows ) = _ledger_call( $scope, $ledger, 'plans' );
+        if ( $rc != RETURN_OK ) {
+            return ( $rc, $rows );
+        }
+        push @files, map { _linked_file( $ledger, $_ ) } @{$rows};
+    }
+    return ( RETURN_OK, \@files );
+}
+
+# Usage     : my @ledgers = _scope_ledgers('release', $plans)
+# Purpose   : The ledgers of a ledger scope that exist: done the archive ledger, aborted the aborted
+#             ledger, release each release's ledger, newest first.
+# Returns   : List of paths.
+sub _scope_ledgers
+{
+    my ( $scope, $plans ) = @_;
+    my @ledgers =
+          $scope eq 'done'    ? AAPP::Paths::archive_ledger($plans)
+        : $scope eq 'aborted' ? AAPP::Paths::aborted_ledger($plans)
+        :                       AAPP::Paths::release_ledgers($plans);
+    return grep { defined && -f } @ledgers;
+}
+
+# Usage     : my ($rc, $rows) = _ledger_call('aborted', $ledger, 'find_by_slug', 'ledger-base')
+# Purpose   : A lookup of a ledger's type module (AAPP::Ledger::Aborted for the aborted ledger, else
+#             AAPP::Ledger::Archive) on the ledger; a ledger the module refuses is refused, naming it.
+# Returns   : (RETURN_OK, [what the lookup returns]), or (RETURN_FAIL, $message).
+sub _ledger_call
+{
+    my ( $scope, $ledger, $name, @args ) = @_;
+    require AAPP::Ledger::Archive;
+    require AAPP::Ledger::Aborted;
+    my $lookup = ( $scope eq 'aborted' ? 'AAPP::Ledger::Aborted' : 'AAPP::Ledger::Archive' )->can($name);
+    my @rows = eval { $lookup->( $ledger, @args ) };
+    if ( my $why = $@ ) {
+        chomp($why);
+        return ( RETURN_FAIL, "Plan resolver: cannot read $ledger: $why" );
+    }
+    return ( RETURN_OK, \@rows );
+}
+
+# Usage     : my $file = _linked_file($ledger, $row)
+# Purpose   : The plan file a ledger row links, beside its ledger.
+# Returns   : The path.
+sub _linked_file
+{
+    my ( $ledger, $row ) = @_;
+    return File::Basename::dirname($ledger) . "/$row->{link}";
+}
 
 # ------------------------------------------------------------------------------
 # Plan files
@@ -79,7 +458,7 @@ sub plan_file
     if ( !defined $root ) {
         return ( RETURN_FAIL, 'Not inside a Git repository.' );
     }
-    my ( $rc, $rel ) = AAPP::State::resolve_plan_path( $query, $verb, $scope, $root );
+    my ( $rc, $rel ) = resolve_plan_path( $query, $verb, $scope, $root );
     if ( $rc != RETURN_OK ) {
         return ( $rc, $rel );
     }
@@ -98,7 +477,7 @@ sub plan_file
 sub id_of
 {
     my ($pf) = @_;
-    my $id = AAPP::State::plan_id($pf);
+    my $id = AAPP::Doc::Head->plan_doc($pf)->plan_id();
     if ( defined $id && $id ne '' ) {
         return ( split( /\s+/, $id ) )[0];
     }
@@ -153,7 +532,7 @@ sub plan_edit
     }
     my ( $l_rc, $entry ) = AAPP::Lease::lease_checked( 'plans', $pf );
     return ( $l_rc, $entry ) if $l_rc != RETURN_OK;
-    AAPP::State::forget($pf);
+    AAPP::Util::forget($pf);
     my ( $r_rc, $doc ) = AAPP::Doc::Head->plan_read($pf);
     if ( $r_rc != RETURN_OK ) {
         return ( RETURN_ERROR, $doc );
@@ -189,7 +568,7 @@ sub plan_create
     $entry->{snapshot} = undef;
     my ( $rc, $message ) = $doc->save();
     AAPP::Lease::lease_stamp($entry);
-    AAPP::State::forget($pf);
+    AAPP::Util::forget($pf);
     return ( $rc, $rc == RETURN_OK ? '' : $message );
 }
 
@@ -221,7 +600,7 @@ sub plan_remove
     if ( !unlink($pf) ) {
         return ( RETURN_ERROR, "Cannot remove $pf: $!" );
     }
-    AAPP::State::forget($pf);
+    AAPP::Util::forget($pf);
     return ( RETURN_OK, '' );
 }
 
@@ -242,7 +621,7 @@ sub plan_rollback
         }
         if ( !defined $bytes ) {
             unlink($pf);
-            AAPP::State::forget($pf);
+            AAPP::Util::forget($pf);
             return ( RETURN_OK, '' );
         }
         my ( $w_rc, $w_why ) = AAPP::Lease::snapshot_write( $pf, $bytes );
@@ -292,7 +671,7 @@ sub write_lines
         unlink($tmp);
         return RETURN_ERROR;
     }
-    AAPP::State::forget($file);
+    AAPP::Util::forget($file);
     return RETURN_OK;
 }
 
@@ -320,7 +699,7 @@ sub set_status
 {
     my ( $pf, $slug ) = @_;
     my ( $rc, $message ) = AAPP::Config::plan_set_status( $pf, $slug );
-    AAPP::State::forget($pf);
+    AAPP::Util::forget($pf);
     return ( $rc, $message );
 }
 
@@ -332,10 +711,11 @@ sub set_status
 sub refuse_unless_incubator
 {
     my ( $pf, $label ) = @_;
-    my $slug = AAPP::State::effective_status($pf);
+    my $doc  = AAPP::Doc::Head->plan_doc($pf);
+    my $slug = $doc->effective_status();
     if ( $slug eq '' || $slug eq 'frozen' || $slug eq 'in-development' || $slug eq 'blocked' ) {
         return ( RETURN_FAIL,
-            "Plan is not in the incubator (current status: " . AAPP::Config::plan_status_text($pf) . ").\n   Only 🟣 Under Review or 📝 Refining plans take '" . lc($label) . "'." );
+            "Plan is not in the incubator (current status: " . ( $doc->header('Status') // '' ) . ").\n   Only 🟣 Under Review or 📝 Refining plans take '" . lc($label) . "'." );
     }
     return ( RETURN_OK, '' );
 }
@@ -386,16 +766,17 @@ sub refuse_planning_worktree
 sub activation_gate
 {
     my ($pf) = @_;
-    my @mine = AAPP::State::plan_target_paths($pf);
+    my $doc  = AAPP::Doc::Head->plan_doc($pf);
+    my @mine = AAPP::Doc::Targets::paths( $doc, 'targets' );
     if ( !@mine ) {
         return ( RETURN_OK, '' );
     }
     my $me    = File::Basename::basename( $pf, '.md' );
-    my $me_id = AAPP::State::plan_field( $pf, 'Plan ID' ) // $me;
+    my $me_id = $doc->header('Plan ID') // $me;
     foreach my $t (@mine) {
-        foreach my $c ( grep { $_->{plan} ne $me_id } AAPP::State::claims_for_path($t) ) {
+        foreach my $c ( grep { $_->{plan} ne $me_id } AAPP::Amend::claims_for_path($t) ) {
             my $holder = $c->{via} eq 'request' ? "R$c->{n} of $c->{plan}" : "in-flight plan '$c->{plan}'";
-            if ( AAPP::State::is_shared_doc($t) ) {
+            if ( AAPP::Paths::is_shared_doc($t) ) {
                 AAPP::Logger::print_msg( RETURN_OK, "[Shared Doc] $me and $c->{plan} both update '$t' (shared docs never block; see union merge).", 1 );
                 next;
             }
@@ -403,14 +784,14 @@ sub activation_gate
         }
     }
     my $ledger = AAPP::Paths::issues_ledger();
-    if ( !defined $ledger || !-f $ledger || defined AAPP::State::plan_base($pf) ) {
+    if ( !defined $ledger || !-f $ledger || defined( ( $doc->base() )[0] ) ) {
         return ( RETURN_OK, '' );
     }
     require AAPP::Issue;
     my %mine = map { $_ => 1 } @mine;
     foreach my $qid ( AAPP::Issue::queued_blockers() ) {
         foreach my $qf ( AAPP::Issue::location_paths( AAPP::Issue::issue_row($qid) ) ) {
-            if ( !AAPP::State::is_shared_doc($qf) && $mine{$qf} ) {
+            if ( !AAPP::Paths::is_shared_doc($qf) && $mine{$qf} ) {
                 return ( RETURN_FAIL, "[Activation Gate] $qf has a pending fix (#$qid); fix it first ('aapp issue fix next-blocker') or start another plan." );
             }
         }
@@ -434,7 +815,7 @@ sub open_questions
 sub write_plan_base
 {
     my ( $pf, $sha, $branch, $force ) = @_;
-    my $cur = ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) =~ tr/ \t//dr;
+    my $cur = ( AAPP::Doc::Head->plan_doc($pf)->header('Base') // '' ) =~ tr/ \t//dr;
     if ( !$force && $cur ne '' && $cur ne 'none' ) {
         return ( RETURN_OK, '' );
     }
@@ -465,7 +846,7 @@ sub write_plan_worktree
 sub worktree_abs
 {
     my ($pf) = @_;
-    my ( $rel, $branch ) = AAPP::State::plan_worktree($pf);
+    my ( $rel, $branch ) = AAPP::Doc::Head->plan_doc($pf)->worktree();
     if ( !defined $rel ) {
         return ();
     }
@@ -479,12 +860,13 @@ sub worktree_abs
 sub changelog_check
 {
     my ( $pf, $label ) = @_;
-    my ( $section, $text ) = AAPP::State::plan_changelog_decl($pf);
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    my ( $section, $text ) = $doc->changelog_decl();
     if ( !defined $section ) {
         return ( RETURN_FAIL,
             "Plan has no valid '* **Changelog:** <Added|Changed|Fixed>: <text>' header line.\n   Declare the plan's single CHANGELOG.md entry, then commit it with 'aapp plan commit'." );
     }
-    my $bullet = changelog_bullet( $text, AAPP::State::plan_id($pf) // 'P-?' );
+    my $bullet = changelog_bullet( $text, $doc->plan_id() // 'P-?' );
     my ( $rc, $max ) = AAPP::Config::get_int( 'aapp.changelogMaxLen', DEFAULT_CHANGELOG_MAX_LEN, 1 );
     if ( $rc != RETURN_OK ) {
         return ( $rc, $max );
@@ -583,8 +965,8 @@ sub _replace_all
 sub stamp_modes
 {
     my ( $pf, $sha ) = @_;
-    my $cm  = AAPP::State::plan_commit_mode($pf);
-    my $clm = AAPP::State::changelog_mode();
+    my $cm  = AAPP::Config::commit_mode();
+    my $clm = AAPP::Config::changelog_mode();
     return plan_edit(
         $pf,
         sub {
@@ -782,7 +1164,7 @@ sub drop_worktree
 sub made_for_issue
 {
     my ($pf) = @_;
-    my $n = AAPP::IssueId::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
+    my $n = AAPP::IssueId::issue_id_at_start( AAPP::Doc::Head->plan_doc($pf)->header('Target Issue') // '' );
     if ( !defined $n || $n eq '' ) {
         return;
     }
@@ -804,7 +1186,7 @@ sub made_for_issue
 sub target_issue
 {
     my ($pf) = @_;
-    my $n = AAPP::IssueId::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
+    my $n = AAPP::IssueId::issue_id_at_start( AAPP::Doc::Head->plan_doc($pf)->header('Target Issue') // '' );
     return defined $n && $n ne '' ? $n : undef;
 }
 
@@ -814,7 +1196,7 @@ sub target_issue
 sub target_cell
 {
     my ($pf) = @_;
-    my $t = AAPP::State::plan_field( $pf, 'Target Issue' ) // '';
+    my $t = AAPP::Doc::Head->plan_doc($pf)->header('Target Issue') // '';
     $t =~ s/ \*\(.*//;
     if ( $t eq '' || index( $t, '[Issue ID' ) >= 0 ) {
         $t = 'None';
@@ -833,7 +1215,8 @@ sub group_owning_branch
 {
     my ($branch) = @_;
     foreach my $pf ( current_files() ) {
-        if ( AAPP::State::is_group_plan($pf) && ( AAPP::State::plan_field( $pf, 'Feature Branch' ) // '' ) eq $branch ) {
+        my $doc = AAPP::Doc::Head->plan_doc($pf);
+        if ( ( $doc->type() // '' ) eq 'group' && ( $doc->header('Feature Branch') // '' ) eq $branch ) {
             return File::Basename::basename( $pf, '.md' );
         }
     }
@@ -882,17 +1265,17 @@ sub _ledger_ready
 {
     my ( $doc, $which ) = @_;
     if ( ( $which // '' ) ne 'amends' && ( $doc->type() // '' ) eq 'group' ) {
-        my $key = $doc->section_key($AAPP::State::LEDGER_HEADING);
+        my $key = $doc->section_key($AAPP::Amend::LEDGER_HEADING);
         if ( !defined $doc->section($key) ) {
-            $doc->add_section_before( $AAPP::State::LEDGER_HEADING, 'Change Log', '', '---', '' );
+            $doc->add_section_before( $AAPP::Amend::LEDGER_HEADING, 'Change Log', '', '---', '' );
         }
-        $doc->add_sub( $key, $_ ) for ( $AAPP::State::REQUESTS_HEADING, $AAPP::State::DECISIONS_HEADING );
-        $doc->add_sub( $key, $AAPP::State::REFRESHES_HEADING ) if ( $which // '' ) eq 'refreshes';
+        $doc->add_sub( $key, $_ ) for ( $AAPP::Amend::REQUESTS_HEADING, $AAPP::Amend::DECISIONS_HEADING );
+        $doc->add_sub( $key, $AAPP::Amend::REFRESHES_HEADING ) if ( $which // '' ) eq 'refreshes';
         return $key;
     }
-    my ($key) = grep { $doc->sub_block( $_, ( AAPP::Doc::heading($AAPP::State::AMENDS_HEADING) )[1] ) } $doc->sections();
+    my ($key) = grep { $doc->sub_block( $_, ( AAPP::Doc::heading($AAPP::Amend::AMENDS_HEADING) )[1] ) } $doc->sections();
     return $key if defined $key;
-    return $doc->add_sub( 'Blast Radius', $AAPP::State::AMENDS_HEADING ) ? 'Blast Radius' : undef;
+    return $doc->add_sub( 'Blast Radius', $AAPP::Amend::AMENDS_HEADING ) ? 'Blast Radius' : undef;
 }
 
 # Usage     : my ( $rc, $message ) = ledger_ensure($ledger_file, ['amends'])
@@ -927,10 +1310,10 @@ sub ledger_append
 {
     my ( $lf, $which, $line ) = @_;
     my %h3 = (
-        requests  => $AAPP::State::REQUESTS_HEADING,
-        decisions => $AAPP::State::DECISIONS_HEADING,
-        refreshes => $AAPP::State::REFRESHES_HEADING,
-        amends    => $AAPP::State::AMENDS_HEADING
+        requests  => $AAPP::Amend::REQUESTS_HEADING,
+        decisions => $AAPP::Amend::DECISIONS_HEADING,
+        refreshes => $AAPP::Amend::REFRESHES_HEADING,
+        amends    => $AAPP::Amend::AMENDS_HEADING
     );
     my $ok;
     my ( $rc, $why ) = plan_edit(
@@ -962,11 +1345,12 @@ sub ledger_lock
 sub ledger_next
 {
     my ( $lf, $kind ) = @_;
-    my @nums = $kind eq 'R' ? map { $_->{n} } AAPP::State::amend_requests($lf)
-        : $kind eq 'D' ? map { $_->{k} } AAPP::State::amend_decisions($lf)
-        : $kind eq 'U' ? map { $_->{n} } AAPP::State::amend_refreshes($lf)
-        : $kind eq 'C' ? map { $_->{n} } AAPP::State::amend_corrections($lf)
-        :                map { $_->{n} } AAPP::State::amend_deviations($lf);
+    my $doc = AAPP::Doc::Head->plan_doc($lf);
+    my @nums = $kind eq 'R' ? map { $_->{n} } AAPP::Amend::requests($doc)
+        : $kind eq 'D' ? map { $_->{k} } AAPP::Amend::decisions($doc)
+        : $kind eq 'U' ? map { $_->{n} } AAPP::Amend::refreshes($doc)
+        : $kind eq 'C' ? map { $_->{n} } AAPP::Amend::corrections($doc)
+        :                map { $_->{n} } AAPP::Amend::deviations($doc);
     my ($max) = sort { $b <=> $a } @nums;
     return ( $max // 0 ) + 1;
 }
@@ -978,7 +1362,7 @@ sub request_set_state
 {
     my ( $lf, $n, $state ) = @_;
     my $name = File::Basename::basename($lf);
-    my ($r) = grep { $_->{n} == $n } AAPP::State::amend_requests($lf);
+    my ($r) = grep { $_->{n} == $n } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc($lf) );
     if ( !defined $r ) {
         return ( RETURN_ERROR, "R$n is not in $name." );
     }
@@ -995,7 +1379,7 @@ sub request_set_state
 sub refresh_close
 {
     my ( $gf, @ns ) = @_;
-    my %line = map { ( $_->{n} => $_ ) } AAPP::State::amend_refreshes($gf);
+    my %line = map { ( $_->{n} => $_ ) } AAPP::Amend::refreshes( AAPP::Doc::Head->plan_doc($gf) );
     foreach my $n (@ns) {
         my $u = $line{$n} // return ( RETURN_ERROR, "U$n is not in " . File::Basename::basename($gf) . '.' );
         my $new = AAPP::Doc::Ledger::refresh_render( { %{$u}, state => 'refreshed' } );
@@ -1063,13 +1447,15 @@ sub drop_land_now
 sub close_requests
 {
     my ( $pf, $pid, $how, $sq, $br ) = @_;
-    my $lf = AAPP::State::ledger_file($pf);
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    my $lf  = AAPP::Amend::ledger_file($doc);
     if ( !defined $lf ) {
         return (RETURN_OK);
     }
-    my $plans = AAPP::State::plans_root();
+    my $plans  = AAPP::State::plans_root();
+    my $ledger = same_file( $lf, $pf ) ? $doc : AAPP::Doc::Head->plan_doc($lf);
     my %rels;
-    foreach my $r ( grep { $_->{requester} eq $pid && ( $_->{path} ne '' || $_->{heading} ne '' ) } AAPP::State::amend_requests($lf) ) {
+    foreach my $r ( grep { $_->{requester} eq $pid && ( $_->{path} ne '' || $_->{heading} ne '' ) } AAPP::Amend::requests($ledger) ) {
         my $st = $r->{state};
         my $new;
         if ( $st =~ /^landed\b/ ) {
@@ -1087,7 +1473,7 @@ sub close_requests
         } elsif ( $st eq 'committed' ) {
             my $sha = $sq // '';
             if ( $sha eq '' ) {
-                my $base  = AAPP::State::plan_base($pf);
+                my $base  = ( $doc->base() )[0];
                 my $range = defined $base && ( AAPP::Git::Refs::rev("$base^{commit}") )[0] == RETURN_OK ? "$base..$br" : $br;
                 my ( undef, $found ) = AAPP::Git::History::log_lines( { range => $range, format => '%h', grep => "^Amendment: R$r->{n}\$" } );
                 $sha = $found->[0];
@@ -1173,11 +1559,11 @@ sub freed_notice
     my (@paths) = @_;
     my %seen;
     foreach my $path ( grep { $_ ne '' && !$seen{$_}++ } @paths ) {
-        next if AAPP::State::claims_for_path($path);
-        foreach my $lf ( AAPP::State::open_ledgers() ) {
-            my ($w) = sort { $a->{n} <=> $b->{n} } grep { $_->{path} eq $path && $_->{state} eq 'pending' } AAPP::State::amend_requests($lf);
+        next if AAPP::Amend::claims_for_path($path);
+        foreach my $ledger ( AAPP::Amend::open_ledgers() ) {
+            my ($w) = sort { $a->{n} <=> $b->{n} } grep { $_->{path} eq $path && $_->{state} eq 'pending' } AAPP::Amend::requests($ledger);
             next if !defined $w;
-            my $id = id_of($lf);
+            my $id = id_of( $ledger->{file} );
             AAPP::Logger::print_msg( RETURN_OK, "`$path` is free: R$w->{n} ($w->{requester}) can be approved now: aapp amend approve $id $w->{n}", 1 );
             last;
         }
@@ -1191,7 +1577,7 @@ sub freed_notice
 sub open_requests
 {
     my ($lf) = @_;
-    return map { $_->{line} } grep { $_->{state} eq 'pending' || $_->{state} eq 'committed' || $_->{state} =~ /^approved\b/ } AAPP::State::amend_requests($lf);
+    return map { $_->{line} } grep { $_->{state} eq 'pending' || $_->{state} eq 'committed' || $_->{state} =~ /^approved\b/ } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc($lf) );
 }
 
 # Usage     : my ( $rc, $message ) = set_member($group_file, 'P-12', 'remove')
@@ -1296,17 +1682,19 @@ sub owner_check
     my $here  = Cwd::abs_path( AAPP::Paths::resolve()->{root} // '.' ) // '';
     my $bound = buffer_value( AAPP::State::active_buffer_file() );
     my ( $grp, $gf ) = ( '', undef );
-    if ( AAPP::State::is_group_plan($pf) ) {
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    if ( ( $doc->type() // '' ) eq 'group' ) {
         ( $grp, $gf ) = ( $pid, $pf );
     } else {
-        $grp = AAPP::State::plan_field( $pf, 'Group' ) // '';
+        $grp = $doc->header('Group') // '';
         if ( $grp ne '' ) {
             my ( $g_rc, $g_file ) = plan_file( $grp, 'refine' );
             $gf = $g_file if $g_rc == RETURN_OK;
         }
     }
     my $owner;
-    if ( ( AAPP::Config::plan_status_slug($pf) // '' ) eq 'in-development' && !( defined $gf && same_file( $gf, $pf ) ) ) {
+    my $slug = $doc->status_slug() // '';
+    if ( $slug eq 'in-development' && !( defined $gf && same_file( $gf, $pf ) ) ) {
         my ( $wt, undef, $rel ) = worktree_abs($pf);
         if ( defined $wt ) {
             if ( $here eq ( Cwd::abs_path($wt) // '' ) ) {
@@ -1319,8 +1707,8 @@ sub owner_check
             }
             $owner = "the checkout whose active plan is $pid";
         }
-    } elsif ( defined $gf && same_file( $gf, $pf ) && ( AAPP::Config::plan_status_slug($gf) // '' ) eq 'in-development' ) {
-        if ( $bound ne '' && ( $bound eq $grp || grep { $_ eq $bound } AAPP::State::group_members($gf) ) ) {
+    } elsif ( defined $gf && same_file( $gf, $pf ) && $slug eq 'in-development' ) {
+        if ( $bound ne '' && ( $bound eq $grp || grep { $_ eq $bound } $doc->header_members() ) ) {
             return ( RETURN_OK, '' );
         }
         $owner = "a checkout bound to a plan of group $grp (a member's worktree, or 'aapp plan active $grp')";
@@ -1340,7 +1728,7 @@ sub check_subject
     if ( $msg =~ /[\n\r]/ ) {
         return ( RETURN_FAIL, 'The message must be a single line (it becomes the commit subject).' );
     }
-    my ( $rc, $max ) = AAPP::State::subject_max_len();
+    my ( $rc, $max ) = AAPP::Config::subject_max_len();
     if ( $rc != RETURN_OK ) {
         return ( $rc, $max );
     }
@@ -1507,8 +1895,8 @@ sub targets
 {
     my ( $pf, $kind ) = @_;
     my @out;
-    foreach my $t ( AAPP::State::plan_target_paths($pf) ) {
-        my $shared = AAPP::State::is_shared_doc($t);
+    foreach my $t ( AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc($pf), 'targets' ) ) {
+        my $shared = AAPP::Paths::is_shared_doc($t);
         push @out, $t if ( $kind eq 'shared' ) == ( $shared ? 1 : 0 );
     }
     return @out;
@@ -1533,7 +1921,7 @@ sub member_files
 {
     my ($gf) = @_;
     my @out;
-    foreach my $m ( AAPP::State::group_members($gf) ) {
+    foreach my $m ( AAPP::Doc::Group->group_doc($gf)->header_members() ) {
         my $num = $m =~ s/^P-//r;
         push @out, sort glob( AAPP::State::plans_root() . "/current/P$num-*.md" );
     }
@@ -1546,19 +1934,20 @@ sub member_files
 sub inflight
 {
     my ($except) = @_;
-    return grep { ( !defined $except || !same_file( $_, $except ) ) && AAPP::State::is_in_flight($_) } current_files();
+    return grep { ( !defined $except || !same_file( $_, $except ) ) && AAPP::Doc::Head->plan_doc($_)->in_flight() } current_files();
 }
 
 # Usage     : my $state = conflict_state($plan_file)
-# Purpose   : 'done' for an archived or ✅ plan, else its status slug.
+# Purpose   : 'done' for an archived plan or one whose Status is named Done, else its status slug.
 # Returns   : The slug, or ''.
 sub conflict_state
 {
     my ($pf) = @_;
-    if ( $pf =~ m{/done/} || AAPP::Config::plan_status_text($pf) =~ /^✅/ ) {
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    if ( $pf =~ m{/done/} || ( ( $doc->header('Status') // '' ) =~ s/^[^A-Za-z]*//r ) eq 'Done' ) {
         return 'done';
     }
-    return AAPP::Config::plan_status_slug($pf) // '';
+    return $doc->status_slug() // '';
 }
 
 # Usage     : my @waves = waves($group_file)
@@ -1673,7 +2062,7 @@ sub gate_data
     return hook_data(
         plan_id      => AAPP::JSON::json_str($pid),
         plan_file    => AAPP::JSON::json_str($pf),
-        target_files => hook_list( AAPP::State::plan_target_paths($pf) ),
+        target_files => hook_list( AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc($pf), 'targets' ) ),
         @extra
     );
 }
@@ -1724,14 +2113,14 @@ sub wt_prepare
     if ( -e $wt->{path} ) {
         return ( RETURN_FAIL, "Path '$wt->{path}' already exists; a plan worktree never reuses a path." );
     }
-    my $grp  = AAPP::State::plan_field( $pf, 'Group' ) // '';
+    my $grp  = AAPP::Doc::Head->plan_doc($pf)->header('Group') // '';
     my $base = '';
     if ( $grp ne '' ) {
         my ( $g_rc, $gf ) = plan_file( $grp, 'start' );
         if ( $g_rc != RETURN_OK ) {
             return ( $g_rc, $gf );
         }
-        $base = AAPP::State::group_branch($gf) // '';
+        $base = AAPP::Doc::Group->group_doc($gf)->landing_branch() // '';
     } else {
         require AAPP::Issue;
         $base = AAPP::Issue::issue_dev_branch() // '';
@@ -1934,7 +2323,7 @@ sub restore_file
     open( my $out, '>:raw', $file ) or return ( RETURN_ERROR, "Cannot write $file back: $!" );
     print {$out} $bytes;
     close($out);
-    AAPP::State::forget($file);
+    AAPP::Util::forget($file);
     return ( RETURN_OK, '' );
 }
 
@@ -1996,7 +2385,7 @@ sub _shell_quote
 sub member_guide
 {
     my ($pf) = @_;
-    my $grp = AAPP::State::plan_field( $pf, 'Group' ) // '';
+    my $grp = AAPP::Doc::Head->plan_doc($pf)->header('Group') // '';
     my $gf  = $grp ne '' ? member_file($grp) : undef;
     if ( !defined $gf ) {
         return '';
@@ -2064,14 +2453,15 @@ sub start_in_worktree
     my $rel_pf = 'current/' . File::Basename::basename($pf);
     if ($freeze) {
         hook( 'post-freeze', hook_data( command => '"plan"', event => '"freeze"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel_pf) ) );
-        my ( undef, $cl ) = AAPP::State::plan_changelog_decl($pf);
-        AAPP::Logger::log_event( 'freeze', 'freeze', { id => $pid, type => 'plan', target_files => [ AAPP::State::plan_target_paths($pf) ], changelog => $cl // '' } );
+        my $doc = AAPP::Doc::Head->plan_doc($pf);
+        my ( undef, $cl ) = $doc->changelog_decl();
+        AAPP::Logger::log_event( 'freeze', 'freeze', { id => $pid, type => 'plan', target_files => [ AAPP::Doc::Targets::paths( $doc, 'targets' ) ], changelog => $cl // '' } );
     }
     hook( 'post-start', hook_data( command => '"plan"', event => '"start"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel_pf),
         worktree => AAPP::JSON::json_str($wt_p), branch => AAPP::JSON::json_str( $wt->{branch} ) ) );
     AAPP::Logger::log_event( 'start', 'start', {
         id => $pid, kind => 'plan', worktree => $rel, branch => $wt->{branch}, base_sha => $wt->{base_sha}, base_branch => $wt->{base_name},
-        group => AAPP::State::plan_field( $pf, 'Group' ) // '', restarted => 0 } );
+        group => AAPP::Doc::Head->plan_doc($pf)->header('Group') // '', restarted => 0 } );
     my @lines = (
         "Plan '$pid' activated into ⚡ In Development in its own worktree.",
         "   Worktree     : $wt_p",
@@ -2110,8 +2500,9 @@ sub group_start
         }
         $parent = shift(@args);
     }
-    my $gid = id_of($gf);
-    if ( ( AAPP::Config::plan_status_slug($gf) // '' ) ne 'frozen' ) {
+    my $gid  = id_of($gf);
+    my $gdoc = AAPP::Doc::Group->group_doc($gf);
+    if ( ( $gdoc->status_slug() // '' ) ne 'frozen' ) {
         return ( RETURN_FAIL, "Group $gid is not 🔷 Frozen; freeze it first." );
     }
     $parent = AAPP::State::dev_branch() // '' if $parent eq '';
@@ -2123,7 +2514,7 @@ sub group_start
     if ( defined $owner ) {
         return ( RETURN_FAIL, "'$parent' is the feature branch of group $owner; groups do not nest." );
     }
-    if ( AAPP::State::group_landing($gf) eq 'parent' ) {
+    if ( $gdoc->landing() eq 'parent' ) {
         return _group_start_on_parent( $gf, $gid, $parent, $ref );
     }
     my $num  = $gid =~ s/^P-//r;
@@ -2218,7 +2609,7 @@ sub group_stamp
 sub group_docs_sources
 {
     my ($gf) = @_;
-    my $parent = AAPP::State::plan_base_branch($gf) // AAPP::State::dev_branch() // '';
+    my $parent = AAPP::Doc::Head->plan_doc($gf)->base_branch() // AAPP::State::dev_branch() // '';
     my $ref    = $parent ne '' ? AAPP::State::branch_ref($parent) : undef;
     my $agents = AAPP::Paths::resolve()->{primary_root} . '/.agents';
     my ( undef, $arch_at ) = defined $ref ? AAPP::Git::Refs::rev("$ref^{commit}") : ( RETURN_FAIL, '' );
@@ -2264,16 +2655,17 @@ sub group_done_check
 {
     my ( $gf, $gid ) = @_;
     require AAPP::GroupDocs;
-    my @open = grep { defined member_file($_) } AAPP::State::group_members($gf);
+    my $gdoc = AAPP::Doc::Group->group_doc($gf);
+    my @open = grep { defined member_file($_) } $gdoc->header_members();
     if (@open) {
         return ( RETURN_FAIL, "Group $gid has members not archived: @open. Archive them first ('aapp plan done <id>')." );
     }
-    my $parent = AAPP::State::integrate_target($gf);
+    my $parent = $gdoc->base_branch();
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
-    if ( AAPP::State::group_landing($gf) eq 'parent' ) {
+    if ( $gdoc->landing() eq 'parent' ) {
         return _parent_group_done_check( $gf, $gid, $parent, $pref );
     }
-    my $fb = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
+    my $fb = $gdoc->header('Feature Branch') // '';
     if ( $fb eq '' || !( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] || !defined $pref ) {
         return ( RETURN_FAIL, "Group $gid: feature branch '$fb' or parent '" . ( $parent // '?' ) . "' not found." );
     }
@@ -2324,7 +2716,7 @@ sub _group_drift_check
 {
     my ( $gf, $gid ) = @_;
     my @bad;
-    my @open = map {"U$_->{n}"} grep { $_->{open} } AAPP::State::amend_refreshes($gf);
+    my @open = map {"U$_->{n}"} grep { $_->{open} } AAPP::Amend::refreshes( AAPP::Doc::Head->plan_doc($gf) );
     push @bad, "Group $gid has open refresh lines (" . join( ', ', @open ) . "); run 'aapp group refresh $gid'." if @open;
     my $agents = AAPP::Paths::resolve()->{primary_root} . '/.agents';
     my ( $h_rc, $edited ) = AAPP::Git::Index::has_changes( { dir => $agents, paths => ['CODEMAP.md'] } );
@@ -2408,8 +2800,9 @@ sub _restore_buffer
 sub group_done_prepare
 {
     my ( $gf, $gid, $prep ) = @_;
-    my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
-    my $parent = AAPP::State::integrate_target($gf);
+    my $gdoc   = AAPP::Doc::Group->group_doc($gf);
+    my $fb     = $gdoc->header('Feature Branch') // '';
+    my $parent = $gdoc->base_branch();
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     my ( $wt, $wt_rel ) = group_worktree_path($gid);
     %{$prep} = (
@@ -2417,7 +2810,7 @@ sub group_done_prepare
         fb            => $fb,
         created_wt    => 0,
         pre_merge_sha => undef,
-        prev_worktree => AAPP::State::plan_field( $gf, 'Worktree' ) // '',
+        prev_worktree => $gdoc->header('Worktree') // '',
         released      => [],
         wt_buf        => undef,
     );
@@ -2435,7 +2828,7 @@ sub group_done_prepare
             AAPP::Logger::print_msg( RETURN_OK, "Released group $gid from the active-plan buffer of " . _worktree_name( $entry->{path} ) . '.', 1 );
         }
     }
-    if ( AAPP::State::group_landing($gf) eq 'parent' ) {
+    if ( $gdoc->landing() eq 'parent' ) {
         $fb = $prep->{fb} = group_docs_branch( $gf, $gid );
         if ( ( AAPP::Git::Worktree::worktree_add( $wt, $fb, { base => $pref } ) )[0] != RETURN_OK ) {
             return ( RETURN_FAIL, "git worktree add failed for '$wt_rel' ($fb from $parent): " . AAPP::Git::last_error() );
@@ -2503,12 +2896,12 @@ sub group_done_rollback
     if ( $prep->{created_branch} && ( AAPP::Git::Refs::branch_delete($fb) )[0] != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, "Could not delete the temporary branch '$fb'; delete it with 'git branch -D $fb'.", 1 );
     }
-    if ( -f $gf && ( AAPP::State::plan_field( $gf, 'Worktree' ) // '' ) ne ( $prep->{prev_worktree} // '' ) ) {
+    if ( -f $gf && ( AAPP::Doc::Head->plan_doc($gf)->header('Worktree') // '' ) ne ( $prep->{prev_worktree} // '' ) ) {
         my ( $w_rc, $w_why ) = write_plan_field( $gf, 'Worktree', $prep->{prev_worktree} // '' );
         AAPP::Logger::print_msg( RETURN_WARN, $w_why, 1 ) if $w_rc != RETURN_OK;
     }
     _restore_buffer($_) for @{ $prep->{released} // [] };
-    AAPP::State::forget($gf);
+    AAPP::Util::forget($gf);
     return 1;
 }
 
@@ -2565,7 +2958,7 @@ sub group_done_docs
         return ( RETURN_FAIL,
             "Could not commit the group's ARCHITECTURE.md and changelog in $wt_rel; nothing archived. Run 'aapp group done $gid' again once the cause is fixed." );
     }
-    AAPP::State::forget($gf);
+    AAPP::Util::forget($gf);
     return ( RETURN_OK, '' );
 }
 
@@ -2613,7 +3006,8 @@ sub group_docs_notify
         $before{$file} = group_docs_text( $file, $old_tip->{$file} // '' ) // '';
         $after{$file} = { text => group_docs_text( $file, $new_tip->{$file} // '' ) // '' };
     }
-    foreach my $gf ( grep { AAPP::State::is_group_plan($_) && AAPP::State::is_in_flight($_) } current_files() ) {
+    foreach my $gdoc ( grep { ( $_->type() // '' ) eq 'group' && $_->in_flight() } map { AAPP::Doc::Head->plan_doc($_) } current_files() ) {
+        my $gf = $gdoc->{file};
         my $id = id_of($gf);
         next if $id eq $gid;
         my ( $rc, $doc ) = committed_plan($gf);
@@ -2622,7 +3016,7 @@ sub group_docs_notify
             AAPP::Logger::print_msg( RETURN_WARN, "Group $id: its sections could not be compared with the landed ones: $doc", 1 );
             next;
         }
-        my $same = ( AAPP::State::integrate_target($gf) // '' ) eq $parent;
+        my $same = ( $gdoc->base_branch() // '' ) eq $parent;
         my @lines;
         foreach my $e ( AAPP::GroupDocs::stale_sections( $doc, \%after ) ) {
             my $file = $e->{file};
@@ -2656,8 +3050,8 @@ sub _refresh_lines_add
 
     my ( $c_rc, $edited ) = AAPP::Git::Index::has_changes( { dir => AAPP::State::plans_root(), paths => ["current/$name"] } );
     return $done->( RETURN_FAIL, "Group $gid: its plan has uncommitted changes; $todo" ) if $c_rc != RETURN_OK || $edited;
-    AAPP::State::forget($gf);
-    my %open = map { ( "$_->{file}\0$_->{heading}" => 1 ) } grep { $_->{open} } AAPP::State::amend_refreshes($gf);
+    AAPP::Util::forget($gf);
+    my %open = map { ( "$_->{file}\0$_->{heading}" => 1 ) } grep { $_->{open} } AAPP::Amend::refreshes( AAPP::Doc::Head->plan_doc($gf) );
     @lines = grep { !$open{"$_->{file}\0$_->{heading}"} } @lines;
     return $done->( RETURN_OK, '' ) if !@lines;
 
@@ -2688,7 +3082,7 @@ sub _refresh_lines_add
 sub member_group_check
 {
     my ( $pf, $label, $wt_mode ) = @_;
-    my $grp = AAPP::State::plan_field( $pf, 'Group' ) // '';
+    my $grp = AAPP::Doc::Head->plan_doc($pf)->header('Group') // '';
     if ( $grp eq '' ) {
         return ( RETURN_OK, '' );
     }
@@ -2754,19 +3148,20 @@ sub ig_decide
     if ( !$INTEGRATE_MODES{$cfg} ) {
         return ( RETURN_FAIL, "aapp.integrate is '$cfg'; use squash, ff, hook or manual." );
     }
-    my $group = AAPP::State::is_group_plan($pf);
+    my $doc   = AAPP::Doc::Head->plan_doc($pf);
+    my $group = ( $doc->type() // '' ) eq 'group';
     if ( $ig->{target} ne '' ) {
         if ($group) {
             return ( RETURN_FAIL, "A group lands in its parent from its Base; 'target' is for a plan in no group." );
         }
-        if ( ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) ne '' ) {
+        if ( ( $doc->header('Group') // '' ) ne '' ) {
             return ( RETURN_FAIL, "A member lands on its group's feature branch; 'target' is for a plan in no group." );
         }
     }
     if ( $ig->{no} || $group ) {
         return ( RETURN_OK, '' );
     }
-    if ( !AAPP::State::plan_worktree($pf) ) {
+    if ( !$doc->worktree() ) {
         if ( $ig->{req} ) {
             return ( RETURN_FAIL, File::Basename::basename( $pf, '.md' ) . ' has no plan worktree: its commits are on the development branch already.' );
         }
@@ -2826,12 +3221,13 @@ sub ig_hook_registered
 sub ig_preflight
 {
     my ( $pf, $pid, $ig ) = @_;
-    my $is_group = AAPP::State::is_group_plan($pf);
+    my $doc      = AAPP::Doc::Head->plan_doc($pf);
+    my $is_group = ( $doc->type() // '' ) eq 'group';
     my ( $wt, $br ) = worktree_abs($pf);
     my $cut_later = 0;
     if ( $is_group && !defined $br ) {
-        $cut_later = AAPP::State::group_landing($pf) eq 'parent' ? 1 : 0;
-        $br = $cut_later ? group_docs_branch( $pf, $pid ) : AAPP::State::plan_field( $pf, 'Feature Branch' );
+        $cut_later = $doc->landing() eq 'parent' ? 1 : 0;
+        $br = $cut_later ? group_docs_branch( $pf, $pid ) : $doc->header('Feature Branch');
         ($wt) = group_worktree_path($pid);
     }
     @{$ig}{qw(wt plan_br already auto_rebased)} = ( $wt, $br, 0, 0 );
@@ -2839,9 +3235,9 @@ sub ig_preflight
     if ( !$cut_later && !_ref_exists("refs/heads/$br") ) {
         return ( RETURN_FAIL, "Plan branch '$br' not found; integrate it by hand or archive with 'no-integrate'." );
     }
-    my $t = $ig->{target} ne '' ? $ig->{target} : AAPP::State::integrate_target($pf);
+    my $t = $ig->{target} ne '' ? $ig->{target} : $doc->base_branch();
     if ( !defined $t ) {
-        my $hint = AAPP::State::is_group_plan($pf) || ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) ne '' ? '' : "; name one with 'target <branch>'";
+        my $hint = $is_group || ( $doc->header('Group') // '' ) ne '' ? '' : "; name one with 'target <branch>'";
         return ( RETURN_FAIL, "No integration target: the plan's Base names no branch$hint." );
     }
     $ig->{target_br} = $t;
@@ -2888,7 +3284,7 @@ sub ig_preflight
             AAPP::Logger::print_msg( $rb_rc, $rb_why, 1 );
             return ig_release( $ig, RETURN_FAIL, "Automated rebase encountered merge conflicts; rebase it first: aapp plan rebase $pid" );
         }
-        AAPP::State::forget($pf);
+        AAPP::Util::forget($pf);
         AAPP::Logger::print_msg( RETURN_OK, "[Integrate] Successfully rebased '$br' onto '$t' (0 conflicts).", 1 );
         $ig->{auto_rebased} = 1;
     }
@@ -2921,7 +3317,7 @@ sub ig_message
 {
     my ( $pf, $pid, $target, $last ) = @_;
     my $title = title_of($pf);
-    my ( $m_rc, $max ) = AAPP::State::subject_max_len();
+    my ( $m_rc, $max ) = AAPP::Config::subject_max_len();
     if ( $m_rc != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
         $max = DEFAULT_SUBJECT_MAX_LEN;
@@ -2930,7 +3326,7 @@ sub ig_message
     if ( length($subject) > $max ) {
         $subject = 'feat: ' . substr( $title, 0, $max - length($pid) - 13 ) . "... ($pid)";
     }
-    my ( undef, $text ) = AAPP::State::plan_changelog_decl($pf);
+    my ( undef, $text ) = AAPP::Doc::Head->plan_doc($pf)->changelog_decl();
     my @lines = ($subject);
     push @lines, '', $text if defined $text;
     push @lines, '', "Plan-ID: $pid", "Plan-Parent: $target", 'Base-Branch: ' . ( AAPP::State::dev_branch() // '' );
@@ -2962,7 +3358,7 @@ sub sq_decide
     if ( $ig->{already} ) {
         return \%sq;
     }
-    my $t = $ig->{target_br} // AAPP::State::integrate_target($pf);
+    my $t = $ig->{target_br} // AAPP::Doc::Head->plan_doc($pf)->base_branch();
     if ( !defined $t || !_ref_exists("refs/heads/$t") ) {
         return \%sq;
     }
@@ -3047,7 +3443,7 @@ sub sq_correct_records
     my ( $pf, $pid, $sq ) = @_;
     my $plans = AAPP::State::plans_root();
     my $bname = File::Basename::basename($pf);
-    my $old   = ( AAPP::State::plan_commits($pf) )[-1];
+    my $old   = ( AAPP::Doc::Head->plan_doc($pf)->commits() )[-1];
     my ( $w_rc, $w_why ) = write_plan_commits( $pf, $sq->{new} );
     if ( $w_rc != RETURN_OK ) {
         return ( $w_rc, $w_why );
@@ -3158,7 +3554,7 @@ sub ig_run
     }
     AAPP::Logger::print_msg( RETURN_OK, "[Integrate] $br integrated into $t ($ig->{mode}, " . short_sha($t) . ').', 1 );
     @{$ig}{qw(codemap_failed codemap_why)} = ( 0, '' );
-    if ( AAPP::State::is_group_plan($pf) ) {
+    if ( ( AAPP::Doc::Head->plan_doc($pf)->type() // '' ) eq 'group' ) {
         my $agents  = AAPP::Paths::resolve()->{primary_root} . '/.agents';
         my %old_tip = ( 'ARCHITECTURE.md' => $ig->{parent_old}, '.agents/CODEMAP.md' => full_sha( 'HEAD', $agents ) );
         my ( $m_rc, $m_why ) = group_done_codemap( $pf, $pid );
@@ -3401,8 +3797,9 @@ sub group_worktree
 sub group_merge_parent
 {
     my ( $gf, $opt ) = @_;
-    my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
-    my $parent = AAPP::State::plan_base_branch($gf);
+    my $gdoc   = AAPP::Doc::Head->plan_doc($gf);
+    my $fb     = $gdoc->header('Feature Branch') // '';
+    my $parent = $gdoc->base_branch();
     my $has    = $fb ne '' ? _ref_exists("refs/heads/$fb") : 0;
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     if ( !$has || !defined $pref ) {
@@ -3469,7 +3866,7 @@ sub plan_restore
     if (@busy) {
         return ( RETURN_FAIL, "$pid cannot come back: current/" . File::Basename::basename( $busy[0] ) . ' has its id or slug.' );
     }
-    if ( AAPP::State::is_group_plan($af) ) {
+    if ( ( AAPP::Doc::Head->plan_doc($af)->type() // '' ) eq 'group' ) {
         return ( RETURN_FAIL, "$pid is a group plan; its members were aborted with it. Restore them one by one." );
     }
     require AAPP::Issue;

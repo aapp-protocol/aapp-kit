@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Head ();
 use AAPP::Issue  ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
@@ -69,7 +70,7 @@ sub block
         return ( RETURN_FAIL, "#$num is not an active issue in ISSUES.md." );
     }
     %{$data} = ( plan_id => $pid, issue => "#$num", commit => '' );
-    my ($ids) = AAPP::Issue::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
+    my ($ids) = AAPP::Issue::blocked_on_parse( AAPP::Doc::Head->plan_doc($pf)->header('Blocked On') // '' );
     if ( grep { $_ eq "#$num" } @{$ids} ) {
         return ( RETURN_OK, "$pid is already blocked on #$num; nothing changed." );
     }
@@ -77,7 +78,7 @@ sub block
     if ( $s_rc != RETURN_OK ) {
         return ( RETURN_FAIL, 'Could not write the BLOCKED status into current/' . File::Basename::basename($pf) . ".\n   $s_why" );
     }
-    AAPP::State::forget($pf);
+    AAPP::Util::forget($pf);
     my ( $rc, $sha ) = AAPP::Plan::edit_commit( $subject, \%edit, 'current/' . File::Basename::basename($pf) );
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, $sha );

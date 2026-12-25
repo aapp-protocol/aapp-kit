@@ -319,7 +319,7 @@ sub _sync_issue
 sub _text_members
 {
     my ($n) = @_;
-    my ( $rc, $text ) = AAPP::State::issue_text_get($n);
+    my ( $rc, $text ) = AAPP::Issue::issue_text_get($n);
     if ( $rc != RETURN_OK || ( $text // '' ) eq '' ) {
         return '';
     }
@@ -394,7 +394,7 @@ sub _sync_plan
     my $d = _dir();
     my $b = File::Basename::basename( $f, '.md' );
     my ( $temp, $slug ) = $b =~ /^P([0-9]+)-(.*)$/;
-    my ( $rc, $pid ) = AAPP::State::allocate_plan_id();
+    my ( $rc, $pid ) = AAPP::Plan::allocate_plan_id();
     if ( $rc != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, "$b stays staged: no plan id could be had. $pid", 1 );
         return RETURN_FAIL;

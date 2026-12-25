@@ -210,6 +210,46 @@ sub test_header_getter_and_setter
     return 1;
 }
 
+sub test_header_facts
+{
+    my ($self) = @_;
+    my $blocked = $PLAN =~ s/🟣 Under Review/🟥 BLOCKED/r =~ s/(\* \*\*Base:\*\*) none/* **Blocked On:** #12 (was ⚡ In Development)\n* **Also Closes:** #3, #4\n$1 `abc123` (develop)/r;
+    my $d = doc($blocked);
+    $self->eq_or_die( $d->status_slug(),      'blocked',        'the status slug' );
+    $self->eq_or_die( $d->effective_status(), 'in-development', 'a blocked plan: the status it was in' );
+    $self->eq_or_die( $d->in_flight(),        1,                'so it is in flight' );
+    $self->eq_or_die( join( ',', $d->also_closes() ), '#3,#4', 'the Also Closes list' );
+    $self->eq_or_die( join( ',', $d->changelog_decl() ), 'Added,fixture', 'the declared changelog entry' );
+    $self->eq_or_die( join( ',', map { $_ // 'undef' } $d->base() ), 'abc123,develop', 'the Base parts' );
+    $self->eq_or_die( $d->base_branch(), 'develop', 'the parent branch' );
+    $self->eq_or_die( $d->plan_id(),     'P-7',     'the plan id' );
+    my $dev = doc( $PLAN =~ s/🟣 Under Review/⚡ In Development/r );
+    $self->eq_or_die( $dev->in_flight(), 1, 'a plan in development is in flight' );
+    my $frozen = doc( $PLAN =~ s/🟣 Under Review/🔷 Frozen/r );
+    $self->eq_or_die( $frozen->effective_status(), 'frozen', 'a frozen plan: its own status' );
+    $self->eq_or_die( $frozen->in_flight(),        0,        'not in flight' );
+    $self->eq_or_die( scalar( $frozen->also_closes() ), 0, 'no Also Closes: none' );
+    $self->eq_or_die( ( $frozen->base() )[0] // 'undef', 'undef', 'Base none: no hash' );
+    my $empty = AAPP::Doc::Head->plan_doc('/nonexistent/P9-missing.md');
+    $self->eq_or_die( $empty->header('Status') // 'undef', 'undef', 'a missing file: an empty document' );
+    $self->eq_or_die( $empty->plan_id(), 'P-9', 'whose plan id comes from the file name' );
+    return 1;
+}
+
+sub test_parse_plan_commits
+{
+    my ($self) = @_;
+    my ( $title, $markers ) = ( "# 🗺️ Plan P-99: Test", "<!-- AAPP-PROTOCOL:START v0.9.0 -->\n<!-- AAPP-PROTOCOL:END -->\n" );
+    my $commits = sub { return AAPP::Tests::plan_hand_edit( 'c.md', join( '', map {"$_\n"} $title, @_ ) . $markers ); };
+    $commits->( AAPP::Tests::field_line( 'Status', '⚡ In Development' ), AAPP::Tests::field_line( 'Commits', '`bca7d9a`, `8c0c103`, `1a2b3c4`' ) );
+    $self->eq_or_die( join( "\n", AAPP::Doc::Head->plan_doc('c.md')->commits() ), "bca7d9a\n8c0c103\n1a2b3c4", 'three commits' );
+    $commits->( AAPP::Tests::field_line( 'Commits', 'none' ) );
+    $self->eq_or_die( join( "\n", AAPP::Doc::Head->plan_doc('c.md')->commits() ), '', 'none' );
+    $commits->( AAPP::Tests::field_line( 'Commits', 'bca7d9a, `8c0c103`, just prose' ) );
+    $self->eq_or_die( join( "\n", AAPP::Doc::Head->plan_doc('c.md')->commits() ), '8c0c103', 'a backticked hash counts; an unbackticked one and prose give nothing' );
+    return 1;
+}
+
 sub test_doc_header_lines_write_rule
 {
     my ($self) = @_;

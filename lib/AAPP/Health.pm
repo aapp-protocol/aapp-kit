@@ -7,6 +7,8 @@ use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Config ();
+use AAPP::Doc::Head ();
+use AAPP::Doc::Targets ();
 use AAPP::Git ();
 use AAPP::IssueId ();
 use AAPP::Ledger::IssueQueue ();
@@ -212,7 +214,7 @@ sub _roadmap_sections
     my $blockers = AAPP::Text::strip_leading_emoji($AAPP::Ledger::IssueQueue::BLOCKERS);
     my $queued   = AAPP::Text::strip_leading_emoji($AAPP::Ledger::IssueQueue::QUEUED);
     my @levels   = map { AAPP::Text::strip_leading_emoji( $AAPP::Ledger::IssueQueue::HEADING{$_} ) } @AAPP::Ledger::IssueQueue::LEVELS;
-    foreach my $heading ( grep {/^###? /} @{ AAPP::State::file_lines($roadmap_file) // [] } ) {
+    foreach my $heading ( grep {/^###? /} @{ AAPP::Util::file_lines($roadmap_file) // [] } ) {
         my ( $level, $text ) = AAPP::Text::heading_name($heading);
         my $allowed = ( $level == 2 && ( $text eq $blockers || $text eq $queued ) ) || ( $level == 3 && grep { $text eq $_ } @levels );
         if ( !$allowed ) {
@@ -243,15 +245,15 @@ sub _pair3
         $known{$_} = 1 for _ids($archive_file);
     }
     my $bullet = qr/^\s*(?:[0-9]+\.|-\s*\[[ xX]?\]|\*)\s*(?:\*\*)?[\p{Alnum}\s]*(?:\p{S}\x{FE0F}?)?\s*$REF_PREFIXED/;
-    foreach my $line ( @{ AAPP::State::file_lines($pickup_file) // [] } ) {
+    foreach my $line ( @{ AAPP::Util::file_lines($pickup_file) // [] } ) {
         if ( $line !~ $bullet ) {
             next;
         }
         my $title = ( split( /:/, $line, 2 ) )[0];
         while ( $title =~ /($REF_PREFIXED)/g ) {
             my $raw  = $1 =~ s/ //gr;
-            my $body = AAPP::State::_id_body($raw);
-            if ( defined $body && $known{$body} ) {
+            my ( $b_rc, $body ) = AAPP::IssueId::issue_id_body($raw);
+            if ( $b_rc == RETURN_OK && $known{$body} ) {
                 push @warnings, "[Pickup Routing] Issue #$body is already logged in ISSUES.md or archive, but still drafted as an unworked note in $pickup_file.";
             }
         }
@@ -315,7 +317,7 @@ sub _pair4
     my $norm = sub { my ($id) = @_; return $id =~ s/^[pP]-?0*//r };
     foreach my $plan ( _plans_in( $dir, 1 ) ) {
         my $name   = $plan =~ s{.*/}{}r;
-        my $header = ( AAPP::State::plan_field( $plan, 'Plan ID' ) // '' ) =~ tr/`//dr;
+        my $header = ( AAPP::Doc::Head->plan_doc($plan)->header('Plan ID') // '' ) =~ tr/`//dr;
         my $from_name = $name =~ /^[pP]([0-9]+)-/ ? "P-$1" : undef;
         my $id = ( defined $header && $header ne '' ) ? $header : $from_name;
         if ( !defined $id ) {
@@ -402,7 +404,7 @@ sub _pair5
     }
     foreach my $plan ( _plans_in( $dir, 0 ) ) {
         my $name = $plan =~ s{.*/}{}r;
-        foreach my $target ( AAPP::State::plan_target_paths($plan) ) {
+        foreach my $target ( AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc($plan), 'targets' ) ) {
             foreach my $rule (@SELF_PROTECTED) {
                 if ( $target =~ $rule->[0] ) {
                     push @errors, "[Pair 5] Plan '$name' declares Target File '$target' which violates Guard Section 2 self-protection! $rule->[1]";
@@ -422,7 +424,7 @@ sub file_commit_shas
 {
     my ($file) = @_;
     my %found;
-    foreach my $line ( @{ AAPP::State::file_lines($file) // [] } ) {
+    foreach my $line ( @{ AAPP::Util::file_lines($file) // [] } ) {
         while ( $line =~ /`([0-9a-fA-F]{$SHA_MIN_LEN,$SHA_MAX_LEN})`/g ) {
             $found{ lc $1 } = 1;
         }
@@ -514,7 +516,7 @@ sub _pair7
     }
     my $id_of = sub {
         my ($plan) = @_;
-        foreach my $line ( @{ AAPP::State::file_lines($plan) // [] } ) {
+        foreach my $line ( @{ AAPP::Util::file_lines($plan) // [] } ) {
             if ( $line =~ /^\s*\*\s*\*\*Plan ID:\*\*\s*(\S+)/ ) {
                 return $1;
             }
@@ -522,17 +524,17 @@ sub _pair7
         return ( $plan =~ s{.*/}{}r ) =~ s/\.md$//r;
     };
     for my $i ( 0 .. $#dev ) {
-        my @a  = AAPP::State::plan_target_paths( $dev[$i] );
+        my @a  = AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $dev[$i] ), 'targets' );
         my $ia = $id_of->( $dev[$i] );
         for my $j ( $i + 1 .. $#dev ) {
-            my @b  = AAPP::State::plan_target_paths( $dev[$j] );
+            my @b  = AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $dev[$j] ), 'targets' );
             my $ib = $id_of->( $dev[$j] );
             foreach my $ta (@a) {
                 foreach my $tb (@b) {
                     if ( $ta ne $tb ) {
                         next;
                     }
-                    if ( AAPP::State::is_shared_doc($ta) ) {
+                    if ( AAPP::Paths::is_shared_doc($ta) ) {
                         push @notes, "[Shared Doc] Plans '$ia' and '$ib' both update '$ta' (shared docs never block; see union merge).";
                         next;
                     }
@@ -559,7 +561,7 @@ sub _table_shape
     }
     my ( $started, $gap, $want ) = ( 0, 0, 0 );
     my $n = 0;
-    foreach my $line ( @{ AAPP::State::file_lines($issues_file) // [] } ) {
+    foreach my $line ( @{ AAPP::Util::file_lines($issues_file) // [] } ) {
         $n++;
         if ( $line =~ /^\s*\|/ ) {
             if ( $started && $gap ) {

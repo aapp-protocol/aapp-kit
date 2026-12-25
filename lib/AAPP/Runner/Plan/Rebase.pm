@@ -61,7 +61,8 @@ sub rebase
         return ( RETURN_FAIL, $u_why );
     }
     my $pid = AAPP::Plan::id_of($pf);
-    if ( AAPP::State::is_group_plan($pf) ) {
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    if ( ( $doc->type() // '' ) eq 'group' ) {
         return ( RETURN_FAIL, "$pid is a group: its feature branch takes its parent by merge, not by rebase. Run: aapp group merge $pid" );
     }
     if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
@@ -71,7 +72,7 @@ sub rebase
     if ( !defined $wt || !-d $wt ) {
         return ( RETURN_FAIL, "$pid has no plan worktree: its commits are on the branch it was started on, which is rebased like any branch." );
     }
-    my $parent = AAPP::State::plan_base_branch($pf);
+    my $parent = $doc->base_branch();
     my $ref    = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     if ( !defined $ref ) {
         return ( RETURN_FAIL, "$pid has no parent branch to rebase onto (its * **Base:** names " . ( $parent // 'none' ) . ').' );
@@ -121,7 +122,7 @@ sub _sync_base
 {
     my ( $pf, $pid, $parent, $ref ) = @_;
     my $sha = AAPP::Plan::short_sha($ref) // '';
-    return ( RETURN_OK, '' ) if $sha eq '' || ( AAPP::State::plan_field( $pf, 'Base' ) // '' ) eq AAPP::Doc::Head::base_render( $sha, $parent );
+    return ( RETURN_OK, '' ) if $sha eq '' || ( AAPP::Doc::Head->plan_doc($pf)->header('Base') // '' ) eq AAPP::Doc::Head::base_render( $sha, $parent );
     my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_base( $pf, $sha, $parent, 1 );
     if ( $w_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $w_why );

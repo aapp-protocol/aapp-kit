@@ -308,6 +308,35 @@ sub test_remotes_and_their_urls
     return 1;
 }
 
+sub test_subject_max_len
+{
+    my ($self) = @_;
+    $self->init_repo();
+    $self->eq_or_die( $self->lib_call( 'config', 'subject_max_len' )->{ret}[1], 72, 'the default' );
+    $self->ok_cmd( 'git', 'config', 'aapp.subjectMaxLen', '50' );
+    $self->eq_or_die( $self->lib_call( 'config', 'subject_max_len' )->{ret}[1], 50, 'a set limit' );
+    $self->ok_cmd( 'git', 'config', 'aapp.subjectMaxLen', 'not-a-number' );
+    my $r = $self->lib_call( 'config', 'subject_max_len' );
+    $self->true_or_die( $r->{ret}[0] != RETURN_OK, 'a value that is not a number is refused' );
+    $self->match_or_die( $r->{ret}[1], qr/aapp\.subjectMaxLen/, 'the refusal names the setting' );
+    return 1;
+}
+
+sub test_commit_and_changelog_mode
+{
+    my ($self) = @_;
+    $self->init_repo();
+    $self->eq_or_die( $self->lib_call( 'config', 'commit_mode' )->{ret}[0],    'atomic', 'commit mode: atomic by default' );
+    $self->eq_or_die( $self->lib_call( 'config', 'changelog_mode' )->{ret}[0], 'plan',   'changelog mode: plan by default' );
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode',    'microcommits' );
+    $self->ok_cmd( 'git', 'config', 'aapp.changelogMode', 'commit' );
+    $self->eq_or_die( $self->lib_call( 'config', 'commit_mode' )->{ret}[0],    'microcommits', 'a set commit mode' );
+    $self->eq_or_die( $self->lib_call( 'config', 'changelog_mode' )->{ret}[0], 'commit',       'a set changelog mode' );
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'anything' );
+    $self->eq_or_die( $self->lib_call( 'config', 'commit_mode' )->{ret}[0], 'atomic', 'any other value: atomic' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

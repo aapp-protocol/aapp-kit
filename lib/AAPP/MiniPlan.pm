@@ -291,7 +291,7 @@ sub discard
     my ( $plans, $m, $subject ) = @_;
     require AAPP::CommitEngine;
     my $mp = "$plans/$m->{file_rel}";
-    my ( $rel, $br ) = AAPP::State::plan_worktree($mp);
+    my ( $rel, $br ) = AAPP::Doc::Head->plan_doc($mp)->worktree();
     if ( defined $rel ) {
         drop_worktree( AAPP::Paths::abs_path( $rel, AAPP::Paths::resolve()->{primary_root} ), $br );
     }
@@ -311,7 +311,7 @@ sub discard
 sub changes
 {
     my ( $mp, $target ) = @_;
-    my ( $rel, $br ) = AAPP::State::plan_worktree($mp);
+    my ( $rel, $br ) = AAPP::Doc::Head->plan_doc($mp)->worktree();
     if ( !defined $rel ) {
         return ();
     }
@@ -338,7 +338,7 @@ sub undeclared
     if ( !defined $wt ) {
         return ();
     }
-    my %known = map { $_ => 1 } AAPP::State::plan_target_paths($mp), @also;
+    my %known = map { $_ => 1 } AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc($mp), 'targets' ), @also;
     return grep { !$known{$_} } @changed;
 }
 
@@ -391,7 +391,7 @@ sub land
     my ( $m, $mp, $fb, $subject, $entry ) = @_;
     require AAPP::Plan;
     require AAPP::Rebase;
-    my ( $rel, $br ) = AAPP::State::plan_worktree($mp);
+    my ( $rel, $br ) = AAPP::Doc::Head->plan_doc($mp)->worktree();
     my $wt  = AAPP::Paths::abs_path( $rel, AAPP::Paths::resolve()->{primary_root} );
     my $ref = AAPP::State::branch_ref( $fb // '' );
     if ( !defined $ref ) {

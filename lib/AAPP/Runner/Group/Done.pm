@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
+use AAPP::Doc::Head ();
 use AAPP::Git::Refs ();
 use AAPP::Logger ();
 use AAPP::Plan ();
@@ -102,7 +103,7 @@ sub prepare
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, $why );
     }
-    AAPP::State::forget( $d->{pf} );
+    AAPP::Util::forget( $d->{pf} );
     @{$d}{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs( $d->{pf} );
     AAPP::Runner::Plan::Done::read_commits($d);
     return ( RETURN_OK, '' );
@@ -130,7 +131,7 @@ sub tip
 {
     my ($d) = @_;
     my $has_wt = defined $d->{wt} && -d $d->{wt};
-    my $ref    = $has_wt ? 'HEAD' : ( AAPP::State::plan_field( $d->{pf}, 'Feature Branch' ) // 'HEAD' );
+    my $ref    = $has_wt ? 'HEAD' : ( AAPP::Doc::Head->plan_doc( $d->{pf} )->header('Feature Branch') // 'HEAD' );
     my %opt    = ( len => 7 );
     $opt{dir} = $d->{wt} if $has_wt;
     my ( undef, $sha ) = AAPP::Git::Refs::short( $ref, \%opt );

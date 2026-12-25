@@ -9,8 +9,12 @@ use File::Basename ();
 use File::Spec     ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL DEFAULT_AMENDMENT_APPROVAL DEFAULT_CHANGELOG_MAX_LEN);
 use AAPP::CommitEngine ();
+use AAPP::Amend        ();
 use AAPP::Config       ();
+use AAPP::Doc::Group   ();
+use AAPP::Doc::Head    ();
 use AAPP::Doc::Ledger  ();
+use AAPP::Doc::Targets ();
 use AAPP::Governance   ();
 use AAPP::Issue        ();
 use AAPP::JSON         ();
@@ -111,7 +115,7 @@ sub run
 }
 
 # Usage     : my ($c, $why) = _context($action, \%parsed)
-# Purpose   : The plan named, its ledger (AAPP::State::ledger_file; a deviation's is always its own) and
+# Purpose   : The plan named, its ledger (AAPP::Amend::ledger_file; a deviation's is always its own) and
 #             the paths an action writes; every action but status needs the plan in development.
 # Returns   : (\%context, ''), or (undef, $message).
 sub _context
@@ -141,13 +145,14 @@ sub _context
     if ( $p_rc != RETURN_OK ) {
         return ( undef, $pf );
     }
-    my $id = AAPP::Plan::id_of($pf);
-    my $lf = $action eq 'deviation' ? $pf : AAPP::State::ledger_file($pf);
+    my $id  = AAPP::Plan::id_of($pf);
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    my $lf  = $action eq 'deviation' ? $pf : AAPP::Amend::ledger_file($doc);
     if ( !defined $lf ) {
-        my $gid = AAPP::State::plan_field( $pf, 'Group' ) // '';
+        my $gid = $doc->header('Group') // '';
         return ( undef, "$id is a member of group $gid, which is not in current/; its ledger cannot be found." );
     }
-    if ( $action ne 'status' && ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
+    if ( $action ne 'status' && ( $doc->status_slug() // '' ) ne 'in-development' ) {
         return ( undef, "$id is not ⚡ In Development; amendments are made while it is." );
     }
     my $c = {
@@ -155,10 +160,10 @@ sub _context
         parsed    => $parsed,
         pf        => $pf,
         id        => $id,
-        is_group  => AAPP::State::is_group_plan($pf) ? 1 : 0,
+        is_group  => ( $doc->type() // '' ) eq 'group' ? 1 : 0,
         lf        => $lf,
         ledger    => AAPP::Plan::id_of($lf),
-        in_group  => AAPP::State::is_group_plan($lf) ? 1 : 0,
+        in_group  => ( AAPP::Doc::Head->plan_doc($lf)->type() // '' ) eq 'group' ? 1 : 0,
         rel       => 'current/' . File::Basename::basename($lf),
         texts     => $parsed->{texts},
         keywords  => $parsed->{keywords},
@@ -226,7 +231,7 @@ sub _commit
     my ( $rc, $why ) = AAPP::CommitEngine::plans_commit( $subject, $c->{rel}, @extra );
     if ( $rc != RETURN_OK ) {
         _restore( $plans, $c->{rel} );
-        AAPP::State::forget( $c->{lf} );
+        AAPP::Util::forget( $c->{lf} );
         return ( undef, ( $why ne '' ? $why : 'The plans commit was refused.' ) . "\n   Nothing committed; $c->{rel} is as it was." );
     }
     return ( report( $c, $ev ), '' );
@@ -288,7 +293,7 @@ sub deviation
     my ( $ok, $reason ) = _one_line( $c->{texts}[0], 'reason' );
     return _fail($reason) if $ok != RETURN_OK;
     my $path = $c->{keywords}{file} // '';
-    if ( $path ne '' && !grep { $_ eq $path } AAPP::State::plan_target_paths( $c->{pf} ) ) {
+    if ( $path ne '' && !grep { $_ eq $path } AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $c->{pf} ), 'targets' ) ) {
         return _fail("`$path` is not one of $c->{id}'s Target Files; a deviation names its own files only.");
     }
     my ( $own, $msg ) = AAPP::Plan::owner_check( $c->{pf}, $c->{id} );
@@ -321,8 +326,8 @@ sub _outside_claim
     if ( !$c->{in_group} ) {
         return '';
     }
-    my %in = map { $_ => 1 } $c->{ledger}, AAPP::State::group_members( $c->{lf} );
-    my ($outside) = grep { $_->{via} eq 'target' && !$in{ $_->{plan} } && !AAPP::MiniPlan::is_mini( $_->{plan} ) } AAPP::State::claims_for_path($path);
+    my %in = map { $_ => 1 } $c->{ledger}, AAPP::Doc::Group->group_doc( $c->{lf} )->header_members();
+    my ($outside) = grep { $_->{via} eq 'target' && !$in{ $_->{plan} } && !AAPP::MiniPlan::is_mini( $_->{plan} ) } AAPP::Amend::claims_for_path($path);
     return defined $outside ? "`$path` is a Target File of $outside->{plan}, outside group $c->{ledger}; it cannot be requested here." : '';
 }
 
@@ -356,14 +361,14 @@ sub request
     return _fail($required) if $read != RETURN_OK;
     my $requester = $c->{id};
     if ( defined $file ) {
-        if ( grep { $_ eq $file } AAPP::State::plan_target_paths( $c->{pf} ) ) {
+        if ( grep { $_ eq $file } AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $c->{pf} ), 'targets' ) ) {
             return _fail("`$file` is already one of $requester\'s Target Files.");
         }
-        my ($covered) = AAPP::State::oob_covered( $c->{pf}, $file );
+        my ($covered) = AAPP::Doc::Targets::oob_covered( AAPP::Doc::Head->plan_doc( $c->{pf} ), $file );
         if ( defined $covered ) {
             return _fail("`$file` is under $requester\'s Out of Bounds '$covered->[1]'; the write guard refuses it even when granted.");
         }
-        my ($open) = grep { $_->{requester} eq $requester && $_->{path} eq $file && $_->{state} =~ /^(?:pending|approved\b)/ } AAPP::State::amend_requests( $c->{lf} );
+        my ($open) = grep { $_->{requester} eq $requester && $_->{path} eq $file && $_->{state} =~ /^(?:pending|approved\b)/ } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc( $c->{lf} ) );
         if ( defined $open ) {
             return _fail("R$open->{n} holds `$file`; use it, or withdraw it first: aapp amend withdraw $requester $open->{n} \"<reason>\".");
         }
@@ -375,7 +380,7 @@ sub request
     }
     my $n    = AAPP::Plan::ledger_next( $c->{lf}, 'R' );
     my %r    = ( n => $n, date => AAPP::Plan::today(), requester => $requester, path => $file // '', heading => $heading // '', summary => $reason, land_now => defined $file && $land ? 1 : 0, state => 'pending' );
-    my @held = AAPP::State::request_holders( AAPP::State::parse_request( AAPP::Doc::Ledger::request_render( \%r ) ) );
+    my @held = AAPP::Amend::request_holders( AAPP::Amend::parse_request( AAPP::Doc::Ledger::request_render( \%r ) ) );
     my $auto = defined $file && !$required && !$land && !@held;
     $r{state} = $auto ? 'approved (auto)' : 'pending';
     my ( $a_rc, $a_why ) = AAPP::Plan::ledger_append( $c->{lf}, $c->{in_group} ? 'requests' : 'amends', AAPP::Doc::Ledger::request_render( \%r ) );
@@ -398,7 +403,7 @@ sub request
 sub _numbered
 {
     my ( $c, @tokens ) = @_;
-    my %by = map { $_->{n} => $_ } AAPP::State::amend_requests( $c->{lf} );
+    my %by = map { $_->{n} => $_ } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc( $c->{lf} ) );
     my ( @nums, %seen );
     foreach my $t (@tokens) {
         my @n = AAPP::Doc::Ledger::ledger_number( $t, 'R' );
@@ -444,7 +449,7 @@ sub approve
         if ( $land && $r->{path} eq '' ) {
             return _fail("R$r->{n} is a heading request; 'land-now' goes with file requests.");
         }
-        my @held = AAPP::State::request_holders($r);
+        my @held = AAPP::Amend::request_holders($r);
         if (@held) {
             return _fail( "R$r->{n}: `$r->{path}` is held by " . join( ', ', @held ) . '; it can be approved once that is closed.' );
         }
@@ -526,12 +531,12 @@ sub _ranges
 
 # Usage     : my ($branch, $message) = _parent($c)
 # Purpose   : The branch a 'land-now' change lands on, from the ledger plan: a group's landing branch
-#             (AAPP::State::group_branch), or the parent named in the plan's Base.
+#             (AAPP::Doc::Group's landing_branch), or the parent named in the plan's Base.
 # Returns   : ($branch, ''), or (undef, $message).
 sub _parent
 {
     my ($c) = @_;
-    my $br = $c->{in_group} ? AAPP::State::group_branch( $c->{lf} ) : AAPP::State::plan_base_branch( $c->{lf} );
+    my $br = $c->{in_group} ? AAPP::Doc::Group->group_doc( $c->{lf} )->landing_branch() : AAPP::Doc::Head->plan_doc( $c->{lf} )->base_branch();
     if ( !defined $br || $br eq '' || !defined AAPP::State::branch_ref($br) ) {
         return ( undef, "$c->{ledger} has no parent branch to land on" . ( defined $br && $br ne '' ? " ('$br' does not exist)" : '' ) . "; approve without 'land-now'." );
     }
@@ -564,13 +569,13 @@ sub _rollback
     my $plans = AAPP::State::plans_root();
     foreach my $rel (@minis) {
         my $mp = "$plans/$rel";
-        my ( $wt_rel, $br ) = AAPP::State::plan_worktree($mp);
+        my ( $wt_rel, $br ) = AAPP::Doc::Head->plan_doc($mp)->worktree();
         AAPP::MiniPlan::drop_worktree( AAPP::Paths::abs_path( $wt_rel, AAPP::Paths::resolve()->{primary_root} ), $br ) if defined $wt_rel;
         my ( $r_rc, $r_why ) = AAPP::Plan::plan_remove($mp);
         AAPP::Logger::print_msg( RETURN_WARN, $r_why, 1 ) if $r_rc != RETURN_OK;
     }
     _restore( $plans, $c->{rel} );
-    AAPP::State::forget( $c->{lf} );
+    AAPP::Util::forget( $c->{lf} );
     return 1;
 }
 
@@ -596,7 +601,7 @@ sub _one_request
     if ( @n != 1 || $n[0] eq 'all' ) {
         return ( RETURN_FAIL, "'$given' names more than one request; $c->{action} takes one$SEE" );
     }
-    my ($r) = grep { $_->{n} == $n[0] } AAPP::State::amend_requests( $c->{lf} );
+    my ($r) = grep { $_->{n} == $n[0] } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc( $c->{lf} ) );
     if ( !defined $r ) {
         return ( RETURN_FAIL, "$c->{ledger} has no request R$n[0]." );
     }
@@ -765,7 +770,7 @@ sub archived
 
 # Usage     : my ($rc, $correction) = _one_correction($c)
 # Purpose   : The one correction an action's <n> names on an archived plan: '1', 'C1' or 'c1'.
-# Returns   : (RETURN_OK, the correction, as AAPP::State::amend_corrections), or (RETURN_FAIL, $message).
+# Returns   : (RETURN_OK, the correction, as AAPP::Amend::corrections), or (RETURN_FAIL, $message).
 sub _one_correction
 {
     my ($c) = @_;
@@ -775,7 +780,7 @@ sub _one_correction
     if ( @n != 1 ) {
         return ( RETURN_FAIL, "'@given' names no correction of $c->{id}; $c->{action} takes one: 1, C1 or c1$SEE" );
     }
-    my ($cl) = grep { $_->{n} == $n[0] } AAPP::State::amend_corrections( $c->{lf} );
+    my ($cl) = grep { $_->{n} == $n[0] } AAPP::Amend::corrections( AAPP::Doc::Head->plan_doc( $c->{lf} ) );
     if ( !defined $cl ) {
         return ( RETURN_FAIL, "$c->{id} has no correction C$n[0]." );
     }
@@ -861,7 +866,7 @@ sub _correction_close
     my $mp = "$plans/$m->{file_rel}";
     my @extra = ($AAPP::Plan::QUEUE_FILE);
     if ( -f $mp ) {
-        my ( $wt_rel, $br ) = AAPP::State::plan_worktree($mp);
+        my ( $wt_rel, $br ) = AAPP::Doc::Head->plan_doc($mp)->worktree();
         AAPP::MiniPlan::drop_worktree( AAPP::Paths::abs_path( $wt_rel, AAPP::Paths::resolve()->{primary_root} ), $br ) if defined $wt_rel;
         my ( $r_rc, $r_why ) = AAPP::Plan::plan_remove($mp);
         AAPP::Logger::print_msg( RETURN_WARN, $r_why, 1 ) if $r_rc != RETURN_OK;
@@ -933,7 +938,7 @@ sub correction_withdraw
 sub correction_status
 {
     my ($c) = @_;
-    my @cs = AAPP::State::amend_corrections( $c->{lf} );
+    my @cs = AAPP::Amend::corrections( AAPP::Doc::Head->plan_doc( $c->{lf} ) );
     my @cj = map {
         my $cl = $_;
         _ordered( n => $cl->{n} + 0, ( map { $_ => $cl->{$_} } qw(date requester) ), files => [ @{ $cl->{files} } ], reason => $cl->{reason}, state => $cl->{state} )
@@ -1037,7 +1042,7 @@ sub return_requests
     my $plans = AAPP::State::plans_root();
     my $gid   = AAPP::Plan::id_of($gf);
     my ( %rels, @notices, @moves );
-    foreach my $r ( grep { $_->{path} ne '' } AAPP::State::amend_requests($gf) ) {
+    foreach my $r ( grep { $_->{path} ne '' } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc($gf) ) ) {
         my $landed = $r->{state} =~ /^closed · landed\b/ ? 1 : 0;
         if ( !$landed && $r->{state} !~ /^(?:closed · |refused: )/ ) {
             return ( RETURN_FAIL, [], ["R$r->{n} of $gid is still open ($r->{state}); a group's requests return to their plans once closed."] );
@@ -1069,7 +1074,7 @@ sub return_requests
             return ( RETURN_FAIL, [], [ ( $e_rc != RETURN_OK ? $e_why : () ), "R$r->{n} could not be taken off $group_rel." ] );
         }
     }
-    AAPP::State::forget($gf);
+    AAPP::Util::forget($gf);
     push @notices, scalar(@moves) . " file request(s) of $gid returned to their plans." if @moves;
     return ( RETURN_OK, [ sort keys %rels ], \@notices );
 }
@@ -1095,13 +1100,13 @@ sub _ordered
 sub status
 {
     my ($c) = @_;
-    my @reqs = AAPP::State::amend_requests( $c->{lf} );
-    my @decs = AAPP::State::amend_decisions( $c->{lf} );
+    my @reqs = AAPP::Amend::requests( AAPP::Doc::Head->plan_doc( $c->{lf} ) );
+    my @decs = AAPP::Amend::decisions( AAPP::Doc::Head->plan_doc( $c->{lf} ) );
     my @rj   = map {
         my $r = $_;
         _ordered( ( map { $_ => $r->{$_} } qw(date requester path heading summary state) ),
             n => $r->{n} + 0, land_now => $r->{land_now} ? $AAPP::JSON::true : $AAPP::JSON::false,
-            waits_for => [ $r->{state} eq 'pending' ? AAPP::State::request_holders($r) : () ] )
+            waits_for => [ $r->{state} eq 'pending' ? AAPP::Amend::request_holders($r) : () ] )
     } @reqs;
     my @dj = map { my $d = $_; _ordered( k => $d->{k} + 0, map { $_ => $d->{$_} } qw(date heading r reason) ) } @decs;
     my $data = _ordered( id => $c->{ledger}, requests => \@rj, decisions => \@dj );
@@ -1109,7 +1114,7 @@ sub status
     push @lines, '  none' if !@reqs;
     foreach my $r (@reqs) {
         my $target = $r->{path} ne '' ? "`$r->{path}`" : "§ $r->{heading}";
-        my @held   = $r->{state} eq 'pending' ? AAPP::State::request_holders($r) : ();
+        my @held   = $r->{state} eq 'pending' ? AAPP::Amend::request_holders($r) : ();
         push @lines, "  R$r->{n} $r->{date} · $r->{requester} · $target · $r->{summary}" . ( $r->{land_now} ? ' · land now' : '' ) . " — $r->{state}"
             . ( @held ? ' (waits for ' . join( ', ', @held ) . ')' : '' );
     }

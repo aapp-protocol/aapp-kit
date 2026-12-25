@@ -16,6 +16,7 @@ use AAPP::LockBroker ();
 use AAPP::Logger     ();
 use AAPP::Paths      ();
 use AAPP::State      ();
+use AAPP::Util       ();
 
 # The one lease table (P-180): a file is leased to one command from its first write to its plans
 # commit, through AAPP::LockBroker, one lock list per domain. Plan files lease in 'plans', ledger files
@@ -220,7 +221,7 @@ sub lease_recover
         AAPP::Logger::print_msg( RETURN_WARN, "[Lock] $file was left by a command that is gone and was never committed; removed.", 1 );
         unlink($file);
     }
-    AAPP::State::forget($file);
+    AAPP::Util::forget($file);
     return;
 }
 
@@ -321,7 +322,7 @@ sub snapshot_write
     if ( !open( $fh, -e $file ? '+<:raw' : '>:raw', $file ) || !( print {$fh} $bytes ) || !truncate( $fh, length($bytes) ) || !close($fh) ) {
         return ( RETURN_ERROR, "Cannot write $file: $!" );
     }
-    AAPP::State::forget($file);
+    AAPP::Util::forget($file);
     return ( RETURN_OK, '' );
 }
 
@@ -412,7 +413,7 @@ sub leases_lend
 sub leases_back
 {
     foreach my $entry ( grep { !$_->{lent} && -e $_->{file} } values %LEASES ) {
-        AAPP::State::forget( $entry->{file} );
+        AAPP::Util::forget( $entry->{file} );
         lease_stamp($entry);
     }
     return;

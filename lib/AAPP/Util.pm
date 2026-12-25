@@ -289,4 +289,40 @@ sub counter_past
     return AAPP::Config::set( $key, $n + 1 );
 }
 
+# ------------------------------------------------------------------------------
+# File cache: read once per process, decoded as UTF-8
+# ------------------------------------------------------------------------------
+
+our %files;
+
+# Usage     : my $lines = file_lines($path)
+# Purpose   : The lines of a text file (without newlines), read once per process and cached.
+# Returns   : Array ref, or undef when the file does not exist or cannot be read.
+sub file_lines
+{
+    my ($path) = @_;
+    if ( exists $files{$path} ) {
+        return $files{$path};
+    }
+    my $fh;
+    if ( !-f $path || !open( $fh, '<:encoding(UTF-8)', $path ) ) {
+        return;
+    }
+    my @lines = <$fh>;
+    close($fh);
+    chomp(@lines);
+    $files{$path} = \@lines;
+    return \@lines;
+}
+
+# Usage     : forget($path)
+# Purpose   : Drops a cached file after a writer changed it, so the next read sees the change.
+# Returns   : undef
+sub forget
+{
+    my ($path) = @_;
+    delete $files{$path};
+    return;
+}
+
 1;

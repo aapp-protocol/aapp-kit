@@ -9,6 +9,8 @@ use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_ISSUE_FIX_WAIT);
 use AAPP::CommitEngine   ();
 use AAPP::Config         ();
+use AAPP::Doc::Group     ();
+use AAPP::Doc::Head      ();
 use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
@@ -86,7 +88,7 @@ sub fix
     }
     my $here = AAPP::Issue::plan_of_this_worktree($plans);
     if ( defined $here ) {
-        my $pid  = ( AAPP::State::plan_field( $here, 'Plan ID' ) // File::Basename::basename( $here, '.md' ) ) =~ s/\s.*//r;
+        my $pid  = ( AAPP::Doc::Head->plan_doc($here)->header('Plan ID') // File::Basename::basename( $here, '.md' ) ) =~ s/\s.*//r;
         my $prim = AAPP::Paths::resolve()->{primary_root};
         return ( RETURN_FAIL, "This is the plan worktree of $pid; issue fixes are made in the main checkout: cd $prim. "
             . "A blocking bug here: 'aapp issue hotfix file <path> \"<symptom>\"', then stop." );
@@ -134,24 +136,25 @@ sub _note_reason
 }
 
 # Usage     : my ($rc, $gfile, $branch) = _group_branch($query)
-# Purpose   : A group plan in development and its landing branch (AAPP::State::group_branch: its feature
+# Purpose   : A group plan in development and its landing branch (AAPP::Doc::Group landing_branch: its feature
 #             branch, or its parent); any other plan refuses.
 # Returns   : (RETURN_OK, file, branch), or (rc, $message).
 sub _group_branch
 {
     my ($query) = @_;
-    my ( $rc, $rel ) = AAPP::State::resolve_plan_path( $query, 'group' );
+    my ( $rc, $rel ) = AAPP::Plan::resolve_plan_path( $query, 'group' );
     if ( $rc != RETURN_OK ) {
         return ( $rc, $rel );
     }
     my $gf = AAPP::Paths::resolve()->{root} . "/$rel";
-    if ( !AAPP::State::is_group_plan($gf) ) {
+    my $doc = AAPP::Doc::Head->plan_doc($gf);
+    if ( ( $doc->type() // '' ) ne 'group' ) {
         return ( RETURN_FAIL, File::Basename::basename( $gf, '.md' ) . ' is not a group plan.' );
     }
-    my $fb = AAPP::State::group_branch($gf) // '';
+    my $fb = AAPP::Doc::Group->group_doc($gf)->landing_branch() // '';
     my $has = $fb ne '' ? ( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] : 0;
-    if ( ( AAPP::Config::plan_status_slug($gf) // '' ) ne 'in-development' || !$has ) {
-        return ( RETURN_FAIL, 'Group ' . ( AAPP::State::plan_field( $gf, 'Plan ID' ) // '' ) . ' is not ⚡ In Development with a landing branch.' );
+    if ( ( $doc->status_slug() // '' ) ne 'in-development' || !$has ) {
+        return ( RETURN_FAIL, 'Group ' . ( $doc->header('Plan ID') // '' ) . ' is not ⚡ In Development with a landing branch.' );
     }
     return ( RETURN_OK, $gf, $fb );
 }
@@ -224,8 +227,9 @@ sub _add_files
         }
     }
     _note_reason( $n, $opt, map { $_->[0] } @files );
-    my $cl      = ( AAPP::State::plan_field( $mp, 'Changelog' ) // '' ) =~ s/^Fixed: ?//r;
-    my %keep    = map { $_ => AAPP::State::plan_field( $mp, $_ ) } qw(Commits Base Worktree Group);
+    my $mdoc    = AAPP::Doc::Head->plan_doc($mp);
+    my $cl      = ( $mdoc->header('Changelog') // '' ) =~ s/^Fixed: ?//r;
+    my %keep    = map { $_ => $mdoc->header($_) } qw(Commits Base Worktree Group);
     my ( $w_rc, $w_why ) = AAPP::Issue::write_mini( $plans, $n, $cl, @entries );
     if ( $w_rc != RETURN_OK ) {
         return ( RETURN_ERROR, $w_why );
@@ -412,11 +416,11 @@ sub _start
     }
     my $owner = '';
     if ( defined $gfile ) {
-        $owner = AAPP::State::plan_field( $gfile, 'Plan ID' ) // '';
+        $owner = AAPP::Doc::Head->plan_doc($gfile)->header('Plan ID') // '';
     } else {
-        my ($gf) = grep { AAPP::State::is_group_plan($_) && ( AAPP::State::plan_field( $_, 'Feature Branch' ) // '' ) eq $fixbr }
-            map {"$plans/current/$_"} _plan_names($plans);
-        $owner = defined $gf ? AAPP::State::plan_field( $gf, 'Plan ID' ) // '' : '';
+        my ($gd) = grep { ( $_->type() // '' ) eq 'group' && ( $_->header('Feature Branch') // '' ) eq $fixbr }
+            map { AAPP::Doc::Head->plan_doc("$plans/current/$_") } _plan_names($plans);
+        $owner = defined $gd ? $gd->header('Plan ID') // '' : '';
     }
     my $final = RETURN_OK;
     if ( $owner ne '' ) {

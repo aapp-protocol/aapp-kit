@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- AAPP::State reports repository facts only; plan documents are read through their type modules, with no State step between (`P-229`)
 - the plan and issue ledgers are read and written through one ledger base and one module per ledger type; archived plans are found through their ledgers (`P-166`)
 - every plan and issue ledger is read and written through the ledger modules; the hand-written ledger code is removed (`P-171`)
 - archived plans are found through their ledgers, by id or by slug; the resolver gains the `aborted` and `release` scopes (`P-170`)

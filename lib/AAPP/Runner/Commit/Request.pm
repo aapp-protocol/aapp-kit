@@ -7,6 +7,7 @@ use 5.026;
 
 use Cwd        ();
 use File::Spec ();
+use AAPP::Amend       ();
 use AAPP::Attribution ();
 use AAPP::CommitEngine ();
 use AAPP::Config      ();
@@ -72,7 +73,7 @@ sub fail
 sub with_done
 {
     my ($c) = @_;
-    my $lf = AAPP::State::ledger_file( $c->{pf} );
+    my $lf = AAPP::Amend::ledger_file( AAPP::Doc::Head->plan_doc( $c->{pf} ) );
     if ( defined $lf && $lf ne $c->{pf} ) {
         my ( $u_rc, $u_why ) = AAPP::Plan::refuse_uncommitted( $lf, 'Commit' );
         return fail( $c, $u_why ) if $u_rc != RETURN_OK;
@@ -106,11 +107,11 @@ sub with_done
 
 # Usage     : my ($rc, $r_or_message) = request_of(\%c, $ledger_file)
 # Purpose   : Request R<n> of the ledger, approved and naming a file.
-# Returns   : (RETURN_OK, the request as AAPP::State::parse_request), or (RETURN_FAIL, $message).
+# Returns   : (RETURN_OK, the request as AAPP::Amend::parse_request), or (RETURN_FAIL, $message).
 sub request_of
 {
     my ( $c, $lf ) = @_;
-    my ($r) = defined $lf ? grep { $_->{n} == $c->{amendment} } AAPP::State::amend_requests($lf) : ();
+    my ($r) = defined $lf ? grep { $_->{n} == $c->{amendment} } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc($lf) ) : ();
     if ( !defined $r ) {
         return ( RETURN_FAIL, ( defined $lf ? AAPP::Plan::id_of($lf) : $c->{pid} ) . " has no request R$c->{amendment}." );
     }
@@ -229,14 +230,14 @@ sub land_retry
     my ( $lf, $line );
     if ( $series eq 'C' ) {
         $lf = AAPP::Plan::archived_file($pid) // return fail( $c, "$pid is no archived plan; $m->{label} has no ledger." );
-        ($line) = grep { $_->{n} == $n } AAPP::State::amend_corrections($lf);
+        ($line) = grep { $_->{n} == $n } AAPP::Amend::corrections( AAPP::Doc::Head->plan_doc($lf) );
         if ( !defined $line || $line->{state} ne 'committed' ) {
             return fail( $c, "C$n has no commit waiting to land (" . ( defined $line ? $line->{state} : 'no such correction' ) . "); make it with 'aapp commit request $n \"<msg>\"'." );
         }
     } else {
         $lf = AAPP::Plan::member_file($pid) // return fail( $c, "$m->{label}'s ledger is not in current/." );
-        ($line) = grep { $_->{n} == $n } AAPP::State::amend_requests($lf);
-        my $base = AAPP::Doc::Head::base_parse( AAPP::State::plan_field( $c->{pf}, 'Base' ) // '' );
+        ($line) = grep { $_->{n} == $n } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc($lf) );
+        my $base = AAPP::Doc::Head::base_parse( AAPP::Doc::Head->plan_doc( $c->{pf} )->header('Base') // '' );
         my ( undef, $ahead ) = defined $base && $base->{sha} ne '' ? AAPP::Git::History::log_lines( { range => "$base->{sha}..HEAD", format => '%h' } ) : ( 0, [] );
         if ( !defined $line || $line->{state} !~ /^approved\b/ || !@{ $ahead // [] } ) {
             return fail( $c, "R$n has no commit waiting to land; make it with 'aapp commit request $n \"<msg>\"'." );
@@ -298,7 +299,7 @@ sub landed
 sub land_request
 {
     my ( $c, $m, $lf, $r, $sha0 ) = @_;
-    my $parent = AAPP::State::plan_base_branch( $c->{pf} ) // '';
+    my $parent = AAPP::Doc::Head->plan_doc( $c->{pf} )->base_branch() // '';
     my $lf_rel = File::Spec->abs2rel( $lf, AAPP::State::plans_root() );
     my ( $w_rc, $real, $mp ) = leave_worktree( $c, $m, $sha0, "R$r->{n}" );
     return fail( $c, $real ) if $w_rc != RETURN_OK;
@@ -337,7 +338,7 @@ sub correction_commit
 {
     my ( $c, $m, $pid, $k ) = @_;
     my $af = AAPP::Plan::archived_file($pid) // return fail( $c, "$pid is no archived plan; $m->{label} has no ledger." );
-    my ($cl) = grep { $_->{n} == $k } AAPP::State::amend_corrections($af);
+    my ($cl) = grep { $_->{n} == $k } AAPP::Amend::corrections( AAPP::Doc::Head->plan_doc($af) );
     if ( !defined $cl ) {
         return fail( $c, "$pid has no correction C$k." );
     }
@@ -378,7 +379,7 @@ sub land_correction
 {
     my ( $c, $m, $pid, $af, $cl, $sha0 ) = @_;
     my $k      = $cl->{n};
-    my $dev    = AAPP::State::plan_base_branch( $c->{pf} ) // '';
+    my $dev    = AAPP::Doc::Head->plan_doc( $c->{pf} )->base_branch() // '';
     my $af_rel = File::Spec->abs2rel( $af, AAPP::State::plans_root() );
     my ( $w_rc, $real, $mp ) = leave_worktree( $c, $m, $sha0, "C$k" );
     return fail( $c, $real ) if $w_rc != RETURN_OK;
@@ -431,8 +432,9 @@ sub rebase_after_landing
     my $ref = AAPP::State::branch_ref($parent);
     my @behind;
     foreach my $pf ( AAPP::Plan::current_files() ) {
-        next if ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' || AAPP::MiniPlan::is_mini($pf);
-        next if ( AAPP::State::plan_base_branch($pf) // '' ) ne $parent;
+        my $doc = AAPP::Doc::Head->plan_doc($pf);
+        next if ( $doc->status_slug() // '' ) ne 'in-development' || AAPP::MiniPlan::is_mini($pf);
+        next if ( $doc->base_branch() // '' ) ne $parent;
         my $id = AAPP::Plan::id_of($pf);
         my ( $wt, $br ) = AAPP::Plan::worktree_abs($pf);
         next if !defined $wt || !defined $br || ( AAPP::Git::History::is_ancestor( $ref, $br ) )[1];

@@ -79,7 +79,7 @@ sub run
             next if $f =~ /^000-/ || AAPP::MiniPlan::is_mini($f);
             my $pf = "$plans_dir/current/$f";
             my $b = File::Basename::basename( $pf, '.md' );
-            my $pid = AAPP::State::plan_id($pf) // '';
+            my $pid = AAPP::Doc::Head->plan_doc($pf)->plan_id() // '';
 
             if ( $pid eq $bound || "P-$bound" eq $pid || $b eq $bound ||
                  $b =~ /^\Q$bound\E-/ || ( $bound =~ /^P?-?([0-9]+)$/ && $b =~ /^P$1-/ ) ) {

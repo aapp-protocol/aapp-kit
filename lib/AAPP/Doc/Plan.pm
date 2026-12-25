@@ -7,6 +7,7 @@ use 5.026;
 
 use parent 'AAPP::Doc::Head';
 
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Doc::Targets ();
 
 # The plan body, read for the types plan, miniplan and amendment (AAPP::Doc::Head reads the document and
@@ -23,6 +24,9 @@ our @HEADERS = (
     [ 7, 'Implementation Review',        '## 🔍 7. Implementation Review',                      1 ],
     [ 8, 'Review Fixes',                 '## 🧩 8. Review Fixes',                               1 ],
 );
+
+# The level-3 block of §3 whose checkboxes name the required tests.
+our $REQUIRED_TESTS_HEADING = 'Required Tests';
 
 # The known states at the end of a finding line.
 our @FINDING_STATES = ( 'open', 'planned', 'done', 'declined: ' );
@@ -255,6 +259,97 @@ sub fix_render
 {
     my ($t) = @_;
     return '- [' . ( $t->{done} ? 'x' : ' ' ) . "] F$t->{n}: $t->{task}";
+}
+
+# ------------------------------------------------------------------------------
+# What a document's sections say (functions over a document of any type)
+# ------------------------------------------------------------------------------
+
+# Usage     : my @lines = section_text($doc, 'Implementation Review')
+# Purpose   : A section found by name (its document type's key), heading included, lines bare; a heading
+#             inside a code fence neither starts nor ends one.
+# Returns   : List of lines (none when the document has no such section).
+sub section_text
+{
+    my ( $doc, $key ) = @_;
+    my $list = $doc->section_list($key) // return ();
+    return ( AAPP::Doc::bare( $list->[0] ), map { AAPP::Doc::bare($_) } $doc->section_lines($key) );
+}
+
+# Usage     : my @files = required_tests($doc)
+# Purpose   : The test files §3's Required Tests checkboxes name (the part before '::'), each once.
+# Returns   : List of paths.
+sub required_tests
+{
+    my ($doc) = @_;
+    my ( %seen, @tests );
+    foreach my $line ( $doc->sub_lines( $REQUIRED_TESTS_HEADING, 1, 'Implementation Steps' ) ) {
+        my $item = $line =~ s/^\s+//r;
+        next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']' || index( ' xX', substr( $item, 3, 1 ) ) < 0;
+        $item = substr( $item, 5 );
+        my $arrow = index( $item, '->' );
+        $item = substr( $item, 0, $arrow ) if $arrow >= 0;
+        my $open  = index( $item, '`' );
+        my $close = $open >= 0 ? index( $item, '`', $open + 1 ) : -1;
+        $item = substr( $item, $open + 1, $close - $open - 1 ) if $close > $open;
+        my $colons = index( $item, '::' );
+        $item = substr( $item, 0, $colons ) if $colons >= 0;
+        $item =~ tr/ \t//d;
+        push @tests, $item if $item ne '' && !$seen{$item}++;
+    }
+    return @tests;
+}
+
+# Usage     : my ($rc, $message) = tdd_correspondence($doc)
+# Purpose   : For a document that declares Required Test Files: §3's tests and §4's files must name the
+#             same files, both ways. One without the heading passes.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the first mismatch.
+sub tdd_correspondence
+{
+    my ($doc) = @_;
+    if ( !AAPP::Doc::Targets::has_required_test_files($doc) ) {
+        return ( RETURN_OK, '' );
+    }
+    my @files = AAPP::Doc::Targets::paths( $doc, 'req_files' );
+    my @tests = required_tests($doc);
+    if ( !@files ) {
+        return ( RETURN_FAIL, "The plan carries 'Required Test Files' but declares no test files." );
+    }
+    if ( !@tests ) {
+        return ( RETURN_FAIL, "The plan carries 'Required Test Files' but §3 'Required Tests' names no test." );
+    }
+    my %file_set = map { $_ => 1 } @files;
+    my %test_set = map { $_ => 1 } @tests;
+    foreach my $test (@tests) {
+        if ( !$file_set{$test} ) {
+            return ( RETURN_FAIL, "§3 names test file '$test', which §4 'Required Test Files' does not declare." );
+        }
+    }
+    foreach my $declared (@files) {
+        if ( !$test_set{$declared} ) {
+            return ( RETURN_FAIL, "§4 declares test file '$declared', which no §3 'Required Tests' line names." );
+        }
+    }
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my ($done, $total) = task_counts($doc)
+# Purpose   : The checkboxes of §3 (Implementation Steps): how many are ticked, and how many there are.
+# Returns   : (done, total).
+sub task_counts
+{
+    my ($doc) = @_;
+    my ( $done, $total ) = ( 0, 0 );
+    my $list = $doc->section_list('Implementation Steps') // return ( 0, 0 );
+    foreach my $line ( map { AAPP::Doc::bare($_) } grep { !ref($_) } @{$list}[ 1 .. $#{$list} ] ) {
+        my $item = $line =~ s/^\s+//r;
+        next if substr( $item, 0, 3 ) ne '- [' || substr( $item, 4, 1 ) ne ']';
+        my $tick = substr( $item, 3, 1 );
+        next if index( ' xX', $tick ) < 0;
+        $total++;
+        $done++ if $tick ne ' ';
+    }
+    return ( $done, $total );
 }
 
 1;

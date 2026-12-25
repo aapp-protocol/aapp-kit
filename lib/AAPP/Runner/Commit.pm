@@ -11,6 +11,7 @@ use AAPP::Attribution ();
 use AAPP::CommitEngine ();
 use AAPP::Config      ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_CHANGELOG_MAX_LEN);
+use AAPP::Doc::Head ();
 use AAPP::JSON     ();
 use AAPP::Logger   ();
 use AAPP::MiniPlan ();
@@ -62,8 +63,8 @@ sub run
     if ( $rc != RETURN_OK ) {
         return $c;
     }
-    if ( AAPP::State::plan_commit_mode( $c->{pf} ) eq 'atomic' ) {
-        my ($first) = AAPP::State::plan_commits( $c->{pf} );
+    if ( AAPP::Config::commit_mode() eq 'atomic' ) {
+        my ($first) = AAPP::Doc::Head->plan_doc( $c->{pf} )->commits();
         if ( defined $first ) {
             return answer( $c, RETURN_FAIL, "aapp.commitMode=atomic: $c->{pid} already has commit $first. Fold changes in with 'aapp commit amend', or set aapp.commitMode=microcommits." );
         }
@@ -152,7 +153,7 @@ sub bound_plan
     my $bound = AAPP::State::active_plan_id();
     if ( defined $bound ) {
         foreach my $pf (@files) {
-            my $id   = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // '' ) =~ s/\s//gr;
+            my $id   = ( AAPP::Doc::Head->plan_doc($pf)->header('Plan ID') // '' ) =~ s/\s//gr;
             my $base = File::Basename::basename( $pf, '.md' );
             if (   $id eq $bound
                 || "P-$id" eq $bound
@@ -166,16 +167,16 @@ sub bound_plan
         }
     }
     my @held = AAPP::State::held_plans();
-    my @dev  = grep { ( AAPP::Config::plan_status_slug($_) // '' ) eq 'in-development' && !defined AAPP::State::plan_held_by( $_, @held ) } @files;
+    my @dev  = grep { ( $_->status_slug() // '' ) eq 'in-development' && !defined AAPP::State::plan_held_by( $_, @held ) } map { AAPP::Doc::Head->plan_doc($_) } @files;
     if ( @dev == 1 ) {
-        my $id = ( AAPP::State::plan_field( $dev[0], 'Plan ID' ) // '' ) =~ s/\s//gr;
-        return ( RETURN_OK, $dev[0], $id ne '' ? $id : ( split( /-/, File::Basename::basename( $dev[0], '.md' ) ) )[0] );
+        my $id = ( $dev[0]->header('Plan ID') // '' ) =~ s/\s//gr;
+        return ( RETURN_OK, $dev[0]{file}, $id ne '' ? $id : ( split( /-/, File::Basename::basename( $dev[0]{file}, '.md' ) ) )[0] );
     }
     if ( !@dev ) {
         return ( RETURN_FAIL, "No plan is currently ⚡ In Development.\n   Run 'aapp start <id>' or 'aapp active <id>' to begin." );
     }
     return ( RETURN_FAIL,
-        "Multiple plans are currently ⚡ In Development:\n" . join( '', map { '   • ' . File::Basename::basename( $_, '.md' ) . "\n" } @dev ) . "   Run 'aapp active <id>' to designate the active commit context." );
+        "Multiple plans are currently ⚡ In Development:\n" . join( '', map { '   • ' . File::Basename::basename( $_->{file}, '.md' ) . "\n" } @dev ) . "   Run 'aapp active <id>' to designate the active commit context." );
 }
 
 # Usage     : my ($rc, $why) = changelog_token(\%c)
@@ -189,8 +190,9 @@ sub changelog_token
     if ( $pid !~ /^#/ ) {
         return $text eq '' ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "'changelog' is for issue fixes; $pid declares its entry in its '* **Changelog:**' line ('aapp plan commit')." );
     }
-    my ($section) = AAPP::State::plan_changelog_decl($pf);
-    if ( defined $section && ( $text eq '' || AAPP::State::plan_commits($pf) ) ) {
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    my ($section) = $doc->changelog_decl();
+    if ( defined $section && ( $text eq '' || $doc->commits() ) ) {
         return $text eq '' ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "$pid already has its changelog entry; reword its '* **Changelog:**' line with 'aapp plan commit'." );
     }
     if ( $text ne '' ) {
@@ -314,7 +316,7 @@ sub code_commit
     if ( $n_rc != RETURN_OK ) {
         return answer( $c, $n_rc, $n_why );
     }
-    my @shas     = AAPP::State::plan_commits( $c->{pf} );
+    my @shas     = AAPP::Doc::Head->plan_doc( $c->{pf} )->commits();
     my $replaced = 0;
     if ( $c->{amend} && $old ne '' ) {
         @shas = map { $_ eq $old ? do { $replaced = 1; $new } : $_ } @shas;
@@ -373,8 +375,8 @@ sub observed
         code_sha          => $sha,
         plan_sha          => ( AAPP::Git::Refs::short( 'HEAD', { dir => AAPP::State::plans_root() } ) )[1],
         branch            => $br,
-        commit_mode       => AAPP::State::plan_commit_mode( $c->{pf} ),
-        changelog_mode    => AAPP::State::changelog_mode(),
+        commit_mode       => AAPP::Config::commit_mode(),
+        changelog_mode    => AAPP::Config::changelog_mode(),
         changelog_written => $written ? 1 : 0,
         amendment_num     => $c->{amendment} ne '' ? "R$c->{amendment}" : '',
         owner_id          => $extra{owner} // '',
@@ -419,11 +421,11 @@ sub read_text
 sub changelog_sync
 {
     my ( $pf, $pid, $root ) = @_;
-    if ( AAPP::State::changelog_mode() ne 'plan' ) {
+    if ( AAPP::Config::changelog_mode() ne 'plan' ) {
         return ( RETURN_OK, 0 );
     }
     my $cl = ( $root // AAPP::Paths::resolve()->{root} // '.' ) . '/CHANGELOG.md';
-    my ( $section, $text ) = AAPP::State::plan_changelog_decl($pf);
+    my ( $section, $text ) = AAPP::Doc::Head->plan_doc($pf)->changelog_decl();
     if ( !defined $section ) {
         AAPP::Logger::print_msg( RETURN_OK, "$pid declares no '**Changelog:**' entry; CHANGELOG.md is left to you (declare it with 'aapp plan commit').", 1 );
         return ( RETURN_OK, 0 );

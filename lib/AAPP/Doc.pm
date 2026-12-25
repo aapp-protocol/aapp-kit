@@ -560,13 +560,13 @@ sub save
 }
 
 # Usage     : _saved($file)
-# Purpose   : Tells AAPP::State that a plan file changed, so its next read in this process sees it.
+# Purpose   : Tells the file cache (AAPP::Util) that a file changed, so its next read in this process sees it.
 # Returns   : undef
 sub _saved
 {
     my ($file) = @_;
-    if ( defined &AAPP::State::forget ) {
-        AAPP::State::forget($file);
+    if ( defined &AAPP::Util::forget ) {
+        AAPP::Util::forget($file);
     }
     return;
 }

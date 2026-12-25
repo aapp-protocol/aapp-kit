@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK);
+use AAPP::Doc::Head ();
 use AAPP::Plan ();
 use AAPP::Runner ();
 use AAPP::Runner::Group ();
@@ -52,12 +53,13 @@ sub run
         return AAPP::Runner::refusal("No plan $pid in .plans/current/.");
     }
     my $listed = grep { $_ eq $pid } ( map { $_->{id} } $gdoc->members_order() ), $gdoc->header_members();
-    if ( ( AAPP::State::plan_field( $pf, 'Group' ) // '' ) ne $gid && !$listed ) {
+    my $pdoc = AAPP::Doc::Head->plan_doc($pf);
+    if ( ( $pdoc->header('Group') // '' ) ne $gid && !$listed ) {
         my $data = AAPP::Runner::Group::Add::fields( $gid, $pid, '', '', '', $gdoc );
         delete @{$data}{qw(position r_num text)};
         return AAPP::Runner::Group::result( "$pid is not in $gid; nothing changed.", $data );
     }
-    if ( AAPP::State::is_in_flight($pf) ) {
+    if ( $pdoc->in_flight() ) {
         return AAPP::Runner::refusal("$pid is already started; its group can no longer change.");
     }
     my %edit = ( kind => 'group', sub => 'remove', pid => $pid, args => [ 'remove', $gid ] );

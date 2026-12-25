@@ -49,6 +49,7 @@ our %LIBRARIES = (
     json            => 'AAPP::JSON',
     output          => 'AAPP::Output',
     state           => 'AAPP::State',
+    plan            => 'AAPP::Plan',
     issue           => 'AAPP::Issue',
     issue_id        => 'AAPP::IssueId',
     mini_plan       => 'AAPP::MiniPlan',
@@ -2407,8 +2408,7 @@ sub fresh_process
     %AAPP::Paths::held_locks = ();
     AAPP::Git::forget()   if defined &AAPP::Git::forget;
     AAPP::Config::reset() if defined &AAPP::Config::reset;
-    %AAPP::State::files                 = ();
-    %AAPP::State::plan_views            = ();
+    %AAPP::Util::files                  = ();
     %AAPP::Adoption::init_files_changed = ();
     return 1;
 }

@@ -67,7 +67,7 @@ sub branch
         return ( RETURN_ERROR, $s_why );
     }
     my $subject = "issue(branch): #$n to $name";
-    my ( $mrc, $max ) = AAPP::State::subject_max_len();
+    my ( $mrc, $max ) = AAPP::Config::subject_max_len();
     AAPP::Logger::print_msg( RETURN_WARN, $max, 1 ) if $mrc != RETURN_OK;
     $subject = "issue(branch): #$n" if $mrc == RETURN_OK && length($subject) > $max;
     my $sha = '';

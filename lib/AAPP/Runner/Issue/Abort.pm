@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
+use AAPP::Doc::Head ();
 use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
@@ -87,7 +88,7 @@ sub end_fix
     my ( $plans, $n, $parsed, $data ) = @_;
     my @given = grep { exists $parsed->{keywords}{$_} || $parsed->{tokens}{$_} } @WITHDRAW_WORDS;
     if (@given) {
-        my $made = AAPP::State::plan_commits( "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel} )
+        my $made = AAPP::Doc::Head->plan_doc( "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel} )->commits()
           ? " A fix with recorded commits is made: close it with 'aapp issue close $n'." : '';
         return ( RETURN_FAIL, "#$n has an open fix: end it first with 'aapp issue abort $n [ force ]'; '@given' withdraws the issue, which a second 'aapp issue abort $n' then does.$made" );
     }

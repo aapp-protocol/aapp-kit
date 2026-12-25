@@ -62,7 +62,7 @@ sub run
         return AAPP::Runner::refusal("$gid is $status; its landing is set before freeze. Send it back to Refining (its Status to 📝 Refining, 'aapp plan commit $gid'), then run 'aapp group landing $gid $value' again.");
     }
     my %data = ( group => $gid, landing => $value );
-    if ( AAPP::State::group_landing($gf) eq $value && defined $gdoc->header('Landing') ) {
+    if ( $gdoc->landing() eq $value && defined $gdoc->header('Landing') ) {
         return AAPP::Runner::Group::result( "$gid already lands on $value; nothing changed.", \%data );
     }
     my %edit = ( kind => 'group', sub => 'landing', pid => $gid, args => [ 'landing', $gid, $value ] );

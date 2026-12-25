@@ -300,6 +300,148 @@ sub set_header
     return 1;
 }
 
+# ------------------------------------------------------------------------------
+# Header facts: what the doc header's values say
+# ------------------------------------------------------------------------------
+
+# Usage     : my $doc = AAPP::Doc::Head->plan_doc($file)
+# Purpose   : A plan read once, for the caller to hold and pass on: the document, or an empty one (no
+#             type, no values) for a missing file; an unreadable one carries {error}, the reader's message.
+# Returns   : The document.
+sub plan_doc
+{
+    my ( $class, $file ) = @_;
+    my ( $rc, $doc ) = defined $file && -f $file ? $class->plan_read($file) : ( RETURN_FAIL, undef );
+    return $doc if $rc == RETURN_OK;
+    my ( undef, $empty ) = AAPP::Doc::Head->from_text( '', $file );
+    $empty->{error} = $doc if defined $doc;
+    return $empty;
+}
+
+# Usage     : my $id = $doc->plan_id()
+# Purpose   : The plan's ID from its Plan ID value, else from a 'P<n>-' file name.
+# Returns   : 'P-<n>' (or the Plan ID as written), or undef when neither gives one.
+sub plan_id
+{
+    my ($self) = @_;
+    my $id = ( $self->header('Plan ID') // '' ) =~ tr/`//dr;
+    return $id if $id ne '';
+    my $name = ( $self->{file} // '' ) =~ s{.*/}{}r;
+    return $name =~ /^[pP]([0-9]+)-/ ? "P-$1" : undef;
+}
+
+# Usage     : my $slug = $doc->status_slug()
+# Purpose   : The registry slug of the Status value, matched by the status name (AAPP::Config).
+# Returns   : The slug, or undef when the value is missing or names no known status.
+sub status_slug
+{
+    my ($self) = @_;
+    my $value = $self->header('Status') // '';
+    return if $value eq '';
+    require AAPP::Config;
+    return AAPP::Config::plan_state_for_status($value);
+}
+
+# Usage     : my $slug = $doc->effective_status()
+# Purpose   : For a blocked plan, the status slug its Blocked On value records under '(was …)';
+#             otherwise the plan's own status slug.
+# Returns   : The slug, or ''.
+sub effective_status
+{
+    my ($self) = @_;
+    my $slug = $self->status_slug() // '';
+    return $slug if $slug ne 'blocked';
+    my ( undef, $was ) = blocked_on_parse( $self->header('Blocked On') );
+    return $slug if ( $was // '' ) eq '';
+    require AAPP::Config;
+    my $was_slug = AAPP::Config::plan_state_for_status($was);
+    return defined $was_slug && $was_slug ne '' ? $was_slug : $slug;
+}
+
+# Usage     : if ( $doc->in_flight() ) { ... }
+# Purpose   : Whether the plan is in flight: in development, or blocked with (was ⚡ In Development).
+# Returns   : 1 or 0.
+sub in_flight
+{
+    my ($self) = @_;
+    return $self->effective_status() eq 'in-development' ? 1 : 0;
+}
+
+# Usage     : my ($sha, $branch) = $doc->base()
+# Purpose   : The Base value's parts: the backticked hash the plan started from and its branch.
+# Returns   : (sha, branch), each undef when absent.
+sub base
+{
+    my ($self) = @_;
+    my $entry = base_parse( $self->header('Base') );
+    if ( !$entry || !$entry->{quoted} || $entry->{sha} =~ /[^0-9a-fA-F]/ ) {
+        return ( undef, undef );
+    }
+    return ( $entry->{sha}, $entry->{branch} eq '' ? undef : $entry->{branch} );
+}
+
+# Usage     : my $branch = $doc->base_branch()
+# Purpose   : The plan's parent branch, named in its Base value.
+# Returns   : The branch, or undef for a plan never started or started detached.
+sub base_branch
+{
+    my ($self) = @_;
+    my $branch = ( $self->base() )[1];
+    return defined $branch && $branch ne 'detached' ? $branch : undef;
+}
+
+# Usage     : my @shas = $doc->commits()
+# Purpose   : The commits the Commits value records: the hash of each backticked entry.
+# Returns   : List of hashes; empty for 'none' or no value.
+sub commits
+{
+    my ($self) = @_;
+    return grep { $_ ne '' && !/[^0-9a-fA-F]/ } map { $_->{quoted} ? $_->{sha} : '' } commits_parse( $self->header('Commits') );
+}
+
+# Usage     : my ($path, $branch) = $doc->worktree()
+# Purpose   : The plan's worktree from its Worktree value '<path> (<branch>)'; the path is relative to the
+#             primary checkout.
+# Returns   : (path, branch), or () when the value names none.
+sub worktree
+{
+    my ($self) = @_;
+    my $value = $self->header('Worktree') // return ();
+    my $open = rindex( $value, ' (' );
+    return () if $open < 1 || substr( $value, -1 ) ne ')';
+    return ( substr( $value, 0, $open ), substr( $value, $open + 2, -1 ) );
+}
+
+# Usage     : my @ids = $doc->also_closes()
+# Purpose   : The further issues the plan closes, from its Also Closes value.
+# Returns   : List of ids ('#<n>').
+sub also_closes
+{
+    my ($self) = @_;
+    require AAPP::IssueId;
+    return AAPP::IssueId::issue_id_refs( $self->header('Also Closes') // '' );
+}
+
+# Usage     : my @ids = $doc->emergency_hotfixes()
+# Purpose   : The issues the Emergency Hotfixes value names.
+# Returns   : List of ids ('#<n>').
+sub emergency_hotfixes
+{
+    my ($self) = @_;
+    require AAPP::IssueId;
+    return AAPP::IssueId::issue_id_refs( $self->header('Emergency Hotfixes') // '' );
+}
+
+# Usage     : my ($section, $text) = $doc->changelog_decl()
+# Purpose   : The plan's declared CHANGELOG entry: '<Added|Changed|Fixed>: <text>'.
+# Returns   : (section, text), or () when the value is missing or malformed.
+sub changelog_decl
+{
+    my ($self) = @_;
+    my $value = $self->header('Changelog') // return ();
+    return $value =~ /^(Added|Changed|Fixed):\s*(.+)$/ ? ( $1, $2 ) : ();
+}
+
 # Usage     : my @lines = $doc->doc_header_lines()
 # Purpose   : The doc header's lines for save: each item of the type in declared order (a mandatory one
 #             always, an optional one only with a value), then the protocol lines.
@@ -600,6 +742,31 @@ sub section_list
     my ( $self, $key ) = @_;
     my $order = $self->section($key) // return;
     return $self->{blocks}[$order];
+}
+
+# Usage     : my @lines = $doc->sub_lines('Scope Requests' [, $with_note [, $key]])
+# Purpose   : The lines under each level-3 heading of that name (glyph removed; with $with_note also the
+#             name followed by ' (…)'), up to the next heading, in the section found by $key or in every
+#             section before the custom one; heading lines and fence items left out, lines bare.
+# Returns   : List of lines.
+sub sub_lines
+{
+    my ( $self, $name, $with_note, $key ) = @_;
+    my $last = defined $self->{custom} ? $self->{custom} - 1 : $#{ $self->{blocks} };
+    my @orders = defined $key ? grep {defined} $self->section($key) : 1 .. $last;
+    my @out;
+    foreach my $order (@orders) {
+        my $in = 0;
+        foreach my $line ( map { AAPP::Doc::bare($_) } grep { !ref($_) } @{ $self->{blocks}[$order] }[ 1 .. $#{ $self->{blocks}[$order] } ] ) {
+            my ( $level, $text ) = AAPP::Doc::heading($line);
+            if ( defined $level ) {
+                $in = $level == 3 && ( $text eq $name || ( $with_note && ( index( $text, "$name (" ) == 0 || index( $text, "$name(" ) == 0 ) ) ) ? 1 : 0;
+                next;
+            }
+            push @out, $line if $in;
+        }
+    }
+    return @out;
 }
 
 # Usage     : my $ok = $doc->remove_section('Architecture & Codemap')

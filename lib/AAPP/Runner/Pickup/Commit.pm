@@ -60,7 +60,7 @@ sub run
         push @commit_paths, $p unless grep { $_ eq $p } @commit_paths;
     }
 
-    my ( $m_rc, $max ) = AAPP::State::subject_max_len();
+    my ( $m_rc, $max ) = AAPP::Config::subject_max_len();
     my $subject = "pickup(commit): $msg";
     if ( $m_rc == RETURN_OK && length($subject) > $max ) {
         return AAPP::Runner::refusal( "Commit subject '$subject' exceeds $max characters (" . length($subject) . ")." );

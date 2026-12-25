@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_NOT_FOUND);
+use AAPP::Doc::Head ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
 use AAPP::Runner::Group ();
@@ -83,9 +84,9 @@ sub lifecycle_data
     require AAPP::Config;
     require AAPP::Git::Refs;
     require AAPP::State;
-    AAPP::State::forget($pf);
+    AAPP::Util::forget($pf);
     my $plans = AAPP::State::plans_root() // '';
-    my ( undef, $branch ) = -f $pf ? AAPP::State::plan_worktree($pf) : ();
+    my ( undef, $branch ) = -f $pf ? AAPP::Doc::Head->plan_doc($pf)->worktree() : ();
     my ( undef, $sha ) = $plans ne '' ? AAPP::Git::Refs::rev( 'HEAD', { dir => $plans } ) : ();
     return {
         plan_id => AAPP::Plan::id_of($pf),
@@ -110,7 +111,7 @@ sub result
 #             naming the command that lands it; then the id's form (AAPP::Util::plan_number), the file in
 #             current/ (for 'done' also an archived plan, its landing retried by Plan::Done; a released
 #             plan is refused, naming its release), the kind
-#             (AAPP::State::plan_kind), and the delegate, in process: a group's 'group' word (frozen first
+#             (the document's type), and the delegate, in process: a group's 'group' word (frozen first
 #             for 'freeze-start'), else the plan word's module.
 # Returns   : The delegate's answer; a refusal for a mini plan, a malformed id or an unknown plan, or the
 #             resolver's message for a plan it refuses (one the reader refuses included).
@@ -144,8 +145,7 @@ sub kind_switch
         }
         return AAPP::Runner::refusal( $f_rc == RETURN_NOT_FOUND ? "No plan P-$num in .plans/current/." : $file );
     }
-    my $kind = AAPP::State::plan_kind($file);
-    if ( $kind eq 'group' ) {
+    if ( ( AAPP::Doc::Head->plan_doc($file)->type() // '' ) eq 'group' ) {
         if ( $word eq 'freeze-start' ) {
             require AAPP::Runner::Plan::Freeze;
             my $frozen = AAPP::Runner::finish( AAPP::Runner::Plan::Freeze->run($query) );

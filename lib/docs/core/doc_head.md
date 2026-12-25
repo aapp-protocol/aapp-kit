@@ -37,6 +37,8 @@ Run: `aapp test doc_head`
 - `t/core/doc_head.t::test_group_read_loads_no_plan_body` -> after reading a group in a fresh process, `AAPP/Doc/Plan.pm` is not in `%INC`
 - `t/core/doc_head.t::test_missing_marker_is_malformed` -> a document without a protocol marker after its doc header is refused with an `[ ERROR ]` line
 - `t/core/doc_head.t::test_stray_lines_go_to_custom` -> unknown doc-header lines and lines before the marker go first into the custom section, in order; empty lines there are dropped
+- `t/core/doc_head.t::test_header_facts` -> the header facts read from a document: `status_slug`, `effective_status` (a blocked plan: the status under `(was …)`), `in_flight`, `also_closes`, `changelog_decl`, `base`, `base_branch`, `plan_id`; `plan_doc` gives an empty document for a missing file, its plan id from the file name
+- `t/core/doc_head.t::test_parse_plan_commits` -> `commits()` lists the backticked hashes of the Commits value; `none` and unbackticked entries give nothing
 - `t/core/doc_head.t::test_header_getter_and_setter` -> `header($name)` gives a value, `header()` the names present in declared order, `set_header` sets a value
 - `t/core/doc_head.t::test_doc_header_lines_write_rule` -> a mandatory item without a value is written empty, an optional one is left out, one line per item, in declared order
 - `t/core/doc_head.t::test_save_writes_only` -> a standard plan, group, miniplan and amendment save byte-identical after a read

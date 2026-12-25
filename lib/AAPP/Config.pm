@@ -10,7 +10,8 @@ BEGIN {
 }
 
 use Cwd ();
-use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR CONFIG_FILE_NAME DEFAULT_ISSUE_TYPES ISSUE_TYPE_MAX_LEN);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR CONFIG_FILE_NAME DEFAULT_ISSUE_TYPES ISSUE_TYPE_MAX_LEN
+    DEFAULT_COMMIT_MODE DEFAULT_CHANGELOG_MODE DEFAULT_SUBJECT_MAX_LEN MIN_SUBJECT_MAX_LEN);
 use AAPP::Paths ();
 use AAPP::Util ();
 
@@ -405,6 +406,32 @@ sub get_int
     return ( RETURN_OK, $v );
 }
 
+# Usage     : my $mode = commit_mode()
+# Purpose   : 'microcommits' when aapp.commitMode says so, else 'atomic' (one setting for every plan).
+# Returns   : The mode.
+sub commit_mode
+{
+    my $mode = get('aapp.commitMode') // DEFAULT_COMMIT_MODE;
+    return $mode eq 'microcommits' ? 'microcommits' : 'atomic';
+}
+
+# Usage     : my $mode = changelog_mode()
+# Purpose   : 'commit' when aapp.changelogMode says so, else 'plan'.
+# Returns   : The mode.
+sub changelog_mode
+{
+    my $mode = get('aapp.changelogMode') // DEFAULT_CHANGELOG_MODE;
+    return $mode eq 'commit' ? 'commit' : 'plan';
+}
+
+# Usage     : my ($rc, $max) = subject_max_len()
+# Purpose   : The most characters a commit subject may have: aapp.subjectMaxLen, default 72, at least 1.
+# Returns   : (RETURN_OK, $max), or (RETURN_FAIL, $message) naming the key.
+sub subject_max_len
+{
+    return get_int( 'aapp.subjectMaxLen', DEFAULT_SUBJECT_MAX_LEN, MIN_SUBJECT_MAX_LEN );
+}
+
 # Usage     : my ($rc, $on) = AAPP::Config::get_bool('aapp.docs', 1)
 # Purpose   : Returns a boolean setting as git reads it (true/yes/on/non-zero, false/no/off/0/empty),
 #             its default when unset; any other value is an error.
@@ -738,7 +765,7 @@ sub _read_lines
 }
 
 # Usage     : my $line = plan_status_line($file)
-# Purpose   : The one reader of a plan's Status line: AAPP::State's view of the plan ('-' reads STDIN).
+# Purpose   : The one reader of a plan's Status line: its document's Status value ('-' reads STDIN).
 # Returns   : The line, or undef when the file has none or cannot be read.
 sub plan_status_line
 {
@@ -747,8 +774,8 @@ sub plan_status_line
         my ( $rc, @lines ) = _read_lines($file);
         return $rc == RETURN_OK ? status_line_of_lines(@lines) : undef;
     }
-    require AAPP::State;
-    return _status_line( AAPP::State::plan_field( $file, 'Status' ) );
+    require AAPP::Doc::Head;
+    return _status_line( AAPP::Doc::Head->plan_doc($file)->header('Status') );
 }
 
 # Usage     : my $text = plan_status_text($file)

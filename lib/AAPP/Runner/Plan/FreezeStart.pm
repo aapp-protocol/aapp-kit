@@ -6,6 +6,9 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Head ();
+use AAPP::Doc::Plan ();
+use AAPP::Doc::Targets ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
@@ -49,7 +52,7 @@ sub freeze_start
     }
     if ( AAPP::Config::plan_status_is( $pf, 'blocked' ) ) {
         my $pid = AAPP::Plan::id_of($pf);
-        my $bon = AAPP::State::plan_field( $pf, 'Blocked On' ) // '';
+        my $bon = AAPP::Doc::Head->plan_doc($pf)->header('Blocked On') // '';
         my $why = $bon ne '' ? " (Blocked On: $bon)" : '';
         return ( RETURN_FAIL, "Plan $pid is 🟥 BLOCKED$why and cannot start yet; run 'aapp plan freeze $pid' to lock it while waiting." );
     }
@@ -72,14 +75,14 @@ sub freeze_start
         return ( RETURN_FAIL, join( "\n", "Plan has unresolved open questions in '5. Open Questions':", ( map {"     $_"} @open ),
             '   All open questions must be resolved and checked off ([x]) before freeze-start.' ) );
     }
-    if ( !AAPP::State::plan_target_paths($pf) ) {
+    if ( !AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc($pf), 'targets' ) ) {
         return ( RETURN_FAIL, "Plan declares no Target Files." );
     }
     my ( $a_rc, $a_why ) = AAPP::Plan::activation_gate($pf);
     if ( $a_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $a_why );
     }
-    my ( $t_rc, $t_why ) = AAPP::State::plan_tdd_correspondence($pf);
+    my ( $t_rc, $t_why ) = AAPP::Doc::Plan::tdd_correspondence( AAPP::Doc::Head->plan_doc($pf) );
     if ( $t_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $t_why );
     }

@@ -73,7 +73,7 @@ sub gate
 sub commit
 {
     my ( $event, $text, @paths ) = @_;
-    my ( $m_rc, $max ) = AAPP::State::subject_max_len();
+    my ( $m_rc, $max ) = AAPP::Config::subject_max_len();
     if ( $m_rc != RETURN_OK ) {
         return ( $m_rc, $max );
     }

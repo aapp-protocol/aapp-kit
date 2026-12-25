@@ -6,6 +6,8 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Group ();
+use AAPP::Doc::Head ();
 use AAPP::Plan ();
 use AAPP::Runner ();
 use AAPP::Runner::Group ();
@@ -44,12 +46,13 @@ sub run
     if ( $s_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($message);
     }
-    AAPP::State::forget($gf);
+    AAPP::Util::forget($gf);
+    my $doc  = AAPP::Doc::Group->group_doc($gf);
     my %data = (
         group    => AAPP::Plan::id_of($gf),
-        branch   => AAPP::State::group_branch($gf) // '',
-        parent   => AAPP::State::plan_base_branch($gf) // '',
-        base_sha => AAPP::State::plan_base($gf) // '',
+        branch   => $doc->landing_branch() // '',
+        parent   => $doc->base_branch() // '',
+        base_sha => ( $doc->base() )[0] // '',
     );
     return AAPP::Runner::Group::result( $message, \%data );
 }
@@ -65,7 +68,7 @@ sub group_or_refusal
     if ( !defined $file ) {
         return ( RETURN_FAIL, "No plan '$query' in .plans/current/." );
     }
-    if ( !AAPP::State::is_group_plan($file) ) {
+    if ( ( AAPP::Doc::Head->plan_doc($file)->type() // '' ) ne 'group' ) {
         return ( RETURN_FAIL, "P-$num is not a group plan; run 'aapp plan $word P-$num'." );
     }
     return ( RETURN_OK, $file );

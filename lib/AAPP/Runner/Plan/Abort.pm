@@ -11,6 +11,10 @@ use File::Path     ();
 use AAPP::CommitEngine ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR STASH_REF_PREFIX);
+use AAPP::Amend  ();
+use AAPP::Doc::Group   ();
+use AAPP::Doc::Head    ();
+use AAPP::Doc::Targets ();
 use AAPP::Issue  ();
 use AAPP::JSON   ();
 use AAPP::Logger   ();
@@ -114,9 +118,10 @@ sub gather
     my ($ab) = @_;
     my $pf = $ab->{pf};
     @{$ab}{qw(group open done fb fb_parent)} = ( 0, [], [], '', '' );
-    if ( AAPP::State::is_group_plan($pf) ) {
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    if ( ( $doc->type() // '' ) eq 'group' ) {
         $ab->{group} = 1;
-        foreach my $m ( AAPP::State::group_members($pf) ) {
+        foreach my $m ( $doc->header_members() ) {
             my $mf = AAPP::Plan::member_file($m);
             if ( defined $mf ) {
                 push @{ $ab->{open} }, $mf;
@@ -124,9 +129,9 @@ sub gather
                 push @{ $ab->{done} }, $m;
             }
         }
-        my $fb = AAPP::State::group_landing($pf) eq 'parent' ? '' : AAPP::State::plan_field( $pf, 'Feature Branch' ) // '';
+        my $fb = $doc->landing() eq 'parent' ? '' : $doc->header('Feature Branch') // '';
         $ab->{fb}        = $fb ne '' && _branch_exists($fb) ? $fb : '';
-        $ab->{fb_parent} = AAPP::State::plan_base_branch($pf) // '';
+        $ab->{fb_parent} = $doc->base_branch() // '';
     }
     foreach my $mf ( @{ $ab->{open} }, $pf ) {
         foreach my $check ( [ check_worktree( $mf, AAPP::Plan::id_of($mf), $ab ) ], [ check_issue($mf) ] ) {
@@ -148,7 +153,7 @@ sub gather
         push @out, $ab->{keep} ? "   • feature branch '$ab->{fb}' ($short) is kept (keep-branch)" : "   • feature branch '$ab->{fb}' ($short) is deleted with every commit on it";
         push @out, "   • archived members whose code is on it: $done" if $done ne '';
     } elsif ( $done ne '' ) {
-        my $on = AAPP::State::group_landing($pf) eq 'parent' && $ab->{fb_parent} ne '' ? " (their code stays on '$ab->{fb_parent}')" : '';
+        my $on = AAPP::Doc::Group->group_doc($pf)->landing() eq 'parent' && $ab->{fb_parent} ne '' ? " (their code stays on '$ab->{fb_parent}')" : '';
         push @out, "   • archived members: $done$on";
     }
     if ( $ab->{confirm} ) {
@@ -172,7 +177,7 @@ sub gather
 sub shas
 {
     my ($pf) = @_;
-    return join( ', ', map {"`$_`"} AAPP::State::plan_commits($pf) );
+    return join( ', ', map {"`$_`"} AAPP::Doc::Head->plan_doc($pf)->commits() );
 }
 
 # Usage     : my ( $rc, $message ) = check_worktree($plan_file, 'P-12', \%ab)
@@ -237,8 +242,10 @@ sub archive
         return RETURN_FAIL;
     };
     my @amend_rels;
-    my $own_ledger = AAPP::State::ledger_file($pf);
-    $ab->{freed} = [ AAPP::State::plan_target_paths($pf), map { $_->{path} } grep { $_->{requester} eq $pid && $_->{path} ne '' } defined $own_ledger ? AAPP::State::amend_requests($own_ledger) : () ];
+    my $doc        = AAPP::Doc::Head->plan_doc($pf);
+    my $own_ledger = AAPP::Amend::ledger_file($doc);
+    my $requests   = sub { return defined $own_ledger ? AAPP::Amend::requests( AAPP::Doc::Head->plan_doc($own_ledger) ) : () };
+    $ab->{freed} = [ AAPP::Doc::Targets::paths( $doc, 'targets' ), map { $_->{path} } grep { $_->{requester} eq $pid && $_->{path} ne '' } $requests->() ];
     if ( !$ab->{group} ) {
         my $rc;
         ( $rc, @amend_rels ) = AAPP::Plan::close_requests( $pf, $pid, 'abort' );
@@ -246,7 +253,7 @@ sub archive
             $undo->();
             return ( RETURN_FAIL, $amend_rels[0] );
         }
-        $ab->{withdrawn} = [ map {"R$_->{n}"} grep { $_->{requester} eq $pid && $_->{state} eq 'closed · withdrawn' } defined $own_ledger ? AAPP::State::amend_requests($own_ledger) : () ];
+        $ab->{withdrawn} = [ map {"R$_->{n}"} grep { $_->{requester} eq $pid && $_->{state} eq 'closed · withdrawn' } $requests->() ];
     }
     foreach my $one ( ( map { [ $_, "Group $pid aborted: $ab->{reason}", 1 ] } @{ $ab->{open} } ), [ $pf, $ab->{reason}, 0 ] ) {
         my ( $o_rc, $o_why ) = archive_one( @{$one}, $ab );
@@ -284,7 +291,7 @@ sub archive
         my $scratch = AAPP::Paths::scratch_path($did);
         unlink($scratch) if defined $scratch && -f $scratch;
         AAPP::Paths::remove_plan_rfcs($did) unless $ab->{keep_review};
-        drop_hotfix_refs( $dest, $ab ) if !AAPP::State::plan_worktree($dest);
+        drop_hotfix_refs( $dest, $ab ) if !AAPP::Doc::Head->plan_doc($dest)->worktree();
         push @removed, $did if teardown( $dest, $did, $ab );
     }
     if ( $ab->{fb} ne '' ) {
@@ -346,7 +353,7 @@ sub archive_one
         }
         push @{ $ab->{new} }, $led;
     }
-    my $plan = { date => $today, plan_id => $pid, file => $bname, target_issue => AAPP::Plan::target_cell($dest), reason => $reason, commits => [ AAPP::State::plan_commits($dest) ] };
+    my $plan = { date => $today, plan_id => $pid, file => $bname, target_issue => AAPP::Plan::target_cell($dest), reason => $reason, commits => [ AAPP::Doc::Head->plan_doc($dest)->commits() ] };
     my ( $a_rc, $a_why ) = eval { AAPP::Ledger::Aborted::add( $led, $plan ) };
     if ( !defined $a_rc || $a_rc != RETURN_OK ) {
         return ( RETURN_ERROR, "Could not add $pid to $led: " . ( $a_why // $@ ) =~ s/\n\z//r );
@@ -362,10 +369,10 @@ sub archive_one
     if ( !defined AAPP::Plan::ledger_relink( "current/$bname", "aborted/$bname" ) ) {
         return ( RETURN_ERROR, "Could not write the issue links to aborted/$bname." );
     }
-    my $grp = AAPP::State::plan_field( $dest, 'Group' ) // '';
+    my $grp = AAPP::Doc::Head->plan_doc($dest)->header('Group') // '';
     if ( !$in_group && $grp ne '' ) {
         my $gf = AAPP::Plan::member_file($grp);
-        if ( defined $gf && AAPP::State::is_group_plan($gf) ) {
+        if ( defined $gf && ( AAPP::Doc::Head->plan_doc($gf)->type() // '' ) eq 'group' ) {
             my ( $s_rc, $s_why ) = AAPP::Plan::set_member( $gf, $pid, 'remove' );
             if ( $s_rc != RETURN_OK ) {
                 return ( RETURN_ERROR, $s_why );
@@ -394,7 +401,7 @@ sub warned
 sub drop_hotfix_refs
 {
     my ( $dest, $ab ) = @_;
-    my $line = AAPP::State::plan_field( $dest, 'Blocked On' );
+    my $line = AAPP::Doc::Head->plan_doc($dest)->header('Blocked On');
     if ( !defined $line ) {
         return RETURN_OK;
     }
@@ -425,7 +432,7 @@ sub teardown
     my ( $wt, $br, $rel ) = AAPP::Plan::worktree_abs($dest);
     if ( !defined $wt ) {
         my $shas = shas($dest);
-        if ( $shas ne '' && !AAPP::State::is_group_plan($dest) ) {
+        if ( $shas ne '' && ( AAPP::Doc::Head->plan_doc($dest)->type() // '' ) ne 'group' ) {
             AAPP::Logger::print_msg( RETURN_OK,
                 "$pid has no plan worktree: its commits stay on the branch they were made on, nothing is reverted: $shas\n   Its CHANGELOG.md entry stays too.", 1 );
         }
@@ -447,7 +454,8 @@ sub teardown
             $removed = 1;
         }
     }
-    drop_branch( $br, '', AAPP::State::plan_base_branch($dest) // '', $ab ) if !AAPP::State::is_group_plan($dest);
+    my $doc = AAPP::Doc::Head->plan_doc($dest);
+    drop_branch( $br, '', $doc->base_branch() // '', $ab ) if ( $doc->type() // '' ) ne 'group';
     return $removed;
 }
 
@@ -483,16 +491,17 @@ sub observe
 {
     my ( $dest, $pid, $reason, $ab, $removed ) = @_;
     my ( $wt, $br ) = AAPP::Plan::worktree_abs($dest);
+    my $doc  = AAPP::Doc::Head->plan_doc($dest);
     my $data = AAPP::Plan::hook_data( command => '"plan"', event => '"abort"', plan_id => AAPP::JSON::json_str($pid),
         plan_file => AAPP::JSON::json_str( 'aborted/' . File::Basename::basename($dest) ), reason => AAPP::JSON::json_str($reason),
-        worktree => AAPP::JSON::json_str( $wt // '' ), branch => AAPP::JSON::json_str( $br // '' ), commits => AAPP::Plan::hook_list( AAPP::State::plan_commits($dest) ) );
+        worktree => AAPP::JSON::json_str( $wt // '' ), branch => AAPP::JSON::json_str( $br // '' ), commits => AAPP::Plan::hook_list( $doc->commits() ) );
     if ( AAPP::Plan::hook( 'post-abort', $data ) != RETURN_OK ) {
         warned( $ab, 'A post-abort hook failed; the abort stands.' );
     }
     my $n = AAPP::Plan::target_issue($dest);
     AAPP::Logger::log_event( 'plan', 'abort', {
         id               => $pid,
-        type             => AAPP::State::is_group_plan($dest) ? 'group' : 'plan',
+        type             => ( $doc->type() // '' ) eq 'group' ? 'group' : 'plan',
         reason           => $reason,
         target_issue     => defined $n ? "#$n" : '',
         keep_branch      => $ab->{keep},

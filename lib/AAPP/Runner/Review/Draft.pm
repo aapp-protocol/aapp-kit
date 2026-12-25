@@ -98,7 +98,7 @@ sub _names_a_plan
 sub _for_plan
 {
     my ($plan) = @_;
-    my $heading = ( @{ AAPP::State::file_lines( $plan->{file} ) // [] } )[0] // '';
+    my $heading = ( @{ AAPP::Util::file_lines( $plan->{file} ) // [] } )[0] // '';
     $heading = AAPP::Text::strip_leading_emoji( $heading =~ s/^#+\s*//r );
     return _write_rfc(
         "p$plan->{num}-$plan->{slug}-rfc.md",
@@ -151,7 +151,7 @@ sub _pickup_topic
     if ( !defined $plans ) {
         return ();
     }
-    foreach my $line ( @{ AAPP::State::file_lines("$plans/pickup.md") // [] } ) {
+    foreach my $line ( @{ AAPP::Util::file_lines("$plans/pickup.md") // [] } ) {
         if ( $line !~ /^\s*[-*+]\s+\[ \]\s/ ) {
             next;
         }

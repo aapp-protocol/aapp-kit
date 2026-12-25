@@ -79,12 +79,10 @@ our %WRITERS = (
     ledger_relink             => [ 'AAPP::Plan',  'ledger_relink' ],
 );
 
-# Usage     : my $r = state_call($self, $function, @args) / writer_call(...)
-# Purpose   : A reader of AAPP::State, or a ledger writer (%WRITERS), in the test's repository; a writer's
+# Usage     : my $r = issue_call($self, $function, @args) / writer_call(...)
+# Purpose   : A reader of AAPP::Issue, or a ledger writer (%WRITERS), in the test's repository; a writer's
 #             return number becomes the exit it gives a verb.
 # Returns   : { exit, out, err, ret }.
-sub state_call { my ( $self, @call ) = @_; return $self->lib_call( 'state', @call ); }
-
 sub issue_call { my ( $self, @call ) = @_; return $self->lib_call( 'issue', @call ); }
 
 sub writer_call

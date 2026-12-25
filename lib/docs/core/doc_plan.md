@@ -22,6 +22,10 @@ Run: `aapp test doc_plan`
 - `t/core/doc_plan.t::test_order_check_rules` -> a standard plan passes; each rule refuses its fixture (title, protocol start marker, section order, twice, number, own numbered section, Target Files entry); a group plan and a mini plan are not checked by the plan rules
 - `t/core/doc_plan.t::test_line_kinds_round_trip` -> findings and fix tasks render and parse back unchanged; a decline reason with ` — ` and a quoted `` · `x` · `` read right
 - `t/core/doc_plan.t::test_standard_plan_round_trip` -> a standard plan read and saved with no change is byte-identical
+- `t/core/doc_plan.t::test_parse_required_tests` -> `required_tests` lists the files the §3 Required Tests name, backticked or not
+- `t/core/doc_plan.t::test_validate_tdd_correspondence_matches` -> `tdd_correspondence`: §3 tests and §4 test files that match pass, and the plan declares test files
+- `t/core/doc_plan.t::test_validate_tdd_correspondence_opted_out` -> a plan with neither section passes and declares no test files
+- `t/core/doc_plan.t::test_extract_plan_section` -> `section_text` finds a section by name and gives it up to the next `## ` heading; a heading inside a fenced block neither starts nor ends a section
 - `t/core/doc_plan.t::test_save_outside_lease_dies` -> `AAPP::Doc::Plan` and `AAPP::Doc` save of a plan file without a lease die, the plan untouched; a file outside the plan folders saves
 - `t/core/doc_plan.t::test_plan_edit_stale_precondition_writes_nothing` -> `plan_edit` hands the code the plan read fresh; the code returning false writes nothing and leaves no lock
 - `t/core/doc_plan.t::test_hand_edit_commit_waits_for_holder` -> an approved plans commit of a hand edit waits while another command holds the file, then commits the edit as found

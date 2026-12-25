@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Head ();
 use AAPP::Issue  ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
@@ -60,7 +61,7 @@ sub closes
     if ( $e_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $e_why );
     }
-    my @list = map { s/^#//r } AAPP::State::plan_also_closes($pf);
+    my @list = map { s/^#//r } AAPP::Doc::Head->plan_doc($pf)->also_closes();
     %{$data} = ( plan_id => $pid, also_closes => [ map {"#$_"} @list ], commit => '' );
     my $what;
     if ( $how eq 'remove' ) {

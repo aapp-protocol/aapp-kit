@@ -19,6 +19,7 @@ use AAPP::Constants qw(
     RETURN_FAIL
 );
 use AAPP::Config ();
+use AAPP::Util ();
 
 our @EXPORT_OK = qw(
     parse_line
@@ -270,7 +271,7 @@ sub write_pickup {
         open( $fh, '>:encoding(UTF-8)', $pickup_file ) or return ( RETURN_FAIL, "Could not write $pickup_file: $!" );
         print {$fh} map {"$_\n"} @{$out};
         close($fh) or return ( RETURN_FAIL, "Could not write $pickup_file: $!" );
-        AAPP::State::forget($pickup_file);
+        AAPP::Util::forget($pickup_file);
     }
     AAPP::Lease::lease_stamp($entry);
     return ( RETURN_OK, '' );

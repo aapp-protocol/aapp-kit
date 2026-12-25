@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK);
+use AAPP::Doc::Head ();
 use AAPP::Doc::Plan ();
 use AAPP::Doc::Targets ();
 use AAPP::Tests ();
@@ -165,6 +166,87 @@ sub test_standard_plan_round_trip
     my ( undef, $doc ) = AAPP::Doc::Plan->plan_read($file);
     $self->eq_or_die( ( $doc->save() )[0], RETURN_OK, 'save' );
     $self->eq_or_die( AAPP::Tests::read_text($file), $PLAN, 'byte-identical' );
+    return 1;
+}
+
+# ------------------------------------------------------------------------------
+# What a plan's sections say (hand-written shapes, kept literal on purpose)
+# ------------------------------------------------------------------------------
+
+# The title and protocol marker pair these fixture plans open with.
+our $HEAD = "# 🗺️ Plan P-99: Test\n<!-- AAPP-PROTOCOL:START v0.9.0 -->\n<!-- AAPP-PROTOCOL:END -->\n";
+
+# Usage     : my $doc = file_doc($file)
+# Purpose   : A fixture plan file read as the commands read it (AAPP::Doc::Head->plan_doc).
+# Returns   : The document.
+sub file_doc
+{
+    my ($file) = @_;
+    return AAPP::Doc::Head->plan_doc($file);
+}
+
+sub test_parse_required_tests
+{
+    my ($self) = @_;
+    AAPP::Tests::plan_hand_edit( 'plan_tests.md', $HEAD . <<'EOF' );
+## 🔨 3. Implementation Steps & Execution Checklist
+### 🧪 Required Tests (Failure & Boundary Assertions)
+- [ ] `tests/a_test.py::test_fail_early` -> asserts exit 1
+- [x] `tests/b_test.py::test_boundary` -> asserts clean boundary
+- [ ] tests/c_test.py::test_unbackticked -> asserts clean error
+### Phase 1: Implementation
+- [ ] Task 1.1: Do something
+## 💥 4. Blast Radius & System Boundaries
+EOF
+    $self->eq_or_die( join( "\n", AAPP::Doc::Plan::required_tests( file_doc('plan_tests.md') ) ), "tests/a_test.py\ntests/b_test.py\ntests/c_test.py", 'required tests' );
+    return 1;
+}
+
+sub test_validate_tdd_correspondence_matches
+{
+    my ($self) = @_;
+    AAPP::Tests::plan_hand_edit( 'tdd_valid.md', $HEAD . <<'EOF' );
+## 🔨 3. Implementation Steps & Execution Checklist
+### 🧪 Required Tests (Failure & Boundary Assertions)
+- [ ] `tests/a_test.py::test_fail_early` -> asserts exit 1
+- [x] `tests/b_test.py::test_boundary` -> asserts clean boundary
+## 💥 4. Blast Radius & System Boundaries
+### 📂 Target Files (Modifications & Additions)
+- [ ] `src/a.py`
+### 🧪 Required Test Files
+- `tests/a_test.py`
+- `tests/b_test.py`
+EOF
+    $self->eq_or_die( ( AAPP::Doc::Plan::tdd_correspondence( file_doc('tdd_valid.md') ) )[0], RETURN_OK, 'matching §3/§4 pass' );
+    $self->eq_or_die( AAPP::Doc::Targets::has_required_test_files( file_doc('tdd_valid.md') ), 1, 'the plan declares test files' );
+    return 1;
+}
+
+sub test_validate_tdd_correspondence_opted_out
+{
+    my ($self) = @_;
+    AAPP::Tests::plan_hand_edit( 'tdd_opt_out.md', $HEAD . <<'EOF' );
+## 🔨 3. Implementation Steps & Execution Checklist
+## 💥 4. Blast Radius & System Boundaries
+### 📂 Target Files (Modifications & Additions)
+- [ ] `src/a.py`
+EOF
+    $self->eq_or_die( ( AAPP::Doc::Plan::tdd_correspondence( file_doc('tdd_opt_out.md') ) )[0], RETURN_OK, 'an opted-out plan passes' );
+    $self->eq_or_die( AAPP::Doc::Targets::has_required_test_files( file_doc('tdd_opt_out.md') ), 0, 'it declares no test files' );
+    return 1;
+}
+
+sub test_extract_plan_section
+{
+    my ($self) = @_;
+    AAPP::Tests::plan_hand_edit( 's.md', $HEAD . join( "\n", '## 🔨 3. Steps', '- s3', '## 💥 4. Blast Radius', '### 📂 Target Files', '- [ ] `src/a.py`', '## ❓ 5. Questions', '- s5' ) . "\n" );
+    $self->eq_or_die( join( "\n", AAPP::Doc::Plan::section_text( file_doc('s.md'), 'Blast Radius' ) ),
+        join( "\n", '## 💥 4. Blast Radius', '### 📂 Target Files', '- [ ] `src/a.py`' ), 'section 4' );
+    AAPP::Tests::plan_hand_edit( 'f.md', $HEAD . join( "\n", '## 2. Decisions', '- d', '## 4. Docs', '```markdown', '## ⚙️ 2. Codemap', '- c', '```', '## 5. Q' ) . "\n" );
+    $self->eq_or_die( join( "\n", AAPP::Doc::Plan::section_text( file_doc('f.md'), 'Decisions' ) ), join( "\n", '## 2. Decisions', '- d' ),
+        'a fenced heading is not section 2' );
+    $self->eq_or_die( join( "\n", AAPP::Doc::Plan::section_text( file_doc('f.md'), 'Docs' ) ),
+        join( "\n", '## 4. Docs', '```markdown', '## ⚙️ 2. Codemap', '- c', '```' ), 'a fenced heading does not end section 4' );
     return 1;
 }
 

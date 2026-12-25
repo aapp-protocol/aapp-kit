@@ -74,10 +74,10 @@ EOF
     return 1;
 }
 
-# Usage     : my $r = state_call($self, $function, @args) / health_call(...)
-# Purpose   : An AAPP::State or AAPP::Health function in the test's repository.
+# Usage     : my $r = plan_call($self, $function, @args) / health_call(...)
+# Purpose   : An AAPP::Plan or AAPP::Health function in the test's repository.
 # Returns   : { exit, out, err, ret }.
-sub state_call  { my ( $self, @call ) = @_; return $self->lib_call( 'state',  @call ); }
+sub plan_call   { my ( $self, @call ) = @_; return $self->lib_call( 'plan',   @call ); }
 sub health_call { my ( $self, @call ) = @_; return $self->lib_call( 'health', @call ); }
 
 # Usage     : my $path = resolve($self, $query, $verb, $scope)
@@ -86,7 +86,7 @@ sub health_call { my ( $self, @call ) = @_; return $self->lib_call( 'health', @c
 sub resolve
 {
     my ( $self, $query, $verb, $scope ) = @_;
-    my $ret = state_call( $self, 'resolve_plan_path', $query, $verb // 'inspect', $scope // 'current', $self->{dir} )->{ret};
+    my $ret = plan_call( $self, 'resolve_plan_path', $query, $verb // 'inspect', $scope // 'current', $self->{dir} )->{ret};
     return $ret->[0] == RETURN_OK ? $ret->[1] : undef;
 }
 
@@ -106,7 +106,7 @@ sub violations
 sub resolved
 {
     my ( $self, $query, $scope ) = @_;
-    return @{ state_call( $self, 'resolve_plan_path', $query, 'inspect', $scope, $self->{dir} )->{ret} };
+    return @{ plan_call( $self, 'resolve_plan_path', $query, 'inspect', $scope, $self->{dir} )->{ret} };
 }
 
 # Usage     : my $row = plan_row('P-7', 'P7-x.md')
@@ -173,7 +173,7 @@ sub test_resolve_slug_substring
 sub test_resolve_refuses_issue_reference
 {
     my ($self) = @_;
-    my $r = state_call( $self, 'resolve_plan_path', '#13', 'freeze', 'current', $self->{dir} );
+    my $r = plan_call( $self, 'resolve_plan_path', '#13', 'freeze', 'current', $self->{dir} );
     $self->true_or_die( $r->{ret}[0] != RETURN_OK, '#13 is refused' );
     $self->match_or_die( $r->{ret}[1], qr/'#13' is an issue reference/, 'as an issue reference' );
     $self->match_or_die( $r->{ret}[1], qr/Did you mean P-13\?/,         'suggesting P-13' );
@@ -184,7 +184,7 @@ sub test_resolve_refuses_empty_query_on_transitions
 {
     my ($self) = @_;
     foreach my $verb (qw(freeze done)) {
-        my $r = state_call( $self, 'resolve_plan_path', '', $verb, 'current', $self->{dir} );
+        my $r = plan_call( $self, 'resolve_plan_path', '', $verb, 'current', $self->{dir} );
         $self->true_or_die( $r->{ret}[0] != RETURN_OK, "an empty query is refused for $verb" );
         $self->match_or_die( $r->{ret}[1], qr/name the plan for '$verb'/, "the refusal for $verb" );
     }
@@ -197,16 +197,9 @@ sub test_resolve_refuses_unreadable_plan
     open( my $fh, '>:raw', $P13 ) or die "Cannot write $P13: $!";
     print {$fh} "# Plan P-13\n\xff\xfe\n";
     close($fh);
-    my $r = state_call( $self, 'resolve_plan_path', 'P-13', 'inspect', 'current', $self->{dir} );
+    my $r = plan_call( $self, 'resolve_plan_path', 'P-13', 'inspect', 'current', $self->{dir} );
     $self->true_or_die( $r->{ret}[0] != RETURN_OK, 'an unreadable plan is refused' );
     $self->match_or_die( $r->{ret}[1], qr/\Q$P13\E is not valid UTF-8/, "with Doc's message" );
-    return 1;
-}
-
-sub test_get_plan_id
-{
-    my ($self) = @_;
-    $self->eq_or_die( state_call( $self, 'plan_id', '.plans/current/P9-guard-path-authorization.md' )->{ret}[0], 'P-9', 'the plan id' );
     return 1;
 }
 
@@ -223,12 +216,12 @@ sub test_mini_plans_are_not_plans
 sub test_plan_counter_peek_and_allocate
 {
     my ($self) = @_;
-    my $id = sub { my $ret = state_call( $self, @_ )->{ret}; return $ret->[0] == RETURN_OK ? $ret->[1] : 'refused' };
+    my $id = sub { my $ret = plan_call( $self,@_ )->{ret}; return $ret->[0] == RETURN_OK ? $ret->[1] : 'refused' };
     my $counter = sub { $self->run_cmd( 'git', 'config', '--get', 'aapp.planId' )->{out} =~ s/\s+$//r };
     $self->eq_or_die( $id->('next_plan_id'), 'P-1', 'unset: P-1' );
     $self->ok_cmd( 'git', 'config', 'aapp.planId', '25' );
     $self->eq_or_die( $id->('next_plan_id') . ' ' . $id->('next_plan_id') . ' ' . $counter->(), 'P-25 P-25 25', 'peeking twice leaves the counter' );
-    $self->eq_or_die( state_call( $self, 'next_plan_id' )->{err}, '', 'peeking prints nothing' );
+    $self->eq_or_die( plan_call( $self, 'next_plan_id' )->{err}, '', 'peeking prints nothing' );
     $self->eq_or_die( $id->('allocate_plan_id'), 'P-25', 'allocate' );
     $self->eq_or_die( $counter->(),              '26',   'the counter after allocating' );
     $self->eq_or_die( $id->('allocate_plan_id'), 'P-26', 'allocate again' );
@@ -242,10 +235,10 @@ sub test_plan_counter_peek_and_allocate
 sub test_normalize_plan_id
 {
     my ($self) = @_;
-    $self->eq_or_die( state_call( $self, 'normalize_plan_id', 'P-42' )->{ret}[1], 'P-42', 'P-42' );
-    $self->eq_or_die( state_call( $self, 'normalize_plan_id', '42' )->{ret}[1],   'P-42', '42' );
-    $self->true_or_die( state_call( $self, 'normalize_plan_id', 'not-an-int' )->{ret}[0] != RETURN_OK, 'a non-integer is refused' );
-    $self->true_or_die( state_call( $self, 'normalize_plan_id', '' )->{ret}[0] != RETURN_OK,           'empty is refused' );
+    $self->eq_or_die( plan_call( $self, 'normalize_plan_id', 'P-42' )->{ret}[1], 'P-42', 'P-42' );
+    $self->eq_or_die( plan_call( $self, 'normalize_plan_id', '42' )->{ret}[1],   'P-42', '42' );
+    $self->true_or_die( plan_call( $self, 'normalize_plan_id', 'not-an-int' )->{ret}[0] != RETURN_OK, 'a non-integer is refused' );
+    $self->true_or_die( plan_call( $self, 'normalize_plan_id', '' )->{ret}[0] != RETURN_OK,           'empty is refused' );
     return 1;
 }
 
@@ -253,7 +246,7 @@ sub test_plan_id_provider
 {
     my ($self) = @_;
     $self->ok_cmd( 'git', 'config', 'aapp.planId', '30' );
-    $self->eq_or_die( state_call( $self, 'allocate_plan_id' )->{ret}[1], 'P-30', 'no provider: local counter used' );
+    $self->eq_or_die( plan_call( $self, 'allocate_plan_id' )->{ret}[1], 'P-30', 'no provider: local counter used' );
 
     my $prov_dir = '.agents/skills/aapp-planid';
     File::Path::make_path($prov_dir);
@@ -267,7 +260,7 @@ EOF
     AAPP::Tests::write_text( "$prov_dir/run", $script );
     chmod( 0755, "$prov_dir/run" );
 
-    $self->eq_or_die( state_call( $self, 'allocate_plan_id' )->{ret}[1], 'P-88', 'provider string id accepted' );
+    $self->eq_or_die( plan_call( $self, 'allocate_plan_id' )->{ret}[1], 'P-88', 'provider string id accepted' );
     $self->eq_or_die( $self->run_cmd( 'git', 'config', '--get', 'aapp.planId' )->{out} =~ s/\s+$//r, '89', 'counter ratchets past issued id' );
     my $stdin_content = do { open( my $fh, '<', 'planid.stdin' ); local $/; my $c = <$fh>; close($fh); $c // '' };
     my ( $env_ok, $env_data ) = AAPP::JSON::decode($stdin_content);
@@ -277,34 +270,34 @@ EOF
     # 2. Bare integer id accepted
     AAPP::Tests::write_text( "$prov_dir/run", "#!/bin/sh\necho '{\"id\": 90}'\n" );
     chmod( 0755, "$prov_dir/run" );
-    $self->eq_or_die( state_call( $self, 'allocate_plan_id' )->{ret}[1], 'P-90', 'bare integer id accepted' );
+    $self->eq_or_die( plan_call( $self, 'allocate_plan_id' )->{ret}[1], 'P-90', 'bare integer id accepted' );
     $self->eq_or_die( $self->run_cmd( 'git', 'config', '--get', 'aapp.planId' )->{out} =~ s/\s+$//r, '91', 'counter ratchets past 90' );
 
     # 3. Plain text response rejected
     AAPP::Tests::write_text( "$prov_dir/run", "#!/bin/sh\necho P-91\n" );
     chmod( 0755, "$prov_dir/run" );
-    my $r_plain = state_call( $self, 'allocate_plan_id' );
+    my $r_plain = plan_call( $self, 'allocate_plan_id' );
     $self->true_or_die( $r_plain->{ret}[0] != RETURN_OK, 'plain-text response rejected' );
     $self->match_or_die( $r_plain->{ret}[1], qr/Provider must print \{"id": \.\.\.\}/, 'plain text diagnostic' );
 
     # 4. Error text shown on failure
     AAPP::Tests::write_text( "$prov_dir/run", "#!/bin/sh\necho '{\"error\": \"authority offline\"}'\nexit 1\n" );
     chmod( 0755, "$prov_dir/run" );
-    my $r_err = state_call( $self, 'allocate_plan_id' );
+    my $r_err = plan_call( $self, 'allocate_plan_id' );
     $self->true_or_die( $r_err->{ret}[0] != RETURN_OK, 'failing provider is fatal' );
     $self->match_or_die( $r_err->{ret}[1], qr/authority offline/, 'provider error text shown' );
 
     # 5. Failing provider without error text: no local fallback
     AAPP::Tests::write_text( "$prov_dir/run", "#!/bin/sh\nexit 3\n" );
     chmod( 0755, "$prov_dir/run" );
-    my $r_fail = state_call( $self, 'allocate_plan_id' );
+    my $r_fail = plan_call( $self, 'allocate_plan_id' );
     $self->true_or_die( $r_fail->{ret}[0] != RETURN_OK, 'failing provider without json error is fatal' );
     $self->eq_or_die( $self->run_cmd( 'git', 'config', '--get', 'aapp.planId' )->{out} =~ s/\s+$//r, '91', 'no local fallback on failure' );
 
     # 6. Malformed id rejected
     AAPP::Tests::write_text( "$prov_dir/run", "#!/bin/sh\necho '{\"id\": \"not-a-number\"}'\n" );
     chmod( 0755, "$prov_dir/run" );
-    my $r_mal = state_call( $self, 'allocate_plan_id' );
+    my $r_mal = plan_call( $self, 'allocate_plan_id' );
     $self->true_or_die( $r_mal->{ret}[0] != RETURN_OK, 'malformed id rejected' );
     $self->match_or_die( $r_mal->{ret}[1], qr/must return an integer id/, 'malformed id diagnostic' );
 
@@ -385,9 +378,9 @@ sub test_pair7_shared_docs_exempt
     $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'plans sharing only shared docs pass' );
     my $notices = () = $r->{ret}[1] =~ /Shared Doc.*CHANGELOG\.md/g;
     $self->eq_or_die( $notices, 1, 'one shared-doc notice' );
-    $self->eq_or_die( state_call( $self, 'is_shared_doc', '.agents/CODEMAP.md' )->{ret}[0], 1, 'a nested shared doc' );
-    $self->eq_or_die( state_call( $self, 'is_shared_doc', 'lib/a.sh' )->{ret}[0],           0, 'a code file' );
-    $self->eq_or_die( state_call( $self, 'is_shared_doc', 'package.json' )->{ret}[0],       0, 'a manifest' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'is_shared_doc', '.agents/CODEMAP.md' )->{ret}[0], 1, 'a nested shared doc' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'is_shared_doc', 'lib/a.sh' )->{ret}[0],           0, 'a code file' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'is_shared_doc', 'package.json' )->{ret}[0],       0, 'a manifest' );
     $plan->( 92, 'lib/a.sh' );
     $self->true_or_die( violations( $self, 'check_pair7_inflight_boundary_collision', $self->{dir} ) > 0, 'a shared code file is refused' );
     return 1;

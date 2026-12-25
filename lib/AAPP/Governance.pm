@@ -6,6 +6,8 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_GOVERNANCE_MODE DEFAULT_GOVERNANCE_TIMEOUT);
+use AAPP::Doc::Head ();
+use AAPP::Doc::Targets ();
 use AAPP::Config ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON ();
@@ -84,10 +86,11 @@ sub check_gate
 
     if ( $handler ne '' ) {
         my $timeout = governance_timeout();
-        my @target_files = ( defined $pf && -f $pf ) ? AAPP::State::plan_target_paths($pf) : ();
-        my $unresolved   = ( defined $pf && -f $pf ) ? scalar( AAPP::Plan::open_questions($pf) ) : 0;
-        my $plan_title   = ( defined $pf && -f $pf ) ? AAPP::State::plan_title($pf) : '';
-        my $curr_status  = ( defined $pf && -f $pf ) ? ( AAPP::State::plan_status($pf) // '' ) : ( $extra{current_status} // '' );
+        my $doc          = ( defined $pf && -f $pf ) ? AAPP::Doc::Head->plan_doc($pf) : undef;
+        my @target_files = defined $doc ? AAPP::Doc::Targets::paths( $doc, 'targets' ) : ();
+        my $unresolved   = defined $doc ? scalar( AAPP::Plan::open_questions($pf) ) : 0;
+        my $plan_title   = defined $doc ? $doc->title_name() // '' : '';
+        my $curr_status  = defined $doc ? ( $doc->header('Status') // '' ) : ( $extra{current_status} // '' );
 
         my %targets_for_action = (
             freeze => '🔷 Frozen',

@@ -416,19 +416,32 @@ sub test_render_spec_appends_decisions
     return 1;
 }
 
-sub test_plan_kind
+sub test_group_landing_and_branch
+{
+    my ($self) = @_;
+    my ( undef, $feature ) = AAPP::Doc::Head->from_text( $GROUP =~ s/\* \*\*Landing:\*\* feature\n//r =~ s/(\* \*\*Members:)/* **Feature Branch:** feature\/p40\n$1/r, '' );
+    $self->eq_or_die( $feature->landing(),        'feature',     'no Landing value: feature' );
+    $self->eq_or_die( $feature->landing_branch(), 'feature/p40', 'under feature: its Feature Branch' );
+    my ( undef, $parent ) = AAPP::Doc::Head->from_text( $GROUP =~ s/(\* \*\*Landing:\*\*) feature/$1 parent/r =~ s/(\* \*\*Base:\*\*) none/$1 `abc123` (develop)/r, '' );
+    $self->eq_or_die( $parent->landing(),        'parent',  'Landing parent' );
+    $self->eq_or_die( $parent->landing_branch(), 'develop', 'under parent: the branch its Base records' );
+    my ( undef, $unstarted ) = AAPP::Doc::Head->from_text( $GROUP, '' );
+    $self->eq_or_die( $unstarted->landing_branch() // 'undef', 'undef', 'not started: no branch' );
+    return 1;
+}
+
+sub test_plan_type
 {
     my ($self) = @_;
     my %files = (
         "$self->{scratch}/P40-fixture-group.md" => [ $GROUP,                                                       'group' ],
         "$self->{scratch}/P7-plain.md"          => [ "# 🗺️ Plan P-7: Plain\n* **Plan ID:** P-7\n<!-- AAPP-PROTOCOL v0.9.0 -->\n",        'plan' ],
-        "$self->{scratch}/fix-12.md"            => [ "# 🩹 Issue Fix #12\n* **Plan ID:** #12\n<!-- AAPP-PROTOCOL v0.9.0 -->\n",           'mini' ],
-        "$self->{scratch}/amend-P40-R3.md"      => [ "# 🧩 Amendment R3 (P-40): x\n* **Plan ID:** P40-R3\n<!-- AAPP-PROTOCOL v0.9.0 -->\n", 'mini' ],
+        "$self->{scratch}/fix-12.md"            => [ "# 🩹 Issue Fix #12\n* **Plan ID:** #12\n<!-- AAPP-PROTOCOL v0.9.0 -->\n",           'miniplan' ],
+        "$self->{scratch}/amend-P40-R3.md"      => [ "# 🧩 Amendment R3 (P-40): x\n* **Plan ID:** P40-R3\n<!-- AAPP-PROTOCOL v0.9.0 -->\n", 'amendment' ],
     );
     foreach my $file ( sort keys %files ) {
         AAPP::Tests::write_text( $file, $files{$file}[0] );
-        my $r = $self->lib_call( 'state', 'plan_kind', $file );
-        $self->eq_or_die( $r->{ret}[0], $files{$file}[1], ( $file =~ s{.*/}{}r ) . ": its kind" );
+        $self->eq_or_die( AAPP::Doc::Head->plan_doc($file)->type() // 'undef', $files{$file}[1], ( $file =~ s{.*/}{}r ) . ": its type" );
     }
     return 1;
 }

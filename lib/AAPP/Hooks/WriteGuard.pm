@@ -13,6 +13,9 @@ use POSIX ();
 use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND);
 use AAPP::Paths ();
 use AAPP::Config ();
+use AAPP::Amend ();
+use AAPP::Doc::Head ();
+use AAPP::Doc::Targets ();
 use AAPP::JSON ();
 use AAPP::Logger ();
 use AAPP::Signals ();
@@ -453,11 +456,15 @@ sub run
         $mini_id = do { open( my $f, '<', $active_buf ); my $l = <$f>; close($f); defined $l ? ( $l =~ s/^\s+|\s+$//gr ) : '' };
     }
 
+    # Each plan read once, when first needed.
+    my %docs;
+    my $doc_of = sub { my ($pf) = @_; return $docs{$pf} //= AAPP::Doc::Head->plan_doc($pf) };
+
     my @mini_targets;
     if ( $mini_id =~ /^#/ || AAPP::MiniPlan::is_mini($mini_id) ) {
         my $mini_file = AAPP::MiniPlan::binding_file( $plans_dir, $mini_id );
         if ( defined $mini_file ) {
-            @mini_targets = AAPP::State::plan_target_paths($mini_file);
+            @mini_targets = AAPP::Doc::Targets::paths( $doc_of->($mini_file), 'targets' );
         }
     }
 
@@ -469,7 +476,7 @@ sub run
         foreach my $pf (@plan_files) {
             my $bname = File::Basename::basename($pf, '.md');
             next if $bname =~ /^000-/;
-            my $pid = AAPP::State::plan_id($pf) // '';
+            my $pid = $doc_of->($pf)->plan_id() // '';
             if ( $pid eq $mini_id || $bname eq $mini_id || $bname =~ /^\Q$mini_id\E-/ ||
                  $bname =~ /^P\Q$mini_id\E-/ || $bname =~ /^P-\Q$mini_id\E-/ ) {
                 $active_plan_path = $pf;
@@ -487,13 +494,14 @@ sub run
         foreach my $pf (@plan_files) {
             my $bname = File::Basename::basename($pf, '.md');
             next if $bname =~ /^000-/;
-            my $st      = AAPP::Config::plan_status_slug($pf);
-            my $st_line = AAPP::Config::plan_status_line($pf);
+            my $doc     = $doc_of->($pf);
+            my $st      = $doc->status_slug();
+            my $st_line = $doc->header('Status');
             if ( ( defined $st && $st eq 'in-development' ) || !defined $st_line ) {
-                my $holder = AAPP::State::plan_held_by( $pf, @held );
+                my $holder = AAPP::State::plan_held_by( $doc, @held );
                 if ( defined $holder && $holder ne '' ) {
-                    if ( !AAPP::State::is_shared_doc($target_file) ) {
-                        my @ht = AAPP::State::plan_target_paths($pf);
+                    if ( !AAPP::Paths::is_shared_doc($target_file) ) {
+                        my @ht = AAPP::Doc::Targets::paths( $doc, 'targets' );
                         if ( @ht && AAPP::Paths::match_pattern_list( $target_file, @ht ) ) {
                             deny_action( "File '$original_target' belongs to $bname (in $holder).", $tool_name, 'held', $target_file, $bname );
                         }
@@ -506,7 +514,7 @@ sub run
 
         if ( scalar(@dev_plans) == 1 ) {
             $active_plan_path = $dev_plans[0];
-            $active_id        = AAPP::State::plan_id($active_plan_path) // File::Basename::basename($active_plan_path, '.md');
+            $active_id        = $doc_of->($active_plan_path)->plan_id() // File::Basename::basename($active_plan_path, '.md');
         } elsif ( scalar(@dev_plans) > 1 ) {
             my $list = join( ',', map { File::Basename::basename($_, '.md') } @dev_plans );
             deny_action( "Multiple plans in development [$list]. Run 'aapp plan active <id>' to select context.", $tool_name, 'multiple_dev', $target_file );
@@ -515,8 +523,9 @@ sub run
             foreach my $pf (@plan_files) {
                 my $bname = File::Basename::basename($pf);
                 next if $bname =~ /^000-/;
-                next unless AAPP::Config::plan_status_is( $pf, 'blocked' ) && AAPP::State::is_in_flight($pf);
-                my @bt = AAPP::State::plan_target_paths($pf);
+                my $doc = $doc_of->($pf);
+                next unless ( $doc->status_slug() // '' ) eq 'blocked' && $doc->in_flight();
+                my @bt = AAPP::Doc::Targets::paths( $doc, 'targets' );
                 if ( @bt && AAPP::Paths::match_pattern_list( $target_file, @bt ) ) {
                     deny_action( "Plan '$bname' is BLOCKED. All modifications are refused.", $tool_name, 'blocked', $target_file, $bname );
                 }
@@ -530,15 +539,16 @@ sub run
     }
 
     my $active_bname = File::Basename::basename($active_plan_path);
-    if ( AAPP::Config::plan_status_is( $active_plan_path, 'blocked' ) ) {
+    my $active_doc   = $doc_of->($active_plan_path);
+    if ( ( $active_doc->status_slug() // '' ) eq 'blocked' ) {
         deny_action( "Active plan '$active_bname' is BLOCKED. All modifications are refused.", $tool_name, 'blocked', $target_file, $active_id );
     }
 
-    my @targets = AAPP::State::plan_target_paths($active_plan_path);
-    my @oob     = AAPP::State::plan_oob_paths($active_plan_path);
+    my @targets = AAPP::Doc::Targets::paths( $active_doc, 'targets' );
+    my @oob     = AAPP::Doc::Targets::paths( $active_doc, 'oob' );
 
     # The files the plan's approved requests grant (P-130: the one reader)
-    push @targets, AAPP::State::granted_paths($active_plan_path);
+    push @targets, AAPP::Amend::granted_paths($active_doc);
 
     # 1. Out of Bounds veto
     if ( @oob && AAPP::Paths::match_pattern_list( $target_file, @oob ) ) {

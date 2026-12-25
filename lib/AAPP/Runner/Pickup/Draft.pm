@@ -14,9 +14,9 @@ use AAPP::Issue ();
 use AAPP::JSON ();
 use AAPP::Paths ();
 use AAPP::Pickup ();
+use AAPP::Plan ();
 use AAPP::Runner ();
 use AAPP::Runner::Pickup ();
-use AAPP::State ();
 use AAPP::Util ();
 
 # The two forms: 'draft <key> [ plan <slug> ]' and 'draft <key> issue <sev> <type>'.
@@ -133,7 +133,7 @@ sub to_plan
         return AAPP::Runner::refusal("Could not derive a valid slug from title '$item->{title}'. Provide 'plan <slug>'.");
     }
 
-    my ( $a_rc, $plan_id ) = AAPP::State::allocate_plan_id();
+    my ( $a_rc, $plan_id ) = AAPP::Plan::allocate_plan_id();
     if ( $a_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($plan_id);
     }

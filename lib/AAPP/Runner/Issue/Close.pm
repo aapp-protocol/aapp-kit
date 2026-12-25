@@ -6,6 +6,8 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND);
+use AAPP::Doc::Head ();
+use AAPP::Doc::Targets ();
 use AAPP::Issue  ();
 use AAPP::MiniPlan ();
 use AAPP::Paths    ();
@@ -93,17 +95,18 @@ sub close_issue
     }
     my ( $entry, @fixed );
     if ( defined $mp ) {
-        my @commits = AAPP::State::plan_commits($mp);
+        my $mdoc    = AAPP::Doc::Head->plan_doc($mp);
+        my @commits = $mdoc->commits();
         if ( !@commits ) {
             return ( RETURN_FAIL, "#${n}'s fix recorded no commit; commit it with 'aapp commit' (or drop it with 'aapp issue abort $n')." );
         }
-        ( undef, $entry ) = AAPP::State::plan_changelog_decl($mp);
+        ( undef, $entry ) = $mdoc->changelog_decl();
         if ( !defined $entry || $entry eq '' ) {
             return ( RETURN_FAIL, "#${n}'s fix has no changelog entry; commit it with 'aapp commit changelog \"<what the fix changed>\" \"<msg>\"'." );
         }
         my $last   = $commits[-1];
         my $landed = 0;
-        if ( defined( ( AAPP::State::plan_worktree($mp) )[0] ) ) {
+        if ( defined( ( $mdoc->worktree() )[0] ) ) {
             my ( $w_rc, $w_why ) = _within_limits( $n, $mp );
             if ( $w_rc != RETURN_OK ) {
                 return ( RETURN_FAIL, $w_why );
@@ -121,7 +124,7 @@ sub close_issue
                 return ( RETURN_FAIL, _not_in( $n, "#${n}'s fix (`$sha`)", $branch ) );
             }
         }
-        @fixed = AAPP::State::plan_target_paths($mp);
+        @fixed = AAPP::Doc::Targets::paths( $mdoc, 'targets' );
     }
     # No commit given and no fix: an issue closed for any reason; no commit is recorded.
     my ( $s_rc, $s_why ) = AAPP::Issue::issue_clear_gone_branch( $n, $branch, $gone );
@@ -156,7 +159,7 @@ sub _within_limits
     if ( !defined $wt ) {
         return ( RETURN_OK, '' );
     }
-    my %known = map { $_ => 1 } AAPP::State::plan_target_paths($mp), AAPP::Issue::location_paths( AAPP::Issue::issue_row($n) );
+    my %known = map { $_ => 1 } AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc($mp), 'targets' ), AAPP::Issue::location_paths( AAPP::Issue::issue_row($n) );
     my ($undeclared) = grep { !$known{$_} } @changed;
     if ( defined $undeclared ) {
         return ( RETURN_FAIL, "#$n changed undeclared file '$undeclared'; #$n stays open. Declare it first: 'aapp issue fix $n file $undeclared reason \"<text>\"'." );

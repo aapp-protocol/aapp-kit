@@ -8,6 +8,8 @@ use 5.026;
 use File::Basename ();
 use AAPP::CommitEngine ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Amend ();
+use AAPP::Doc::Head ();
 use AAPP::Doc::Ledger ();
 use AAPP::Git::Index ();
 use AAPP::GroupDocs ();
@@ -52,7 +54,7 @@ sub run
         return AAPP::Runner::refusal($gf);
     }
     my $gid = AAPP::Plan::id_of($gf);
-    if ( !AAPP::State::is_in_flight($gf) ) {
+    if ( !$gdoc->in_flight() ) {
         my $status = AAPP::Runner::Group::status_name( $gdoc->header('Status') );
         return AAPP::Runner::refusal( "$gid is $status; only a group in development is refreshed.\n"
                 . "   Before its start, update the section, delete its base line and run 'aapp plan commit $gid \"<what changed>\"'"
@@ -111,7 +113,7 @@ sub _refresh
         my $message = join( "\n", "$gid: these sections wait for you; nothing is committed:", ( map {"   $_->{text}"} @{ $done->{waiting} } ), "   Settle them in .plans/current/$name, then run 'aapp group refresh $gid' again." );
         return { rc => RETURN_FAIL, message => $message, data => \%data };
     }
-    my @open = grep { $_->{open} } AAPP::State::amend_refreshes($gf);
+    my @open = grep { $_->{open} } AAPP::Amend::refreshes( AAPP::Doc::Head->plan_doc($gf) );
     return _commit( $gf, $gid, $before, $sources, $done->{settled}, \@open, [ grep { !$left->{"$_->{file}\0$_->{heading}"} } @open ] );
 }
 

@@ -9,6 +9,8 @@ use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_MAX_EMERGENCY_HOTFIXES);
 use AAPP::CommitEngine   ();
 use AAPP::Config         ();
+use AAPP::Doc::Head      ();
+use AAPP::Doc::Targets   ();
 use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
@@ -92,14 +94,15 @@ sub hotfix
         return ( RETURN_FAIL, "The bound plan '$bound' is not in .plans/current/." );
     }
     my $prel = 'current/' . File::Basename::basename($pf);
-    my $pid  = ( AAPP::State::plan_field( $pf, 'Plan ID' ) // $bound ) =~ s/\s.*//r;
+    my $doc  = AAPP::Doc::Head->plan_doc($pf);
+    my $pid  = ( $doc->header('Plan ID') // $bound ) =~ s/\s.*//r;
     my @files = @{ $opt->{files} };
     my $loc   = @files ? join( ', ', map {"`$_`"} @files ) : '—';
 
     # Every file named is one of the plan's Target Files: the fix belongs to the plan's line of work.
     my $target = $opt->{branch};
     if ( $target eq '' && @files ) {
-        my %own = map { $_ => 1 } AAPP::State::plan_target_paths($pf);
+        my %own = map { $_ => 1 } AAPP::Doc::Targets::paths( $doc, 'targets' );
         if ( !grep { !$own{$_} } @files ) {
             $target = AAPP::Issue::issue_plan_parent($pf) // '';
         }
@@ -114,7 +117,7 @@ sub hotfix
         AAPP::Issue::issue_unlock();
         return ( $l_rc, $n );
     }
-    if ( @files && !defined AAPP::State::plan_field( $pf, 'Worktree' ) ) {
+    if ( @files && !defined $doc->header('Worktree') ) {
         my ( $a_rc, $a_why ) = _set_aside( $pid, $n, @files );
         if ( $a_rc != RETURN_OK ) {
             AAPP::Issue::issue_unlock();
@@ -194,7 +197,7 @@ sub _check_limit
         $max = DEFAULT_MAX_EMERGENCY_HOTFIXES;
     }
     my @ids = AAPP::Issue::hotfix_list($pf);
-    if ( @ids <= $max || ( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' ) =~ /hotfix limit reached/ ) {
+    if ( @ids <= $max || ( AAPP::Doc::Head->plan_doc($pf)->header('Blocked On') // '' ) =~ /hotfix limit reached/ ) {
         return RETURN_OK;
     }
     AAPP::Issue::mark_hotfix_limit( $pf, \@ids );

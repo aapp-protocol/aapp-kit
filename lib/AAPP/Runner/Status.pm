@@ -10,6 +10,8 @@ use POSIX ();
 use Time::Local ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Config ();
+use AAPP::Amend ();
+use AAPP::Doc::Head ();
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Pause ();
@@ -428,9 +430,11 @@ sub _collect_plans
 {
     my ( $ctx, $notices ) = @_;
     my @plans_raw = AAPP::State::current_plans();
+    my %doc       = map { ( $_ => AAPP::Doc::Head->plan_doc($_) ) } @plans_raw;
+    my $group_of  = sub { my ($p) = @_; return ( $doc{$p}->header('Group') // '' ) =~ s/\s.*//r };
     my %plan_map;
     foreach my $p (@plans_raw) {
-        my $id = AAPP::State::plan_id($p);
+        my $id = $doc{$p}->plan_id();
         $plan_map{$id} = $p if defined $id;
         $plan_map{ File::Basename::basename($p) } = $p;
     }
@@ -455,8 +459,7 @@ sub _collect_plans
     # Group members map
     my %group_members;
     foreach my $p (@plans_raw) {
-        my $grp = AAPP::State::plan_field( $p, 'Group' ) // '';
-        $grp =~ s/\s.*//;
+        my $grp = $group_of->($p);
         if ( $grp ne '' && $grp ne 'none' ) {
             $group_members{$grp} //= [];
             push @{ $group_members{$grp} }, $p;
@@ -470,8 +473,7 @@ sub _collect_plans
     # 1. Queued plans first
     foreach my $qid (@queued_ids) {
         if ( my $pf = $plan_map{$qid} ) {
-            my $grp = AAPP::State::plan_field( $pf, 'Group' ) // '';
-            $grp =~ s/\s.*//;
+            my $grp = $group_of->($pf);
             next if $grp ne '' && $grp ne 'none' && exists $plan_map{$grp};
             push @ordered_files, $pf unless $seen_files{$pf}++;
         }
@@ -479,29 +481,28 @@ sub _collect_plans
 
     # 2. Remaining active plans
     foreach my $pf (@plans_raw) {
-        my $grp = AAPP::State::plan_field( $pf, 'Group' ) // '';
-        $grp =~ s/\s.*//;
+        my $grp = $group_of->($pf);
         next if $grp ne '' && $grp ne 'none' && exists $plan_map{$grp};
         push @ordered_files, $pf unless $seen_files{$pf}++;
     }
 
     my @items;
     foreach my $pf (@ordered_files) {
-        my $rec = _build_plan_record( $ctx, $pf, 0 );
+        my $rec = _build_plan_record( $ctx, $doc{$pf}, 0 );
         push @items, $rec;
 
         # Nest members if group plan
-        if ( AAPP::State::is_group_plan($pf) ) {
+        if ( $rec->{type} eq 'group' ) {
             my %rank;
             foreach my $i ( 0 .. $#queued_ids ) {
                 $rank{ $queued_ids[$i] } //= $i;
             }
-            my @listed  = AAPP::State::group_members($pf);
+            my @listed  = $doc{$pf}->header_members();
             my @members = ( ( sort { $rank{$a} <=> $rank{$b} } grep { exists $rank{$_} } @listed ), grep { !exists $rank{$_} } @listed );
             my @nested_objs;
             foreach my $m (@members) {
                 if ( my $mpf = $plan_map{$m} ) {
-                    my $mrec = _build_plan_record( $ctx, $mpf, 1 );
+                    my $mrec = _build_plan_record( $ctx, $doc{$mpf}, 1 );
                     push @items, $mrec;
                     push @nested_objs, $mrec;
                 }
@@ -514,8 +515,7 @@ sub _collect_plans
     my $bound = AAPP::State::active_plan_id();
     if ( defined $bound && $bound ne '' && exists $plan_map{$bound} ) {
         my $bpf = $plan_map{$bound};
-        my $bg  = AAPP::State::plan_field( $bpf, 'Group' ) // '';
-        $bg =~ s/\s.*//;
+        my $bg  = $group_of->($bpf);
         if ( $bg ne '' && exists $plan_map{$bg} ) {
             my $gfile = File::Basename::basename( $plan_map{$bg} );
             push @{$notices}, {
@@ -550,8 +550,9 @@ sub _collect_corrections
 
 sub _build_plan_record
 {
-    my ( $ctx, $pf, $depth ) = @_;
-    my $id    = AAPP::State::plan_id($pf);
+    my ( $ctx, $doc, $depth ) = @_;
+    my $pf    = $doc->{file};
+    my $id    = $doc->plan_id();
     my $base  = File::Basename::basename($pf);
     my $title = '';
     if ( open my $fh, '<:encoding(UTF-8)', $pf ) {
@@ -565,27 +566,27 @@ sub _build_plan_record
         close $fh;
     }
 
-    my $type = AAPP::State::is_group_plan($pf) ? 'group' : 'plan';
+    my $type = ( $doc->type() // '' ) eq 'group' ? 'group' : 'plan';
 
-    my $slug        = AAPP::Config::plan_status_slug($pf) // 'active';
-    my $label       = AAPP::Config::plan_status_text($pf) // 'Active';
-    my $grp         = AAPP::State::plan_field( $pf, 'Group' );
+    my $slug        = $doc->status_slug() // 'active';
+    my $label       = $doc->header('Status') // '';
+    my $grp         = $doc->header('Group');
     $grp =~ s/\s.*// if defined $grp;
-    my $target_raw  = AAPP::State::plan_field( $pf, 'Target Issue' );
+    my $target_raw  = $doc->header('Target Issue');
     my $target_iss;
     if ( defined $target_raw && $target_raw =~ /(#[A-Za-z0-9_-]+)/ && AAPP::IssueId::issue_id_valid($1) ) {
         $target_iss = $1;
     }
 
-    my $blocked_raw = AAPP::State::plan_field( $pf, 'Blocked On' ) // '';
+    my $blocked_raw = $doc->header('Blocked On') // '';
     my @blocked     = ( $blocked_raw =~ /(#[A-Za-z0-9-]+)/g );
 
-    my ( $wt, $wtb ) = AAPP::State::plan_worktree($pf);
-    my $fb = AAPP::State::plan_field( $pf, 'Feature Branch' );
+    my ( $wt, $wtb ) = $doc->worktree();
+    my $fb = $doc->header('Feature Branch');
     $fb = undef if defined $fb && $fb eq 'none';
-    my ( $landing, $landing_branch ) = $type eq 'group' ? ( AAPP::State::group_landing($pf), AAPP::State::group_branch($pf) ) : ();
+    my ( $landing, $landing_branch ) = $type eq 'group' ? ( $doc->landing(), $doc->landing_branch() ) : ();
 
-    my ( $done, $total, $unit ) = AAPP::State::plan_progress($pf);
+    my ( $done, $total, $unit ) = AAPP::State::plan_progress( $pf, $doc );
     my $progress;
     if ( defined $total && $total > 0 ) {
         $progress = { done => $done, total => $total, unit => $unit };
@@ -593,7 +594,7 @@ sub _build_plan_record
 
     # The requests of a ledger: a group plan's, or a plan in no group's own (P-130)
     my ( $requests, $must_rebase );
-    my @reqs = ( $type eq 'group' || !defined $grp || $grp eq '' || $grp eq 'none' ) ? AAPP::State::amend_requests($pf) : ();
+    my @reqs = ( $type eq 'group' || !defined $grp || $grp eq '' || $grp eq 'none' ) ? AAPP::Amend::requests($doc) : ();
     if ( $type eq 'group' || @reqs ) {
         my %n = map { $_ => 0 } qw(pending approved refused landed applied);
         foreach my $st ( map { $_->{state} } @reqs ) {
@@ -609,11 +610,11 @@ sub _build_plan_record
         $must_rebase = [];
     }
     # The open refresh lines of a group's ledger (P-175)
-    my $refreshes = $type eq 'group' ? [ map {"U$_->{n}"} grep { $_->{open} } AAPP::State::amend_refreshes($pf) ] : undef;
+    my $refreshes = $type eq 'group' ? [ map {"U$_->{n}"} grep { $_->{open} } AAPP::Amend::refreshes($doc) ] : undef;
     # A pending file request a held file keeps waiting, with its holder (read now, never written; P-130)
     my @waits;
     foreach my $r ( grep { $_->{state} eq 'pending' && $_->{path} ne '' } @reqs ) {
-        my @held = AAPP::State::request_holders($r);
+        my @held = AAPP::Amend::request_holders($r);
         push @waits, "R$r->{n} ($r->{requester}) waits for " . join( ', ', @held ) . ": `$r->{path}`" if @held;
     }
 

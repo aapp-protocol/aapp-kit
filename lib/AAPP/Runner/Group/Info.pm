@@ -45,8 +45,8 @@ sub run
     AAPP::JSON::set_key( \%data, 'title',          $doc->title_name() // '' );
     AAPP::JSON::set_key( \%data, 'status',         $doc->header('Status') // '' );
     AAPP::JSON::set_key( \%data, 'feature_branch', $doc->header('Feature Branch') // 'none' );
-    AAPP::JSON::set_key( \%data, 'landing',        AAPP::State::group_landing($file) );
-    AAPP::JSON::set_key( \%data, 'landing_branch', AAPP::State::group_branch($file) // 'none' );
+    AAPP::JSON::set_key( \%data, 'landing',        $doc->landing() );
+    AAPP::JSON::set_key( \%data, 'landing_branch', $doc->landing_branch() // 'none' );
     AAPP::JSON::set_key( \%data, 'done',           $done );
     AAPP::JSON::set_key( \%data, 'total',          scalar(@board) );
     AAPP::JSON::set_key( \%data, 'members',        [ map { row_data($_) } @board ] );

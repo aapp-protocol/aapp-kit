@@ -9,6 +9,9 @@ use File::Basename ();
 use AAPP::CommitEngine ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
+use AAPP::Doc::Head ();
+use AAPP::Doc::Plan ();
+use AAPP::Doc::Targets ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
@@ -76,15 +79,14 @@ sub freeze
     }
     my $was_blocked = AAPP::Config::plan_status_is( $pf, 'blocked' );
     if ($was_blocked) {
-        require AAPP::Doc::Head;
-        my ( $ids, undef, $perm ) = AAPP::Doc::Head::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
+        my ( $ids, undef, $perm ) = AAPP::Doc::Head::blocked_on_parse( AAPP::Doc::Head->plan_doc($pf)->header('Blocked On') // '' );
         my $frozen_txt = AAPP::Config::plan_status_render('frozen');
         my $rendered   = AAPP::Doc::Head::blocked_on_render( $ids, $frozen_txt, $perm );
         my ( $w_rc, $w_why ) = AAPP::Plan::write_plan_field( $pf, 'Blocked On', $rendered );
         if ( $w_rc != RETURN_OK ) {
             return ( RETURN_ERROR, $w_why );
         }
-        AAPP::State::forget($pf);
+        AAPP::Util::forget($pf);
     } else {
         my ( $t_rc, $t_why ) = AAPP::Plan::set_status( $pf, 'frozen' );
         if ( $t_rc != RETURN_OK ) {
@@ -120,15 +122,17 @@ sub checks
         return ( RETURN_FAIL,
             join( "\n", "Plan has unresolved open questions in '5. Open Questions':", ( map {"     $_"} @open ), "   All open questions must be resolved and checked off ([x]) before $verb." ) );
     }
-    if ( !AAPP::State::plan_target_paths($pf) ) {
+    my $doc     = AAPP::Doc::Head->plan_doc($pf);
+    my @targets = AAPP::Doc::Targets::paths( $doc, 'targets' );
+    if ( !@targets ) {
         return ( RETURN_FAIL, "Plan declares no Target Files." );
     }
-    my @covered = AAPP::State::oob_covered( $pf, AAPP::State::plan_target_paths($pf) );
+    my @covered = AAPP::Doc::Targets::oob_covered( $doc, @targets );
     if (@covered) {
         return ( RETURN_FAIL, join( "\n   ",
             map {"Target File '$_->[0]' is under Out of Bounds '$_->[1]'; the write guard would refuse it. Narrow the Out of Bounds entry or drop the Target File."} @covered ) );
     }
-    my ( $t_rc, $t_why ) = AAPP::State::plan_tdd_correspondence($pf);
+    my ( $t_rc, $t_why ) = AAPP::Doc::Plan::tdd_correspondence($doc);
     if ( $t_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $t_why );
     }
@@ -150,7 +154,8 @@ sub checks
 sub group_check
 {
     my ($pf) = @_;
-    if ( !AAPP::State::is_group_plan($pf) || AAPP::State::plan_section( $pf, 'Architecture & Codemap' ) ) {
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    if ( ( $doc->type() // '' ) ne 'group' || AAPP::Doc::Plan::section_text( $doc, 'Architecture & Codemap' ) ) {
         return ( RETURN_OK, '' );
     }
     return ( RETURN_FAIL, "Group plan " . File::Basename::basename( $pf, '.md' )
@@ -165,9 +170,10 @@ sub observe
     my ( $pf, $pid ) = @_;
     my $rel = 'current/' . File::Basename::basename($pf);
     AAPP::Plan::hook( 'post-freeze', AAPP::Plan::hook_data( command => '"plan"', event => '"freeze"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel) ) );
-    my ( undef, $cl ) = AAPP::State::plan_changelog_decl($pf);
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    my ( undef, $cl ) = $doc->changelog_decl();
     AAPP::Logger::log_event( 'freeze', 'freeze', {
-        id => $pid, type => AAPP::State::is_group_plan($pf) ? 'group' : 'plan', target_files => [ AAPP::State::plan_target_paths($pf) ], changelog => $cl // '' } );
+        id => $pid, type => ( $doc->type() // '' ) eq 'group' ? 'group' : 'plan', target_files => [ AAPP::Doc::Targets::paths( $doc, 'targets' ) ], changelog => $cl // '' } );
     return RETURN_OK;
 }
 

@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use File::Path     ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR PLAN_SLUG_MAX);
+use AAPP::Doc::Head ();
 use AAPP::Config         ();
 use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
@@ -250,7 +251,7 @@ sub scaffold
     if ( $pmode eq 'only' ) {
         $offline = 1;
     } else {
-        my ( $rc, $id ) = AAPP::State::allocate_plan_id();
+        my ( $rc, $id ) = AAPP::Plan::allocate_plan_id();
         if ( $rc == RETURN_OK ) {
             $pid = $id;
         } elsif ( $pmode ne 'on' ) {
@@ -326,7 +327,7 @@ sub scaffold
         return ( RETURN_FAIL, $c_why );
     }
     AAPP::Issue::issue_send_refine( $d->{issue} ) if $d->{issue} ne '';
-    my ( undef, $cl ) = AAPP::State::plan_changelog_decl($file);
+    my ( undef, $cl ) = AAPP::Doc::Head->plan_doc($file)->changelog_decl();
     AAPP::Logger::log_event( 'draft', 'draft', {
         id             => $pid,
         slug           => $slug,
@@ -334,8 +335,8 @@ sub scaffold
         type           => $d->{noun},
         source         => $d->{source},
         issue_id       => $info{issue},
-        commit_mode    => AAPP::State::plan_commit_mode($file),
-        changelog_mode => AAPP::State::changelog_mode(),
+        commit_mode    => AAPP::Config::commit_mode(),
+        changelog_mode => AAPP::Config::changelog_mode(),
         changelog      => $cl // '',
     } );
     return ( RETURN_OK, \%info );
@@ -348,7 +349,7 @@ sub scaffold
 sub subject
 {
     my ( $num, $slug, $noun ) = @_;
-    my ( $m_rc, $max ) = AAPP::State::subject_max_len();
+    my ( $m_rc, $max ) = AAPP::Config::subject_max_len();
     if ( $m_rc != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
         $max = undef;

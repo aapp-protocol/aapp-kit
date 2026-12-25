@@ -3,7 +3,8 @@
 `AAPP::Doc::Group` (`use parent 'AAPP::Doc::Head'`): the group type's body. `AAPP::Doc::Head` reads a
 group plan (`plan_read`, `from_text`) into this module and owns its doc header, protocol line and
 sections by name (`lib/docs/core/doc_head.md`); decision lines come from `AAPP::Doc::Ledger`. This
-module adds what a group plan holds.
+module adds what a group plan holds. `AAPP::Doc::Group->group_doc($file)` gives the file's document
+when it is a group, else an empty group document (landing `feature`, no landing branch, no members).
 
 - **Sections:** `@SECTIONS`, the group's default sections in their order (Goal, Shared Decisions,
   Members & Order, Architecture & Codemap, Blast Radius, Open Questions, Amendments Ledger, Change Log);
@@ -56,4 +57,5 @@ Run: `aapp test doc_group`
 - `t/core/doc_group.t::test_set_docs_section_replaces_fence_body` -> `set_docs_section` writes the text inside the fence, the rest byte-identical; a text holding the fence's own marker stays one section
 - `t/core/doc_group.t::test_render_spec_stops_at_delimiter` -> `render_spec` holds nothing after `<!-- AAPP-GROUP-SPEC:END -->`; a plan without it is refused, the delimiter named
 - `t/core/doc_group.t::test_render_spec_appends_decisions` -> the D lines follow the spec; R lines and the change log never; `spec_data` gives the same
-- `t/core/doc_group.t::test_plan_kind` -> `AAPP::State::plan_kind` gives `group` for a group title, `mini` for a mini plan file name (issue fix, amendment), `plan` otherwise; a direct call on fixture files
+- `t/core/doc_group.t::test_group_landing_and_branch` -> `landing` gives the Landing value (`feature` when there is none); `landing_branch` the Feature Branch under `feature`, the branch Base records under `parent`, undef for a group not started
+- `t/core/doc_group.t::test_plan_type` -> `AAPP::Doc::Head->plan_doc` gives the type its title names: `group`, `miniplan` (issue fix), `amendment`, `plan`; a direct call on fixture files

@@ -84,13 +84,12 @@ sub group_doc
 {
     my ($query) = @_;
     require AAPP::Plan;
-    require AAPP::State;
     require AAPP::Doc::Group;
     my ( $f_rc, $file ) = AAPP::Plan::plan_file( $query, 'group' );
     if ( $f_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $file );
     }
-    if ( !AAPP::State::is_group_plan($file) ) {
+    if ( ( AAPP::Doc::Head->plan_doc($file)->type() // '' ) ne 'group' ) {
         my $name = $file =~ s{.*/}{}r =~ s/\.md\z//r;
         return ( RETURN_FAIL, "$name is not a group plan." );
     }
@@ -130,7 +129,8 @@ sub member_board
     foreach my $m (@rows) {
         my $file     = AAPP::Plan::member_file( $m->{id} ) // AAPP::Plan::archived_file( $m->{id} );
         my $location = !defined $file ? '' : $file =~ m{/current/[^/]+\z} ? 'current' : $file =~ m{/done/[^/]+\z} ? 'done' : ( $file =~ m{/(release/[^/]+)/plans/[^/]+\z} )[0] // '';
-        my $status   = defined $file ? AAPP::State::plan_field( $file, 'Status' ) // '' : '';
+        my $mdoc     = defined $file ? AAPP::Doc::Head->plan_doc($file) : undef;
+        my $status   = defined $mdoc ? $mdoc->header('Status') // '' : '';
         my $name     = defined $file ? status_name($status) : 'Missing';
         my $slug     = $m->{slug} ne '' ? $m->{slug} : defined $file ? ( $file =~ m{/P[0-9]+-([^/]+)\.md\z} )[0] // '' : '';
         my %row      = (
@@ -143,31 +143,31 @@ sub member_board
             status_name => $name,
             location    => $location,
             description => $m->{description},
-            tail        => tail( $file, $name, $location ),
+            tail        => tail( $mdoc, $name, $location ),
         );
         push @board, \%row;
     }
     return @board;
 }
 
-# Usage     : my $tail = tail($file, 'In Development', 'current')
+# Usage     : my $tail = tail($doc, 'In Development', 'current')
 # Purpose   : What a board row ends with: the worktree (or the Base branch) of a plan in development, the
 #             archive folder and last commit of a done one, the blocking issues of a blocked one, else its folder.
 # Returns   : The text.
 sub tail
 {
-    my ( $file, $name, $location ) = @_;
-    return 'not found' if !defined $file;
+    my ( $doc, $name, $location ) = @_;
+    return 'not found' if !defined $doc;
     if ( $name eq 'In Development' ) {
-        my $wt = AAPP::State::plan_field( $file, 'Worktree' ) // '';
-        return $wt ne '' ? ( split( / /, $wt ) )[0] : AAPP::State::plan_base_branch($file) // 'in place';
+        my $wt = $doc->header('Worktree') // '';
+        return $wt ne '' ? ( split( / /, $wt ) )[0] : $doc->base_branch() // 'in place';
     }
     if ( $name eq 'Done' ) {
-        my @shas = AAPP::State::plan_commits($file);
+        my @shas = $doc->commits();
         return "$location/" . ( @shas ? ' ' . substr( $shas[-1], 0, 8 ) : '' );
     }
     if ( $name eq 'BLOCKED' ) {
-        my ($ids) = AAPP::Doc::Head::blocked_on_parse( AAPP::State::plan_field( $file, 'Blocked On' ) // '' );
+        my ($ids) = AAPP::Doc::Head::blocked_on_parse( $doc->header('Blocked On') // '' );
         return 'blocked on ' . join( ', ', @{ $ids // [] } );
     }
     return "$location/";

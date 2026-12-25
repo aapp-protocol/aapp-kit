@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Head ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
@@ -39,12 +40,12 @@ sub run
         if ( $f_rc != RETURN_OK ) {
             return AAPP::Runner::refusal($f);
         }
-        push @files, AAPP::State::is_group_plan($f) ? AAPP::Plan::member_files($f) : $f;
+        push @files, ( AAPP::Doc::Head->plan_doc($f)->type() // '' ) eq 'group' ? AAPP::Plan::member_files($f) : $f;
     }
     if ( @files < 2 ) {
         return AAPP::Runner::refusal("conflict-check needs two or more plans (a group id counts as its members); see 'aapp help plan'");
     }
-    my @ids = map { AAPP::State::plan_field( $_, 'Plan ID' ) // '' } @files;
+    my @ids = map { AAPP::Doc::Head->plan_doc($_)->header('Plan ID') // '' } @files;
     my @cols;
     foreach my $i ( 0 .. $#files ) {
         foreach my $j ( $i + 1 .. $#files ) {

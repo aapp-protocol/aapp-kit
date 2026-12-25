@@ -154,6 +154,19 @@ sub members_order
     return map { { %{ member_parse( $list->[$_] ) }, order => ++$k } } $self->_member_slots();
 }
 
+# Usage     : my $doc = AAPP::Doc::Group->group_doc($file)
+# Purpose   : A group plan's document; a missing file, or a plan of another type, reads as an empty group
+#             document, whose answers are the defaults.
+# Returns   : The document.
+sub group_doc
+{
+    my ( $class, $file ) = @_;
+    my $doc = $class->plan_doc($file);
+    return $doc if $doc->isa($class);
+    my ( undef, $empty ) = $class->from_text( '', $file );
+    return $empty;
+}
+
 # Usage     : my @ids = $doc->header_members()
 # Purpose   : The IDs the '* **Members:**' field lists, in their order.
 # Returns   : List of 'P-<n>'.
@@ -162,6 +175,29 @@ sub header_members
     my ($self) = @_;
     my $value = $self->header('Members') // '';
     return grep { $_ ne '' && $_ ne 'none' } map { s/^\s+//r =~ s/\s+\z//r } split( /,/, $value );
+}
+
+# Usage     : my $landing = $doc->landing()
+# Purpose   : Where the group's members start and land: its Landing value, or the first of @LANDINGS
+#             ('feature') when it has none.
+# Returns   : 'feature' or 'parent'.
+sub landing
+{
+    my ($self) = @_;
+    my $value = $self->header('Landing') // '';
+    return $value ne '' ? $value : $LANDINGS[0];
+}
+
+# Usage     : my $branch = $doc->landing_branch()
+# Purpose   : The branch the group's members start from and land on: its Feature Branch under 'feature',
+#             its parent (the branch its Base records) under 'parent'.
+# Returns   : The branch, or undef while the group has none (not started, or Feature Branch none).
+sub landing_branch
+{
+    my ($self) = @_;
+    return $self->base_branch() if $self->landing() eq 'parent';
+    my $fb = $self->header('Feature Branch') // '';
+    return $fb ne '' && $fb ne 'none' ? $fb : undef;
 }
 
 # Usage     : $doc->sync_members()

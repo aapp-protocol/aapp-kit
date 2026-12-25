@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Head ();
 use AAPP::JSON ();
 use AAPP::Plan ();
 use AAPP::Runner ();
@@ -64,13 +65,14 @@ sub run
     if ( !defined $pf ) {
         return AAPP::Runner::refusal("No plan $pid in .plans/current/; draft it first ('aapp draft <slug>').");
     }
-    if ( AAPP::State::is_group_plan($pf) ) {
+    my $pdoc = AAPP::Doc::Head->plan_doc($pf);
+    if ( ( $pdoc->type() // '' ) eq 'group' ) {
         return AAPP::Runner::refusal("$pid is a group plan; groups do not nest.");
     }
-    if ( AAPP::State::is_in_flight($pf) ) {
+    if ( $pdoc->in_flight() ) {
         return AAPP::Runner::refusal("$pid is already started; its group can no longer change.");
     }
-    my $cur = AAPP::State::plan_field( $pf, 'Group' ) // '';
+    my $cur = $pdoc->header('Group') // '';
     if ( $cur eq $gid && grep { $_->{id} eq $pid } $gdoc->members_order() ) {
         return AAPP::Runner::Group::result( "$pid is already in $gid; nothing changed.", fields( $gid, $pid, '', '', $text, $gdoc ) );
     }

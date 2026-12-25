@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Head ();
 use AAPP::JSON  ();
 use AAPP::MiniPlan ();
 use AAPP::Plan   ();
@@ -39,13 +40,13 @@ sub run
         if ( $f_rc != RETURN_OK ) {
             return AAPP::Runner::refusal($f);
         }
-        return AAPP::State::is_group_plan($f) ? waves($f) : against($f);
+        return ( AAPP::Doc::Head->plan_doc($f)->type() // '' ) eq 'group' ? waves($f) : against($f);
     }
     my @fly = AAPP::Plan::inflight();
     my ( @free, @hit );
     foreach my $p ( _plans() ) {
         my $state = AAPP::Plan::conflict_state($p);
-        if ( $state eq 'done' || AAPP::State::is_in_flight($p) ) {
+        if ( $state eq 'done' || AAPP::Doc::Head->plan_doc($p)->in_flight() ) {
             next;
         }
         my $label = AAPP::Config::plan_status_is( $p, 'blocked' ) ? _id($p) . ' (blocked)' : _id($p);
@@ -71,7 +72,7 @@ sub run
 # Returns   : List of paths.
 sub _plans
 {
-    return grep { !AAPP::MiniPlan::is_mini($_) && !AAPP::State::is_group_plan($_) } AAPP::Plan::current_files();
+    return grep { !AAPP::MiniPlan::is_mini($_) && ( AAPP::Doc::Head->plan_doc($_)->type() // '' ) ne 'group' } AAPP::Plan::current_files();
 }
 
 # Usage     : my $id = _id($file)
@@ -80,7 +81,7 @@ sub _plans
 sub _id
 {
     my ($f) = @_;
-    return AAPP::State::plan_field( $f, 'Plan ID' ) // '';
+    return AAPP::Doc::Head->plan_doc($f)->header('Plan ID') // '';
 }
 
 # Usage     : my $result = against($plan_file)

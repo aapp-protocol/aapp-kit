@@ -19,6 +19,9 @@ use AAPP::Logger ();
 our %paths;
 our %held_locks;
 
+# The documents every plan may share (is_shared_doc), by file name.
+my @SHARED_DOCS = qw(CHANGELOG.md README.md MANUAL.md CHEATSHEET.md COOKBOOK.md CODEMAP.md ARCHITECTURE.md ISSUES.md);
+
 # The kit's worktrees: their top folder in a repository path, and the resolve key of their folder.
 our %KIT_WORKTREES = ( '.plans' => 'plans_dir', '.agents' => 'agents_dir', '.githooks' => 'hooks_dir' );
 
@@ -133,6 +136,35 @@ sub buffer_path
     my ($worktree) = @_;
     my $dir = git_dir_of($worktree);
     return defined $dir ? "$dir/aapp_active_plan" : undef;
+}
+
+# Usage     : my $path = state_file('aapp_issue_meta')
+# Purpose   : A per-machine state file beside the repository's Git data, shared by every worktree.
+# Returns   : The path, or undef outside a repository.
+sub state_file
+{
+    my ($name) = @_;
+    my $common = resolve()->{common_dir};
+    if ( !defined $common ) {
+        return;
+    }
+    return "$common/$name";
+}
+
+# Usage     : if ( is_shared_doc($path) ) { ... }
+# Purpose   : Tells a shared document (any file under docs/, or a kit document such as README.md).
+# Returns   : 1 for a shared document, 0 otherwise.
+sub is_shared_doc
+{
+    my ($path) = @_;
+    if ( $path =~ m{^docs/} || $path =~ m{/docs/} ) {
+        return 1;
+    }
+    my $base = $path =~ s{.*/}{}r;
+    if ( grep { $_ eq $base } @SHARED_DOCS ) {
+        return 1;
+    }
+    return 0;
 }
 
 # Usage     : my $file = exclude_path()

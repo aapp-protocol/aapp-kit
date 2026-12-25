@@ -95,7 +95,7 @@ sub unblock_closed
         return ( RETURN_OK, 0 );
     }
     require AAPP::Issue;
-    my ( $ids, undef, $perm ) = AAPP::Issue::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
+    my ( $ids, undef, $perm ) = AAPP::Issue::blocked_on_parse( AAPP::Doc::Head->plan_doc($pf)->header('Blocked On') // '' );
     if ( !@{$ids} || $perm ne '' || grep { defined AAPP::Issue::issue_row( s/^#//r ) } @{$ids} ) {
         return ( RETURN_OK, 0 );
     }
@@ -105,7 +105,7 @@ sub unblock_closed
             return ( RETURN_FAIL, 'Could not unblock ' . File::Basename::basename($pf) . " from $id.\n   $u_why" );
         }
     }
-    AAPP::State::forget($pf);
+    AAPP::Util::forget($pf);
     AAPP::Logger::print_msg( RETURN_OK, AAPP::Plan::id_of($pf) . ' unblocked: ' . join( ', ', @{$ids} ) . ( @{$ids} == 1 ? ' is' : ' are' ) . ' closed.', 1 );
     return ( RETURN_OK, 1 );
 }
@@ -128,7 +128,7 @@ sub start_checked
         return ( RETURN_FAIL, 'Plan is not frozen (current status: ' . AAPP::Config::plan_status_text($pf) . ").\n"
                 . "   Freeze the plan first with 'aapp plan freeze $query' or run 'aapp plan freeze-start $query'." );
     }
-    if ( !defined AAPP::State::plan_base($pf) ) {
+    if ( !defined( ( AAPP::Doc::Head->plan_doc($pf)->base() )[0] ) ) {
         my ( $m_rc, $m_why ) = AAPP::Plan::member_group_check( $pf, 'Start Refusal', $wt->{mode} );
         if ( $m_rc != RETURN_OK ) {
             return ( RETURN_FAIL, $m_why );
@@ -321,7 +321,7 @@ sub where
     if ( !$wt->{mode} && defined AAPP::Plan::made_for_issue($pf) ) {
         $wt->{mode} = 1;
     }
-    if ( $wt->{mode} && defined AAPP::State::plan_base($pf) ) {
+    if ( $wt->{mode} && defined( ( AAPP::Doc::Head->plan_doc($pf)->base() )[0] ) ) {
         if ( $wt->{req_path} ne '' ) {
             return ( RETURN_FAIL, "$pid was started before; its worktree is chosen at its first start." );
         }
@@ -339,8 +339,9 @@ sub resume
     my ( $pf, $pid, $label ) = @_;
     my $buf = AAPP::State::active_buffer_file();
     AAPP::Plan::write_active_buffer( $pid, $buf );
-    AAPP::Logger::log_event( 'start', 'start', { id => $pid, type => 'plan', worktree => '', branch => '', base_sha => AAPP::State::plan_base($pf) // '', base_branch => '',
-        group => AAPP::State::plan_field( $pf, 'Group' ) // '', restarted => 1 } );
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    AAPP::Logger::log_event( 'start', 'start', { id => $pid, type => 'plan', worktree => '', branch => '', base_sha => ( $doc->base() )[0] // '', base_branch => '',
+        group => $doc->header('Group') // '', restarted => 1 } );
     return join( "\n", "Plan '$pid' is already ⚡ In Development: continue its work.", "   Active Buffer: $buf", grep { $_ ne '' } AAPP::Plan::member_guide($pf) );
 }
 
@@ -385,7 +386,7 @@ sub in_place
     AAPP::Plan::hook( 'post-start', AAPP::Plan::hook_data( command => '"plan"', event => '"start"', plan_id => AAPP::JSON::json_str($pid), plan_file => AAPP::JSON::json_str($rel),
         worktree => '"none"', branch => '"none"' ) );
     AAPP::Logger::log_event( 'start', 'start', { id => $pid, type => 'plan', worktree => '', branch => $br, base_sha => $sha, base_branch => $br,
-        group => AAPP::State::plan_field( $pf, 'Group' ) // '', restarted => 0 } );
+        group => AAPP::Doc::Head->plan_doc($pf)->header('Group') // '', restarted => 0 } );
     my @lines = $freeze
         ? ( "Plan '$pid' frozen and activated into ⚡ In Development.", "   Blueprint    : $pf" )
         : ("Plan '$pid' activated into ⚡ In Development.");

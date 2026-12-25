@@ -83,14 +83,15 @@ sub commit_edit
     if ( !$changed ) {
         return ( RETURN_FAIL, "Nothing to commit: $rel has no changes." );
     }
-    my $eff = AAPP::State::effective_status($pf);
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    my $eff = $doc->effective_status();
     if ( $eff eq 'frozen' || $eff eq 'in-development' ) {
         my $section = locked_change( $plans, $rel, $pf );
         if ( defined $section ) {
             return ( RETURN_FAIL, "$pid is " . AAPP::Config::plan_status_text($pf) . ": only task ticks and Change Log lines change; '$section' changed." );
         }
     }
-    if ( AAPP::State::is_group_plan($pf) ) {
+    if ( ( $doc->type() // '' ) eq 'group' ) {
         my ( $g_rc, $g_why ) = AAPP::Plan::group_stamp($pf);
         if ( $g_rc != RETURN_OK ) {
             return ( RETURN_FAIL, $g_why );

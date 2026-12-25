@@ -1506,10 +1506,11 @@ act(
         my $err = $@;
         unlink($veto);
         die $err if !$r;
+        require AAPP::Doc::Head;
         my %f = (
             fb_kept => rev( $self, feature_of($GROUP) ) eq $fb_before ? 1 : 0,
             wt      => -d wt_of($GROUP) ? 1 : 0,
-            field   => AAPP::State::plan_field( pfile($GROUP), 'Worktree' ) // '',
+            field   => AAPP::Doc::Head->plan_doc( pfile($GROUP) )->header('Worktree') // '',
             buffer  => -e $buf ? AAPP::Tests::read_text($buf) : '',
         );
         unlink($buf);

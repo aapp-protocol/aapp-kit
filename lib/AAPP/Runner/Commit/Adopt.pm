@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Doc::Head ();
 use AAPP::Plan           ();
 use AAPP::Runner::Commit ();
 use AAPP::State          ();
@@ -42,7 +43,7 @@ sub run
         return AAPP::Runner::Commit::answer( $c, RETURN_FAIL, $short[0] );
     }
     AAPP::Runner::Commit::warned( $c, 'Adopted commits did not pass through the aapp commit helper; attribution was not completed.' );
-    my @have = AAPP::State::plan_commits( $c->{pf} );
+    my @have = AAPP::Doc::Head->plan_doc( $c->{pf} )->commits();
     my %had  = map { ( $_ => 1 ) } @have;
     my @new  = grep { !$had{$_} } @short;
     if ( !@new ) {

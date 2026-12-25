@@ -22,3 +22,5 @@ Run: `aapp test config`
 - `t/core/config.t::test_override_stays_in_memory` -> `override` sets values in the loaded settings only, for every reader (`get`, `git_get`, `source`, `remotes`); git's config never sees them
 - `t/core/config.t::test_issue_types_list` -> unset gives `CORE`; the project's words in their own letters; a word not snake, one over 32 characters, or an empty list is refused naming `aapp.issueTypes`
 - `t/core/config.t::test_remotes_and_their_urls` -> `remotes` lists the remotes from the `remote.<name>.url` settings, sorted as `git remote` lists them; `remote_url` gives what `git remote get-url` gives (the longest `url.<base>.insteadOf` rewritten), undef for an unknown remote
+- `t/core/config.t::test_subject_max_len` -> `subject_max_len` reads `aapp.subjectMaxLen`, 72 when unset, and refuses a value that is not a number, naming the setting
+- `t/core/config.t::test_commit_and_changelog_mode` -> `commit_mode` is `atomic` by default and for any value but `microcommits`; `changelog_mode` is `plan` by default, `commit` when set

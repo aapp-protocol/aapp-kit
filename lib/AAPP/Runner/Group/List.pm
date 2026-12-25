@@ -43,15 +43,14 @@ sub run
     my @groups;
     foreach my $dir (@dirs) {
         foreach my $pf ( AAPP::Util::plan_sort( glob("\Q$plans\E/$dir/P*.md") ) ) {
-            next if !AAPP::State::is_group_plan($pf);
             my ( $d_rc, $doc ) = AAPP::Doc::Group->plan_read($pf);
-            next if $d_rc != RETURN_OK;
+            next if $d_rc != RETURN_OK || ( $doc->type() // '' ) ne 'group';
             my @board = AAPP::Runner::Group::member_board($doc);
             my %g;
             AAPP::JSON::set_key( \%g, 'id',       $doc->header('Plan ID') // '' );
             AAPP::JSON::set_key( \%g, 'title',    $doc->title_name() // '' );
             AAPP::JSON::set_key( \%g, 'status',   AAPP::Runner::Group::status_name( $doc->header('Status') ) );
-            AAPP::JSON::set_key( \%g, 'landing',  AAPP::State::group_landing($pf) );
+            AAPP::JSON::set_key( \%g, 'landing',  $doc->landing() );
             AAPP::JSON::set_key( \%g, 'location', $dir =~ s{/plans\z}{}r );
             AAPP::JSON::set_key( \%g, 'release',  $dir =~ m{^release/([^/]+)/plans\z} ? $1 : '' );
             AAPP::JSON::set_key( \%g, 'done',     scalar( grep { $_->{status_name} eq 'Done' } @board ) );

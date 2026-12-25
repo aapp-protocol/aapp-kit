@@ -55,11 +55,11 @@ sub run
     if ( $status ne 'In Development' ) {
         return AAPP::Runner::refusal("$gid is $status; only a group in development takes its parent.");
     }
-    if ( AAPP::State::group_landing($gf) eq 'parent' ) {
+    if ( $gdoc->landing() eq 'parent' ) {
         return AAPP::Runner::refusal("$gid lands on its parent; it has no feature branch to merge into.");
     }
-    my $fb     = AAPP::State::plan_field( $gf, 'Feature Branch' ) // '';
-    my $parent = AAPP::State::plan_base_branch($gf);
+    my $fb     = $gdoc->header('Feature Branch') // '';
+    my $parent = $gdoc->base_branch();
     my $pref   = defined $parent ? AAPP::State::branch_ref($parent) : undef;
     if ( $fb eq '' || !( AAPP::Git::Refs::ref_exists("refs/heads/$fb") )[1] ) {
         return AAPP::Runner::refusal("$gid: feature branch '$fb' not found.");

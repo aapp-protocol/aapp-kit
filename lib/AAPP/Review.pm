@@ -8,7 +8,10 @@ use 5.026;
 use POSIX ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND);
 use AAPP::Attribution ();
+use AAPP::Amend ();
+use AAPP::Doc::Head ();
 use AAPP::Doc::Plan ();
+use AAPP::Doc::Targets ();
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::State ();
@@ -34,16 +37,18 @@ sub plan
         return ( RETURN_FAIL, 'No plan given.' );
     }
     my $root = AAPP::Paths::resolve()->{root};
-    my ( $rc, $rel ) = AAPP::State::resolve_plan_path( $query, 'review', 'current', $root );
+    require AAPP::Plan;
+    my ( $rc, $rel ) = AAPP::Plan::resolve_plan_path( $query, 'review', 'current', $root );
     if ( $rc != RETURN_OK ) {
         return ( $rc, $rel );
     }
     my $file = "$root/$rel";
-    my $id   = AAPP::State::plan_id($file) // '';
+    my $doc  = AAPP::Doc::Head->plan_doc($file);
+    my $id   = $doc->plan_id() // '';
     my ($num) = $id =~ /^P-([0-9]+)$/;
     my ($base) = $rel =~ m{([^/]+)\.md$};
     my $slug = ( $base // '' ) =~ s/^P[0-9]+-//r;
-    my $status = AAPP::Text::strip_leading_emoji( AAPP::State::plan_field( $file, 'Status' ) // '' );
+    my $status = AAPP::Text::strip_leading_emoji( $doc->header('Status') // '' );
     return ( RETURN_OK, { file => $file, rel => $rel =~ s{^\.plans/}{}r, id => $id, num => $num, slug => $slug, status => $status } );
 }
 
@@ -84,7 +89,8 @@ sub owner
 {
     my ($plan) = @_;
     my $paths = AAPP::Paths::resolve();
-    my ($worktree) = AAPP::State::plan_worktree( $plan->{file} );
+    my $doc = AAPP::Doc::Head->plan_doc( $plan->{file} );
+    my ($worktree) = $doc->worktree();
     if ( defined $worktree ) {
         my $want = AAPP::Paths::abs_path( $worktree, $paths->{primary_root} );
         if ( $want eq AAPP::Paths::abs_path( $paths->{root} ) ) {
@@ -92,7 +98,7 @@ sub owner
         }
         return ( 0, $worktree );
     }
-    my $held = AAPP::State::plan_held_by( $plan->{file}, AAPP::State::held_plans() );
+    my $held = AAPP::State::plan_held_by( $doc, AAPP::State::held_plans() );
     if ( defined $held ) {
         return ( 0, AAPP::Paths::rel_path( $paths->{primary_root}, $held ) );
     }
@@ -110,7 +116,7 @@ sub findings
 {
     my ($file) = @_;
     my @found;
-    foreach my $line ( AAPP::State::plan_section( $file, 'Implementation Review' ) ) {
+    foreach my $line ( AAPP::Doc::Plan::section_text( AAPP::Doc::Head->plan_doc($file), 'Implementation Review' ) ) {
         my $f = AAPP::Doc::Plan::finding_parse($line) // next;
         push @found, { %{$f}, line => $line };
     }
@@ -124,7 +130,7 @@ sub tasks
 {
     my ($file) = @_;
     my @found;
-    foreach my $line ( AAPP::State::plan_section( $file, 'Review Fixes' ) ) {
+    foreach my $line ( AAPP::Doc::Plan::section_text( AAPP::Doc::Head->plan_doc($file), 'Review Fixes' ) ) {
         my $t = AAPP::Doc::Plan::fix_parse($line) // next;
         push @found, { %{$t}, line => $line };
     }
@@ -193,7 +199,7 @@ sub add_finding
 sub is_target
 {
     my ( $plan, $path ) = @_;
-    foreach my $target ( AAPP::State::plan_target_paths( $plan->{file} ) ) {
+    foreach my $target ( AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $plan->{file} ), 'targets' ) ) {
         if ( $path eq $target || ( $target =~ m{/$} && index( $path, $target ) == 0 ) ) {
             return 1;
         }
@@ -265,8 +271,8 @@ sub amendment_landed
 sub requests
 {
     my ($plan) = @_;
-    my $lf = AAPP::State::ledger_file( $plan->{file} );
-    return defined $lf ? map { $_->{n} => $_->{state} } AAPP::State::amend_requests($lf) : ();
+    my $lf = AAPP::Amend::ledger_file( AAPP::Doc::Head->plan_doc( $plan->{file} ) );
+    return defined $lf ? map { $_->{n} => $_->{state} } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc($lf) ) : ();
 }
 
 # Usage     : my ($done, $total) = AAPP::Review::counts($file)
