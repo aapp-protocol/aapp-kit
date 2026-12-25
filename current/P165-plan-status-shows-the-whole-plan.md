@@ -275,6 +275,7 @@ Low
 - **DEV-1** 2026-12-25 · `lib/AAPP/Runner/Plan/List.pm` · repo_rel lives in Plan::List; Plan::Status reuses it for the json file path
 - **DEV-2** 2026-12-25 · `lib/AAPP/Runner/Plan/Status.pm` · Review line reads 'N findings (M open); fixes d/t'; Target Issue read via AAPP::IssueId::issue_id_refs, so a template placeholder gives none
 - **DEV-3** 2026-12-25 · `lib/AAPP/Runner/Plan.pm` · Switchboard 'To inspect plans' drops the 'aapp status plans' line for plan list, plan list queue and plan status <plan-id>
+- **DEV-4** 2026-12-25 · `lib/AAPP/Runner/Plan/Status.pm` · An aborted plan's Status line starts with the 🚫 glyph: '🚫 Aborted <date>: <reason>'
 
 ---
 
