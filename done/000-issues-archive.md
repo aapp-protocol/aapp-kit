@@ -101,3 +101,4 @@ Append-only historical ledger of verified and resolved issues.
 | #241 | `Medium` | `CLI` | 2026-11-18 | 2026-12-25 | `80027d2c` | [P-172](P172-release-ledger-order-and-dates.md) - Release Ledger Order And Dates |  |
 | #317 | `Low` | `CORE` | 2026-12-25 | 2026-12-25 | `e988c747` | issues seed and Two-Lane page: issue log usage names branch, unknown types are refused |  |
 | #303 | `Medium` | `CORE` | 2026-12-13 | 2026-12-25 | `328e7f89` | a failed plans commit leaves nothing staged in .plans |  |
+| #326 | `High` | `CORE` | 2026-12-25 | 2026-12-25 | `9d11476c` | [P-239](P239-a-documents-sub-blocks-break-after-edits.md) - A Documents Sub Blocks Break After Edits |  |
