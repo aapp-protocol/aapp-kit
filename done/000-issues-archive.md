@@ -97,3 +97,4 @@
 | #313 | `Medium` | `CORE` | 2026-12-20 | 2026-12-20 | `7b798d74` | the write guard reads its payload as bytes and decodes UTF-8 itself, so a payload holding a bare Latin-1 byte is decided instead of crashing |  |
 | #316 | `Medium` | `CORE` | 2026-12-25 | 2026-12-25 | `c52b1009` | P-13 row joined onto one line |  |
 | #241 | `Medium` | `CLI` | 2026-11-18 | 2026-12-25 | `80027d2c` | [P-172](P172-release-ledger-order-and-dates.md) - Release Ledger Order And Dates |  |
+| #317 | `Low` | `CORE` | 2026-12-25 | 2026-12-25 | `e988c747` | issues seed and Two-Lane page: issue log usage names branch, unknown types are refused |  |
