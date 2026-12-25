@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-25
 * **Target Issue:** none
 * **Plan ID:** P-165
-* **Changelog:** Changed: `aapp plan status <id>` shows the plan's amendments, tasks, review, branch and issues; the switchboard hints name working commands only
+* **Changelog:** Changed: `aapp plan status <id>` shows the plan's amendments, tasks, review, branch and issues; `aapp plan status` lanes follow the status registry, a blocked plan with its issues; the switchboard hints name working commands only
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -92,9 +92,14 @@ The report asks the document and the module that owns each fact; the runner hold
 - **No plan:** `No plan or plan word '<query>'.`, then the plan words; exit 1. A query close to one word (one edit, or a prefix) adds `Did you mean '<word>'?`.
 - **Tokens after a plan:** `aapp plan P-165 extra` names the plan and the token not taken (today it reads `P-165` as an unknown plan word); exit 1.
 
+### 2.6 The lane view
+`aapp plan status` without an id groups the plans in `current/` into lanes taken from the status registry (`AAPP::Config`): one lane per registry heading, in rank order (the kit's Incubator, Frozen, In Development, Blocked, then each `aapp.planState.<slug>` status by its own heading and rank), then Unrecognized for a Status no entry names.
+- **Text:** each lane with its count and plans; a blocked plan names its `Blocked On` issues (`• P-12 (P12-x.md) — blocked on #239`). No lane is hard-coded in the runner.
+- **`json`:** `lanes`, a list of `{ heading, statuses (slugs), plans }`, each plan `{ id, file (repo-relative), status (slug), blocked_on (ids) }`; `unrecognized` (plans as above) and `active` as now. Clean break: the fixed keys `in_development`, `frozen` and `incubator` go.
+
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)`. The full lists leave the default `plan status <id>`: the targets list and a group's request list are printed by their tokens.
+- **Fallback Inventory**: `None (Clean Break)`. The full lists leave the default `plan status <id>`: the targets list and a group's request list are printed by their tokens. The lane view's `json` keys `in_development`, `frozen` and `incubator` give way to `lanes`.
 
 ---
 
@@ -103,10 +108,10 @@ The report asks the document and the module that owns each fact; the runner hold
 
 ### Test inventory
 - **New**, `t/core/doc_plan.t`: `test_next_task` (the first unticked `Task` line; undef when all are ticked; a Required Tests box is no task).
-- **New**, `t/verb/plan/status.t`: `test_member_summary` (place in group, requests from the group ledger counted by state, a deviation), `test_plan_in_no_group_summary`, `test_group_summary_and_members`, `test_review_counts`, `test_blocked_plan_issues_line`, `test_target_held_by_another_plan`, `test_detail_tokens` (each token; `(none)`), `test_all_token`, `test_token_of_another_kind_refused`, `test_json_sections` (with and without a token; `status` slug, `status_label`, plain `title`, repo-relative `file`), `test_archived_plans` (`done/`, `aborted/`, a release folder).
+- **New**, `t/verb/plan/status.t`: `test_member_summary` (place in group, requests from the group ledger counted by state, a deviation), `test_plan_in_no_group_summary`, `test_group_summary_and_members`, `test_review_counts`, `test_blocked_plan_issues_line`, `test_target_held_by_another_plan`, `test_detail_tokens` (each token; `(none)`), `test_all_token`, `test_token_of_another_kind_refused`, `test_json_sections` (with and without a token; `status` slug, `status_label`, plain `title`, repo-relative `file`), `test_archived_plans` (`done/`, `aborted/`, a release folder), `test_lanes_from_the_registry` (a blocked plan in the Blocked lane with its issues; a declared `aapp.planState` status in its own lane by rank; `json` `lanes`).
 - **New**, `t/verb/plan.t`: `test_switchboard_archived_plan`, `test_switchboard_near_word`, `test_switchboard_tokens_after_plan`.
-- **Altered:** `status.t::test_single_plan_lists_targets` (the list moves to the `targets` token; the summary shows the count), `status.t::test_plan_status_lists_requests` (the summary counts; the lines under `amendments`), `plan.t::test_plan_unknown_id_refused` (the new refusal with the plan words).
-- **Unchanged, run:** `status.t::test_overview_buckets_by_status`, `status.t::test_refuses_unknown_plan`, `status.t::test_status_unreadable_header_refused`, `plan.t::test_prints_switchboard`, `plan.t::test_changes_nothing`, `plan.t::test_plan_status_and_draft_alias`.
+- **Altered:** `status.t::test_overview_buckets_by_status` (lanes from the registry; `json` `lanes`), `status.t::test_single_plan_lists_targets` (the list moves to the `targets` token; the summary shows the count), `status.t::test_plan_status_lists_requests` (the summary counts; the lines under `amendments`), `plan.t::test_plan_unknown_id_refused` (the new refusal with the plan words).
+- **Unchanged, run:** `status.t::test_refuses_unknown_plan`, `status.t::test_status_unreadable_header_refused`, `plan.t::test_prints_switchboard`, `plan.t::test_changes_nothing`, `plan.t::test_plan_status_and_draft_alias`.
 
 ### Phase 1: Readers
 - [ ] Task 1.1: `AAPP::Doc::Plan::next_task` (§2.4); its contract line and `test_next_task` in `doc_plan`.
@@ -115,7 +120,8 @@ The report asks the document and the module that owns each fact; the runner hold
 - [ ] Task 2.1: `plan_report` prints the summary of §2.1 from the readers of §2.4, each line with detail naming its token; a member's requests from its group's ledger, counted by state; a group plan's counts.
 - [ ] Task 2.2: The detail tokens, `all` and `json` (§2.2); the JSON fields in `08-output-json.md`.
 - [ ] Task 2.3: Archived plans (§2.3): lookup through the `all` scope; the Status line from the ledger row that lists the plan; live-only lines dropped.
-- [ ] Task 2.4: The `status.t` tests of the inventory; contract lines in `plan.md`.
+- [ ] Task 2.4: The lane view from the registry (§2.6), text and `json`; its fields in `08-output-json.md`.
+- [ ] Task 2.5: The `status.t` tests of the inventory; contract lines in `plan.md`.
 
 ### Phase 3: The switchboard
 - [ ] Task 3.1: The switchboard's three changes (§2.5).
@@ -136,7 +142,7 @@ The report asks the document and the module that owns each fact; the runner hold
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> The report of §2.1.
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> The report of §2.1 and the lane view of §2.6.
 - [ ] `lib/AAPP/Runner/Plan.pm` -> The switchboard's three changes (§2.5).
 - [ ] `lib/AAPP/Doc/Plan.pm` -> `next_task`.
 - [ ] `lib/docs/core/doc_plan.md` -> Its contract line.
@@ -144,7 +150,7 @@ The report asks the document and the module that owns each fact; the runner hold
 - [ ] `lib/docs/verbs/plan.md` -> `plan status` and switchboard contract lines.
 - [ ] `t/verb/plan/status.t` -> The report's tests.
 - [ ] `t/verb/plan.t` -> The switchboard's tests.
-- [ ] `docs/reference/08-output-json.md` -> The `plan status json` fields.
+- [ ] `docs/reference/08-output-json.md` -> The `plan status json` fields; the lane view's `lanes`.
 - [ ] `CHEATSHEET.md` -> `plan status <id>` row.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `plan status` and the switchboard.
 - [ ] `docs/reference/16-group-amendments.md` -> `plan status <id>` counts the requests; `amendments` lists them.
@@ -174,6 +180,7 @@ The report asks the document and the module that owns each fact; the runner hold
 * **2026-11-17:** Waits for group `P-166`; the lookup is its `P-170`, the resolver leaves this plan's targets.
 * **2026-12-25:** Refined against the code: readers by their current names (§2.4, `next_task` the one new reader), overlaps by the start gate's check, the switchboard's remaining changes (§2.5), test inventory, `16-group-amendments.md` in the targets.
 * **2026-12-25:** Absorbed `#322` (`status` slug + `status_label`, strip emoji from `title`) and `plan status` repo-relative `file` (half of `#323`) from `P-236`; noted `P-229` prerequisite (`P-229` → `P-165` → `P-236`).
+* **2026-12-25:** The lane view takes its lanes from the status registry; a blocked plan has its lane and its issues (§2.6).
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
