@@ -120,7 +120,6 @@ Plan listings live under `list`, as issue listings do (`aapp issue list`); `plan
 
 - **Order in a lane:** the queued plans first, by level (Top, Normal, Low) and their order in the plans queue (`AAPP::Plan::queue_entries`), then the rest by id.
 - **Each plan:** its file, its Status (a lane may hold several), its queue level and date when queued, its worktree when in development, its `Blocked On` issues when blocked.
-- **Queued, not in `current/`:** named after the lanes, `ℹ️ queued, not in current/: P-n`.
 
 `json`:
 ```json
@@ -145,7 +144,6 @@ Plan listings live under `list`, as issue listings do (`aapp issue list`); `plan
                    "status": "blocked", "status_label": "BLOCKED", "queue": null, "blocked_on": ["#310"] } ] }
   ],
   "unrecognized": [],
-  "queued_missing": [],
   "active": "P-238"
 }
 ```
@@ -164,8 +162,9 @@ Normal
 Low
    (none)
 ```
-- A queued plan not in `current/` is named after the levels, as above.
-- `json`: `levels`, a list of `{ level, plans: [ { id, title, file, status, status_label, queued } ] }`, and `queued_missing`.
+- The order is the order of development: levels top to bottom, lines in their queue order.
+- `json`: `levels`, a list of `{ level, plans: [ { id, title, file, status, status_label, queued } ] }`.
+- `done`, `abort` and `plan queue <id> remove` take a plan off the queue; a queued plan missing from `current/` (a hand edit) is `aapp status`'s notice, not this listing's.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -179,7 +178,7 @@ Low
 ### Test inventory
 - **New**, `t/core/doc_plan.t`: `test_next_task` (the first unticked `Task` line; undef when all are ticked; a Required Tests box is no task).
 - **New**, `t/verb/plan/status.t`: `test_member_summary` (place in group, requests from the group ledger counted by state, a deviation), `test_plan_in_no_group_summary`, `test_group_summary_and_members`, `test_review_counts`, `test_blocked_plan_issues_line`, `test_target_held_by_another_plan`, `test_detail_tokens` (each token; `(none)`), `test_commits_token` (sha and subject in Commits order; a hash git cannot find), `test_all_token`, `test_token_of_another_kind_refused`, `test_json_sections` (with and without a token; `status` slug, `status_label`, plain `title`, repo-relative `file`), `test_archived_plans` (`done/`, `aborted/`, a release folder), `test_status_needs_a_plan` (`plan status` without an id refused as a missing `<id>`).
-- **New**, `t/verb/plan/list.t`: `test_lanes_from_the_registry` (a blocked plan in the BLOCKED lane with its issues; a declared `aapp.planState` status in its own lane by rank; Unrecognized only when needed), `test_lanes_in_queue_order` (queued plans first by level and queue order, with level and date; the rest by id), `test_queued_plan_not_in_current`, `test_list_json` (`lanes`, plain `heading` and `status_label`, repo-relative `file`, `queue`, `blocked_on`, `worktree`, `queued_missing`, `active`), `test_list_queue` (levels in order, `(none)` for an empty level, a queued plan not in `current/`), `test_list_queue_json`.
+- **New**, `t/verb/plan/list.t`: `test_lanes_from_the_registry` (a blocked plan in the BLOCKED lane with its issues; a declared `aapp.planState` status in its own lane by rank; Unrecognized only when needed), `test_lanes_in_queue_order` (queued plans first by level and queue order, with level and date; the rest by id), `test_list_json` (`lanes`, plain `heading` and `status_label`, repo-relative `file`, `queue`, `blocked_on`, `worktree`, `active`), `test_list_queue` (levels in order, lines in queue order, `(none)` for an empty level), `test_list_queue_json`.
 - **Moved:** `status.t::test_overview_buckets_by_status` to `list.t::test_lanes_by_status` (the lanes of `aapp plan list`).
 - **New**, `t/verb/plan.t`: `test_switchboard_archived_plan`, `test_switchboard_near_word`, `test_switchboard_tokens_after_plan`.
 - **Altered:** `t/core/git/history.t::test_log_reads` (`no_walk` with `revs`: the given commits in the given order, no history walked), `plan.t::test_plan_status_and_draft_alias` renamed `test_plan_list_and_draft_alias` (`aapp plan list` runs), `plan.t::test_prints_switchboard` (names `plan list`), `plugin_protocol.t::test_write_verb_refused_inside_plugin` (its reading verb is `aapp plan list`), `status.t::test_single_plan_lists_targets` (the list moves to the `targets` token; the summary shows the count), `status.t::test_plan_status_lists_requests` (the summary counts; the lines under `amendments`), `plan.t::test_plan_unknown_id_refused` (the new refusal with the plan words).
@@ -197,7 +196,7 @@ Low
 - [ ] Task 2.4: The `status.t` tests of the inventory, `plan status` without an id refused; contract lines in `plan.md`.
 
 ### Phase 3: `aapp plan list`
-- [ ] Task 3.1: `list` a plan word; `AAPP::Runner::Plan::List` prints the lanes from the registry in queue order (§2.6), text and `json`; the lane view leaves `Status.pm`; A002 lists with `plan list`; `list.t` lane tests (`test_lanes_by_status`, `test_lanes_from_the_registry`, `test_lanes_in_queue_order`, `test_queued_plan_not_in_current`, `test_list_json`); contract lines in `plan.md`; the fields in `08-output-json.md`.
+- [ ] Task 3.1: `list` a plan word; `AAPP::Runner::Plan::List` prints the lanes from the registry in queue order (§2.6), text and `json`; the lane view leaves `Status.pm`; A002 lists with `plan list`; `list.t` lane tests (`test_lanes_by_status`, `test_lanes_from_the_registry`, `test_lanes_in_queue_order`, `test_list_json`); contract lines in `plan.md`; the fields in `08-output-json.md`.
 - [ ] Task 3.2: `aapp plan list queue` (§2.6), text and `json`; `test_list_queue`, `test_list_queue_json`; contract lines in `plan.md`; the fields in `08-output-json.md`.
 
 ### Phase 4: The switchboard
