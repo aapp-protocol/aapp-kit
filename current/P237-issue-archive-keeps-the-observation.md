@@ -1,9 +1,9 @@
 # 🗺️ Plan P-237: Issue Archive Keeps The Observation
 * **Created:** 2026-12-25
 * **Last Refined:** 2026-12-25
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-237
-* **Changelog:** Changed: Issue Archive Keeps The Observation
+* **Changelog:** Changed: the issue archive keeps an issue's Location and Symptom / Problem
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,65 +15,101 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+An active issue row records what was observed: its `Location` and its `Symptom / Problem`. These cells never change while the issue is open. When the issue is archived (`aapp issue close`, a plan's `done`, a tracker sync, an offline sync), the archive row keeps `#`, `Sev`, `Type`, the dates, the commit and a resolution summary, and drops both observation cells. The archive then says how an issue was fixed but not what was wrong or where; the observation survives only in the git history of `ISSUES.md`. That is a gap in the project's history.
+
+The archive row carries both observation cells, verbatim from the active row. The resolution summary stays what it is: how the issue was resolved.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 The archive row
+`@ARCHIVE_COLUMNS` in `AAPP::Ledger::Issues` becomes, observation first, then resolution:
+
+`#`, `Sev`, `Type`, `Date Opened`, `Location`, `Symptom / Problem`, `Date Resolved`, `Target Commit / Release`, `Plan / Resolution Summary` (and the optional `Branch`, last, as today).
+
+- `archive_parse` gives `location` and `symptom` too, the symptom with its escaped pipes back to `|` (as `active_parse` does).
+- `archive_render` writes them with the active row's cell forms: the location as written, the symptom with its pipes escaped. One cell form for both tables: the active row's renderer and the archive's share it (no second copy).
+- `row_check` requires the two columns: an archive without them is refused like any malformed ledger (§2.4).
+
+### 2.2 Every way into the archive
+All of them build the archive row from the active row's fields, so the observation travels with it:
+- `AAPP::Ledger::Issues::archive` (`aapp issue close`, a plan's `done` and its `Also Closes`, a tracker sync's `closed`): passes `location` and `symptom` from `active_parse`.
+- `AAPP::Issue::archive_add_row` (an offline issue published under its real id, `AAPP::Runner::Offline`): its issue hash carries `location` and `symptom` from the offline row.
+- The overflow (`_roll_overflow`) and a release's issues archive (`AAPP::Runner::Release`) take the archive's head, so they get the new columns with it.
+
+### 2.3 Readers
+Every reader of archive rows goes through `archive_parse`; the new fields are there for any that wants them. No reader changes its output in this plan.
+
+### 2.4 Existing archives
+A repository's archives in the old form (the live archive, its overflow files, each release's issues archive) are refused by the new reader. Bringing them over is `aapp-adm`'s job, as P-166's ledger form was (`aapp-adm ledger update`, a separate aapp-adm plan): add the two columns, and fill each old row from the issue's last active row in `ISSUES.md`'s git history where one is found. This plan's run order: that aapp-adm job lands before this plan's `done`, and runs right after it.
+
+### 2.5 Docs
+- `templates/seeds/done-issues-archive.md`: the new header.
+- `lib/docs/core/ledger_issues.md`: the archive row and its fields.
+- `docs/concepts/03-two-lane-governance.md`: the Archive Schema; and its stale line that a row may be cut and moved by hand (rows move only through the verbs).
+- `.agents/CODEMAP.md`: the Issue Records entry, where it names the archive row.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
+- **Compatibility Mode**: `Clean Break`
+- **Fallback Inventory**: `None (Clean Break)`. The old archive form is known to `aapp-adm` only (§2.4).
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The row, test first
+- [ ] Task 1.1: `@ARCHIVE_COLUMNS`, `archive_parse`, `archive_render` and the shared cell form (§2.1), in `t/core/ledger_issues.t`.
+- [ ] Task 1.2: `archive` keeps the observation (§2.2): `aapp issue close` and a plan's `done` write it, in `t/verb/issue.t` and `t/core/issue_ledger.t`.
+- [ ] Task 1.3: The offline path (`archive_add_row`), in `t/verb/offline.t`; the overflow and a release's issues archive carry the columns, in `t/core/ledger_issues.t` and `t/core/release.t`.
+- [ ] Task 1.4: The fixtures of the other suites that hold archive tables (`t/core/plan_resolver.t`, `t/core/issue_id.t`, `t/core/ledger.t`, `t/core/install.t`) take the new header.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Docs and verification
+- [ ] Task 2.1: The docs of §2.5.
+- [ ] Task 2.2: The full suite, `./aapp test strict`.
+- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### The runs (the owner's steps, around this plan's done)
+1. The aapp-adm job of §2.4 lands.
+2. `aapp done P-237`, then `aapp-adm ledger update` in the kit, before any other command there.
+
+Test inventory: `t/core/ledger_issues.t`, `t/core/issue_ledger.t`, `t/verb/issue.t`, `t/verb/offline.t`, `t/core/release.t` (Tasks 1.1 to 1.3); fixture updates in Task 1.4.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Ledger/Issues.pm` -> The archive row: columns, parse, render, the shared cell form, `archive`.
+- [ ] `lib/AAPP/Issue.pm` -> `archive_add_row` takes the observation.
+- [ ] `lib/AAPP/Runner/Offline.pm` -> Passes the offline row's observation.
+- [ ] `templates/seeds/done-issues-archive.md` -> The new header.
+- [ ] `lib/docs/core/ledger_issues.md` -> The archive row.
+- [ ] `docs/concepts/03-two-lane-governance.md` -> The Archive Schema; the hand-move line.
+- [ ] `.agents/CODEMAP.md` -> Issue Records.
+- [ ] `t/core/ledger_issues.t` -> The row, the overflow.
+- [ ] `t/core/issue_ledger.t` -> Archiving keeps the observation.
+- [ ] `t/verb/issue.t` -> `issue close` and `done`.
+- [ ] `t/verb/offline.t` -> The offline path.
+- [ ] `t/core/release.t` -> A release's issues archive.
+- [ ] `t/core/plan_resolver.t` -> Fixture header.
+- [ ] `t/core/issue_id.t` -> Fixture header.
+- [ ] `t/core/ledger.t` -> Fixture header.
+- [ ] `t/core/install.t` -> Fixture header.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Release.pm` -> It takes the archive's head; no change needed (§2.2).
+- [ ] `.plans/done/000-issues-archive.md` -> And every other ledger of this repository: brought over by aapp-adm after `done` (§2.4), never by hand.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-12-25:** Plan initialized from `pickup.md`.
-* **2026-12-25:** Refined blast radius and locked module boundaries.
-
+* **2026-12-25:** Drafted: the archive row keeps the active row's Location and Symptom / Problem.
