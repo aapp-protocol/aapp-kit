@@ -41,6 +41,8 @@ All of them build the archive row from the active row's fields, so the observati
 ### 2.3 Readers
 Every reader of archive rows goes through `archive_parse`; the new fields are there for any that wants them. No reader changes its output in this plan.
 
+**JSON:** no document changes. `aapp status json` and `aapp issue list json` list open issues only, and their `issue` object already carries `location` and `symptom` from the active row. The `issue.close` hand-off to a provider is built from the active row as it was before the close, plus `commit` and `summary`; the offline sync's `archived` holds ids only. `docs/reference/08-output-json.md` stays as it is.
+
 ### 2.4 Existing archives
 A repository's archives in the old form (the live archive, its overflow files, each release's issues archive) are refused by the new reader. Bringing them over is `aapp-adm`'s job, as P-166's ledger form was (`aapp-adm ledger update`, a separate aapp-adm plan): add the two columns, and fill each old row from the issue's last active row in `ISSUES.md`'s git history where one is found. This plan's run order: that aapp-adm job lands before this plan's `done`, and runs right after it.
 
