@@ -48,11 +48,11 @@ sub run
 sub note
 {
     my ( $num, $text, $data ) = @_;
-    my ( $b_rc, $n ) = AAPP::State::issue_id_body($num);
+    my ( $b_rc, $n ) = AAPP::IssueId::issue_id_body($num);
     if ( $b_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $n );
     }
-    if ( !defined AAPP::State::ledger_row($n) ) {
+    if ( !defined AAPP::Issue::issue_row($n) ) {
         return ( RETURN_FAIL, "#$n is not an active issue in ISSUES.md." );
     }
     AAPP::Issue::issue_refine_step( $n, $text );

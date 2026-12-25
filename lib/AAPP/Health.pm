@@ -8,6 +8,9 @@ use 5.026;
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Config ();
 use AAPP::Git ();
+use AAPP::IssueId ();
+use AAPP::Ledger::IssueQueue ();
+use AAPP::Ledger::Issues ();
 use AAPP::MiniPlan ();
 use AAPP::Paths ();
 use AAPP::State ();
@@ -64,12 +67,12 @@ sub find_file
 {
     my ( $name, $root ) = @_;
     my @candidates;
-    if ( $name eq 'issues' || $name eq 'archive' || $name eq 'roadmap' ) {
-        @candidates = ( AAPP::State::ledger_path( $name, $root ) );
+    if ( exists $AAPP::Paths::ISSUE_LEDGERS{$name} ) {
+        @candidates = ( AAPP::Paths::ledger_file( $AAPP::Paths::ISSUE_LEDGERS{$name}, "$root/.plans" ), AAPP::Paths::ledger_file( $AAPP::Paths::ISSUE_LEDGERS{$name}, $root ) );
     } elsif ( $name eq 'pickup' ) {
         @candidates = ( "$root/.plans/pickup.md", "$root/pickup.md" );
     } elsif ( $name eq 'ledger' ) {
-        @candidates = ( "$root/.plans/done/000-archive-ledger.md", "$root/done/000-archive-ledger.md" );
+        @candidates = ( AAPP::Paths::archive_ledger("$root/.plans"), AAPP::Paths::archive_ledger($root) );
     } elsif ( $name eq 'changelog' ) {
         @candidates = ( "$root/CHANGELOG.md", "$root/.plans/CHANGELOG.md" );
     }
@@ -108,13 +111,37 @@ sub _archive_files
     }
     $root //= AAPP::Paths::resolve()->{root};
     if ( defined $root ) {
-        foreach my $file ( AAPP::State::ledger_archive_files($root) ) {
+        foreach my $file ( AAPP::Paths::issues_archive_files("$root/.plans") ) {
             if ( !grep { $_ eq $file } @files ) {
                 push @files, $file;
             }
         }
     }
     return @files;
+}
+
+# Usage     : my @issues = _issues($issues_file)
+# Purpose   : An active ledger's rows as AAPP::Ledger::Issues parses them, newest first. A file whose
+#             table cannot be read gives none: check_issues_table names its fault.
+# Returns   : The list of parse hashes.
+sub _issues
+{
+    my ($file) = @_;
+    return () if !defined $file || !-f $file;
+    my @issues = eval { AAPP::Ledger::Issues::issues($file) };
+    return reverse @issues;
+}
+
+# Usage     : my @ids = _ids($file)
+# Purpose   : The issue ids of an issue ledger (active or archive), as bodies newest first, repeats kept.
+#             A file whose table cannot be read gives none: check_issues_table names its fault.
+# Returns   : The list.
+sub _ids
+{
+    my ($file) = @_;
+    return () if !defined $file || !-f $file;
+    my @ids = eval { AAPP::Ledger::Issues::ids($file) };
+    return reverse @ids;
 }
 
 # Usage     : my ($rc, $message) = check_pair1_disjointness($issues_file, $archive_file)
@@ -129,16 +156,13 @@ sub _pair1
     if ( !defined $issues_file || !-f $issues_file ) {
         return ( \@errors );
     }
-    {
-        local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
-        if ( AAPP::State::ledger_resolved_rows() ) {
-            push @errors, "[Pair 1 Invariant] Found resolved issue in active $issues_file. The Relocation Invariant requires resolved rows to be moved to .plans/done/000-issues-archive.md: a physical row relocation, never an in-place status badge.";
-        }
+    if ( eval { AAPP::Ledger::Issues::resolved($issues_file) } ) {
+        push @errors, "[Pair 1 Invariant] Found resolved issue in active $issues_file. The Relocation Invariant requires resolved rows to be moved to .plans/done/000-issues-archive.md: a physical row relocation, never an in-place status badge.";
     }
-    my %active = map { ( $_ => 1 ) } AAPP::State::ledger_ids( 'active', $issues_file );
+    my %active = map { ( $_ => 1 ) } _ids($issues_file);
     foreach my $archive ( _archive_files( $archive_file, $issues_file ) ) {
         my %seen;
-        my @shared = sort grep { $active{$_} && !$seen{$_}++ } AAPP::State::ledger_ids( 'archive', $archive );
+        my @shared = sort grep { $active{$_} && !$seen{$_}++ } _ids($archive);
         push @errors, map {"[Pair 1 Collision] Issue #$_ exists in both active $issues_file and $archive!"} @shared;
     }
     return ( \@errors );
@@ -156,8 +180,14 @@ sub _pair2
     if ( !defined $roadmap_file || !-f $roadmap_file || !defined $issues_file || !-f $issues_file ) {
         return ( \@errors );
     }
-    my %active = map { ( $_ => 1 ) } AAPP::State::ledger_ids( 'active', $issues_file );
-    foreach my $id ( AAPP::State::issue_id_sort( AAPP::State::ledger_ids( 'roadmap', $roadmap_file ) ) ) {
+    my %active = map { ( $_ => 1 ) } _ids($issues_file);
+
+    # A work queue missing a section gives no ids: check_roadmap_sections names its fault.
+    my @queue = eval {
+        ( map { $_->{id} } AAPP::Ledger::IssueQueue::blockers($roadmap_file), AAPP::Ledger::IssueQueue::queued($roadmap_file) ),
+            AAPP::Ledger::IssueQueue::done_ids($roadmap_file);
+    };
+    foreach my $id ( AAPP::IssueId::issue_id_sort(@queue) ) {
         if ( !$active{$id} ) {
             push @errors, "[Roadmap Drift] #$id is on the work queue but missing from $issues_file.";
         }
@@ -178,14 +208,13 @@ sub _roadmap_sections
     if ( !defined $roadmap_file || !-f $roadmap_file ) {
         return ( \@errors );
     }
-    my $name = $roadmap_file =~ s{.*/}{}r;
-    local $ENV{AAPP_LEDGER_ROADMAP} = $roadmap_file;
-    foreach my $heading ( AAPP::State::roadmap_sections() ) {
+    my $name     = $roadmap_file =~ s{.*/}{}r;
+    my $blockers = AAPP::Text::strip_leading_emoji($AAPP::Ledger::IssueQueue::BLOCKERS);
+    my $queued   = AAPP::Text::strip_leading_emoji($AAPP::Ledger::IssueQueue::QUEUED);
+    my @levels   = map { AAPP::Text::strip_leading_emoji( $AAPP::Ledger::IssueQueue::HEADING{$_} ) } @AAPP::Ledger::IssueQueue::LEVELS;
+    foreach my $heading ( grep {/^###? /} @{ AAPP::State::file_lines($roadmap_file) // [] } ) {
         my ( $level, $text ) = AAPP::Text::heading_name($heading);
-        my $blockers = $AAPP::State::ROADMAP_BLOCKERS;
-        my $queued   = $AAPP::State::ROADMAP_QUEUED;
-        my @levels   = @AAPP::State::QUEUE_LEVELS;
-        my $allowed  = ( $level == 2 && $text =~ /^(?:\Q$blockers\E|\Q$queued\E)\b/ ) || ( $level == 3 && grep { $text eq $_ } @levels );
+        my $allowed = ( $level == 2 && ( $text eq $blockers || $text eq $queued ) ) || ( $level == 3 && grep { $text eq $_ } @levels );
         if ( !$allowed ) {
             my $level_list = join( ', ', map {"'$_'"} @levels );
             push @errors, "[Work Queue] '$heading' is not a section of $name: it holds only '$blockers' and '$queued' with its levels $level_list. Issues stay in ISSUES.md; queue one with 'aapp issue queue <num> [urgent | low]'.";
@@ -208,10 +237,10 @@ sub _pair3
     }
     my %known;
     if ( defined $issues_file && -f $issues_file ) {
-        $known{$_} = 1 for AAPP::State::ledger_ids( 'active', $issues_file );
+        $known{$_} = 1 for _ids($issues_file);
     }
     if ( defined $archive_file && -f $archive_file ) {
-        $known{$_} = 1 for AAPP::State::ledger_ids( 'archive', $archive_file );
+        $known{$_} = 1 for _ids($archive_file);
     }
     my $bullet = qr/^\s*(?:[0-9]+\.|-\s*\[[ xX]?\]|\*)\s*(?:\*\*)?[\p{Alnum}\s]*(?:\p{S}\x{FE0F}?)?\s*$REF_PREFIXED/;
     foreach my $line ( @{ AAPP::State::file_lines($pickup_file) // [] } ) {
@@ -244,18 +273,14 @@ sub _taxonomy
         return ( [], \@warnings );
     }
     require AAPP::Issue;
-    local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
-    foreach my $line ( AAPP::State::ledger_row_lines() ) {
-        my @parts = split( /\|/, $line, -1 );
-        my $id    = ( $parts[1] // '' ) =~ s/ //gr;
-        my $sev   = ( $parts[2] // '' ) =~ s/[ `]//gr;
-        my $type  = ( $parts[3] // '' ) =~ s/[ `]//gr;
+    foreach my $issue ( _issues($issues_file) ) {
+        my ( $sev, $type ) = map { ( $_ // '' ) =~ s/\s//gr } @{$issue}{qw(sev type)};
         if ( $sev eq '' && $type eq '' ) {
             next;
         }
         my ( $rc, $why ) = AAPP::Issue::issue_fields( $sev, $type );
         if ( $rc != RETURN_OK ) {
-            push @warnings, "[Schema] Issue $id: $why";
+            push @warnings, "[Schema] Issue #$issue->{id}: $why";
         }
     }
     return ( [], \@warnings );
@@ -340,10 +365,10 @@ sub _pair8
     my ( $issues_file, $archive_file ) = @_;
     my @errors;
     if ( defined $issues_file && -f $issues_file ) {
-        push @errors, map {"[Pair 8] Issue #$_ appears more than once in active $issues_file!"} _repeated( AAPP::State::ledger_ids( 'active', $issues_file ) );
+        push @errors, map {"[Pair 8] Issue #$_ appears more than once in active $issues_file!"} _repeated( _ids($issues_file) );
     }
     foreach my $archive ( _archive_files( $archive_file, $issues_file ) ) {
-        push @errors, map {"[Pair 8] Issue #$_ appears more than once in archive $archive!"} _repeated( AAPP::State::ledger_ids( 'archive', $archive ) );
+        push @errors, map {"[Pair 8] Issue #$_ appears more than once in archive $archive!"} _repeated( _ids($archive) );
     }
     return ( \@errors );
 }
@@ -356,7 +381,7 @@ sub _repeated
     my (@ids) = @_;
     my %count;
     $count{$_}++ for @ids;
-    return AAPP::State::issue_id_sort( grep { $count{$_} > 1 } keys %count );
+    return AAPP::IssueId::issue_id_sort( grep { $count{$_} > 1 } keys %count );
 }
 
 # Usage     : my ($rc, $message) = check_pair5_target_files_self_protection($root)
@@ -448,8 +473,8 @@ sub _pair6
     my @scan = (
         find_file( 'ledger', $root ),
         find_file( 'archive', $root ),
-        AAPP::State::ledger_archive_files($root),
-        sort( glob("\Q$root\E/.plans/release/*/000-archive-ledger.md") ),
+        AAPP::Paths::issues_archive_files("$root/.plans"),
+        AAPP::Paths::release_ledgers("$root/.plans"),
         find_file( 'issues', $root ),
         "$root/CHANGELOG.md",
         "$root/.plans/CHANGELOG.md",
@@ -532,10 +557,9 @@ sub _table_shape
     if ( !defined $issues_file || !-f $issues_file ) {
         return ( \@errors );
     }
-    local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
     my ( $started, $gap, $want ) = ( 0, 0, 0 );
     my $n = 0;
-    foreach my $line ( AAPP::State::ledger_table('issues') ) {
+    foreach my $line ( @{ AAPP::State::file_lines($issues_file) // [] } ) {
         $n++;
         if ( $line =~ /^\s*\|/ ) {
             if ( $started && $gap ) {
@@ -576,8 +600,8 @@ sub _added_rows
     if ( !defined $issues_file || !-f $issues_file || !defined $old_file || !-f $old_file ) {
         return ( \@errors );
     }
-    my %known = map { ( $_ => 1 ) } AAPP::State::ledger_ids( 'active', $old_file );
-    foreach my $id ( AAPP::State::issue_id_sort( AAPP::State::ledger_ids( 'active', $issues_file ) ) ) {
+    my %known = map { ( $_ => 1 ) } _ids($old_file);
+    foreach my $id ( AAPP::IssueId::issue_id_sort( _ids($issues_file) ) ) {
         if ( $known{$id} ) {
             next;
         }
@@ -598,11 +622,9 @@ sub _fix_cells
     if ( !defined $issues_file || !-f $issues_file ) {
         return ( \@errors );
     }
-    local $ENV{AAPP_LEDGER_ISSUES} = $issues_file;
-    foreach my $line ( AAPP::State::ledger_row_lines() ) {
-        my @parts = split( /\|/, $line =~ s/\\\|//gr, -1 );
-        my $cell  = ( $parts[7] // '' ) =~ s/^\s+|\s+$//gr;
-        my $id    = ( $parts[1] // '' ) =~ s/[\s`]//gr;
+    foreach my $issue ( _issues($issues_file) ) {
+        my $cell = $issue->{link} // '';
+        my $id   = "#$issue->{id}";
         if ( $cell ne '' && $cell !~ /^(?:blocks )?\[P-[0-9]+\]\([^)]*\)$/ ) {
             push @errors, "[Fix Cell] $id: the Target Plan / Fix cell holds \"$cell\"; leave it empty (the fix writes its changelog entry) or a plan link written by a verb.";
         }

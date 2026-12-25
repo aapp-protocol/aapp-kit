@@ -37,29 +37,22 @@ sub paths
     return ( RETURN_OK, { plans => $plans, file => "$plans/pickup.md", dir => "$plans/pickup" } );
 }
 
-# Usage     : my ($rc, $why) = AAPP::Runner::Pickup::write_lines($paths, \@lines)
-# Purpose   : Writes pickup.md whole from its lines.
-# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) when the file cannot be written.
+# Usage     : my ($rc, $why) = AAPP::Runner::Pickup::write_lines($paths, sub { my ($lines) = @_; ...; return \@new })
+# Purpose   : Applies a change to pickup.md's lines as read now, under its lease (AAPP::Pickup::write_pickup).
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) when the lease is refused or the file cannot be written.
 sub write_lines
 {
-    my ( $paths, $lines ) = @_;
-    my $fh;
-    if ( !open( $fh, '>:encoding(UTF-8)', $paths->{file} ) ) {
-        return ( RETURN_FAIL, "Could not write $paths->{file}: $!" );
-    }
-    print {$fh} map { "$_\n" } @{$lines};
-    close($fh);
-    return ( RETURN_OK, '' );
+    my ( $paths, $change ) = @_;
+    return AAPP::Pickup::write_pickup( $paths->{file}, $change );
 }
 
 # Usage     : my ($rc, $why) = AAPP::Runner::Pickup::remove_line($item, $paths)
-# Purpose   : Takes an idea's line out of pickup.md.
-# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) when the file cannot be written.
+# Purpose   : Takes an idea's line out of pickup.md, as it is now.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) when the lease is refused or the file cannot be written.
 sub remove_line
 {
     my ( $item, $paths ) = @_;
-    my ( undef, $raw_lines ) = AAPP::Pickup::read_pickup( $paths->{file}, $paths->{dir} );
-    return write_lines( $paths, [ grep { $_ ne $item->{raw_line} } @{$raw_lines} ] );
+    return write_lines( $paths, sub { my ($lines) = @_; return [ grep { $_ ne $item->{raw_line} } @{$lines} ] } );
 }
 
 # Usage     : my $rc = AAPP::Runner::Pickup::gate('add', @args)

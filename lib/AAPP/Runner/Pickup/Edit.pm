@@ -95,22 +95,24 @@ sub run
         $final_file = $new_file;
     }
 
-    my ( undef, $raw_lines ) = AAPP::Pickup::read_pickup( $paths->{file}, $paths->{dir} );
     my $new_raw = AAPP::Pickup::format_line( $item->{date}, $new_title, $final_file, $new_desc, $item->{checked} );
     my $found   = 0;
-    foreach my $line ( @{$raw_lines} ) {
-        if ( $line eq $item->{raw_line} ) {
-            $line  = $new_raw;
+    my ( $w_rc, $why ) = AAPP::Runner::Pickup::write_lines(
+        $paths,
+        sub {
+            my ($lines) = @_;
+            my ($at) = grep { $lines->[$_] eq $item->{raw_line} } 0 .. $#{$lines};
+            return if !defined $at;
             $found = 1;
-            last;
+            $lines->[$at] = $new_raw;
+            return $lines;
         }
+    );
+    if ( $w_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($why);
     }
     if ( !$found ) {
         return AAPP::Runner::refusal("Could not locate original line in $paths->{file}.");
-    }
-    my ( $w_rc, $why ) = AAPP::Runner::Pickup::write_lines( $paths, $raw_lines );
-    if ( $w_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal($why);
     }
 
     my $sha;

@@ -54,7 +54,7 @@ sub triage
     if ( $s_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $s_why );
     }
-    if ( AAPP::State::ledger_record_external() ) {
+    if ( AAPP::Issue::ledger_record_external() ) {
         return ( RETURN_FAIL, "The tracker keeps the issues: change them there, or here with 'aapp issue branch <num> <name>' or 'aapp issue note <num> \"<text>\"'." );
     }
     my ( $rc, $sha, @ids ) = AAPP::Issue::commit_ledger_edit($subject);
@@ -62,7 +62,7 @@ sub triage
         return ( RETURN_FAIL, $sha );
     }
     if ( $sha eq '' ) {
-        return ( RETURN_FAIL, 'Nothing to commit: ' . join( ' ', AAPP::State::ledger_commit_paths(qw(issues roadmap)) ) . ' unchanged.' );
+        return ( RETURN_FAIL, 'Nothing to commit: ' . join( ' ', AAPP::Issue::ledger_commit_paths(qw(issues roadmap)) ) . ' unchanged.' );
     }
     AAPP::Issue::issue_refine_step($_) foreach @ids;
     AAPP::HookDispatcher::dispatch_hook( 'post-issue', '{"command": "issue", "event": "commit", "issue_ids": ['

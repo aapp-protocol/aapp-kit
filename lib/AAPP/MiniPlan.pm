@@ -10,6 +10,7 @@ use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
+use AAPP::IssueId ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::State  ();
@@ -93,6 +94,26 @@ sub of_name
     my ( $prefix, $key ) = ( $1, $2 );
     my ($type) = grep { $TYPES{$_}{prefix} eq $prefix } sort keys %TYPES;
     return mini( $type, $key );
+}
+
+# Usage     : my $name = issue_fix_name('#46')
+# Purpose   : The file name of an issue's mini plan.
+# Returns   : 'fix-<body>.md'.
+sub issue_fix_name
+{
+    my ($id) = @_;
+    return mini( 'issue', $id =~ s/^#//r )->{name} . '.md';
+}
+
+# Usage     : my ($rc, $id) = issue_fix_id('current/fix-46.md')
+# Purpose   : The id an issue's mini plan file name stands for.
+# Returns   : (RETURN_OK, '#<body>'), or (RETURN_FAIL, $message).
+sub issue_fix_id
+{
+    my ($name) = @_;
+    my $m = of_name($name);
+    my $body = defined $m && $m->{type} eq 'issue' ? $m->{key} : $name =~ s{.*/}{}r =~ s/\.md$//r;
+    return AAPP::IssueId::issue_id_normalize($body);
 }
 
 # Usage     : if ( is_mini($name_or_path) ) { ... }

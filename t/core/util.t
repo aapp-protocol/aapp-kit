@@ -5,12 +5,14 @@ use warnings;
 use utf8;
 use 5.026;
 
+use File::Path ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Util ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/util.md. Run alone: prove -l t/core/util.t
 # Text class (P-159): every test calls AAPP::Util directly on arguments; no repository, no git, no sandbox.
+# The counter tests are the exception: each makes a repository of its own for its setting.
 
 # The spec most tests read against: one target, keywords of each count, two tokens, one text.
 our %SPEC = (
@@ -261,6 +263,72 @@ sub test_plan_number_bare
     foreach my $given ( '#128', '128x', '' ) {
         $self->eq_or_die( AAPP::Util::plan_number($given) // 'none', 'none', "'$given' gives none" );
     }
+    return 1;
+}
+
+# Usage     : my $r = in_repo($self, sub { ... })
+# Purpose   : Runs a counter test in a repository of its own (the other tests here need none).
+# Returns   : What the sub returns.
+sub in_repo
+{
+    my ( $self, $code ) = @_;
+    File::Path::make_path('counter_repo');
+    return $self->in_dir( 'counter_repo', sub { $self->init_repo(); return $code->() } );
+}
+
+sub test_counter_peek_and_claim
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $get = sub { $self->run_cmd( 'git', 'config', '--get', 'aapp.testId' )->{out} =~ s/\s+$//r };
+            $self->eq_or_die( "@{ $self->lib_call( 'util', 'counter_peek', 'aapp.testId', 'Test ID' )->{ret} }", RETURN_OK . ' 1', 'unset without a seeder: 1' );
+            $self->ok_cmd( 'git', 'config', 'aapp.testId', '25' );
+            $self->eq_or_die( $self->lib_call( 'util', 'counter_peek', 'aapp.testId', 'Test ID' )->{ret}[1], 25, 'peek reads the setting' );
+            $self->eq_or_die( $get->(), '25', 'and leaves it' );
+            $self->eq_or_die( $self->lib_call( 'util', 'counter_claim', 'aapp.testId', 'Test ID' )->{ret}[1], 25, 'claim gives the value' );
+            $self->eq_or_die( $get->(), '26', 'and stores the next one' );
+            return 1;
+        }
+    );
+    return 1;
+}
+
+sub test_counter_seed_and_refusal
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $seeder = sub { return ( RETURN_OK, 40 ) };
+            $self->eq_or_die( $self->perl_call( {}, 'AAPP::Util', 'counter_claim', 'aapp.testId', 'Test ID', $seeder )->{ret}[1], 40, 'unset: the seeder gives the first' );
+            $self->eq_or_die( $self->run_cmd( 'git', 'config', '--get', 'aapp.testId' )->{out} =~ s/\s+$//r, '41', 'the next is stored' );
+            $self->ok_cmd( 'git', 'config', 'aapp.testId', 'corrupt' );
+            my $ret = $self->lib_call( 'util', 'counter_claim', 'aapp.testId', 'Test ID' )->{ret};
+            $self->true_or_die( $ret->[0] != RETURN_OK && $ret->[1] =~ /not an integer: 'corrupt'/, 'a value that is not a whole number is refused', "@{$ret}" );
+            $self->eq_or_die( $self->run_cmd( 'git', 'config', '--get', 'aapp.testId' )->{out} =~ s/\s+$//r, 'corrupt', 'and left as it is' );
+            return 1;
+        }
+    );
+    return 1;
+}
+
+sub test_counter_past
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $past = sub { $self->lib_call( 'util', 'counter_past', 'aapp.testId', $_[0] ); return $self->run_cmd( 'git', 'config', '--get', 'aapp.testId' )->{out} =~ s/\s+$//r };
+            $self->eq_or_die( $past->(88), '89', 'unset: the id plus one' );
+            $self->eq_or_die( $past->(89), '90', 'at the id: the id plus one' );
+            $self->eq_or_die( $past->(50), '90', 'a higher counter stays' );
+            $self->ok_cmd( 'git', 'config', 'aapp.testId', 'corrupt' );
+            $self->eq_or_die( $past->(7), '8', 'not a whole number: the id plus one' );
+            return 1;
+        }
+    );
     return 1;
 }
 

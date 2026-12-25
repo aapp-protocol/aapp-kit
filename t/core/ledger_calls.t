@@ -28,18 +28,8 @@ our @NOT_LEDGER = (
     'my ( $agent, $vendor ) = split( /\|/, $line, 2 );',    # aapp ai credits: one credit line
 );
 
-# Today's ledger code outside the ledger modules: P-171 moves it onto them and empties this list.
-our @ALLOWED = qw(
-    lib/AAPP/Health.pm
-    lib/AAPP/Issue.pm
-    lib/AAPP/Plan.pm
-    lib/AAPP/Runner/Plan/Abort.pm
-    lib/AAPP/Runner/Plan/Draft.pm
-    lib/AAPP/Runner/Plan/Queue.pm
-    lib/AAPP/Runner/Release.pm
-    lib/AAPP/State.pm
-    lib/AAPP/TestRepo.pm
-);
+# Ledger code outside the ledger modules: none.
+our @ALLOWED = ();
 
 # Usage     : my %hits = ledger_code($self)
 # Purpose   : The code lines (comments and @NOT_LEDGER skipped) of the kit's modules outside the ledger

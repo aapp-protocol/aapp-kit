@@ -700,7 +700,7 @@ sub _requester
 # Returns   : (RETURN_OK, the restore code), or (RETURN_FAIL, $message).
 sub _queue_keep
 {
-    my $qf  = AAPP::Plan::queue_file();
+    my $qf  = AAPP::Paths::plans_queue( AAPP::State::plans_root() );
     my $had = defined $qf && -f $qf;
     my $old = $had ? AAPP::Plan::read_lines($qf) : undef;
     require AAPP::Runner::Plan::Queue;

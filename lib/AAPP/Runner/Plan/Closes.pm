@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Issue  ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
 use AAPP::Runner::Plan ();
@@ -45,7 +46,7 @@ sub run
 sub closes
 {
     my ( $query, $how, $raw, $data ) = @_;
-    my ( $b_rc, $num ) = AAPP::State::issue_id_body($raw);
+    my ( $b_rc, $num ) = AAPP::IssueId::issue_id_body($raw);
     if ( $b_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $num );
     }
@@ -72,7 +73,7 @@ sub closes
         if ( grep { $_ eq $num } @list ) {
             return ( RETURN_OK, "$pid already closes #$num; nothing changed." );
         }
-        if ( !defined AAPP::State::ledger_row($num) ) {
+        if ( !defined AAPP::Issue::issue_row($num) ) {
             return ( RETURN_FAIL, "#$num is not an active issue in ISSUES.md." );
         }
         if ( ( AAPP::Plan::target_issue($pf) // '' ) eq $num ) {

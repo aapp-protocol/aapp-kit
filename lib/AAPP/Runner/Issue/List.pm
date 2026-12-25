@@ -47,7 +47,7 @@ sub run
         return AAPP::Runner::refusal(".plans directory not found. Run 'aapp init'.");
     }
     if ($is_note) {
-        my ( $b_rc, $n ) = AAPP::State::issue_id_body( $parsed->{targets}[1] );
+        my ( $b_rc, $n ) = AAPP::IssueId::issue_id_body( $parsed->{targets}[1] );
         if ( $b_rc != RETURN_OK ) {
             return AAPP::Runner::refusal($n);
         }
@@ -103,8 +103,8 @@ sub _listed
 sub _records
 {
     my ($fill) = @_;
-    my @recs = AAPP::State::issue_records();
-    return AAPP::State::records_by_branch( \@recs, AAPP::Issue::issue_view_branch(), AAPP::Issue::issue_dev_branch(), $fill );
+    my @recs = AAPP::Issue::issue_records();
+    return AAPP::Issue::records_by_branch( \@recs, AAPP::Issue::issue_view_branch(), AAPP::Issue::issue_dev_branch(), $fill );
 }
 
 # Usage     : my $result = _show_note($n)
@@ -113,13 +113,13 @@ sub _records
 sub _show_note
 {
     my ($n) = @_;
-    my $row = AAPP::State::ledger_row($n);
-    if ( !defined $row ) {
+    my $issue = AAPP::Issue::issue_row($n);
+    if ( !defined $issue ) {
         return AAPP::Runner::refusal("#$n is not an active issue in ISSUES.md.");
     }
     my ( $name, $url, $release ) = AAPP::Issue::issue_meta($n);
     my $named = join( ' ', grep { $_ ne '' } $name, $url, $release ne '' ? "($release)" : '' );
-    my @view  = ( $row . ( $named ne '' ? "  · $named" : '' ), AAPP::Issue::text_view( $n, '', $url ) );
+    my @view  = ( AAPP::Issue::issue_line($issue) . ( $named ne '' ? "  · $named" : '' ), AAPP::Issue::text_view( $n, '', $url ) );
     return { rc => RETURN_OK, message => '', data => { id => "#$n" }, view => \@view };
 }
 

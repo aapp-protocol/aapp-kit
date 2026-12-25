@@ -14,7 +14,9 @@ use File::Temp     ();
 use Fcntl          ();
 use POSIX          ();
 use AAPP::Config ();
+use AAPP::IssueId ();
 use AAPP::Lease ();
+use AAPP::Ledger::PlanQueue ();
 use AAPP::Doc::Head ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND
     DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
@@ -400,14 +402,14 @@ sub activation_gate
             return ( RETURN_FAIL, "[Activation Gate] Cannot activate $me:\n   Shares Target File '$t' with $holder!\n   Finish $c->{plan} first or isolate on a separate git worktree/branch." );
         }
     }
-    my $ledger = AAPP::State::ledger_path('issues');
+    my $ledger = AAPP::Paths::issues_ledger();
     if ( !defined $ledger || !-f $ledger || defined AAPP::State::plan_base($pf) ) {
         return ( RETURN_OK, '' );
     }
     require AAPP::Issue;
     my %mine = map { $_ => 1 } @mine;
     foreach my $qid ( AAPP::Issue::queued_blockers() ) {
-        foreach my $qf ( AAPP::Issue::location_paths( AAPP::State::ledger_row($qid) ) ) {
+        foreach my $qf ( AAPP::Issue::location_paths( AAPP::Issue::issue_row($qid) ) ) {
             if ( !AAPP::State::is_shared_doc($qf) && $mine{$qf} ) {
                 return ( RETURN_FAIL, "[Activation Gate] $qf has a pending fix (#$qid); fix it first ('aapp issue fix next-blocker') or start another plan." );
             }
@@ -780,15 +782,17 @@ sub drop_worktree
 sub made_for_issue
 {
     my ($pf) = @_;
-    my $n = AAPP::State::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
+    my $n = AAPP::IssueId::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
     if ( !defined $n || $n eq '' ) {
         return;
     }
-    if ( ( AAPP::State::ledger_cell( $n, 'status', 'issues' ) // '' ) !~ /Planned/ ) {
+    require AAPP::Issue;
+    my $issue = AAPP::Issue::issue_active($n);
+    if ( !defined $issue || ( AAPP::Config::issue_state_for_cell( $issue->{status} ) // '' ) ne 'planned' ) {
         return;
     }
     my $name = File::Basename::basename($pf);
-    if ( index( AAPP::State::ledger_cell( $n, 'link', 'issues' ) // '', "(current/$name)" ) < 0 ) {
+    if ( index( $issue->{link}, "(current/$name)" ) < 0 ) {
         return;
     }
     return $n;
@@ -800,7 +804,7 @@ sub made_for_issue
 sub target_issue
 {
     my ($pf) = @_;
-    my $n = AAPP::State::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
+    my $n = AAPP::IssueId::issue_id_at_start( AAPP::State::plan_field( $pf, 'Target Issue' ) // '' );
     return defined $n && $n ne '' ? $n : undef;
 }
 
@@ -1250,83 +1254,30 @@ sub ledger_relink
     my ( $old, $new ) = @_;
     my ( $o, $n ) = ( "]($old)", "]($new)" );
     my $count = 0;
-    my $file  = AAPP::State::ledger_path('issues');
-    if ( defined $file && -f $file ) {
-        my $lines = read_lines($file);
-        # ledger_column numbers the cells as awk does: the text before the first '|' is 1.
-        my $p   = ( AAPP::State::ledger_column( $file, 'Target Plan' ) // 8 ) - 1;
-        my $hit = 0;
-        foreach my $line ( @{$lines} ) {
-            if ( $line !~ /^\s*\|\s*`?#[A-Z0-9]/ ) {
-                next;
-            }
-            my $safe  = $line =~ s/\\\|/\x01/gr;
-            my @cells = split( /\|/, $safe, -1 );
-            if ( @cells > $p && index( $cells[$p], $o ) >= 0 ) {
-                my $c = () = $cells[$p] =~ /\Q$o\E/g;
-                $cells[$p] = _replace_all( $cells[$p], $o, $n );
-                $line = join( '|', @cells ) =~ s/\x01/\\|/gr;
-                $hit += $c;
-            }
+    require AAPP::Issue;
+    foreach my $issue ( AAPP::Issue::ledger_issues( AAPP::Paths::issues_ledger() ) ) {
+        my $c = () = $issue->{link} =~ /\Q$o\E/g;
+        if ( !$c ) {
+            next;
         }
-        if ( $hit && write_lines( $file, $lines ) != RETURN_OK ) {
-            return;
-        }
-        $count += $hit;
+        my ($rc) = AAPP::Issue::ledger_set_cell( $issue->{id}, 'link', _replace_all( $issue->{link}, $o, $n ) );
+        return if $rc != RETURN_OK;
+        $count += $c;
     }
-    $file = AAPP::State::ledger_path('roadmap');
+    my $file = AAPP::Paths::issues_queue();
     if ( defined $file && -f $file ) {
-        my $lines = read_lines($file);
-        my $hit   = 0;
-        foreach my $line ( @{$lines} ) {
+        my $hit    = 0;
+        my $change = sub {
+            my ($line) = @_;
             my $c = () = $line =~ /\Q$o\E/g;
-            if ($c) {
-                $line = _replace_all( $line, $o, $n );
-                $hit += $c;
-            }
-        }
-        if ( $hit && write_lines( $file, $lines ) != RETURN_OK ) {
-            return;
-        }
+            $hit += $c;
+            return $c ? _replace_all( $line, $o, $n ) : $line;
+        };
+        my ($rc) = AAPP::Issue::rewrite_files( $change, $file );
+        return if $rc != RETURN_OK;
         $count += $hit;
     }
     return $count;
-}
-
-# Usage     : my $rc = archive_ledger_add($file, $row)
-# Purpose   : Appends a row to done/000-archive-ledger.md or aborted/000-aborted-ledger.md.
-# Returns   : RETURN_OK (also when there is no ledger), or RETURN_ERROR.
-sub archive_ledger_add
-{
-    my ( $file, $row ) = @_;
-    if ( !-f $file ) {
-        return RETURN_OK;
-    }
-    my $fh;
-    if ( !open( $fh, '>>:encoding(UTF-8)', $file ) || !print( {$fh} "$row\n" ) || !close($fh) ) {
-        return RETURN_ERROR;
-    }
-    return RETURN_OK;
-}
-
-# Usage     : my $rc = archive_ledger_swap($file, 'P-12', $old_sha, $new_sha)
-# Purpose   : The plan's archive ledger row names the commit that replaced the recorded one.
-# Returns   : RETURN_OK, or RETURN_ERROR.
-sub archive_ledger_swap
-{
-    my ( $file, $pid, $old, $new ) = @_;
-    my $lines = read_lines($file);
-    if ( !defined $lines ) {
-        return RETURN_ERROR;
-    }
-    foreach my $line ( @{$lines} ) {
-        my $i = index( $line, "`$old`" );
-        if ( index( $line, "| `$pid` |" ) >= 0 && $i >= 0 ) {
-            substr( $line, $i, length("`$old`") ) = "`$new`";
-            last;
-        }
-    }
-    return write_lines( $file, $lines );
 }
 
 # ------------------------------------------------------------------------------
@@ -1447,83 +1398,29 @@ sub edit_commit
 # The plans queue (.plans/plans_road_map.md): the person's order of plans, written by verbs only.
 # ------------------------------------------------------------------------------
 
-# The queue's levels, in order, and their headings.
-our @QUEUE_LEVELS = qw(top normal low);
-our %QUEUE_HEADING = ( top => '### 🔺 Top', normal => '### Normal', low => '### Low' );
-our $QUEUE_FILE    = 'plans_road_map.md';
+our $QUEUE_FILE = AAPP::Paths::ledger_rel('plans_queue');
 
 # The queue's section of open corrections to archived plans, apart from '## 📋 Queued' (P-208).
 our $CORRECTIONS_HEADING = '## 🔧 Corrections';
 
-# Usage     : my $file = queue_file()
-# Purpose   : The plans queue's path.
-# Returns   : The path, or undef without a plans worktree.
-sub queue_file
-{
-    my $plans = AAPP::State::plans_root();
-    return defined $plans ? "$plans/$QUEUE_FILE" : undef;
-}
-
 # Usage     : my @entries = queue_entries()
-# Purpose   : The queued plans in order: [level, line, id] each.
-# Returns   : List of array refs; empty when there is no queue.
+# Purpose   : The queued plans in board order, through AAPP::Ledger::PlanQueue.
+# Returns   : List of hash refs { id, title, date, line, level }; empty when there is no queue.
 sub queue_entries
 {
-    my $file = queue_file();
-    my ( $in, $level, @entries );
-    foreach my $line ( @{ defined $file ? read_lines($file) // [] : [] } ) {
-        if ( $line =~ /^## / ) {
-            $in = $line =~ /^## \S*\s*Queued\b/ ? 1 : 0;
-            next;
-        }
-        if ( !$in ) {
-            next;
-        }
-        my ($lv) = grep { $line eq $QUEUE_HEADING{$_} } @QUEUE_LEVELS;
-        if ( defined $lv ) {
-            $level = $lv;
-            next;
-        }
-        if ( defined $level && $line =~ /^\s*-\s*`(P-[0-9]+)`/ ) {
-            push @entries, [ $level, $line, $1 ];
-        }
-    }
-    return @entries;
+    my $file = AAPP::Paths::plans_queue( AAPP::State::plans_root() );
+    return defined $file ? AAPP::Ledger::PlanQueue::entries($file) : ();
 }
 
-# Usage     : my $rc = queue_set(@entries)
-# Purpose   : Rewrites the queue's '## 📋 Queued' section with the entries, each under its level.
-# Returns   : RETURN_OK, or RETURN_ERROR.
+# Usage     : my ( $rc, $message ) = queue_set({ id, title, date }, 'normal')
+#             my ( $rc, $message ) = queue_set({ id, title, date }, before => 'P-14')
+# Purpose   : Puts a plan at the end of a level, or just before another queued plan, through
+#             AAPP::Ledger::PlanQueue::set; the queue exists.
+# Returns   : What AAPP::Ledger::PlanQueue::set returns.
 sub queue_set
 {
-    my (@entries) = @_;
-    my $file  = queue_file();
-    my $lines = read_lines($file);
-    if ( !defined $lines ) {
-        return RETURN_ERROR;
-    }
-    my @body = ('## 📋 Queued');
-    foreach my $level (@QUEUE_LEVELS) {
-        push @body, $QUEUE_HEADING{$level}, map { $_->[1] } grep { $_->[0] eq $level } @entries;
-    }
-    my ( @out, $in, $done );
-    foreach my $line ( @{$lines} ) {
-        if ( !$done && $line =~ /^## \S*\s*Queued\b/ ) {
-            push @out, @body;
-            ( $in, $done ) = ( 1, 1 );
-            next;
-        }
-        if ( $in && $line =~ /^## / ) {
-            push @out, '';
-            $in = 0;
-        }
-        if ($in) {
-            next;
-        }
-        push @out, $line;
-    }
-    push @out, '', @body if !$done;
-    return write_lines( $file, \@out );
+    my ( $entry, @where ) = @_;
+    return AAPP::Ledger::PlanQueue::set( AAPP::Paths::plans_queue( AAPP::State::plans_root() ), $entry, @where );
 }
 
 # Usage     : my $changed = queue_prune('P-12')
@@ -1532,12 +1429,12 @@ sub queue_set
 sub queue_prune
 {
     my ($pid) = @_;
-    my @entries = queue_entries();
-    my @kept    = grep { $_->[2] ne $pid } @entries;
-    if ( @kept == @entries ) {
+    my $file = AAPP::Paths::plans_queue( AAPP::State::plans_root() );
+    if ( !defined $file ) {
         return 0;
     }
-    return queue_set(@kept) == RETURN_OK ? 1 : 0;
+    my ( $rc, undef, $changed ) = AAPP::Ledger::PlanQueue::prune( $file, $pid );
+    return $rc == RETURN_OK && $changed ? 1 : 0;
 }
 
 # Usage     : my @open = corrections()
@@ -1546,7 +1443,7 @@ sub queue_prune
 # Returns   : List of hash refs (plan_id, correction, by); empty without the section or a queue.
 sub corrections
 {
-    my $file = queue_file();
+    my $file = AAPP::Paths::plans_queue( AAPP::State::plans_root() );
     my ( $in, @out );
     foreach my $line ( @{ defined $file ? read_lines($file) // [] : [] } ) {
         if ( $line =~ /^## / ) {
@@ -1567,30 +1464,35 @@ sub corrections
 sub correction_set
 {
     my (@open) = @_;
-    my $file  = queue_file();
-    my $lines = defined $file ? read_lines($file) : undef;
-    if ( !defined $lines ) {
+    my $file = AAPP::Paths::plans_queue( AAPP::State::plans_root() );
+    if ( !defined $file || !-f $file ) {
         return RETURN_ERROR;
     }
     my @body = ( $CORRECTIONS_HEADING, map { "- `$_->{plan_id}` C$_->{correction} · by " . ( $_->{by} eq '—' ? '—' : "`$_->{by}`" ) } @open );
-    my ( @out, $in, $done );
-    foreach my $line ( @{$lines} ) {
-        if ( !$done && $line eq $CORRECTIONS_HEADING ) {
-            push @out, @body;
-            ( $in, $done ) = ( 1, 1 );
-            next;
+    my $change = sub {
+        my ($lines) = @_;
+        my ( @out, $in, $done );
+        foreach my $line ( @{$lines} ) {
+            if ( !$done && $line eq $CORRECTIONS_HEADING ) {
+                push @out, @body;
+                ( $in, $done ) = ( 1, 1 );
+                next;
+            }
+            if ( $in && $line =~ /^## / ) {
+                push @out, '';
+                $in = 0;
+            }
+            if ($in) {
+                next;
+            }
+            push @out, $line;
         }
-        if ( $in && $line =~ /^## / ) {
-            push @out, '';
-            $in = 0;
-        }
-        if ($in) {
-            next;
-        }
-        push @out, $line;
-    }
-    push @out, '', @body if !$done;
-    return write_lines( $file, \@out );
+        push @out, '', @body if !$done;
+        return \@out;
+    };
+    require AAPP::Ledger;
+    my ($rc) = eval { AAPP::Ledger::rewrite( $file, $change ) };
+    return defined $rc && $rc == RETURN_OK ? RETURN_OK : RETURN_ERROR;
 }
 
 # ------------------------------------------------------------------------------
@@ -3151,19 +3053,27 @@ sub sq_correct_records
         return ( $w_rc, $w_why );
     }
     my @paths  = ("done/$bname");
-    my $ledger = "$plans/done/000-archive-ledger.md";
-    if ( defined $old && -f $ledger ) {
-        if ( archive_ledger_swap( $ledger, $pid, $old, $sq->{new} ) != RETURN_OK ) {
-            return ( RETURN_ERROR, "Could not name $sq->{new} for $pid in done/000-archive-ledger.md." );
+    my $ledger = AAPP::Paths::archive_ledger($plans);
+    require AAPP::Ledger::Archive;
+    require AAPP::Ledger::Issues;
+    my $row = defined $old && -f $ledger ? eval { AAPP::Ledger::Archive::find_by_id( $ledger, $pid ) } : undef;
+    if ( defined $row && $row->{commit} eq $old ) {
+        my ( $s_rc, $s_why ) = eval { AAPP::Ledger::Archive::plan_commit_swap( $ledger, $pid, $old, $sq->{new} ) };
+        if ( !defined $s_rc || $s_rc != RETURN_OK ) {
+            return ( RETURN_ERROR, "Could not name $sq->{new} for $pid in $AAPP::Paths::LEDGER_FILES{archive_ledger}: " . ( $s_why // $@ ) =~ s/\n\z//r );
         }
-        push @paths, 'done/000-archive-ledger.md';
+        push @paths, $AAPP::Paths::LEDGER_FILES{archive_ledger};
     }
-    my $n = target_issue($pf);
-    if ( defined $n && defined $old && index( AAPP::State::ledger_cell( $n, 'commit', 'archive' ) // '', $old ) >= 0 ) {
-        if ( archive_commit_cell( $n, $sq->{new} ) != RETURN_OK ) {
-            return ( RETURN_ERROR, "Could not name $sq->{new} in the archived row of #$n." );
+    my $n       = target_issue($pf);
+    my $archive = AAPP::Paths::issues_archive($plans);
+    require AAPP::Issue;
+    my $issue = defined $n && defined $old ? eval { AAPP::Issue::ledger_issue( $archive, $n ) } : undef;
+    if ( defined $issue && index( $issue->{commit}, $old ) >= 0 ) {
+        my ( $c_rc, $c_why ) = eval { AAPP::Ledger::Issues::set_cell( $archive, $n, 'Target Commit / Release', "`$sq->{new}`" ) };
+        if ( !defined $c_rc || $c_rc != RETURN_OK ) {
+            return ( RETURN_ERROR, "Could not name $sq->{new} in the archived row of #$n: " . ( $c_why // $@ ) =~ s/\n\z//r );
         }
-        push @paths, AAPP::State::ledger_commit_paths('archive');
+        push @paths, AAPP::Issue::ledger_commit_paths('archive');
     }
     require AAPP::CommitEngine;
     my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "plan(record): record $sq->{new} for $pid", @paths );
@@ -3172,35 +3082,6 @@ sub sq_correct_records
     }
     AAPP::Logger::print_msg( RETURN_OK, "Records: $pid and its issue name $sq->{new}.", 1 );
     return ( RETURN_OK, '' );
-}
-
-# Usage     : my $rc = archive_commit_cell('12', $sha)
-# Purpose   : The commit #<n>'s archived row names, when another commit took its place (a later squash).
-# Returns   : RETURN_OK; RETURN_NOT_FOUND when #<n> has no archived row; RETURN_ERROR.
-sub archive_commit_cell
-{
-    my ( $n, $sha ) = @_;
-    my $file = AAPP::State::ledger_path('archive');
-    if ( !defined $file || !-f $file ) {
-        return RETURN_NOT_FOUND;
-    }
-    my $p = ( AAPP::State::ledger_column( $file, 'Target Commit' ) // 0 ) - 1;
-    if ( $p < 0 ) {
-        return RETURN_NOT_FOUND;
-    }
-    my $lines = read_lines($file);
-    my $hit;
-    foreach my $line ( @{$lines} ) {
-        if ( $line !~ /^\s*\|\s*`?#\Q$n\E`?\s*\|/ ) {
-            next;
-        }
-        my @cells = split( /\|/, $line =~ s/\\\|/\x01/gr, -1 );
-        $cells[$p] = " `$sha` ";
-        $line = join( '|', @cells ) =~ s/\x01/\\|/gr;
-        $hit = 1;
-        last;
-    }
-    return $hit ? write_lines( $file, $lines ) : RETURN_NOT_FOUND;
 }
 
 # Usage     : my ( $rc, $message ) = ig_land_ref($ig)
@@ -3375,7 +3256,7 @@ sub issues_follow_branch
         return RETURN_OK;
     }
     my $moved = join( ' ', map {"#$_"} @ids );
-    my @paths = AAPP::State::ledger_commit_paths('issues');
+    my @paths = AAPP::Issue::ledger_commit_paths('issues');
     my ( $c_rc, $c_why ) = @paths ? AAPP::CommitEngine::plans_commit( 'issue(branch): retarget issues of a removed branch', @paths ) : ( RETURN_OK, '' );
     if ( $c_rc != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN,
@@ -3566,7 +3447,6 @@ sub branch_worktree
 # Restore: an aborted plan back to the Incubator
 # ------------------------------------------------------------------------------
 
-our $ABORTED_LEDGER = 'aborted/000-aborted-ledger.md';
 
 # Usage     : my ($rc, $r) = plan_restore('P-12', 'needed after all')
 # Purpose   : Moves an aborted plan back to current/ as Under Review, in no group (it rejoins one with
@@ -3594,9 +3474,9 @@ sub plan_restore
     }
     require AAPP::Issue;
     my $issue = target_issue($af);
-    $issue = undef if defined $issue && index( AAPP::State::ledger_row($issue) // '', "](aborted/$bname)" ) < 0;
-    my @paths = ( "aborted/$bname", "current/$bname", $ABORTED_LEDGER );
-    push @paths, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ) if defined $issue;
+    $issue = undef if defined $issue && index( ( AAPP::Issue::issue_row($issue) // { link => '' } )->{link}, "](aborted/$bname)" ) < 0;
+    my @paths = ( "aborted/$bname", "current/$bname", $AAPP::Paths::LEDGER_FILES{aborted_ledger} );
+    push @paths, AAPP::Issue::ledger_commit_paths( 'issues', 'roadmap' ) if defined $issue;
     my ( undef, $dirty ) = AAPP::Git::Index::status( { dir => $plans, paths => \@paths } );
     if ( @{$dirty} ) {
         return ( RETURN_FAIL, "Uncommitted changes in files the restore writes:\n" . join( "\n", map {"   $_->{xy} $_->{path}"} @{$dirty} ) );
@@ -3620,7 +3500,7 @@ sub plan_restore
     }
     my ( $e_rc, $e_why ) = _restore_edits( $cf, $reason );
     if ( $e_rc == RETURN_OK
-        && ( _aborted_ledger_drop( "$plans/$ABORTED_LEDGER", $pid ) != RETURN_OK
+        && ( _aborted_drop( AAPP::Paths::aborted_ledger($plans), $bname ) != RETURN_OK
             || ( defined $issue && !defined ledger_relink( "aborted/$bname", "current/$bname" ) ) ) )
     {
         ( $e_rc, $e_why ) = ( RETURN_ERROR, '' );
@@ -3668,21 +3548,19 @@ sub _restore_edits
     );
 }
 
-# Usage     : my $rc = _aborted_ledger_drop($ledger_file, 'P-12')
-# Purpose   : Removes the plan's rows from the aborted ledger; their links name a file that moved.
+# Usage     : my $rc = _aborted_drop($ledger_file, 'P12-x.md')
+# Purpose   : Takes the plan's row out of the aborted ledger (AAPP::Ledger::Aborted::drop); its link names
+#             a file that moved back.
 # Returns   : RETURN_OK (also without a ledger or a row), or RETURN_ERROR.
-sub _aborted_ledger_drop
+sub _aborted_drop
 {
-    my ( $led, $pid ) = @_;
-    if ( !-f $led ) {
+    my ( $led, $bname ) = @_;
+    require AAPP::Ledger::Aborted;
+    if ( !-f $led || !grep { $_->{link} eq $bname } AAPP::Ledger::Aborted::plans($led) ) {
         return RETURN_OK;
     }
-    my $lines = read_lines($led);
-    if ( !defined $lines ) {
-        return RETURN_ERROR;
-    }
-    my @keep = grep { $_ !~ /^\|[^|]*\|\s*`\Q$pid\E`\s*\|/ } @{$lines};
-    return @keep == @{$lines} ? RETURN_OK : write_lines( $led, \@keep );
+    my ($rc) = eval { AAPP::Ledger::Aborted::drop( $led, $bname ) };
+    return defined $rc && $rc == RETURN_OK ? RETURN_OK : RETURN_ERROR;
 }
 
 # Usage     : my ( $rc, $conflicts ) = _merge_in($worktree, $ref, { keep => 1 })

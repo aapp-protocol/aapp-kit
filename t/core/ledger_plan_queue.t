@@ -136,39 +136,6 @@ sub test_writes
     return 1;
 }
 
-sub test_matches_todays_code
-{
-    my ($self) = @_;
-    my $file = project_queue($self);
-    my @old  = @{ $self->perl_call( {}, 'AAPP::Plan', 'queue_entries' )->{ret} };
-    $self->eq_or_die( join( ' | ', map {"$_->{level} $_->{line} $_->{id}"} AAPP::Ledger::PlanQueue::entries($file) ), join( ' | ', map {"@{$_}"} @old ), 'entries give the levels, lines and ids queue_entries gives, in its order (the order status shows)' );
-    my $line = '- `P-30` New Plan (queued 2026-12-21)';
-    my @cases = (
-        [ 'a new plan at a level', sub { my @e = @_; return ( @e, [ 'low', $line, 'P-30' ] ) }, [ { id => 'P-30', title => 'New Plan', date => '2026-12-21' }, 'low' ] ],
-        [ 'a queued plan moved to a level', sub { my @e = @_; my ($m) = grep { $_->[2] eq 'P-12' } @e; return ( ( grep { $_->[2] ne 'P-12' } @e ), [ 'top', $m->[1], 'P-12' ] ) }, [ { id => 'P-12' }, 'top' ] ],
-        [ 'a new plan before another', sub { my @e = @_; my ($at) = grep { $e[$_][2] eq 'P-14' } 0 .. $#e; splice( @e, $at, 0, [ 'normal', $line, 'P-30' ] ); return @e }, [ { id => 'P-30', title => 'New Plan', date => '2026-12-21' }, before => 'P-14' ] ],
-        [ 'a queued plan moved before one of another level', sub { my @e = @_; my ($m) = grep { $_->[2] eq 'P-14' } @e; my @k = grep { $_->[2] ne 'P-14' } @e; my ($at) = grep { $k[$_][2] eq 'P-20' } 0 .. $#k; splice( @k, $at, 0, [ 'top', $m->[1], 'P-14' ] ); return @k }, [ { id => 'P-14' }, before => 'P-20' ] ],
-    );
-    foreach my $case (@cases) {
-        my ( $what, $order, $args ) = @{$case};
-        AAPP::Tests::write_text( $file, $QUEUE );
-        $self->perl_call( {}, 'AAPP::Plan', 'queue_set', $order->(@old) );
-        my $want = AAPP::Tests::read_text($file);
-        AAPP::Tests::write_text( $file, $QUEUE );
-        $self->lib_call( 'ledger_plan_queue', 'set', $file, @{$args} );
-        $self->eq_or_die( AAPP::Tests::read_text($file), $want, "set writes what queue_set writes: $what" );
-    }
-    foreach my $pid (qw(P-14 P-99)) {
-        AAPP::Tests::write_text( $file, $QUEUE );
-        my $old_changed = $self->perl_call( {}, 'AAPP::Plan', 'queue_prune', $pid )->{ret}[0];
-        my $want        = AAPP::Tests::read_text($file);
-        AAPP::Tests::write_text( $file, $QUEUE );
-        my $new_changed = $self->lib_call( 'ledger_plan_queue', 'prune', $file, $pid )->{ret}[2];
-        $self->eq_or_die( "$new_changed " . AAPP::Tests::read_text($file), "$old_changed $want", "prune writes and answers what queue_prune does: $pid" );
-    }
-    return 1;
-}
-
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

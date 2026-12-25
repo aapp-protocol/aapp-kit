@@ -28,9 +28,6 @@ Append-only ledger of plans abandoned with `aapp plan abort`.
 | 2026-11-19 | `P-178` | [`P178-plans-write-lock.md`](P178-plans-write-lock.md) | #251 | Lock first for plan documents only; #251 waits for the ledger plans (P-166) | none |
 END
 
-# The row today's abort wrote for P-144 (real).
-our $P144 = '| 2026-10-28 | `P-144` | [`P144-issue-ledger-words.md`](P144-issue-ledger-words.md) | none | Group P-140 aborted: Absorbed into group P-111 | none |';
-
 # Usage     : my $file = scratch_aborted($self [, $text])
 # Purpose   : An aborted ledger in the test's scratch folder, for reads.
 # Returns   : Its path.
@@ -115,22 +112,6 @@ sub test_writes
     $self->eq_or_die( join( ' ', map { $_->{plan_id} } AAPP::Ledger::Aborted::plans($file) ), 'P-70 P-124 P-141 P-178 P-200', 'drop takes out the row linking the file' );
     $self->match_or_die( died( sub { $self->lib_call( 'ledger_aborted', 'drop', $file, 'P140-noun-first-plan-commands.md' ) } ), qr/AAPP: no row of P140-noun-first-plan-commands.md/, 'a file no row links: refused' );
     $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'every lease released' );
-    return 1;
-}
-
-sub test_matches_todays_code
-{
-    my ($self) = @_;
-    project_aborted($self);
-    my ( $old_file, $new_file ) = map {".plans/aborted/$_.md"} qw(eqa eqb);
-    AAPP::Tests::write_text( $_, $ABORTED ) for $old_file, $new_file;
-    $self->perl_call( {}, 'AAPP::Plan', 'archive_ledger_add', $old_file, $P144 );
-    my ($p144) = grep { $_->{'Plan ID'} eq '`P-144`' } AAPP::Ledger::rows( scratch_aborted( $self, $ABORTED . "$P144\n" ) );
-    $self->lib_call( 'ledger_aborted', 'add', $new_file, AAPP::Ledger::Aborted::row_parse($p144) );
-    $self->eq_or_die( AAPP::Tests::read_text($new_file), AAPP::Tests::read_text($old_file), 'add writes the row abort wrote, where archive_ledger_add puts it' );
-    $self->perl_call( {}, 'AAPP::Plan', '_aborted_ledger_drop', $old_file, 'P-124' );
-    $self->lib_call( 'ledger_aborted', 'drop', $new_file, 'P124-perl-lifecycle-verb-test-modules.md' );
-    $self->eq_or_die( AAPP::Tests::read_text($new_file), AAPP::Tests::read_text($old_file), 'drop drops the row _aborted_ledger_drop drops' );
     return 1;
 }
 

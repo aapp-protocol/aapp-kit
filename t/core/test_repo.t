@@ -127,7 +127,7 @@ sub test_seeds_issues_and_queue
     my @rows   = $ledger =~ /^\| (#[0-9]+) \|/mg;
     $self->eq_or_die( "@rows", '#2 #3 #4 #5 #6 #7 #8', 'active issues #2..#8 in order' );
     $self->match_or_die( $ledger, qr/^\| #2 \|.*\| \[P-23\]\(current\/P23-seed-d-23\.md\) \| [^|]*`Planned` \|  \|$/m, '#2 is planned for P-23' );
-    $self->match_or_die( $ledger, qr/^\| #6 \|.*\| [^|]*`Incubated` \| third\/other \|$/m, '#6 names its branch' );
+    $self->match_or_die( $ledger, qr/^\| #6 \|.*\| [^|]*`Incubated` \| `third\/other` \|$/m, '#6 names its branch' );
     $self->match_or_die( AAPP::Tests::read_text('repo/.plans/done/000-issues-archive.md'), qr/^\| #1 \| `High` \| `CORE` \|/m, '#1 is archived' );
     my $queue = AAPP::Tests::read_text('repo/.plans/issues_road_map.md');
     $self->match_or_die( $queue, qr/^## 🧱 Plan Blockers\n- \[ \] #3 -> .* \(blocks P-21\)$/m, '#3 blocks P-21' );

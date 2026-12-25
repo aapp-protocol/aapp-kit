@@ -124,7 +124,7 @@ sub hotfix
     if ($offline) {
         if ( !$opt->{plan} ) {
             local @ENV{qw(AAPP_LEDGER_ISSUES AAPP_LEDGER_ARCHIVE AAPP_LEDGER_ROADMAP AAPP_LEDGER_OFFLINE)};
-            AAPP::State::ledger_use_offline();
+            AAPP::Paths::ledger_use_offline();
             AAPP::Issue::roadmap_add_blocker( $n, $text, $pid );
         }
         AAPP::Issue::offline_commit("issue(hotfix): #$n blocks $pid, staged offline");
@@ -140,7 +140,7 @@ sub hotfix
         return ( RETURN_ERROR, "Could not block $pid on #$n.\n   $h_why" );
     }
     my $rc = _check_limit( $pf, $pid );
-    my @paths = ( $prel, AAPP::State::ledger_commit_paths(qw(issues roadmap)) );
+    my @paths = ( $prel, AAPP::Issue::ledger_commit_paths(qw(issues roadmap)) );
     my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "issue(hotfix): #$n blocks $pid", @paths );
     if ( $c_rc != RETURN_OK ) {
         AAPP::Issue::issue_unlock();

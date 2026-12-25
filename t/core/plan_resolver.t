@@ -5,7 +5,6 @@ use warnings;
 use utf8;
 use 5.026;
 
-use File::Copy ();
 use File::Path ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_NOT_FOUND);
 use AAPP::Doc::Plan ();
@@ -315,30 +314,6 @@ EOF
     return 1;
 }
 
-sub test_issue_counter_peek_and_allocate
-{
-    my ($self) = @_;
-    $self->ok_cmd( 'git', 'config', 'aapp.issueId', '7' );
-    $self->ok_cmd( 'git', 'config', 'aapp.planId',  '3' );
-    $self->eq_or_die( state_call( $self, 'next_issue_id' )->{ret}[1],     '#7', 'peek' );
-    $self->eq_or_die( state_call( $self, 'allocate_issue_id' )->{ret}[1], '#7', 'allocate' );
-    my $counters = join( ' ', map { $self->run_cmd( 'git', 'config', '--get', $_ )->{out} =~ s/\s+$//r } qw(aapp.issueId aapp.planId) );
-    $self->eq_or_die( $counters, '8 3', 'the issue counter moves, the plan counter does not' );
-    return 1;
-}
-
-sub test_seed_issue_id
-{
-    my ($self) = @_;
-    $self->eq_or_die( state_call( $self, 'seed_issue_id', '.plans' )->{ret}[0], RETURN_NOT_FOUND, 'no ledgers: not found' );
-    File::Copy::copy( "$self->{kit}/templates/seeds/issues.md",              '.plans/ISSUES.md' )                  or die "copy: $!\n";
-    File::Copy::copy( "$self->{kit}/templates/seeds/done-issues-archive.md", '.plans/done/000-issues-archive.md' ) or die "copy: $!\n";
-    $self->eq_or_die( state_call( $self, 'seed_issue_id', '.plans' )->{ret}[1], 1, 'template example rows are ignored' );
-    issue_ledgers();
-    $self->eq_or_die( state_call( $self, 'seed_issue_id', '.plans' )->{ret}[1], 98, 'past the highest numeric id in both ledgers' );
-    return 1;
-}
-
 sub test_pair4_plan_id_integrity
 {
     my ($self) = @_;
@@ -471,7 +446,7 @@ EOF
     $self->eq_or_die( resolve( $self, 'P-99', 'inspect', 'release' ),     $rel,  'by id, release scope' );
     $self->eq_or_die( resolve( $self, 'release-test', 'inspect', 'all' ), $rel,  'by slug, all scope' );
     $self->eq_or_die( resolve( $self, 'P-99', 'inspect', 'done' ),        undef, 'not in the done scope' );
-    $self->eq_or_die( state_call( $self, 'seed_issue_id', '.plans' )->{ret}[1], 151, 'the issue seed counts the bundle' );
+    $self->eq_or_die( $self->lib_call( 'issue', 'seed_issue_id', '.plans' )->{ret}[1], 151, 'the issue seed counts the bundle' );
     return 1;
 }
 

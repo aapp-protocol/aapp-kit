@@ -251,26 +251,30 @@ sub read_pickup {
     return ( \@items, \@lines );
 }
 
-# Usage     : write_pickup($pickup_file, \@lines_or_items)
-# Purpose   : Writes lines or formatted items back to pickup.md.
+# Usage     : my ( $rc, $message ) = write_pickup($pickup_file, sub { my ($lines) = @_; ...; return \@new })
+# Purpose   : The one writer of pickup.md: under its lease in 'ledgers', the change gets the file's lines
+#             as read now (none for a file not there yet) and returns the lines to write, or undef to
+#             write nothing.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message) when the lease is refused or the file cannot be
+#             written.
 sub write_pickup {
-    my ( $pickup_file, $data ) = @_;
-    return 0 unless defined $pickup_file && defined $data;
-
-    open my $fh, '>', $pickup_file or return 0;
-    binmode $fh, ':encoding(UTF-8)';
-    foreach my $el (@$data) {
-        if ( ref $el eq 'HASH' ) {
-            print $fh format_line($el), "\n";
-        }
-        else {
-            print $fh "$el\n";
-        }
+    my ( $pickup_file, $change ) = @_;
+    require AAPP::Lease;
+    require AAPP::State;
+    my ( $l_rc, $entry ) = AAPP::Lease::lease_checked( 'ledgers', $pickup_file );
+    return ( RETURN_FAIL, $entry ) if $l_rc != RETURN_OK;
+    my ( undef, $lines ) = read_pickup($pickup_file);
+    my $out = $change->( [ @{$lines} ] );
+    if ( defined $out ) {
+        my $fh;
+        open( $fh, '>:encoding(UTF-8)', $pickup_file ) or return ( RETURN_FAIL, "Could not write $pickup_file: $!" );
+        print {$fh} map {"$_\n"} @{$out};
+        close($fh) or return ( RETURN_FAIL, "Could not write $pickup_file: $!" );
+        AAPP::State::forget($pickup_file);
     }
-    close $fh;
-    return 1;
+    AAPP::Lease::lease_stamp($entry);
+    return ( RETURN_OK, '' );
 }
-
 
 # Usage     : my ($rc, $item, $err) = resolve_key($key, $pickup_file, $pickup_dir)
 # Purpose   : Resolves <key> as an exact title or fingerprint-guarded 1-based index.

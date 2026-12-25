@@ -6,7 +6,8 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK);
-use AAPP::Tests ();
+use AAPP::Tests  ();
+use AAPP::Pickup ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/lease.md. Run alone: prove -l t/core/lease.t
 # The lease table (P-180, AAPP::Lease): a file leased from its first write to its commit, one lock list
@@ -94,6 +95,61 @@ sub test_kit_commit_refuses_hand_edit
     $self->true_or_die( index( $r->{all}, "current/P7-fixture.md has uncommitted edits; commit them with 'aapp plan commit P-7" ) >= 0, 'naming the file and aapp plan commit', $r->{all} );
     $self->eq_or_die( $self->plans_head(), $head, 'nothing committed' );
     $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'diff', '--cached', '--name-only' )->{out}, '', 'nothing staged' );
+    return 1;
+}
+
+# Usage     : ledger_hand_edits($self)
+# Purpose   : Commits pickup.md with an idea in .plans, then edits the issues ledger, pickup.md and the
+#             plans queue by hand.
+# Returns   : 1
+sub ledger_hand_edits
+{
+    my ($self) = @_;
+    my $idea = '- [ ] ' . AAPP::Pickup::today_utc() . " : Hand idea :  : by hand\n";
+    AAPP::Tests::write_text( '.plans/pickup.md', "# 💡 Pickup Queue (Unprocessed Ideas)\n\n" );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', 'pickup.md' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'test: pickup.md', '--no-verify' );
+    AAPP::Tests::write_text( '.plans/pickup.md', "# 💡 Pickup Queue (Unprocessed Ideas)\n\n$idea" );
+    foreach my $rel ( 'ISSUES.md', 'plans_road_map.md' ) {
+        AAPP::Tests::write_text( ".plans/$rel", AAPP::Tests::read_text(".plans/$rel") =~ s/\n/\n\nA note by hand.\n/r );
+    }
+    return 1;
+}
+
+sub test_kit_commit_refuses_hand_edited_ledger
+{
+    my ($self) = @_;
+    project($self);
+    ledger_hand_edits($self);
+    my $head = $self->plans_head();
+    my %hint = (
+        'ISSUES.md'         => "commit them with 'aapp issue commit",
+        'pickup.md'         => "commit them with 'aapp pickup commit",
+        'plans_road_map.md' => "put them back with 'git -C .plans restore -- plans_road_map.md'",
+    );
+    foreach my $rel ( sort keys %hint ) {
+        my $r = $self->kit_run( AAPP::Tests::plans_commit_code( 'test: kit', $rel ) );
+        $self->true_or_die( $r->{exit} != 0, "a kit commit of a hand-edited $rel is refused", $r->{all} );
+        $self->true_or_die( index( $r->{all}, "$rel has uncommitted edits; $hint{$rel}" ) >= 0, 'naming the file and its channel', $r->{all} );
+    }
+    $self->eq_or_die( $self->plans_head(), $head, 'nothing committed' );
+    $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'no ledger lease is left' );
+    return 1;
+}
+
+sub test_ledger_hand_edit_passes_its_commit_verb
+{
+    my ($self) = @_;
+    project($self);
+    ledger_hand_edits($self);
+    foreach my $case ( [ 'issue', 'ISSUES.md' ], [ 'pickup', 'pickup.md' ] ) {
+        my ( $verb, $rel ) = @{$case};
+        my $r = $self->verb_call( $verb, 'commit', 'hand edit' );
+        $self->eq_or_die( $r->{exit}, 0, "aapp $verb commit takes the hand edit", $r->{all} );
+        my $show = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=%s', 'HEAD' )->{out};
+        $self->true_or_die( index( $show, $rel ) >= 0, "its commit holds $rel", $show );
+    }
+    $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'no ledger lease is left' );
     return 1;
 }
 

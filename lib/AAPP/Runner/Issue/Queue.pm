@@ -7,6 +7,7 @@ use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::CommitEngine   ();
+use AAPP::Config         ();
 use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
@@ -54,7 +55,7 @@ sub run
 sub queue
 {
     my ( $num, $word, $data ) = @_;
-    my ( $b_rc, $n ) = AAPP::State::issue_id_body($num);
+    my ( $b_rc, $n ) = AAPP::IssueId::issue_id_body($num);
     if ( $b_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $n );
     }
@@ -62,25 +63,25 @@ sub queue
     if ( AAPP::Issue::enter_offline($n) != RETURN_OK ) {
         return ( RETURN_ERROR, "#$n is staged offline and the offline ledgers were not found; nothing was queued." );
     }
-    my $row = AAPP::State::ledger_row($n);
+    my $row = AAPP::Issue::issue_row($n);
     if ( !defined $row ) {
         return ( RETURN_FAIL, "#$n is not an active issue in ISSUES.md." );
     }
-    if ( $row !~ /Incubated|Planned/ ) {
+    if ( AAPP::Config::issue_state_for_cell( $row->{status} ) !~ /^(?:incubated|planned)$/ ) {
         return ( RETURN_FAIL, "#$n is neither Incubated nor Planned; it cannot be queued." );
     }
     my ( $step, $subject );
     if ($remove) {
-        if ( !grep { $_ eq $n } AAPP::State::roadmap_queued() ) {
+        if ( !grep { $_ eq $n } AAPP::Issue::queue_ids() ) {
             return ( RETURN_FAIL, "#$n is not queued." );
         }
         ( $step, $subject ) = ( 'unqueue', "issue(queue): #$n unqueued" );
     } else {
-        my $cur = AAPP::State::roadmap_queue_level($n);
+        my $cur = AAPP::Issue::queue_level($n);
         if ( defined $cur && $cur eq $lv ) {
             return ( RETURN_FAIL, "#$n is already queued ($lv)." );
         }
-        if ( grep { $_ eq $n } AAPP::State::roadmap_blockers() ) {
+        if ( grep { $_ eq $n } AAPP::Issue::queue_blocker_ids() ) {
             return ( RETURN_FAIL, "#$n is a plan blocker already; 'aapp issue fix next-blocker' takes it." );
         }
         $step    = 'queue';
@@ -90,7 +91,7 @@ sub queue
     if ( !$remove ) {
         $issue .= ', "priority": ' . AAPP::JSON::json_str($lv);
     }
-    my $external = !$ENV{AAPP_LEDGER_OFFLINE} && AAPP::State::ledger_record_external();
+    my $external = !$ENV{AAPP_LEDGER_OFFLINE} && AAPP::Issue::ledger_record_external();
     if ($external) {
         my $rc = AAPP::Issue::issue_provider( $step, $issue, AAPP_ISSUE_ID => "#$n" );
         if ( $rc != RETURN_OK || ( $AAPP::Issue::LAST{status} // '' ) ne 'ok' ) {
@@ -104,8 +105,7 @@ sub queue
             return ( RETURN_ERROR, $p_why );
         }
     } else {
-        my ($cells) = grep { $_->[0] eq "#$n" } AAPP::State::ledger_rows();
-        my ( $q_rc, $q_why ) = AAPP::Issue::roadmap_queue_add( $n, $cells->[5], $lv );
+        my ( $q_rc, $q_why ) = AAPP::Issue::roadmap_queue_add( $n, $row->{symptom}, $lv );
         if ( $q_rc != RETURN_OK ) {
             return ( RETURN_ERROR, "Could not write 📋 Queued in issues_road_map.md.\n   $q_why" );
         }
@@ -113,7 +113,7 @@ sub queue
     if ( $ENV{AAPP_LEDGER_OFFLINE} ) {
         AAPP::Issue::offline_commit("$subject, offline");
     } elsif ( !$external ) {
-        my @paths = AAPP::State::ledger_commit_paths('roadmap');
+        my @paths = AAPP::Issue::ledger_commit_paths('roadmap');
         my ( $c_rc, $c_why ) = @paths ? AAPP::CommitEngine::plans_commit( $subject, @paths ) : ( RETURN_OK, '' );
         if ( $c_rc != RETURN_OK ) {
             return ( RETURN_ERROR, $c_why );

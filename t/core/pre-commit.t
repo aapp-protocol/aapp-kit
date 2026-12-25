@@ -558,13 +558,16 @@ sub test_roadmap_auto_prune
     AAPP::Tests::write_text( '.plans/issues_road_map.md', <<'EOF' );
 # 🗺️ Issue Work Queue
 > **Role:** Resolved issues are auto-pruned.
+## 🧱 Plan Blockers
+- [ ] #5 -> Open blocker (blocks P-1)
 ## 📋 Queued
-1. `ISSUE-001` -> Still open
-2. `ISSUE-002` -> All done ✅ `Resolved`
-- [ ] `ISSUE-003` -> Open edge case
+### 🔺 Urgent
 - [x] #2 -> Ticked lowercase
+### Normal
+- [ ] #1 -> Still open
 - [X] #4 -> Ticked uppercase
 - [ ] #3 -> Done ✅ Resolved
+### Low
 EOF
     simple_plan('src/a.py');
     AAPP::Tests::write_text( 'src/a.py', "x=20\n" );
@@ -573,7 +576,7 @@ EOF
     commit_says( $self, 'a commit with resolved road map lines', 'PASS', 'commit with resolved issue in roadmap' );
     my $text = AAPP::Tests::read_text('.plans/issues_road_map.md');
     $self->true_or_die( index( $text, $_ ) < 0,  "the ticked line [$_] is pruned", $text ) for '#2 ', '#4 ';
-    $self->true_or_die( index( $text, $_ ) >= 0, "the unticked line [$_] is kept", $text ) for 'ISSUE-001', 'ISSUE-002', 'ISSUE-003', '#3 ', 'Resolved issues are auto-pruned';
+    $self->true_or_die( index( $text, $_ ) >= 0, "the unticked line [$_] is kept", $text ) for '#1 ', '#3 ', '#5 ', 'Resolved issues are auto-pruned';
     return 1;
 }
 

@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use File::Path     ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR PLAN_SLUG_MAX);
+use AAPP::Config         ();
 use AAPP::HookDispatcher ();
 use AAPP::Issue          ();
 use AAPP::JSON           ();
@@ -48,11 +49,11 @@ sub run
     }
     my %d = ( tpl => 'documents/plan-template.md', noun => 'plan', args => \@args );
     if ( defined $parsed->{keywords}{issue} ) {
-        my ( $b_rc, $n ) = AAPP::State::issue_id_body( $parsed->{keywords}{issue} );
+        my ( $b_rc, $n ) = AAPP::IssueId::issue_id_body( $parsed->{keywords}{issue} );
         if ( $b_rc != RETURN_OK ) {
             return AAPP::Runner::refusal($n);
         }
-        if ( ( AAPP::State::ledger_locate($n) // '' ) ne 'active' ) {
+        if ( ( AAPP::Issue::issue_locate($n) // '' ) ne 'active' ) {
             return AAPP::Runner::refusal("#$n is not an active issue in ISSUES.md (archived or unknown).");
         }
         @d{qw(issue source)} = ( $n, 'issue' );
@@ -142,7 +143,7 @@ sub choose
     if ( -f "$plans/pickup.md" ) {
         @notes = grep { /^[0-9]+\.|^[*-] / && index( $_, '[Feature or Problem Title]' ) < 0 && !/\[[xX]\]/ } @{ AAPP::Plan::read_lines("$plans/pickup.md") // [] };
     }
-    my @issues = AAPP::State::ledger_row_lines('Incubated');
+    my @issues = reverse grep { AAPP::Config::issue_state_for_cell( $_->{status} ) eq 'incubated' } AAPP::Issue::ledger_issues( AAPP::Paths::issues_ledger() );
     my $limit;
     if (@notes) {
         $limit = @notes < $OFFER_MAX ? scalar(@notes) : $OFFER_MAX;
@@ -216,16 +217,13 @@ sub _bare_note
     return $line =~ s/^[0-9]+\.\s*|^[*-]\s*(?:\[\s\])?\s*//r;
 }
 
-# Usage     : my $text = _issue_offer($row)
-# Purpose   : An issue row as '<id>: <symptom>'.
+# Usage     : my $text = _issue_offer($issue)
+# Purpose   : An issue as '#<id>: <symptom>'.
 # Returns   : The text.
 sub _issue_offer
 {
-    my ($row) = @_;
-    my @cells = split( /\|/, $row );
-    my $id    = ( $cells[1] // '' ) =~ s/\s//gr;
-    my $sym   = ( $cells[6] // '' ) =~ s/^\s+|\s+$//gr;
-    return "$id: $sym";
+    my ($issue) = @_;
+    return "#$issue->{id}: $issue->{symptom}";
 }
 
 # Usage     : my ($rc, $info) = scaffold($plans, \%d)
@@ -285,7 +283,7 @@ sub scaffold
     my $file  = "$dir/$rel";
     my %edit  = ( kind => 'draft', sub => 'draft', pid => $pid, args => $d->{args} );
     my @paths = ($rel);
-    push @paths, AAPP::State::ledger_commit_paths('issues') if $d->{issue} ne '';
+    push @paths, AAPP::Issue::ledger_commit_paths('issues') if $d->{issue} ne '';
     my %snap;
     if ( !$offline ) {
         my ( $e_rc, $e_why ) = AAPP::Plan::edit_event( 'pre-refine', \%edit );

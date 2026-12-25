@@ -13,6 +13,9 @@ use AAPP::Config    ();
 use AAPP::Doc       ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
+use AAPP::Lease ();
+use AAPP::Ledger::IssueQueue ();
+use AAPP::Ledger::Issues ();
 use AAPP::Paths     ();
 use AAPP::Tests     ();
 use AAPP::Git         ();
@@ -190,8 +193,7 @@ sub seed_plans_and_issues
         AAPP::Tests::plan_write( ".plans/current/$file{ $plan->[0] }", plan_text( $day, @{$plan} ) );
     }
     my $c0 = $t->git_or_die( 'seed: C0', AAPP::Git::Refs::short("$DEV_BRANCH~1") );
-    AAPP::Tests::write_text( '.plans/ISSUES.md', issues_text( AAPP::Tests::read_text('.plans/ISSUES.md'), $day, \%file, @issues ) );
-    AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', archive_text( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), $day, $c0 ) );
+    seed_issue_rows( $day, $c0, \%file, @issues );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', roadmap_text( AAPP::Tests::read_text('.plans/issues_road_map.md'), $day, @issues ) );
     # The plans queue, holding no plan (the schema queues none).
     my ( $q_rc, $queue ) = AAPP::Paths::template_path('seeds/plans_road_map.md');
@@ -325,41 +327,34 @@ sub tdd_sections
     return 1;
 }
 
-# Usage     : my $text = issues_text($ledger, $day, \%plan_file, @issues)
-# Purpose   : The kit's ISSUES.md with its example rows replaced by the given seeded issues, each Status
-#             cell written by the issue-state registry.
-# Returns   : The text; dies on a status the registry does not know.
-sub issues_text
+# Usage     : seed_issue_rows($day, $c0, \%plan_file, @issues)
+# Purpose   : The issue ledgers' rows through AAPP::Ledger::Issues: #1 archived, resolved by C0, then the
+#             given issues active, each Status cell written by the issue-state registry. The writes'
+#             leases are released, as a library call's are.
+# Returns   : 1; dies on a status the registry does not know or a refused write.
+sub seed_issue_rows
 {
-    my ( $ledger, $day, $file, @issues ) = @_;
-    my @rows;
+    my ( $day, $c0, $file, @issues ) = @_;
+    my ( $active, $archive ) = ( '.plans/ISSUES.md', '.plans/done/000-issues-archive.md' );
+    my $open = AAPP::Config::issue_status_render('incubated') // die "seed: the issue-state registry has no 'incubated'\n";
+    my @writes = (
+        sub { AAPP::Ledger::Issues::add( $active, AAPP::Ledger::Issues::active_render( { id => 1, sev => 'High', type => 'CORE', date => $day, location => '', symptom => 'Seeded issue #1.', status => $open } ) ) },
+        sub { AAPP::Ledger::Issues::archive( $active, $archive, '1', { date => $day, commit => $c0, summary => $AAPP::Ledger::Issues::DIRECT_FIX } ) },
+    );
     foreach my $i (@issues) {
-        my $fix    = $i->{plan} ? "[P-$i->{plan}](current/$file->{ $i->{plan} })" : '';
         my $status = AAPP::Config::issue_status_render( $i->{status} ) // die "seed: the issue-state registry has no '$i->{status}'\n";
-        push @rows, "| #$i->{n} | `$i->{sev}` | `$i->{type}` | $day | `$i->{at}` | Seeded issue #$i->{n}. | $fix | $status | " . ( $i->{branch} // '' ) . ' |';
+        my $fix    = $i->{plan} ? "[P-$i->{plan}](current/$file->{ $i->{plan} })" : '';
+        push @writes, sub {
+            AAPP::Ledger::Issues::add( $active,
+                AAPP::Ledger::Issues::active_render( { id => $i->{n}, sev => $i->{sev}, type => $i->{type}, date => $day, location => "`$i->{at}`", symptom => "Seeded issue #$i->{n}.", link => $fix, status => $status, branch => $i->{branch} } ) );
+        };
     }
-    return replace_rows( $ledger, @rows );
-}
-
-# Usage     : my $text = archive_text($archive, $day, $sha)
-# Purpose   : The kit's issue archive with its example row replaced by #1, resolved by C0.
-# Returns   : The text.
-sub archive_text
-{
-    my ( $archive, $day, $sha ) = @_;
-    return replace_rows( $archive, "| #1 | `High` | `CORE` | $day | $day | `$sha` | Direct fix (no plan) |" );
-}
-
-# Usage     : my $text = replace_rows($ledger, @rows)
-# Purpose   : Replaces a ledger table's rows (the lines after its '| :---' line that start '| #<n>') by @rows.
-# Returns   : The text; dies when the ledger has no table.
-sub replace_rows
-{
-    my ( $ledger, @rows ) = @_;
-    my $body = join( '', map {"$_\n"} @rows );
-    $ledger =~ s/^\| #[0-9]+ \|.*\n//mg;
-    $ledger =~ s/^(\| :---.*\n)/$1$body/m or die "seed: the ledger has no table\n";
-    return $ledger;
+    foreach my $write (@writes) {
+        my ( $rc, $why ) = $write->();
+        die "seed: $why\n" if $rc != AAPP::Constants::RETURN_OK;
+    }
+    AAPP::Lease::lease_release( AAPP::Lease::lease_files() );
+    return 1;
 }
 
 # Usage     : my $text = roadmap_text($roadmap, $day, @issues)
@@ -371,10 +366,11 @@ sub roadmap_text
     my ( $roadmap, $day, @issues ) = @_;
     foreach my $i ( grep { $_->{queue} } @issues ) {
         if ( $i->{queue} =~ /^blocks ([0-9]+)$/ ) {
-            my $plan = $1;
-            $roadmap =~ s/^(## 🧱 Plan Blockers\n)/$1- [ ] #$i->{n} -> Seeded issue #$i->{n}. (blocks P-$plan)\n/m or die "seed: no Plan Blockers heading\n";
+            my $line = AAPP::Ledger::IssueQueue::blocker_render( { id => $i->{n}, text => "Seeded issue #$i->{n}.", plan => "P-$1" } );
+            $roadmap =~ s/^(## 🧱 Plan Blockers\n)/$1$line\n/m or die "seed: no Plan Blockers heading\n";
         } else {
-            $roadmap =~ s/^(### Normal\n)/$1- [ ] #$i->{n} -> Seeded issue #$i->{n}. (queued $day)\n/m or die "seed: no Normal heading\n";
+            my $line = AAPP::Ledger::IssueQueue::queued_render( { id => $i->{n}, text => "Seeded issue #$i->{n}.", date => $day } );
+            $roadmap =~ s/^(### Normal\n)/$1$line\n/m or die "seed: no Normal heading\n";
         }
     }
     return $roadmap;

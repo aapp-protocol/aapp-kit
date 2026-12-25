@@ -52,7 +52,7 @@ sub run
 sub close_issue
 {
     my ( $raw, $sha, $summary, $data ) = @_;
-    my ( $b_rc, $n ) = AAPP::State::issue_id_body($raw);
+    my ( $b_rc, $n ) = AAPP::IssueId::issue_id_body($raw);
     if ( $b_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $n );
     }
@@ -60,7 +60,7 @@ sub close_issue
         return ( RETURN_FAIL, "#$n is staged offline and the offline ledgers were not found; the issue was not closed." );
     }
     my $plans = AAPP::State::plans_root();
-    my $where = AAPP::State::ledger_locate($n) // '';
+    my $where = AAPP::Issue::issue_locate($n) // '';
     if ( $where eq '' ) {
         return ( RETURN_FAIL, "#$n not found in ISSUES.md or done/000-issues-archive.md." );
     }
@@ -79,9 +79,9 @@ sub close_issue
     # Closing follows the code: the commit must be in the issue's branch.
     my ( $branch, $gone ) = AAPP::Issue::issue_branch_state($n);
     my $asked = '';
-    if ( !defined $mp && ( ( AAPP::State::ledger_cell( $n, 'branch' ) // '' ) eq '' || $gone ne '' ) && !defined AAPP::Issue::issue_kit_branch($n) ) {
+    if ( !defined $mp && ( ( AAPP::Issue::issue_active($n) // { branch => '' } )->{branch} eq '' || $gone ne '' ) && !defined AAPP::Issue::issue_kit_branch($n) ) {
         my $rc;
-        ( $rc, $asked ) = AAPP::Issue::issue_ask_branch( $n, AAPP::Issue::location_paths( AAPP::State::ledger_row($n) ) );
+        ( $rc, $asked ) = AAPP::Issue::issue_ask_branch( $n, AAPP::Issue::location_paths( AAPP::Issue::issue_row($n) ) );
         if ( $rc != RETURN_OK ) {
             return ( RETURN_FAIL, $asked );
         }
@@ -156,7 +156,7 @@ sub _within_limits
     if ( !defined $wt ) {
         return ( RETURN_OK, '' );
     }
-    my %known = map { $_ => 1 } AAPP::State::plan_target_paths($mp), AAPP::Issue::location_paths( AAPP::State::ledger_row($n) );
+    my %known = map { $_ => 1 } AAPP::State::plan_target_paths($mp), AAPP::Issue::location_paths( AAPP::Issue::issue_row($n) );
     my ($undeclared) = grep { !$known{$_} } @changed;
     if ( defined $undeclared ) {
         return ( RETURN_FAIL, "#$n changed undeclared file '$undeclared'; #$n stays open. Declare it first: 'aapp issue fix $n file $undeclared reason \"<text>\"'." );

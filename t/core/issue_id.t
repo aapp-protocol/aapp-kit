@@ -11,22 +11,31 @@ use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/issue_id.md. Run alone: prove -l t/core/issue_id.t
 
+# Usage     : my $library = library_of('issue_fix_name')
+# Purpose   : The library of a function: AAPP::MiniPlan for the mini plan names, else AAPP::IssueId.
+# Returns   : The lib_call library name.
+sub library_of
+{
+    my ($function) = @_;
+    return $function =~ /^issue_fix_/ ? 'mini_plan' : 'issue_id';
+}
+
 # Usage     : my $value = one($self, $function, @args)
 # Purpose   : The first value a library function returns.
 # Returns   : The value, or undef.
 sub one
 {
     my ( $self, $function, @args ) = @_;
-    return $self->lib_call( 'state', $function, @args )->{ret}[0];
+    return $self->lib_call( library_of($function), $function, @args )->{ret}[0];
 }
 
 # Usage     : my $id = id($self, 'issue_id_normalize', '46')
-# Purpose   : The id an (rc, id) AAPP::State function answers.
+# Purpose   : The id an (rc, id) function answers.
 # Returns   : The id, or undef when it refuses.
 sub id
 {
     my ( $self, $function, @args ) = @_;
-    my $ret = $self->lib_call( 'state', $function, @args )->{ret};
+    my $ret = $self->lib_call( library_of($function), $function, @args )->{ret};
     return $ret->[0] == RETURN_OK ? $ret->[1] : undef;
 }
 
@@ -36,7 +45,7 @@ sub id
 sub refs
 {
     my ( $self, $line ) = @_;
-    return join( ' ', @{ $self->lib_call( 'state', 'issue_id_refs', $line )->{ret} } );
+    return join( ' ', @{ $self->lib_call( 'issue_id', 'issue_id_refs', $line )->{ret} } );
 }
 
 sub test_normalize_numeric_forms
@@ -89,7 +98,7 @@ sub test_malformed_id_refused
         $self->eq_or_die( one( $self, 'issue_id_valid', $bad ), 0, "[$bad] is not valid" );
         $self->true_or_die( !defined id( $self, 'issue_id_normalize', $bad ), "[$bad] is not normalized" );
     }
-    my $err = $self->lib_call( 'state', 'issue_id_normalize', 'PROJ-' )->{ret}[1];
+    my $err = $self->lib_call( 'issue_id', 'issue_id_normalize', 'PROJ-' )->{ret}[1];
     $self->match_or_die( $err, qr/46/,       'the refusal shows the numeric form' );
     $self->match_or_die( $err, qr/PROJ-101/, 'the refusal shows the key form' );
     return 1;
@@ -112,10 +121,10 @@ EOF
 | #CORE-4000 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Fixed. |
 | #7 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Fixed. |
 EOF
-    my $seed = $self->lib_call( 'state', 'seed_issue_id', "$self->{dir}/.plans" )->{ret};
+    my $seed = $self->lib_call( 'issue', 'seed_issue_id', "$self->{dir}/.plans" )->{ret};
     $self->eq_or_die( $seed->[0], RETURN_OK, 'the counter seeds' );
     $self->eq_or_die( $seed->[1], 13,        'the next number counts numeric ids only' );
-    $self->eq_or_die( join( ' ', @{ $self->lib_call( 'state', 'ledger_ids', 'active' )->{ret} } ), 'PROJ-900 12', 'ledger_ids lists keys too' );
+    $self->eq_or_die( join( ' ', @{ $self->lib_call( 'ledger_issues', 'ids', '.plans/ISSUES.md' )->{ret} } ), 'PROJ-900 12', 'ids lists keys too' );
     return 1;
 }
 

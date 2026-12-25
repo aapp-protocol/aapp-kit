@@ -217,6 +217,31 @@ sub test_review_rfc_dir
     return 1;
 }
 
+sub test_issue_ledger_places
+{
+    my ($self) = @_;
+    File::Path::make_path( '.plans/done', '.plans/release/v1.0.0', 'sub' );
+    AAPP::Tests::write_text( $_, '' ) for map {".plans/$_"} qw(ISSUES.md done/000-issues-archive.md done/000-issues-archive-overflow.md release/v1.0.0/000-issues-archive.md);
+    my $plans = $self->lib_call( 'paths', 'resolve' )->{ret}[0]{plans_dir} // '';
+    $self->eq_or_die( $self->in_dir( 'sub', sub { $self->lib_call( 'paths', 'issues_ledger' )->{ret}[0] } ), "$plans/ISSUES.md", 'from a subdirectory: the plans worktree' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'ledger_rel', 'issues_queue' )->{ret}[0], 'issues_road_map.md', 'ledger_rel: the path inside the plans worktree' );
+    my $env = { env => { AAPP_LEDGER_ISSUES => '/x/ISSUES.md' } };
+    $self->eq_or_die( $self->lib_call( $env, 'paths', 'issues_ledger', '/y/.plans' )->{ret}[0], '/x/ISSUES.md', 'a file the caller names wins, the plans worktree given too' );
+    $self->eq_or_die( $self->lib_call( $env, 'paths', 'issues_archive' )->{ret}[0], "$plans/done/000-issues-archive.md", 'each override is its own ledger\'s' );
+    my @files = map { s{^\Q$plans\E/}{}r } @{ $self->lib_call( 'paths', 'issues_archive_files' )->{ret} };
+    $self->eq_or_die( "@files", 'done/000-issues-archive.md done/000-issues-archive-overflow.md release/v1.0.0/000-issues-archive.md', 'issues_archive_files: the archive, its overflow, the release bundles\'' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'offline_mounted' )->{ret}[0], 0, 'no .offline worktree: not mounted' );
+    $self->true_or_die( !defined $self->lib_call( 'paths', 'offline_ledger', 'issues_ledger' )->{ret}[0], 'not mounted: no offline ledger' );
+    File::Path::make_path('.offline');
+    AAPP::Tests::write_text( '.offline/.git', "gitdir: x\n" );
+    my $offline = Cwd::getcwd() . '/.offline';
+    $self->eq_or_die( $self->lib_call( 'paths', 'offline_mounted' )->{ret}[0], 1, 'a .offline worktree: mounted' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'offline_ledger', 'issues_archive' )->{ret}[0], "$offline/done/000-issues-archive.md", 'offline_ledger: its path there' );
+    my $r = $self->run_cmd( $self->kit_command('AAPP::Paths::ledger_use_offline(); print join(" ", AAPP::Paths::issues_ledger(), AAPP::Paths::issues_queue(), $ENV{AAPP_LEDGER_OFFLINE});') );
+    $self->eq_or_die( $r->{out}, "$offline/ISSUES.md $offline/issues_road_map.md 1", 'ledger_use_offline: the accessors give the offline ledgers from then on: ' . $r->{err} );
+    return 1;
+}
+
 sub test_ledger_paths
 {
     my ($self) = @_;
@@ -237,6 +262,7 @@ sub test_ledger_paths
         $self->eq_or_die( $self->lib_call( 'paths', $name, '/x/.plans' )->{ret}[0], "/x/.plans/$want{$name}", "$name in the plans worktree given" );
     }
     $self->eq_or_die( $self->lib_call( 'paths', 'release_ledger', 'v0.9.0', '/x/.plans' )->{ret}[0], '/x/.plans/release/v0.9.0/000-archive-ledger.md', 'release_ledger of a tag' );
+    $self->eq_or_die( $self->lib_call( 'paths', 'release_issues_archive', 'v0.9.0', '/x/.plans' )->{ret}[0], '/x/.plans/release/v0.9.0/000-issues-archive.md', 'release_issues_archive of a tag' );
     foreach my $tag (qw(v0.9.0 v0.10.0 v0.9.1 v1.0.0 nightly)) {
         File::Path::make_path(".plans/release/$tag");
         AAPP::Tests::write_text( ".plans/release/$tag/000-archive-ledger.md", "# $tag\n" );

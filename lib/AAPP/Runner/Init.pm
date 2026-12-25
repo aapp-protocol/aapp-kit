@@ -529,16 +529,17 @@ sub _plans_phase
     my ($c) = @_;
     mount_worktree( 'plans', '.plans' ) or return 0;
     File::Path::make_path( map {".plans/$_"} qw(current release done aborted) );
-    if ( -f 'ISSUES.md' && !-f '.plans/ISSUES.md' ) {
-        rename( 'ISSUES.md', '.plans/ISSUES.md' ) and _touch( 'ISSUES.md', '.plans/ISSUES.md' ) and _say('Migrated legacy project-root ISSUES.md to .plans/ISSUES.md.');
+    my $issues = '.plans/' . AAPP::Paths::ledger_rel('issues_ledger');
+    if ( -f 'ISSUES.md' && !-f $issues ) {
+        rename( 'ISSUES.md', $issues ) and _touch( 'ISSUES.md', $issues ) and _say('Migrated legacy project-root ISSUES.md to .plans/ISSUES.md.');
     }
     _sync_tier2( $c, 'pickup.md',            '.plans/pickup.md' );
     _sync_tier2( $c, 'release_checklist.md', '.plans/release/release_checklist.md' );
-    _sync_tier3( 'plans_road_map.md',      '.plans/plans_road_map.md' );
-    _sync_tier3( 'issues_road_map.md',     '.plans/issues_road_map.md' );
-    _sync_tier3( 'issues.md',              '.plans/ISSUES.md' );
-    _sync_tier3( 'done-issues-archive.md', '.plans/done/000-issues-archive.md' );
-    _sync_tier3( '000-archive-ledger.md',  '.plans/done/000-archive-ledger.md' );
+    _sync_tier3( 'plans_road_map.md',      '.plans/' . AAPP::Paths::ledger_rel('plans_queue') );
+    _sync_tier3( 'issues_road_map.md',     '.plans/' . AAPP::Paths::ledger_rel('issues_queue') );
+    _sync_tier3( 'issues.md',              $issues );
+    _sync_tier3( 'done-issues-archive.md', '.plans/' . AAPP::Paths::ledger_rel('issues_archive') );
+    _sync_tier3( '000-archive-ledger.md',  '.plans/' . AAPP::Paths::ledger_rel('archive_ledger') );
     _sync_tier3( 'adoption.md',            '.plans/adoption.md' );
     if ( !-f '.plans/.gitignore' ) {
         _write( '.plans/.gitignore', join( "\n",
@@ -549,7 +550,7 @@ sub _plans_phase
         _ensure_ignore_lines( '.plans/.gitignore', [ 'Local worktree hook dispatcher symlink', '.githooks' ],
             [ 'Adoption checklist (local setup guide)', 'adoption.md' ] );
     }
-    if ( -f '.plans/ISSUES.md' && ( read_file('.plans/ISSUES.md') // '' ) !~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/ ) {
+    if ( -f $issues && ( read_file($issues) // '' ) !~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/ ) {
         _say("Found existing custom .plans/ISSUES.md. Leaving untouched.\n   To adapt to the AAPP Flat Issue Ledger schema, see MANUAL.md and templates/seeds/issues.md.");
     }
     _commit_worktree( '.plans', 'chore: initialize planning state machine structures' );
@@ -749,9 +750,10 @@ sub seed_plan_id
         my ($n) = File::Basename::basename($file) =~ /^[Pp]([0-9]+)/;
         $max = $n + 0 if defined $n && $n > $max;
     }
-    foreach my $ledger ( grep {-f} ( "$plans/done/000-archive-ledger.md", glob("\Q$plans\E/release/*/000-archive-ledger.md") ) ) {
-        foreach my $line ( split( /\n/, read_file($ledger) // '' ) ) {
-            my ($n) = $line =~ /`P-([0-9]+)/;
+    require AAPP::Ledger::Archive;
+    foreach my $ledger ( grep {-f} ( AAPP::Paths::archive_ledger($plans), AAPP::Paths::release_ledgers($plans) ) ) {
+        foreach my $id ( AAPP::Ledger::Archive::plan_ids($ledger) ) {
+            my ($n) = $id =~ /^P-([0-9]+)$/;
             $max = $n + 0 if defined $n && $n > $max;
         }
     }

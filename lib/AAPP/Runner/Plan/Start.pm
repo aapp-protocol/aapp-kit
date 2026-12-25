@@ -96,7 +96,7 @@ sub unblock_closed
     }
     require AAPP::Issue;
     my ( $ids, undef, $perm ) = AAPP::Issue::blocked_on_parse( AAPP::State::plan_field( $pf, 'Blocked On' ) // '' );
-    if ( !@{$ids} || $perm ne '' || grep { defined AAPP::State::ledger_row( s/^#//r ) } @{$ids} ) {
+    if ( !@{$ids} || $perm ne '' || grep { defined AAPP::Issue::issue_row( s/^#//r ) } @{$ids} ) {
         return ( RETURN_OK, 0 );
     }
     foreach my $id ( @{$ids} ) {

@@ -21,4 +21,3 @@ Run: `aapp test ledger_aborted`
 - `t/core/ledger_aborted.t::test_rows` -> the rows parse into their fields in file order (commits as a list, `none` as no commit, an issue target); render gives back the cells of every row; a new table's lines; a table without `Target Issue` refused, naming it
 - `t/core/ledger_aborted.t::test_lookups` -> `find_by_id` with and without a row; `find_by_slug` by the exact stem, else every stem holding it
 - `t/core/ledger_aborted.t::test_writes` -> `add` puts one row at the end (the pipe escaped, the commits joined); `drop` takes out the row linking the file and refuses a file no row links; no lease is left
-- `t/core/ledger_aborted.t::test_matches_todays_code` -> equivalence with today's code (`P-171` removes it): `add` writes the row `abort` wrote where `archive_ledger_add` puts it; `drop` drops the row `_aborted_ledger_drop` drops

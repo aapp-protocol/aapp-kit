@@ -47,11 +47,11 @@ sub run
 sub branch
 {
     my ( $num, $name, $data ) = @_;
-    my ( $b_rc, $n ) = AAPP::State::issue_id_body($num);
+    my ( $b_rc, $n ) = AAPP::IssueId::issue_id_body($num);
     if ( $b_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $n );
     }
-    if ( !defined AAPP::State::ledger_row($n) ) {
+    if ( !defined AAPP::Issue::issue_row($n) ) {
         return ( RETURN_FAIL, "#$n is not an active issue in ISSUES.md." );
     }
     if ( !defined AAPP::State::branch_ref($name) ) {
@@ -59,7 +59,7 @@ sub branch
     }
     my $want = AAPP::Issue::issue_branch_cell($name);
     %{$data} = ( id => "#$n", branch => $name, commit => '' );
-    if ( ( AAPP::State::ledger_cell( $n, 'branch' ) // '' ) eq $want ) {
+    if ( ( AAPP::Issue::issue_active($n) // { branch => '' } )->{branch} eq $want =~ tr/`//dr ) {
         return ( RETURN_OK, "#$n already targets '$name'; nothing changed." );
     }
     my ( $s_rc, $s_why ) = AAPP::Issue::ledger_set_cell( $n, 'branch', $want );
@@ -71,7 +71,7 @@ sub branch
     AAPP::Logger::print_msg( RETURN_WARN, $max, 1 ) if $mrc != RETURN_OK;
     $subject = "issue(branch): #$n" if $mrc == RETURN_OK && length($subject) > $max;
     my $sha = '';
-    if ( !AAPP::State::ledger_record_external() ) {
+    if ( !AAPP::Issue::ledger_record_external() ) {
         my $rc;
         ( $rc, $sha ) = AAPP::Issue::commit_ledger_edit($subject);
         if ( $rc != RETURN_OK ) {

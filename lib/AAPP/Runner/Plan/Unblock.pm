@@ -46,7 +46,7 @@ sub run
 sub unblock
 {
     my ( $query, $raw, $data ) = @_;
-    my ( $b_rc, $num ) = AAPP::State::issue_id_body($raw);
+    my ( $b_rc, $num ) = AAPP::IssueId::issue_id_body($raw);
     if ( $b_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $num );
     }
@@ -61,7 +61,7 @@ sub unblock
     if ( $e_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $e_why );
     }
-    if ( defined AAPP::State::ledger_row($num) ) {
+    if ( defined AAPP::Issue::issue_row($num) ) {
         return ( RETURN_FAIL, "#$num is still open; a plan is unblocked once its issue is closed ('aapp issue close $num')." );
     }
     my ( $rc, $why ) = AAPP::Issue::plan_unblock( $pf, $num );

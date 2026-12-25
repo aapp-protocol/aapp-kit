@@ -44,9 +44,6 @@ Verified, shipped, and archived architecture blueprints for milestone `v0.9.0`.
 | 2026-10-16 | `P-101` | [`P101-group-amendments-member.md`](plans/P101-group-amendments-member.md) | none | `913c44b` | Group Amendments Member |
 END
 
-# The row today's done wrote for P-167 (real).
-our $P167 = '| 2026-12-21 | `P-167` | [`P167-ledger-line-base.md`](P167-ledger-line-base.md) | none | `303f8008` | Ledger Line Base |';
-
 # Usage     : my $file = scratch_plans($self, 'name' [, archive => $text] [, release => $text])
 # Purpose   : A plans root in the test's scratch folder holding an archive ledger and a v0.9.0 release
 #             ledger, for reads.
@@ -77,18 +74,6 @@ sub project_plans
     $self->ok_cmd( 'git', '-C', '.plans', 'add', 'done', 'release' );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'test: ledgers' );
     return @files;
-}
-
-# Usage     : my $file = copy_ledger($self, 'eqa', $text)
-# Purpose   : An archive ledger copy under .plans/<dir>/done/ (untracked), for one side of a comparison.
-# Returns   : Its path.
-sub copy_ledger
-{
-    my ( $self, $dir, $text ) = @_;
-    File::Path::make_path(".plans/$dir/done");
-    my $file = ".plans/$dir/done/000-archive-ledger.md";
-    AAPP::Tests::write_text( $file, $text );
-    return $file;
 }
 
 # Usage     : my $why = died(sub { ... })
@@ -195,36 +180,6 @@ sub test_writes
     $self->eq_or_die( scalar( AAPP::Ledger::Archive::plans($archive) ), 0, 'Current Unreleased Cycle is empty' );
     $self->true_or_die( AAPP::Tests::read_text($archive) =~ /\| :--- \| :--- \| :--- \| :--- \| :--- \| :--- \|\n\z/, 'its table kept, the file ending with it' );
     $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'every lease released' );
-    return 1;
-}
-
-sub test_matches_todays_code
-{
-    my ($self) = @_;
-    project_plans($self);
-    my $old_file = copy_ledger( $self, 'eqa', $ARCHIVE );
-    my $new_file = copy_ledger( $self, 'eqb', $ARCHIVE );
-    $self->perl_call( {}, 'AAPP::Plan', 'archive_ledger_add', $old_file, $P167 );
-    my ($p167) = grep { $_->{'Plan ID'} eq '`P-167`' } AAPP::Ledger::rows( copy_ledger( $self, 'row', $ARCHIVE . "$P167\n" ), $AAPP::Ledger::Archive::UNRELEASED );
-    $self->lib_call( 'ledger_archive', 'plan_add', $new_file, AAPP::Ledger::Archive::plan_row_parse($p167) );
-    $self->eq_or_die( AAPP::Tests::read_text($new_file), AAPP::Tests::read_text($old_file), 'plan_add writes the row done wrote, where archive_ledger_add puts it' );
-    $self->perl_call( {}, 'AAPP::Plan', 'archive_ledger_swap', $old_file, 'P-132', '9ad7108', '9ad7999' );
-    $self->lib_call( 'ledger_archive', 'plan_commit_swap', $new_file, 'P-132', '9ad7108', '9ad7999' );
-    $self->eq_or_die( AAPP::Tests::read_text($new_file), AAPP::Tests::read_text($old_file), 'plan_commit_swap changes the cell archive_ledger_swap changes' );
-    my %r = ( tag => 'v1.0.0', day => '2026-12-22', plans_out => [ 1 .. 6 ], issues => [ 1, 2 ], head => 'abc1234', opt => { 'no-archive' => 1 } );
-    my $roll = $self->perl_call( {}, 'AAPP::Runner::Release', 'roll_ledgers', { %r, plans => '.plans/eqa' } );
-    $self->eq_or_die( $roll->{died} // '', '', 'roll_ledgers ran', $roll->{err} );
-    $self->lib_call( 'ledger_archive', 'release_add', $new_file, { tag => 'v1.0.0', date => '2026-12-22', plans => 6, issues => 2, commit => 'abc1234' } );
-    $self->lib_call( 'ledger_archive', 'unreleased_clear', $new_file );
-    my @old = AAPP::Ledger::Archive::releases($old_file);
-    my @new = AAPP::Ledger::Archive::releases($new_file);
-    $self->eq_or_die( join( ' ', sort map { cells_text($_) } @new ), join( ' ', sort map { cells_text($_) } @old ), 'release_add writes the release row roll_ledgers writes' );
-    $self->eq_or_die( join( "\n", sort split( /\n/, AAPP::Tests::read_text($new_file) ) ), join( "\n", sort split( /\n/, AAPP::Tests::read_text($old_file) ) ), 'and with unreleased_clear the same ledger, file order excepted' );
-    $self->eq_or_die( join( ' ', map { $_->{tag} } @new ), 'v1.0.0 v0.9.0', 'the new release row last in the file, first in releases' );
-    my $plans = scratch_plans( $self, 'ids' );
-    my $seed  = $self->perl_call( {}, 'AAPP::Runner::Init', 'seed_plan_id', $plans )->{ret}[0];
-    my ($max) = sort { $b <=> $a } map { s/^P-//r } map { AAPP::Ledger::Archive::plan_ids($_) } ( "$plans/done/000-archive-ledger.md", AAPP::Paths::release_ledgers($plans) );
-    $self->eq_or_die( $max + 1, $seed, 'plan_ids give the ids the next-id scan of init finds' );
     return 1;
 }
 

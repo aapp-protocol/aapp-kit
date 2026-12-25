@@ -36,6 +36,13 @@
   `AAPP::State::resolve_plan_path` reads a plan id through it.
 - **`plan_sort(@items)`** sorts plans by their number as a number; ties, and items naming no plan (last),
   by their text.
+- **`counter_peek($key, $label, $seeder)`** reads an id counter's git setting fresh (another process may
+  have moved it): `(RETURN_OK, $n)`; unset, the seeder's answer (1 without one); a value that is not a
+  whole number is `(RETURN_ERROR, $message)` naming how to reseed.
+- **`counter_claim($key, $label, $seeder)`** gives the value `counter_peek` reads and stores the next one.
+- **`counter_past($key, $n)`** moves a counter past an id a provider issued: it stores `$n + 1` when the
+  counter is unset, not a whole number, or at most `$n`, so the local claim never gives that id again.
+  `AAPP::Issue`'s issue ids and `AAPP::State`'s plan ids both count through these three.
 
 ## Tests
 Run: `aapp test util`
@@ -54,3 +61,6 @@ Run: `aapp test util`
 - `t/core/util.t::test_snake_word_refusals` -> a hyphen, a space, an empty value and a value over `$max_len` are refused
 - `t/core/util.t::test_allow_list_exact` -> a member of the list is accepted and returned as given; another case, a space, a part, an empty or no value are refused, naming the allowed values
 - `t/core/util.t::test_plan_number_bare` -> `128`, `P-128`, `P128`, `p128`, `P-0128` and `P128-slug.md` give 128; `#128`, `128x` and an empty value give none
+- `t/core/util.t::test_counter_peek_and_claim` -> `counter_peek` reads a counter's setting (1 when unset, no seeder) and leaves it; `counter_claim` gives it and stores the next
+- `t/core/util.t::test_counter_seed_and_refusal` -> an unset counter takes the seeder's first value; a setting that is not a whole number is refused and left as it is
+- `t/core/util.t::test_counter_past` -> `counter_past` stores the id plus one when the counter is at most the id, unset or not a whole number, and leaves a higher counter

@@ -12,8 +12,8 @@ first write to its plans commit, so no command's uncommitted edits ride along in
   holds the file, unchanged since the last stamp), `lease_stamp`, `lease_of` and `lease_held` (any
   domain, by identity, else by path), `lease_release` and `lease_drop`, `lease_files`. A lease keeps the
   file's bytes from its start (`snapshot_read`, written back by `snapshot_write`).
-- **The commit gate:** `commit_leases` for `plans_commit`: every plan file among the paths held and
-  unchanged since its holder's last write; unless approved, its start hash is the committed version's at
+- **The commit gate:** `commit_leases` for `plans_commit`: every plan and ledger file among the paths held
+  and unchanged since its holder's last write; unless approved, its start hash is the committed version's at
   its origin (`started_clean`). The commit releases the leases of every committed path, in any domain.
 - **Hooks:** the envelope (`lease_records`, `lease_records_json`, `lease_records_parse`: records of a
   known domain) is lent with `leases_lend` (refreshed, the hook's timeout capped) and taken back with
@@ -27,6 +27,8 @@ Run: `aapp test lease`
 
 - `t/core/lease.t::test_two_writers_land_in_separate_commits` -> a second writer waits for the first's commit; each commit holds only its own change, and both locks are released
 - `t/core/lease.t::test_kit_commit_refuses_hand_edit` -> a kit commit of a plan that held an uncommitted hand edit when its lease was taken refuses, naming the file and `aapp plan commit`; nothing staged or committed
+- `t/core/lease.t::test_kit_commit_refuses_hand_edited_ledger` -> a kit commit of a ledger file that held an uncommitted hand edit when its lease was taken refuses, naming the file and its channel (`aapp issue commit`, `aapp pickup commit`, else `git restore`); nothing committed, no lease left
+- `t/core/lease.t::test_ledger_hand_edit_passes_its_commit_verb` -> `aapp issue commit` and `aapp pickup commit` commit their ledger's hand edit (approved); no lease left
 - `t/core/lease.t::test_foreign_write_inside_lease_refused` -> a write by anything else during the lease refuses the holder's next write, naming the file
 - `t/core/lease.t::test_end_restores_and_releases` -> a command dying after its write leaves the plan as before and its lock released
 - `t/core/lease.t::test_forked_child_leaves_parent_leases` -> a forked child that exits normally leaves its parent's write and lease standing

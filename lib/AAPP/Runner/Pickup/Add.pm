@@ -79,12 +79,10 @@ sub run
         push @lines, AAPP::Pickup::format_line( $idea->{date}, $idea->{title}, $idea->{file}, $idea->{description}, 0 );
     }
 
-    my $pfh;
-    if ( !open( $pfh, '>>:encoding(UTF-8)', $paths->{file} ) ) {
-        return AAPP::Runner::refusal("Could not append to $paths->{file}: $!");
+    my ( $w_rc, $why ) = AAPP::Runner::Pickup::write_lines( $paths, sub { my ($now) = @_; return [ @{$now}, @lines ] } );
+    if ( $w_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($why);
     }
-    print {$pfh} map { "$_\n" } @lines;
-    close($pfh);
 
     my $text = @{$ideas} == 1 ? $ideas->[0]{title} : scalar( @{$ideas} ) . ' ideas';
     my $sha;

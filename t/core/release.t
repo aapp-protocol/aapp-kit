@@ -29,7 +29,10 @@ sub fixture
     $self->ok_cmd( 'git', 'branch', '-M', 'main' );
     File::Path::make_path( '.plans/current', '.plans/done' );
     AAPP::Tests::write_text( '.plans/done/000-archive-ledger.md',
-        "# 🏛️ Archival Ledger (Completed Plans DB)\n\n| Date Completed | Plan ID | Plan File | Target Issue / Milestone | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n" );
+        "# 🏛️ Archival Ledger (Completed Plans DB)\n\n## 🏷️ Shipped Releases\n"
+          . "| Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |\n| :--- | :--- | :--- | :---: | :---: | :--- | :--- |\n\n"
+          . "## ⚡ Current Unreleased Cycle\n"
+          . "| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n" );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
         "# 🏛️ Master Issue Archive Ledger\n\n| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n" );
     return 1;

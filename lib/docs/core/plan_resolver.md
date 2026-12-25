@@ -14,8 +14,6 @@ Run: `aapp test plan_resolver`
 - `t/core/plan_resolver.t::test_plan_counter_peek_and_allocate` -> `get_next_plan_id` peeks without changing `aapp.planId` (P-1 when unset); `allocate_plan_id` hands it out and advances it; a corrupt counter is refused and left as it is
 - `t/core/plan_resolver.t::test_normalize_plan_id` -> `normalize_plan_id` accepts `P-42` and `42` and refuses anything else
 - `t/core/plan_resolver.t::test_plan_id_provider` -> an `aapp-planid` provider receives the `plan.allocate` envelope and its id (string or integer) is used, the counter ratcheting past it; plain text, a malformed id or a failing provider is fatal, with its error shown and no local fallback
-- `t/core/plan_resolver.t::test_issue_counter_peek_and_allocate` -> the issue counter peeks and allocates `#<n>` apart from the plan counter
-- `t/core/plan_resolver.t::test_seed_issue_id` -> `seed_issue_id` reports not found without ledgers, ignores template example rows, and seeds past the highest numeric id in both ledgers
 - `t/core/plan_resolver.t::test_pair4_plan_id_integrity` -> pair 4 passes unique plan ids and refuses a duplicate
 - `t/core/plan_resolver.t::test_pair5_self_protection` -> pair 5 refuses a plan targeting a self-protected path
 - `t/core/plan_resolver.t::test_pair6_recorded_sha_integrity` -> pair 6 refuses a commit in the archive ledger or the changelog that the repository does not hold

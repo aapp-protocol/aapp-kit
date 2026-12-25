@@ -198,9 +198,9 @@ sub test_archives_and_commits
 sub test_ledger_row_populated
 {
     my ($self) = @_;
-    my @col = map { s/^\s+|\s+$//gr } split( /\|/, case( $self, 'A101', 'done' )->{row} );
-    $self->eq_or_die( $col[4], '#42', 'the Target Issue' );
-    $self->true_or_die( ( $col[6] // '' ) ne '', 'an Impact Summary' );
+    my $c = case( $self, 'A101', 'done' );
+    $self->eq_or_die( $c->{row_issue}, '#42', 'the Target Issue' );
+    $self->true_or_die( $c->{row_summary} ne '', 'an Impact Summary' );
     return 1;
 }
 

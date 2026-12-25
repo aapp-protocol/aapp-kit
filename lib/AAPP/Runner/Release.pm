@@ -56,10 +56,6 @@ our $INITIAL_VERSION = 'v1.0.0';
 # The rule printed around the simulation and the publication advice.
 our $RULE = '═' x 76;
 
-# The headings of the master archive ledger.
-our $SHIPPED_HEADING    = '## 🏷️ Shipped Releases';
-our $UNRELEASED_HEADING = '## ⚡ Current Unreleased Cycle';
-
 # Usage     : AAPP::Runner::Release->run(<version-or-bump> [check] [yes] [push] [unverified] [no-archive] [no-changelog])
 # Purpose   : 'aapp release': Phase A checks the trees, the test command, the pre-release gate, the
 #             changelog, the reachability of the done plans' commits and branch parity, then prints the
@@ -297,8 +293,11 @@ sub phase_a
     }
     my ( undef, $unmerged ) = AAPP::Git::Refs::unmerged_branches($branch);
     $r->{unmerged} = [ grep {m{^(?:plan|feature)/}} @{$unmerged} ];
-    my $archive = "$r->{plans}/done/000-issues-archive.md";
-    $r->{issues} = [ AAPP::State::ledger_ids( 'archive', $archive ) ] if !$opt->{'no-archive'} && -f $archive;
+    my $archive = AAPP::Paths::issues_archive( $r->{plans} );
+    if ( !$opt->{'no-archive'} && -f $archive ) {
+        require AAPP::Ledger::Issues;
+        $r->{issues} = [ reverse AAPP::Ledger::Issues::ids($archive) ];
+    }
     $r->{inflight} = [ grep { !/^(?:000-|fix-)/ } map { File::Basename::basename($_) } sort glob("$r->{plans}/current/*.md") ];
     $r->{view} = simulation_view($r);
     return 1;
@@ -449,26 +448,39 @@ sub bundle
         $m_rc == RETURN_OK or die "Cannot move $p->{file}: $m_why\n";
         push @paths, "$rel/plans/$p->{name}", "done/$p->{name}";
     }
-    my $archive = "$r->{plans}/done/000-issues-archive.md";
+    my $archive = AAPP::Paths::issues_archive( $r->{plans} );
     if ( -f $archive ) {
         my $text = AAPP::Runner::Init::read_file($archive) // die "Cannot read $archive.\n";
         $text =~ s{\Qdone/$_->{name}\E}{$rel/plans/$_->{name}}g foreach @plans;
-        AAPP::Runner::Init::write_file( "$dir/000-issues-archive.md", $text ) or die "Cannot write the bundle's issue archive.\n";
-        unlink($archive) or die "Cannot remove $archive: $!\n";
-        push @paths, "$rel/000-issues-archive.md", 'done/000-issues-archive.md';
+        AAPP::Runner::Init::write_file( AAPP::Paths::release_issues_archive( $r->{tag}, $r->{plans} ), $text ) or die "Cannot write the bundle's issue archive.\n";
+        require AAPP::Ledger;
+        require AAPP::Ledger::Issues;
+        my ( $z_rc, $z_why ) = AAPP::Ledger::rewrite( $archive, sub { [ '# 🏛️ Master Issue Archive Ledger', '', AAPP::Ledger::Issues::archive_table() ] } );
+        $z_rc == RETURN_OK or die "Cannot reset $archive: $z_why\n";
+        push @paths, "$rel/$AAPP::Paths::LEDGER_FILES{release_issues}", AAPP::Paths::ledger_rel('issues_archive');
     }
-    my @rows;
+    require AAPP::Ledger::Archive;
+    my $ledger = AAPP::Paths::release_ledger( $r->{tag}, $r->{plans} );
+    _write( $ledger, "# 🏛️ Archival Ledger ($r->{tag})\n\nVerified, shipped, and archived architecture blueprints for milestone `$r->{tag}`.\n\n",
+        map {"$_\n"} AAPP::Ledger::Archive::plan_table() );
     foreach my $p (@plans) {
         my ( $d_rc, $doc ) = AAPP::Doc::Head->from_text( AAPP::Runner::Init::read_file("$dir/plans/$p->{name}") // '', '' );
         my $read  = $d_rc == RETURN_OK;
-        my $date  = ( $read ? $doc->header('Created') : undef ) // $r->{day};
         my $issue = ( $read ? $doc->header('Target Issue') : undef ) // '';
         my $title = $read ? $doc->title_name() : '';
-        push @rows, "| $date | `$p->{id}` | [`$p->{name}`](plans/$p->{name}) | " . ( $issue eq '' ? 'none' : $issue ) . " | `$p->{sha}` | " . ( $title eq '' ? $p->{name} : $title ) . " |\n";
+        my ( $a_rc, $a_why ) = AAPP::Ledger::Archive::plan_add(
+            $ledger,
+            {   date         => ( $read ? $doc->header('Created') : undef ) // $r->{day},
+                plan_id      => $p->{id},
+                file         => $p->{name},
+                link         => "plans/$p->{name}",
+                target_issue => $issue eq '' ? 'none' : $issue,
+                commit       => $p->{sha},
+                summary      => $title eq '' ? $p->{name} : $title,
+            }
+        );
+        $a_rc == RETURN_OK or die "Cannot add $p->{id} to $ledger: $a_why\n";
     }
-    _write( "$dir/000-archive-ledger.md",
-        "# 🏛️ Archival Ledger ($r->{tag})\n\nVerified, shipped, and archived architecture blueprints for milestone `$r->{tag}`.\n\n",
-        "| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n", @rows );
     _write( "$dir/manifest.md",
         "# 📦 Release Milestone: $r->{tag}\n\n* **Version:** $r->{raw}\n* **Release Date:** $r->{date}\n* **Commit SHA:** `$r->{head}`\n",
         "* **Development Branch:** `" . ( $r->{dev} ne '' ? $r->{dev} : $r->{current} ) . "`\n* **Release Branch:** `$r->{release}`\n",
@@ -478,49 +490,33 @@ sub bundle
         "## 🗺️ Bundled Architecture Plans\n", ( map {"* `$_->{id}`: [`$_->{name}`](plans/$_->{name})\n"} @plans ),
         "\n## 🐛 Resolved Issues\n", ( map {"* #$_\n"} @{ $r->{issues} } ) );
     _write( "$dir/manifest.json", AAPP::JSON::pretty( AAPP::JSON::encode( document($r) ) ) );
-    push @paths, map {"$rel/$_"} qw(000-archive-ledger.md manifest.md manifest.json);
+    push @paths, map {"$rel/$_"} $AAPP::Paths::LEDGER_FILES{release_ledger}, qw(manifest.md manifest.json);
     return @paths;
 }
 
 # Usage     : my @paths = roll_ledgers($r)
 # Purpose   : Adds the release's row to the master ledger's Shipped Releases and empties its unreleased
-#             cycle (a ledger without the sections is rewritten with both); starts a fresh issue archive.
+#             cycle; starts a fresh issue archive.
 # Returns   : The plans-relative paths changed.
 sub roll_ledgers
 {
     my ($r) = @_;
     my @paths;
-    my $ledger = "$r->{plans}/done/000-archive-ledger.md";
+    my $ledger = AAPP::Paths::archive_ledger( $r->{plans} );
     if ( -f $ledger ) {
-        my $row = "| `$r->{tag}` | $r->{day} | [`$r->{tag} Ledger`](../release/$r->{tag}/000-archive-ledger.md) | "
-            . scalar( @{ $r->{plans_out} } ) . ' | ' . scalar( @{ $r->{issues} } ) . " | `$r->{head}` | Release milestone $r->{tag} |";
-        my $text = AAPP::Runner::Init::read_file($ledger) // die "Cannot read $ledger.\n";
-        if ( $text =~ /^\Q$SHIPPED_HEADING\E/m ) {
-            my ( @out, $in_shipped, $in_unreleased, $skip );
-            foreach my $line ( split( /\n/, $text, -1 ) ) {
-                if ( $line =~ /^\Q$SHIPPED_HEADING\E/ )            { push @out, $line; $in_shipped = 1; next; }
-                if ( $in_shipped && $line =~ /^\|\s*:---/ )        { push @out, $line, $row; $in_shipped = 0; next; }
-                if ( $line =~ /^\Q$UNRELEASED_HEADING\E/ )         { push @out, $line; $in_unreleased = 1; next; }
-                if ( $in_unreleased && $line =~ /^\|\s*:---/ )     { push @out, $line; $in_unreleased = 0; $skip = 1; next; }
-                next if $skip && $line =~ /^\|/;
-                $skip = 0;
-                push @out, $line;
-            }
-            $text = join( "\n", @out );
-        } else {
-            $text = "# 🏛️ Archival Ledger (Master Release Index)\n\n$SHIPPED_HEADING\n"
-                . "| Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |\n| :--- | :--- | :--- | :---: | :---: | :--- | :--- |\n$row\n\n"
-                . "$UNRELEASED_HEADING\n| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n";
-        }
-        _write( $ledger, $text );
-        push @paths, 'done/000-archive-ledger.md';
+        require AAPP::Ledger::Archive;
+        my $release = { tag => $r->{tag}, date => $r->{day}, plans => scalar( @{ $r->{plans_out} } ), issues => scalar( @{ $r->{issues} } ), commit => $r->{head} };
+        my ( $a_rc, $a_why ) = AAPP::Ledger::Archive::release_add( $ledger, $release );
+        ( $a_rc, $a_why ) = AAPP::Ledger::Archive::unreleased_clear($ledger) if $a_rc == RETURN_OK;
+        $a_rc == RETURN_OK or die "Cannot roll $ledger: $a_why\n";
+        push @paths, $AAPP::Paths::LEDGER_FILES{archive_ledger};
     }
-    my $archive = "$r->{plans}/done/000-issues-archive.md";
+    my $archive = AAPP::Paths::issues_archive( $r->{plans} );
     if ( !$r->{opt}{'no-archive'} && !-f $archive ) {
-        File::Path::make_path("$r->{plans}/done");
-        _write( $archive,
-            "# 🏛️ Master Issue Archive Ledger\n\n| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n" );
-        push @paths, 'done/000-issues-archive.md';
+        require AAPP::Ledger::Issues;
+        File::Path::make_path( File::Basename::dirname($archive) );
+        _write( $archive, "# 🏛️ Master Issue Archive Ledger\n\n", map {"$_\n"} AAPP::Ledger::Issues::archive_table() );
+        push @paths, $AAPP::Paths::LEDGER_FILES{issues_archive};
     }
     return @paths;
 }

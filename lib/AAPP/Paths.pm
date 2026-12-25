@@ -32,7 +32,23 @@ our %LEDGER_FILES = (
     plans_queue     => 'plans_road_map.md',
     issues_queue    => 'issues_road_map.md',
     release_ledger  => '000-archive-ledger.md',
+    release_issues  => '000-issues-archive.md',
 );
+
+# The issue ledgers a caller may point elsewhere for its process and children: the offline worktree's,
+# or a file of its own.
+our %LEDGER_ENV = (
+    issues_ledger  => 'AAPP_LEDGER_ISSUES',
+    issues_archive => 'AAPP_LEDGER_ARCHIVE',
+    issues_queue   => 'AAPP_LEDGER_ROADMAP',
+);
+
+# The plans worktree's file of ideas: no ledger by its format, but written by verbs only (leased in
+# 'ledgers') and gated at commit like them.
+our $PICKUP_FILE = 'pickup.md';
+
+# The issue ledgers by the word AAPP::Issue's callers name them with.
+our %ISSUE_LEDGERS = ( issues => 'issues_ledger', archive => 'issues_archive', roadmap => 'issues_queue' );
 
 # Usage     : my $p = AAPP::Paths::resolve()
 # Purpose   : Reads the repository paths with one git rev-parse, once per process: root, git_dir,
@@ -475,14 +491,43 @@ sub scratch_path
 }
 
 # Usage     : my $file = ledger_file('issues_ledger' [, $plans_dir])
-# Purpose   : A ledger's path (%LEDGER_FILES), in the plans worktree given, else this repository's.
+# Purpose   : A ledger's path (%LEDGER_FILES): its AAPP_LEDGER_* override (%LEDGER_ENV) when set, else
+#             in the plans worktree given, else this repository's.
 # Returns   : The path; undef without a plans worktree. Dies on a name %LEDGER_FILES lacks.
 sub ledger_file
 {
     my ( $name, $plans ) = @_;
-    die "AAPP: no ledger '$name' (one of " . join( ', ', sort keys %LEDGER_FILES ) . ").\n" if !exists $LEDGER_FILES{$name} || $name eq 'release_ledger';
+    die "AAPP: no ledger '$name' (one of " . join( ', ', sort keys %LEDGER_FILES ) . ").\n" if !exists $LEDGER_FILES{$name} || $name =~ /^release_/;
+    my $given = exists $LEDGER_ENV{$name} ? $ENV{ $LEDGER_ENV{$name} } : undef;
+    return $given if defined $given && $given ne '';
     $plans //= resolve()->{plans_dir};
     return defined $plans ? "$plans/$LEDGER_FILES{$name}" : undef;
+}
+
+# Usage     : if ( is_ledger_rel('done/000-issues-archive.md') ) { ... }
+# Purpose   : Whether a path below the plans worktree is a file the commit gate checks as a ledger: a
+#             ledger (%LEDGER_FILES), an issues archive's overflow, a release's ledger or issues
+#             archive, or pickup.md.
+# Returns   : 1 or 0.
+sub is_ledger_rel
+{
+    my ($rel) = @_;
+    return 0 if !defined $rel;
+    return 1 if $rel eq $PICKUP_FILE || grep { $rel eq $LEDGER_FILES{$_} } grep { !/^release_/ } keys %LEDGER_FILES;
+    my $archive = $LEDGER_FILES{issues_archive} =~ s/\.md$//r;
+    return 1 if index( $rel, "$archive-" ) == 0 && $rel =~ m{\A[^/]+/[^/]+\.md\z};
+    my ( $top, $tag, $name, @more ) = split( m{/}, $rel );
+    return $top eq 'release' && defined $name && !@more && ( $name eq $LEDGER_FILES{release_ledger} || $name eq $LEDGER_FILES{release_issues} ) ? 1 : 0;
+}
+
+# Usage     : my $rel = ledger_rel('issues_ledger')
+# Purpose   : A ledger's path inside the plans worktree, as commits name it.
+# Returns   : The relative path; dies on a name %LEDGER_FILES lacks.
+sub ledger_rel
+{
+    my ($name) = @_;
+    die "AAPP: no ledger '$name' (one of " . join( ', ', sort keys %LEDGER_FILES ) . ").\n" if !exists $LEDGER_FILES{$name} || $name =~ /^release_/;
+    return $LEDGER_FILES{$name};
 }
 
 # Usage     : my $file = archive_ledger([$plans_dir])
@@ -520,6 +565,58 @@ sub plans_queue { return ledger_file( 'plans_queue', @_ ); }
 # Returns   : The path; undef without a plans worktree.
 sub issues_queue { return ledger_file( 'issues_queue', @_ ); }
 
+# Usage     : my @files = issues_archive_files([$plans_dir])
+# Purpose   : Every issues archive: the live one, its overflow files, and the release bundles' archives.
+# Returns   : The paths that exist; empty without a plans worktree.
+sub issues_archive_files
+{
+    my ($plans) = @_;
+    my $file = issues_archive($plans);
+    return () if !defined $file;
+    my @files = grep { -f } $file;
+    my $dir   = $file =~ s{/[^/]*$}{}r;
+    push @files, grep { -f } sort glob("\Q$dir\E/000-issues-archive-*.md");
+    my $root = $dir =~ s{/[^/]*$}{}r;
+    push @files, grep { -f } sort glob("\Q$root\E/release/*/$LEDGER_FILES{release_issues}");
+    return @files;
+}
+
+# ------------------------------------------------------------------------------
+# Offline ledgers (the .offline worktree)
+# ------------------------------------------------------------------------------
+
+# Usage     : if ( offline_mounted() ) { ... }
+# Purpose   : Tells whether the .offline worktree is there.
+# Returns   : 1 when mounted, 0 otherwise.
+sub offline_mounted
+{
+    my $dir = resolve()->{offline_dir};
+    return defined $dir && -e "$dir/.git" ? 1 : 0;
+}
+
+# Usage     : my $file = offline_ledger('issues_ledger')
+# Purpose   : An issue ledger's path in the .offline worktree.
+# Returns   : The path; undef when the worktree is not mounted. Dies on a name %LEDGER_ENV lacks.
+sub offline_ledger
+{
+    my ($name) = @_;
+    die "AAPP: no offline ledger '$name' (one of " . join( ', ', sort keys %LEDGER_ENV ) . ").\n" if !exists $LEDGER_ENV{$name};
+    return offline_mounted() ? resolve()->{offline_dir} . "/$LEDGER_FILES{$name}" : undef;
+}
+
+# Usage     : my $rc = ledger_use_offline()
+# Purpose   : From here on, in this process and its children, the issue ledgers are the offline
+#             worktree's (AAPP_LEDGER_*, and AAPP_LEDGER_OFFLINE set).
+# Returns   : RETURN_OK, or RETURN_ERROR outside a repository.
+sub ledger_use_offline
+{
+    my $dir = resolve()->{offline_dir};
+    return RETURN_ERROR if !defined $dir;
+    $ENV{ $LEDGER_ENV{$_} } = "$dir/$LEDGER_FILES{$_}" foreach keys %LEDGER_ENV;
+    $ENV{AAPP_LEDGER_OFFLINE} = 1;
+    return RETURN_OK;
+}
+
 # Usage     : my $file = release_ledger('v0.9.0' [, $plans_dir])
 # Purpose   : A release's archive ledger, release/<tag>/000-archive-ledger.md.
 # Returns   : The path; undef without a plans worktree.
@@ -528,6 +625,16 @@ sub release_ledger
     my ( $tag, $plans ) = @_;
     $plans //= resolve()->{plans_dir};
     return defined $plans ? "$plans/release/$tag/$LEDGER_FILES{release_ledger}" : undef;
+}
+
+# Usage     : my $file = release_issues_archive('v0.9.0' [, $plans_dir])
+# Purpose   : A release's issues archive, release/<tag>/000-issues-archive.md.
+# Returns   : The path; undef without a plans worktree.
+sub release_issues_archive
+{
+    my ( $tag, $plans ) = @_;
+    $plans //= resolve()->{plans_dir};
+    return defined $plans ? "$plans/release/$tag/$LEDGER_FILES{release_issues}" : undef;
 }
 
 # Usage     : my @files = release_ledgers([$plans_dir])

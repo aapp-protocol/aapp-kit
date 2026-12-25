@@ -8,6 +8,7 @@ lines of a section, and writes one row or one line per call. Plain Perl over the
 - **Tables:** a table is a header line, a separator line and its rows, under a heading (`rows`,
   `each_row`, `find`; the file's only table when the heading is undef, refused when there are several).
   The table ends at its first line not starting with `|`; the section at the next heading of any level.
+  A heading matches by name: a leading emoji, on the heading or in the name asked for, is decoration.
   A row is a hash by header name, in file order (a caller that lists newest first reverses them); a
   cell the row lacks is `''`; an escaped `\|` stays in its cell. `column` gives a column's position by
   header name, refused when the header lacks it.
@@ -37,6 +38,8 @@ Run: `aapp test ledger`
 - `t/core/ledger.t::test_one_row_writes` -> `append` to a table that ends the file adds one line and keeps the rest byte for byte; to a table in the middle, at its end with missing cells empty; `replace` keeps the cells not given; `remove` keeps the rest in order; a row gone or a cell naming no column is refused; no lease is left
 - `t/core/ledger.t::test_column_add` -> a last column added to the header, the separator and every row of a table in the middle of the file, the other lines byte for byte; an append then fills it; a column the table has already is refused; no lease is left
 - `t/core/ledger.t::test_list_sections` -> `lines` of a queue level in order and of an empty one; `line_add` at the end, before the matched line and under the heading of an empty section; `line_replace` and `line_remove` on the matched line; no match and a missing heading are refused
+- `t/core/ledger.t::test_headings_match_by_name` -> a section or table is found by its heading's name: a name without the emoji finds a heading with one, another emoji or none on either side finds the same section; a write keeps the heading as the file has it; the name matches whole
 - `t/core/ledger.t::test_write_reads_fresh` -> a write applies to the file as it is at the write; a second write in one command reads the first one's result
+- `t/core/ledger.t::test_rewrite_whole_file` -> `rewrite` applies a whole-file change to the file as it is now, under its lease in `ledgers`; a change that returns nothing writes nothing; the lease is released after the call
 - `t/core/ledger.t::test_command_without_commit_restores` -> a command dying after its write leaves the ledger as before and its lease released; a command that commits keeps its row and the commit releases the lease
 - `t/core/ledger.t::test_held_ledger_refused_after_wait` -> a ledger another process holds is waited for, then the write is refused naming the holder, nothing written

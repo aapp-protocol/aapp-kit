@@ -87,7 +87,7 @@ sub log_issue
         AAPP::Issue::issue_unlock();
         return ( RETURN_OK, "#$n logged (offline): $symptom" );
     }
-    my @paths = AAPP::State::ledger_commit_paths(qw(issues roadmap));
+    my @paths = AAPP::Issue::ledger_commit_paths(qw(issues roadmap));
     my ( $c_rc, $c_why ) = @paths ? AAPP::CommitEngine::plans_commit( "issue(log): #$n", @paths ) : ( RETURN_OK, '' );
     if ( $c_rc != RETURN_OK ) {
         AAPP::Issue::issue_unlock();

@@ -6,9 +6,10 @@ use utf8;
 use 5.026;
 
 use Cwd ();
+use File::Copy ();
 use File::Path ();
 use POSIX ();
-use AAPP::Constants qw(RETURN_ERROR %EXIT_FOR);
+use AAPP::Constants qw(RETURN_OK RETURN_ERROR RETURN_NOT_FOUND %EXIT_FOR);
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/issue_ledger.md. Run alone: prove -l t/core/issue_ledger.t
@@ -19,6 +20,9 @@ our $ROADMAP = '.plans/issues_road_map.md';
 
 # The symptom of #12, its pipes escaped as the ledger writes them.
 our $SYMPTOM12 = 'Lists `🟠\|🔵` rows only; skips `NEW\|OLD`.';
+
+# The same symptom as a reader gives it: the pipes plain.
+our $SYMPTOM12_TEXT = 'Lists `🟠|🔵` rows only; skips `NEW|OLD`.';
 
 # The fields of an issue record, in the order the contract names them.
 our @FIELDS = qw(id severity type status logged location symptom plan blocks queue_section
@@ -45,7 +49,7 @@ EOF
     AAPP::Tests::write_text( $ARCHIVE, <<'EOF' );
 # Issues Archive
 
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit | Summary |
+| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | #9 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Fixed. |
 EOF
@@ -56,9 +60,12 @@ EOF
 - [ ] #10 -> Third problem. (blocks P-8)
 
 ## 📋 Queued
+### 🔺 Urgent
+### Normal
 - [ ] #11 -> Second problem. See [P-7](current/P7-fix-it.md).
 - [x] #8 -> Old one. ✅ Resolved
 - [ ] #12 -> First problem.
+### Low
 EOF
     return 1;
 }
@@ -69,7 +76,6 @@ our %WRITERS = (
     ledger_archive_row        => [ 'AAPP::Issue', 'ledger_archive_row' ],
     roadmap_prune             => [ 'AAPP::Issue', 'roadmap_prune' ],
     issue_text_add            => [ 'AAPP::Issue', 'issue_text_add' ],
-    ledger_set_archive_commit => [ 'AAPP::Plan',  'archive_commit_cell' ],
     ledger_relink             => [ 'AAPP::Plan',  'ledger_relink' ],
 );
 
@@ -78,6 +84,8 @@ our %WRITERS = (
 #             return number becomes the exit it gives a verb.
 # Returns   : { exit, out, err, ret }.
 sub state_call { my ( $self, @call ) = @_; return $self->lib_call( 'state', @call ); }
+
+sub issue_call { my ( $self, @call ) = @_; return $self->lib_call( 'issue', @call ); }
 
 sub writer_call
 {
@@ -98,16 +106,13 @@ sub rows_of
     return grep { /^\|\s*\Q$id\E\s*\|/ } split( /\n/, AAPP::Tests::read_text($path) );
 }
 
-# Usage     : my $row = archive_top()
-# Purpose   : The first row under the archive table's separator line.
+# Usage     : my $row = archive_last()
+# Purpose   : The last row of the archive table (a row is archived at its end).
 # Returns   : The line, or '' when there is none.
-sub archive_top
+sub archive_last
 {
-    my @lines = split( /\n/, AAPP::Tests::read_text($ARCHIVE) );
-    foreach my $i ( 0 .. $#lines - 1 ) {
-        return $lines[ $i + 1 ] if $lines[$i] =~ /^\|\s*:---/;
-    }
-    return '';
+    my ($last) = reverse grep { /^\|\s*#/ } split( /\n/, AAPP::Tests::read_text($ARCHIVE) );
+    return $last // '';
 }
 
 # Usage     : my $text = roadmap_text()
@@ -134,14 +139,13 @@ sub record_is
 sub test_rows_keep_escaped_pipes
 {
     my ($self) = @_;
-    my ($row) = grep { $_->[0] eq '#12' } @{ state_call( $self, 'ledger_rows' )->{ret} };
-    $self->true_or_die( defined $row, 'ledger_rows gives #12' );
-    $self->eq_or_die( scalar( @{$row} ), 9,               'nine cells' );
-    $self->eq_or_die( $row->[5],         $SYMPTOM12,      'the escaped pipes are kept' );
-    $self->eq_or_die( $row->[7],         '🟡 `Incubated`', 'the status cell' );
-    $self->eq_or_die( $row->[8],         'local',         'the source' );
-    my @planned = map { $_->[0] } @{ state_call( $self, 'ledger_rows', 'Planned' )->{ret} };
-    $self->eq_or_die( "@planned", '#11', 'a status filter selects the planned row' );
+    my @issues = @{ issue_call( $self, 'ledger_issues', $ISSUES )->{ret} };
+    my ($issue) = grep { $_->{id} eq '12' } @issues;
+    $self->true_or_die( defined $issue, 'ledger_issues gives #12' );
+    $self->eq_or_die( $issue->{symptom}, $SYMPTOM12_TEXT,  'the escaped pipes are read as pipes' );
+    $self->eq_or_die( $issue->{status},  '🟡 `Incubated`', 'the status cell' );
+    $self->eq_or_die( issue_call( $self, 'issue_line', $issue )->{ret}[0] =~ /\Q$SYMPTOM12\E/ ? 1 : 0, 1, 'its line escapes them again' );
+    $self->eq_or_die( join( ' ', map { $_->{id} } @issues ), '12 11 10', 'the rows in file order' );
     return 1;
 }
 
@@ -150,7 +154,7 @@ sub test_locate_active_archive_unknown
     my ($self) = @_;
     my %want = ( 11 => 'active', 9 => 'archive', 99 => '', 1 => '' );
     foreach my $id ( sort keys %want ) {
-        $self->eq_or_die( state_call( $self, 'ledger_locate', $id )->{ret}[0] // '', $want{$id}, "#$id is located" );
+        $self->eq_or_die( issue_call( $self, 'issue_locate', $id )->{ret}[0] // '', $want{$id}, "#$id is located" );
     }
     return 1;
 }
@@ -160,11 +164,11 @@ sub test_locate_finds_release_bundles
     my ($self) = @_;
     File::Path::make_path('.plans/release/v1.0.0');
     AAPP::Tests::write_text( '.plans/release/v1.0.0/000-issues-archive.md', <<'EOF' );
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit | Summary |
+| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | #42 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Bundled. |
 EOF
-    $self->eq_or_die( state_call( $self, 'ledger_locate', '42' )->{ret}[0] // '', 'archive', 'an id in a release bundle' );
+    $self->eq_or_die( issue_call( $self, 'issue_locate', '42' )->{ret}[0] // '', 'archive', 'an id in a release bundle' );
     return 1;
 }
 
@@ -189,8 +193,8 @@ sub test_archive_row_moves_and_prunes
 {
     my ($self) = @_;
     $self->eq_or_die( writer_call( $self,'ledger_archive_row', '12', 'def5678', 'Offers by `a|b` name' )->{exit}, 0, 'the row is archived' );
-    $self->eq_or_die( archive_top(), '| #12 | `Low` | `CLI` | 2026-10-01 | ' . today() . ' | `def5678` | Offers by `a\|b` name |',
-        'it is the archive\'s top row' );
+    $self->eq_or_die( archive_last(), '| #12 | `Low` | `CLI` | 2026-10-01 | ' . today() . ' | `def5678` | Offers by `a\|b` name |',
+        'it is the archive\'s last row' );
     $self->true_or_die( !rows_of( $ISSUES, '#12' ),          'it left the active ledger' );
     $self->true_or_die( roadmap_text() !~ /#12 /,              'its road map line is pruned' );
     $self->true_or_die( roadmap_text() =~ /#11 /,              'the other road map lines stay' );
@@ -202,7 +206,7 @@ sub test_archive_row_aborted
 {
     my ($self) = @_;
     $self->eq_or_die( writer_call( $self,'ledger_archive_row', '10', 'aborted', 'Aborted: not a bug' )->{exit}, 0, 'the row is archived' );
-    $self->eq_or_die( archive_top(), '| #10 | `Medium` | `DOCS` | 2026-09-29 | ' . today() . ' | `aborted` | Aborted: not a bug |',
+    $self->eq_or_die( archive_last(), '| #10 | `Medium` | `DOCS` | 2026-09-29 | ' . today() . ' | `aborted` | Aborted: not a bug |',
         'aborted is its commit' );
     $self->true_or_die( roadmap_text() !~ /#10 /, 'its road map line is pruned' );
     return 1;
@@ -213,8 +217,8 @@ sub test_archive_commit_corrected
     my ($self) = @_;
     writer_call( $self,'ledger_archive_row', '12', 'def5678', 'Offers by `a|b` name' );
     writer_call( $self,'ledger_archive_row', '10', 'aborted', 'Aborted: not a bug' );
-    $self->eq_or_die( writer_call( $self,'ledger_set_archive_commit', '12', 'abc1234' )->{exit}, 0, 'the commit is corrected' );
-    $self->eq_or_die( writer_call( $self,'ledger_set_archive_commit', '99', 'abc1234' )->{exit}, 3, 'an unknown id exits 3' );
+    my $r = $self->perl_call( {}, 'AAPP::Ledger::Issues', 'set_cell', $ARCHIVE, '12', 'Target Commit / Release', '`abc1234`' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'the commit is corrected' );
     my ($row) = rows_of( $ARCHIVE, '#12' );
     $self->eq_or_die( $row, '| #12 | `Low` | `CLI` | 2026-10-01 | ' . today() . ' | `abc1234` | Offers by `a\|b` name |', 'the row names the new commit' );
     my ($other) = rows_of( $ARCHIVE, '#10' );
@@ -233,8 +237,8 @@ sub test_archive_overflow_bound
     my $overflow = '.plans/done/000-issues-archive-overflow.md';
     $self->file_exists_or_die($overflow);
     $self->true_or_die( rows_of( $overflow, '#9' ) > 0, 'the oldest row moved to the overflow archive' );
-    $self->eq_or_die( state_call( $self, 'ledger_locate', $_ )->{ret}[0] // '', 'archive', "#$_ is located as archived" ) for qw(9 11);
-    my %ids = map { ( $_ => 1 ) } @{ state_call( $self, 'ledger_ids', 'archive' )->{ret} };
+    $self->eq_or_die( issue_call( $self, 'issue_locate', $_ )->{ret}[0] // '', 'archive', "#$_ is located as archived" ) for qw(9 11);
+    my %ids = map { ( $_ => 1 ) } @{ issue_call( $self, 'archive_ids' )->{ret} };
     $self->true_or_die( $ids{$_}, "#$_ is listed as archived" ) for qw(9 11 12);
     return 1;
 }
@@ -252,39 +256,15 @@ sub test_relink_ledger_and_roadmap
     return 1;
 }
 
-sub test_path_resolves_in_each_place
+sub test_queue_lookups
 {
     my ($self) = @_;
-    my $base = Cwd::getcwd() . '/places';
-    my ( $main, $wt, $rootonly ) = map { "$base/$_" } qw(main planswt rootonly);
-    File::Path::make_path( "$main/.plans/done", "$main/sub", "$wt/done", $rootonly );
-    $self->ok_cmd( 'git', 'init', '-q', $_ ) for $main, $wt, $rootonly;
-    AAPP::Tests::write_text( $_, '' ) for "$main/.plans/ISSUES.md", "$main/.plans/done/000-issues-archive.md", "$main/.plans/issues_road_map.md",
-        "$wt/ISSUES.md", "$wt/done/000-issues-archive.md", "$rootonly/ISSUES.md";
-    my $path = sub { my ( $dir, @args ) = @_; return $self->in_dir( $dir, sub { state_call( $self, 'ledger_path', @args )->{ret}[0] // '' } ); };
-    $self->eq_or_die( $path->( "$main/sub", 'issues' ),  "$main/.plans/ISSUES.md",                  'in .plans/, from a subdirectory' );
-    $self->eq_or_die( $path->( $main,       'archive' ), "$main/.plans/done/000-issues-archive.md", 'the archive in .plans/' );
-    $self->eq_or_die( $path->( $main,       'roadmap' ), "$main/.plans/issues_road_map.md",         'the road map in .plans/' );
-    $self->eq_or_die( $path->( $wt,         'issues' ),  "$wt/ISSUES.md",                           'in a plans worktree' );
-    $self->eq_or_die( $path->( $wt,         'archive' ), "$wt/done/000-issues-archive.md",          'the archive in a plans worktree' );
-    $self->eq_or_die( $path->( $rootonly,   'issues' ),  "$rootonly/ISSUES.md",                     'at the repository root' );
-    my $missing = $path->( $rootonly, 'roadmap' );
-    $self->true_or_die( $missing ne '' && !-e $missing, 'a missing road map still gets its path', $missing );
-    $self->eq_or_die( $path->( $rootonly, 'issues', $main ), "$main/.plans/ISSUES.md", 'under a root the caller names' );
-    {
-        local $ENV{AAPP_LEDGER_ISSUES} = "$wt/ISSUES.md";
-        $self->eq_or_die( $path->( $main, 'issues' ), "$wt/ISSUES.md", 'a file the caller names' );
-    }
-    return 1;
-}
-
-sub test_roadmap_entries_and_blockers
-{
-    my ($self) = @_;
-    my @open = map { /(#[0-9]+)/ ? $1 : () } @{ state_call( $self, 'roadmap_entries' )->{ret} };
-    $self->eq_or_die( "@open", '#10 #11 #12', 'the open lines in file order' );
-    $self->eq_or_die( scalar( @{ state_call( $self, 'roadmap_entries', 1 )->{ret} } ), 1, 'capped on request' );
-    $self->eq_or_die( "@{ state_call( $self, 'roadmap_blockers' )->{ret} }", '10', 'the plan blockers' );
+    $self->eq_or_die( "@{ issue_call( $self, 'queue_blocker_ids' )->{ret} }", '10', 'queue_blocker_ids: the plan blockers' );
+    $self->eq_or_die( "@{ issue_call( $self, 'queue_ids' )->{ret} }", '11 12', 'queue_ids: the open queued issues in board order' );
+    $self->eq_or_die( issue_call( $self, 'queue_level', '12' )->{ret}[0] // 'undef', 'normal', 'queue_level' );
+    $self->eq_or_die( issue_call( $self, 'queue_level', '10' )->{ret}[0] // 'undef', 'undef', 'a blocker is not queued at a level' );
+    AAPP::Tests::write_text( $ROADMAP, "# Queue\n\n## Queued\n- [ ] #11 -> no level heading\n" );
+    $self->eq_or_die( scalar( @{ issue_call( $self, 'queue_ids' )->{ret} } ), 0, 'a queue the module cannot read gives none' );
     return 1;
 }
 
@@ -322,7 +302,7 @@ sub issue_fixture
 EOF
     $self->eq_or_die( writer_call( $self,'issue_text_add', '12', 'description', 'secret description of twelve', 'tester' )->{exit}, 0, 'a description' );
     $self->eq_or_die( writer_call( $self,'issue_text_add', '12', 'note',        'secret note of twelve',        'tester' )->{exit}, 0, 'a note' );
-    return @{ state_call( $self, 'issue_records' )->{ret} };
+    return @{ issue_call( $self, 'issue_records' )->{ret} };
 }
 
 sub test_issue_records_fields
@@ -332,7 +312,7 @@ sub test_issue_records_fields
     my %by = map { ( $_->{id} => $_ ) } issue_fixture($self);
     record_is( $self, $by{'#12'},
         {   id => '#12', severity => 'low', type => 'CLI', status => 'incubated', logged => '2026-10-01', location => '`lib/a.sh`',
-            symptom => $SYMPTOM12, queue_section => 'queued', queue_level => 'normal', branch => 'fix/x', offline => 0, notes => 2 },
+            symptom => $SYMPTOM12_TEXT, queue_section => 'queued', queue_level => 'normal', branch => 'fix/x', offline => 0, notes => 2 },
         '#12' );
     record_is( $self, $by{'#11'},
         {   id => '#11', severity => 'high', type => 'CORE', status => 'planned', logged => '2026-09-30', location => '`lib/b.sh`',
@@ -345,7 +325,7 @@ sub test_issue_records_fields
         '#10' );
     $self->eq_or_die( $by{'#13'}{offline} // '', 1, 'the issue staged offline is flagged' );
     File::Path::make_path('.agents/skills/aapp-issue-tracker');
-    my ($provider) = @{ state_call( $self, 'issue_records', '12' )->{ret} };
+    my ($provider) = @{ issue_call( $self, 'issue_records', '12' )->{ret} };
     $self->eq_or_die( $provider->{notes} // '<undef>', '', 'with a tracker provider no count is given' );
     return 1;
 }
@@ -367,28 +347,43 @@ sub test_status_by_name_and_queue_checkbox
     $text .= "| #14 | `Low` | `CLI` | 2026-10-02 | `lib/c.pm` | Symptom naming ✅ and resolved. |  | 🟡 `Incubated` |\n";
     $text .= "| #15 | `Low` | `CLI` | 2026-10-02 | `lib/c.pm` | Bad status cell. |  | ✅ `Resolved` |\n";
     AAPP::Tests::write_text( $ISSUES, $text );
-    my @resolved = @{ state_call( $self, 'ledger_resolved_rows' )->{ret} };
-    $self->eq_or_die( scalar(@resolved), 1, 'only the row with non-active Status cell is resolved' );
-    $self->true_or_die( index( $resolved[0], '#15' ) >= 0, 'the resolved row is #15' );
-    $self->eq_or_die( state_call( $self, 'row_status', $resolved[0], $ISSUES )->{ret}[0], undef, 'row_status is undef for Resolved' );
-    my ($inc_row) = grep { index( $_, '#14' ) >= 0 } split( /\n/, $text );
-    $self->eq_or_die( state_call( $self, 'row_status', $inc_row, $ISSUES )->{ret}[0], 'incubated', 'row_status reads Incubated by name' );
+    my @resolved = @{ $self->lib_call( 'ledger_issues', 'resolved', $ISSUES )->{ret} };
+    $self->eq_or_die( join( ' ', map { $_->{id} } @resolved ), '15', 'only the row with a non-active Status cell is resolved' );
 
     AAPP::Tests::write_text( '.plans/no_status.md', "| # | Sev |\n| :--- | :--- |\n| #1 | Low |\n" );
-    eval { $self->perl_call( { env => { AAPP_LEDGER_ISSUES => '.plans/no_status.md' } }, 'AAPP::State', 'ledger_resolved_rows' ) };
+    eval { $self->lib_call( 'ledger_issues', 'resolved', '.plans/no_status.md' ) };
     my $err = $@;
     $self->true_or_die( $err ne '' && index( $err, 'Status' ) >= 0, 'missing Status column fails closed', $err );
 
-    $self->eq_or_die( state_call( $self, 'queue_line_done', '- [ ] #1 -> Done ✅ Resolved' )->{ret}[0], 0, 'unticked checkbox is not done' );
-    $self->eq_or_die( state_call( $self, 'queue_line_done', '1. #1 -> Done ✅ Resolved' )->{ret}[0],    0, 'numbered line is not done' );
-    $self->eq_or_die( state_call( $self, 'queue_line_done', '- [x] #1 -> Open' )->{ret}[0],             1, 'lowercase x checkbox is done' );
-    $self->eq_or_die( state_call( $self, 'queue_line_done', '- [X] #1 -> Open' )->{ret}[0],             1, 'uppercase X checkbox is done' );
-
     my $rm = AAPP::Tests::read_text($ROADMAP);
-    $rm .= "- [ ] #16 -> Title with ✅ and resolved\n";
+    $rm .= "- [ ] #16 -> Title with ✅ and resolved\n- [X] #17 -> Open\n";
     AAPP::Tests::write_text( $ROADMAP, $rm );
-    my @open = map { /(#[0-9]+)/ ? $1 : () } @{ state_call( $self, 'roadmap_entries' )->{ret} };
-    $self->true_or_die( ( grep { $_ eq '#16' } @open ) == 1, 'roadmap_entries keeps unticked line with resolved in title' );
+    $self->eq_or_die( "@{ $self->lib_call( 'ledger_issue_queue', 'done_ids', $ROADMAP )->{ret} }", '8 17', 'done_ids: the ticked lines only, x or X' );
+    $self->true_or_die( ( grep { $_ eq '16' } @{ issue_call( $self, 'queue_ids' )->{ret} } ) == 1, 'an unticked line with resolved in its title stays queued' );
+    return 1;
+}
+
+sub test_issue_counter_peek_and_allocate
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.issueId', '7' );
+    $self->ok_cmd( 'git', 'config', 'aapp.planId',  '3' );
+    $self->eq_or_die( issue_call( $self, 'next_issue_id' )->{ret}[1],     '#7', 'peek' );
+    $self->eq_or_die( issue_call( $self, 'allocate_issue_id' )->{ret}[1], '#7', 'allocate' );
+    my $counters = join( ' ', map { $self->run_cmd( 'git', 'config', '--get', $_ )->{out} =~ s/\s+$//r } qw(aapp.issueId aapp.planId) );
+    $self->eq_or_die( $counters, '8 3', 'the issue counter moves, the plan counter does not' );
+    return 1;
+}
+
+sub test_seed_issue_id
+{
+    my ($self) = @_;
+    $self->eq_or_die( issue_call( $self, 'seed_issue_id', '.plans' )->{ret}[1], 13, 'past the highest numeric id in the active ledger and the archive' );
+    unlink( $ISSUES, $ARCHIVE ) or die "cannot remove the ledgers: $!\n";
+    $self->eq_or_die( issue_call( $self, 'seed_issue_id', '.plans' )->{ret}[0], RETURN_NOT_FOUND, 'no ledgers: not found' );
+    File::Copy::copy( "$self->{kit}/templates/seeds/issues.md",              $ISSUES )  or die "copy: $!\n";
+    File::Copy::copy( "$self->{kit}/templates/seeds/done-issues-archive.md", $ARCHIVE ) or die "copy: $!\n";
+    $self->eq_or_die( issue_call( $self, 'seed_issue_id', '.plans' )->{ret}[1], 1, 'the seeds hold no row: 1' );
     return 1;
 }
 

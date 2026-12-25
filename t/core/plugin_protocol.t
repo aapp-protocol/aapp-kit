@@ -37,12 +37,17 @@ EOF
     AAPP::Tests::write_text( '.plans/issues_road_map.md', <<'EOF' );
 # Board
 
+## 🧱 Plan Blockers
+
 ## 📋 Queued
+### 🔺 Urgent
+### Normal
 - [ ] #10 -> First defect.
 - [ ] #11 -> Second defect.
 - [ ] #12 -> Third defect.
 - [ ] #13 -> Fourth defect.
 - [ ] #14 -> Fifth defect.
+### Low
 EOF
     $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'test: ledger fixture' );

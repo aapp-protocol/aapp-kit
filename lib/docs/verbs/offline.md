@@ -35,7 +35,7 @@
 - `on`: `aapp.offlineOnly true`; `off`: the key is unset
 - `status`: whether `.offline` is mounted, the mode, the staged rows, closed issues, draft plans and waiting steps
 - `sync`, in this order: the outbox; then each staged issue, oldest first: `issue.log` with the whole issue, its description and notes, and the id that comes back (the tracker's key or number; the kit's counter when the provider declines and the ledgers are the record) replaces the temporary one in the row, in the plans' `Target Issue` and `Blocked On`, in the work queue, in staged drafts and in the store; the row moves to the main ledger, and an issue queued while offline is queued under its real id (P-89); an issue closed or withdrawn offline gets its archive row with `logged offline as #<temp>` in its summary, and the provider gets `issue.close` or `issue.abort`. Then each draft plan: the real plan id, the file renamed and moved to `.plans/current/` as `🟣 Under Review`, every reference to `P-<temp>` rewritten, `Plan drafted offline as P-<temp>` in its change log, and the refine checklist written into `.plans/pickup/scratch/P-<real>.md` when none is there (an offline draft writes none: its id is temporary)
-- commits made offline name the temporary id and are never rewritten; `aapp issue fix <temp>`, `ledger_locate` and `ledger_row` resolve a former id to the real one
+- commits made offline name the temporary id and are never rewritten; `aapp issue fix <temp>`, `AAPP::Issue::issue_locate` and `issue_row` resolve a former id to the real one
 - `sync` commits once on the plans branch, `offline(sync): publish what was staged offline`: the ledgers and the changed plans where the ledgers are the record; only the plans where the tracker keeps it
 - `unmount`: the worktree is removed; the branch `offline` keeps what was staged
 
@@ -62,7 +62,7 @@ Run: `aapp test verb offline`
 - `t/verb/offline.t::test_unmount_refuses_when_dirty` -> `unmount` refuses while something is staged; `force` unmounts, and the branch keeps it
 - `t/verb/offline.t::test_offline_sync_promotes_and_relinks` -> `sync` moves a row to `.plans` under its real id and rewrites the plan's `Blocked On`
 - `t/verb/offline.t::test_sync_preserves_offline_commit_messages` -> an issue closed offline is archived under its real id with `logged offline as #<temp>`; the commit subject is unchanged
-- `t/verb/offline.t::test_former_id_lookup_resolves_to_canonical` -> `ledger_locate` and `ledger_row` resolve a former offline id
+- `t/verb/offline.t::test_former_id_lookup_resolves_to_canonical` -> `AAPP::Issue::issue_locate` and `issue_row` resolve a former offline id
 - `t/verb/offline.t::test_sync_sends_description_and_notes` -> the `log` payload carries description and notes; the store's entries move to the real id
 - `t/verb/offline.t::test_sync_keeps_failed_row_staged` -> an issue the provider fails on stays staged and is reported; the others are published
 - `t/verb/offline.t::test_offline_draft_takes_temporary_plan_id` -> an unreachable plan-id provider: the draft is in `.offline/current/` under a temporary id; the next takes the following one

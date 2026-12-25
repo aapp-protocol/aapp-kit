@@ -49,6 +49,7 @@ sub sandbox
     $self->git_or_die( 'cfg',        AAPP::Git::Config::config_set( 'aapp.issueFixWait',   '0' ) );
     $self->git_or_die( 'cfg',        AAPP::Git::Config::config_set( 'aapp.planWorktrees',  $opt{plan_wt} // 'off' ) );
     $self->git_or_die( 'cfg',        AAPP::Git::Config::config_set( 'aapp.issueId',        '13' ) );
+    $self->git_or_die( 'cfg',        AAPP::Git::Config::config_set( 'aapp.planId',         '2' ) );
     $self->git_or_die( 'cfg',        AAPP::Git::Config::config_set( 'aapp.issueTypes',     $opt{types} // 'CORE CLI DOCS BUG' ) );
 
     my $rows = $opt{rows} // join( "\n",
@@ -60,7 +61,7 @@ sub sandbox
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
         "# Archive\n\n$AHDR\n$ASEP\n| #5 | `Low` | `CLI` | 2026-08-01 | 2026-08-02 | `0000000` | Old. |\n" );
     AAPP::Tests::write_text( '.plans/issues_road_map.md',
-        $opt{roadmap} // "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n- [ ] #11 -> Second defect.\n- [ ] #10 -> Pipe breaks.\n- [ ] #12 -> Third defect.\n" );
+        $opt{roadmap} // "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n- [ ] #11 -> Second defect.\n- [ ] #10 -> Pipe breaks.\n- [ ] #12 -> Third defect.\n### Low\n" );
     $self->git_or_die( 'stage plans',  AAPP::Git::Index::stage( [ 'ISSUES.md', 'done/000-issues-archive.md', 'issues_road_map.md' ], { dir => '.plans' } ) );
     $self->git_or_die( 'commit plans', AAPP::Git::Index::commit( 'chore: fixture ledgers', { dir => '.plans', hooks => 0 } ) );
     return 1;
@@ -186,7 +187,7 @@ sub test_failing_provider_refuses_allocation
 sub test_queue_appends_to_road_map
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $r = $self->verb_call( 'issue', 'queue', '10' );
     $self->eq_or_die( $r->{exit}, 0, 'queue 10 succeeds: ' . $r->{err} );
     $self->match_or_die( AAPP::Tests::read_text('.plans/issues_road_map.md'), qr/- \[ \] #10/, '#10 added to road map' );
@@ -221,7 +222,7 @@ sub test_queue_refuses_invalid_or_resolved
 sub test_fix_refuses_unqueued_issue
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $r = $self->verb_call( 'issue', 'fix', '10' );
     $self->true_or_die( $r->{exit} != 0, 'fix of unqueued issue refused' );
     $self->match_or_die( $r->{out} . $r->{err}, qr/aapp issue queue 10/, 'names queue command' );
@@ -251,7 +252,7 @@ sub test_fix_next_blocker_falls_back_to_queued
 sub test_log_does_not_append_to_road_map
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $before = AAPP::Tests::read_text('.plans/issues_road_map.md');
     $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Unqueued defect' );
     $self->eq_or_die( AAPP::Tests::read_text('.plans/issues_road_map.md'), $before, 'road map unchanged by log' );
@@ -264,7 +265,7 @@ sub test_planning_health_validates_queue_format
     sandbox($self);
     my $ok = $self->perl_call( {}, 'AAPP::Health', 'check_planning_health' );
     $self->true_or_die( $ok->{exit} == 0 && $ok->{ret}[1] !~ /\[Work Queue\]/, 'two sections pass health', $ok->{ret}[1] );
-    AAPP::Tests::write_text( '.plans/issues_road_map.md', "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n\n## Extra\n" );
+    AAPP::Tests::write_text( '.plans/issues_road_map.md', "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n\n## Extra\n" );
     my $bad = $self->perl_call( {}, 'AAPP::Health', 'check_planning_health' );
     $self->true_or_die( $bad->{ret}[0] == RETURN_FAIL && $bad->{ret}[1] =~ /\[Work Queue\] '## Extra'/, 'extra ## section refused by health', $bad->{ret}[1] );
     return 1;
@@ -273,7 +274,7 @@ sub test_planning_health_validates_queue_format
 sub test_queue_sends_provider_steps
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n- [ ] #11 -> Second defect.\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n- [ ] #11 -> Second defect.\n### Low\n" );
     my $ctl = File::Temp::tempdir( 'aapp-q-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\ncat >> "$ctl/log"\necho '{"status":"ok"}'\n} );
     $self->verb_call( 'issue', 'queue', '10' );
@@ -315,7 +316,7 @@ EOF
 sub test_queue_levels
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     $self->verb_call( 'issue', 'queue', '10' );
     $self->verb_call( 'issue', 'queue', '11', 'urgent' );
     $self->verb_call( 'issue', 'queue', '12', 'low' );
@@ -329,7 +330,7 @@ sub test_queue_levels
 sub test_queue_moves_between_levels
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     $self->verb_call( 'issue', 'queue', '10', 'low' );
     my $r = $self->verb_call( 'issue', 'queue', '10', 'urgent' );
     $self->eq_or_die( $r->{exit}, 0, 'move level succeeds: ' . $r->{err} );
@@ -358,7 +359,7 @@ sub test_health_knows_the_levels
     sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n\n### 🔺 Urgent\n\n### Normal\n\n### Low\n" );
     my $ok = $self->perl_call( {}, 'AAPP::Health', 'check_planning_health' );
     $self->true_or_die( $ok->{exit} == 0 && $ok->{ret}[1] !~ /\[Work Queue\]/, 'three queue levels pass health', $ok->{ret}[1] );
-    AAPP::Tests::write_text( '.plans/issues_road_map.md', "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n\n### Bogus\n" );
+    AAPP::Tests::write_text( '.plans/issues_road_map.md', "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n\n### Bogus\n### Normal\n### Low\n" );
     my $bad = $self->perl_call( {}, 'AAPP::Health', 'check_planning_health' );
     $self->true_or_die( $bad->{ret}[0] == RETURN_FAIL && $bad->{ret}[1] =~ /\[Work Queue\] '### Bogus'/, 'unknown ### heading refused', $bad->{ret}[1] );
     return 1;
@@ -367,7 +368,7 @@ sub test_health_knows_the_levels
 sub test_list_shows_severity_dates_status
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     $self->verb_call( 'issue', 'queue', '10', 'urgent' );
     my $r = $self->verb_call( 'issue', 'list' );
     $self->eq_or_die( $r->{exit}, 0, 'list succeeds' );
@@ -378,7 +379,7 @@ sub test_list_shows_severity_dates_status
 sub test_status_empty_queue_lists_no_issue
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $r = $self->verb_call('status');
     $self->eq_or_die( $r->{exit}, 0, 'status succeeds' );
     $self->match_or_die( $r->{out}, qr/nothing.*queued|0 queued/i, 'says nothing queued' );
@@ -389,7 +390,7 @@ sub test_status_empty_queue_lists_no_issue
 sub test_status_shows_queue_with_facts
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n\n### 🔺 Urgent\n- [ ] #10 -> Pipe breaks. (queued 2026-09-05)\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n\n### 🔺 Urgent\n- [ ] #10 -> Pipe breaks. (queued 2026-09-05)\n### Normal\n### Low\n" );
     my $r = $self->verb_call('status');
     $self->match_or_die( $r->{out}, qr/#10.*Low.*2026-09-01/s, 'shows queued #10 with facts' );
     $self->true_or_die( $r->{out} !~ /#11\b/, 'omits unqueued #11' );
@@ -427,7 +428,7 @@ EOF
 sub test_offline_sync_rewrites_queued_id
 {
     my ($self) = @_;
-    sandbox( $self, offline => 'true', roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, offline => 'true', roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $ctl = File::Temp::tempdir( 'aapp-oq-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     AAPP::Tests::write_text( "$ctl/fail", '1' );
     write_plugin( 'aapp-issue-tracker', <<"EOF" );
@@ -466,7 +467,7 @@ sub test_close_relocates_prunes_and_commits
     my ($self) = @_;
 
     # Kind 3 wired repo flow: log -> queue -> fix -> real .githooks commit -> close
-    sandbox( $self, wired => 1, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, wired => 1, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $log = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'E2E issue lane bug' );
     $self->eq_or_die( $log->{exit}, 0, 'log succeeds' );
     $self->verb_call( 'issue', 'queue', '13' );
@@ -607,7 +608,7 @@ sub test_status_pillar_same_layout
     sandbox(
         $self,
         rows    => _row( 10, '`Low`', '`CLI`', '2026-09-01', '`a.sh`', $long ),
-        roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n- [ ] #10 -> $long\n"
+        roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n- [ ] #10 -> $long\n### Low\n"
     );
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_set( 'aapp.statusTextMax', '30' ) );
     my $r = $self->verb_call('status');
@@ -738,6 +739,7 @@ sub test_no_ledgers_with_provider_allocates
     sandbox($self);
     AAPP::Tests::write_text( '.plans/ISSUES.md', "# Issues\n\n$HDR\n$SEP\n" );
     unlink '.plans/done/000-issues-archive.md';
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'test: empty ledgers', '--no-verify', '--', 'ISSUES.md', 'done/000-issues-archive.md' );
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_unset('aapp.issueId') );
     write_plugin( 'aapp-issue-tracker', qq{#!/bin/sh\necho '{"status":"ok","id":"#88"}'\n} );
     my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'With provider' );
@@ -1673,7 +1675,7 @@ sub test_fix_and_close_with_key_id
     sandbox(
         $self,
         rows    => _row( 'PROJ-101', '`Low`', '`CLI`', '2026-09-01', '`a.sh`', 'Key ID bug' ),
-        roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n- [ ] #PROJ-101 -> Key ID bug.\n",
+        roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n- [ ] #PROJ-101 -> Key ID bug.\n### Low\n",
     );
     my $fx = $self->verb_call( 'issue', 'fix', 'proj-101' );
     $self->eq_or_die( $fx->{exit}, 0, 'fix proj-101 opens: ' . $fx->{err} );
@@ -1694,7 +1696,7 @@ sub test_write_guard_binds_key_id_fix
     sandbox(
         $self,
         rows    => _row( 'PROJ-101', '`Low`', '`CLI`', '2026-09-01', '`a.sh`', 'Key ID guard' ),
-        roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n- [ ] #PROJ-101 -> Key ID guard.\n",
+        roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n- [ ] #PROJ-101 -> Key ID guard.\n### Low\n",
     );
     $self->verb_call( 'issue', 'fix', 'PROJ-101' );
     my $wt  = '.workspace/fix-PROJ-101';
@@ -2255,7 +2257,7 @@ sub test_group_done_moves_issues_to_parent
 sub test_log_writes_row_with_kit_id
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $r = $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'a.sh', 'Kit id row' );
     $self->eq_or_die( $r->{exit}, 0, 'log succeeds' );
     $self->true_or_die( has_row(13) && AAPP::Tests::read_text('.plans/issues_road_map.md') !~ /#13/, 'row #13 written, not queued' );
@@ -2265,7 +2267,7 @@ sub test_log_writes_row_with_kit_id
 sub test_log_default_type_core
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     $self->ok_cmd( 'git', 'config', '--unset', 'aapp.issueTypes' );
     my $core = $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'Default type' );
     $self->eq_or_die( $core->{exit}, 0, 'CORE is the type without a list: ' . $core->{err} );
@@ -2280,7 +2282,7 @@ sub test_log_default_type_core
 sub test_log_symptom_last
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $r = $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'note', 'The detail', 'file', 'a.sh', 'file', 'b.sh', 'Keywords in any order' );
     $self->eq_or_die( $r->{exit}, 0, 'keywords in any order before the symptom: ' . $r->{err} );
     $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/\| #13 \|[^\n]*`a\.sh`, `b\.sh` \| Keywords in any order \|/, 'both files and the symptom in the row' );
@@ -2295,7 +2297,7 @@ sub test_log_symptom_last
 sub test_log_type_exact_letters
 {
     my ($self) = @_;
-    sandbox( $self, types => 'CORE Cli', roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, types => 'CORE Cli', roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $before = AAPP::Tests::read_text('.plans/ISSUES.md');
     foreach my $type (qw(core CLI)) {
         my $r = $self->verb_call( 'issue', 'log', 'Low', $type, "Type $type" );
@@ -2328,7 +2330,7 @@ sub test_log_type_not_on_list_refused
 sub test_log_severity_from_kit_list
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $before = AAPP::Tests::read_text('.plans/ISSUES.md');
     foreach my $sev (qw(high Severe)) {
         my $r = $self->verb_call( 'issue', 'log', $sev, 'CORE', "Severity $sev" );
@@ -2829,7 +2831,7 @@ sub test_failed_sync_changes_nothing
 sub test_rows_cut_to_limit
 {
     my ($self) = @_;
-    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n" );
+    sandbox( $self, roadmap => "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n### Low\n" );
     my $ctl = File::Temp::tempdir( 'aapp-cl-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     _enable_tracker_mode( $self, $ctl );
     $self->git_or_die( 'cfg', AAPP::Git::Config::config_set( 'aapp.issueCacheMax',   '2' ) );

@@ -29,7 +29,7 @@ our %SPEC = (
     targets => [
         {   name  => 'num',
             count => 'one',
-            check => sub { return $_[0] eq 'next-blocker' || AAPP::State::issue_id_valid( $_[0] ) ? 1 : 0; }
+            check => sub { return $_[0] eq 'next-blocker' || AAPP::IssueId::issue_id_valid( $_[0] ) ? 1 : 0; }
         },
     ],
     keywords => { file => 'optional-plus', group => 'optional', reason => 'optional' },
@@ -93,7 +93,7 @@ sub fix
     }
     my $n;
     if ( $sub ne 'next-blocker' ) {
-        ( my $b_rc, $n ) = AAPP::State::issue_id_body($sub);
+        ( my $b_rc, $n ) = AAPP::IssueId::issue_id_body($sub);
         if ( $b_rc != RETURN_OK ) {
             return ( RETURN_FAIL, $n );
         }
@@ -115,7 +115,7 @@ sub fix
     if ( defined $n && -f "$plans/" . AAPP::MiniPlan::mini( 'issue', $n )->{file_rel} ) {
         return _add_files( $plans, $n, $opt, $data );
     }
-    if ( defined $n && !grep { $_ eq $n } AAPP::State::roadmap_blockers(), AAPP::State::roadmap_queued() ) {
+    if ( defined $n && !grep { $_ eq $n } AAPP::Issue::queue_blocker_ids(), AAPP::Issue::queue_ids() ) {
         return ( RETURN_FAIL, "#$n is not queued for work. A person queues it with 'aapp issue queue $n'." );
     }
     return _open( $plans, $n, $opt, $gfile, $gbr, $data, $view );
@@ -202,11 +202,11 @@ sub _add_files
     if ( !@files ) {
         return ( RETURN_FAIL, "#$n is already being fixed; add files with 'file <path>'." );
     }
-    my $row = AAPP::State::ledger_row($n);
-    if ( !defined $row ) {
+    my $issue = AAPP::Issue::issue_row($n);
+    if ( !defined $issue ) {
         return ( RETURN_FAIL, "#$n is not an active issue in ISSUES.md." );
     }
-    my @loc = AAPP::Issue::location_paths($row);
+    my @loc = AAPP::Issue::location_paths($issue);
     my ( $d_rc, $d_why ) = _check_declared( $n, \@loc, @files );
     if ( $d_rc == RETURN_OK ) {
         ( $d_rc, $d_why ) = _check_files( $plans, $n, $opt, map { $_->[0] } @files );
@@ -289,12 +289,12 @@ sub _open
             }
         }
         if ( !@bare ) {
-            my $row = AAPP::State::ledger_row($n);
-            if ( !defined $row ) {
+            my $issue = AAPP::Issue::issue_row($n);
+            if ( !defined $issue ) {
                 AAPP::Issue::issue_unlock();
                 return ( RETURN_FAIL, "#$n is not an active issue in ISSUES.md." );
             }
-            my @loc = AAPP::Issue::location_paths($row);
+            my @loc = AAPP::Issue::location_paths($issue);
             @bare    = @loc;
             @entries = @loc;
             my ( $d_rc, $d_why ) = _check_declared( $n, \@loc, @{ $opt->{files} } );
@@ -325,7 +325,7 @@ sub _open
         } else {
             my $branch;
             ( $branch, $gone ) = AAPP::Issue::issue_branch_state($n);
-            if ( !$asked && ( ( AAPP::State::ledger_cell( $n, 'branch' ) // '' ) eq '' || $gone ne '' ) ) {
+            if ( !$asked && ( ( AAPP::Issue::issue_active($n) // { branch => '' } )->{branch} eq '' || $gone ne '' ) ) {
                 my $a_rc;
                 ( $a_rc, $asked_branch ) = AAPP::Issue::issue_ask_branch( $n, @bare );
                 if ( $a_rc != RETURN_OK ) {
@@ -364,7 +364,7 @@ sub _next
             if ( !defined $raw || ref($raw) || $raw eq '' ) {
                 return ( RETURN_FAIL, "Provider must print {\"id\": ...} for next-blocker." );
             }
-            my ( $b_rc, $body ) = AAPP::State::issue_id_body($raw);
+            my ( $b_rc, $body ) = AAPP::IssueId::issue_id_body($raw);
             if ( $b_rc != RETURN_OK ) {
                 return ( RETURN_FAIL, $body );
             }
@@ -406,7 +406,7 @@ sub _start
         return ( RETURN_ERROR, $s_why );
     }
     my @paths = ( $m->{file_rel} );
-    foreach my $lp ( AAPP::State::ledger_commit_paths('issues') ) {
+    foreach my $lp ( AAPP::Issue::ledger_commit_paths('issues') ) {
         my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [$lp] } );
         push @paths, $lp if $changed;
     }

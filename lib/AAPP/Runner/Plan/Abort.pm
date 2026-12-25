@@ -27,7 +27,7 @@ use AAPP::Git        ();
 use AAPP::Git::Index ();
 use AAPP::Git::Refs  ();
 
-our $LEDGER = 'aborted/000-aborted-ledger.md';
+our $LEDGER = AAPP::Paths::ledger_rel('aborted_ledger');
 
 # The tokens after the plan, by the field of %ab each sets.
 our %FLAGS = ( 'keep-branch' => 'keep', 'keep-review' => 'keep_review', force => 'force', 'force-cleanup' => 'forceclean', confirm => 'confirm' );
@@ -75,7 +75,7 @@ sub abort_plan
     my %ab = %{$abref};
     my $n = $query =~ s/\.md$//r;
     my $mini = AAPP::MiniPlan::of_name($n);
-    if ( defined $mini && $mini->{type} eq 'issue' && ( AAPP::State::issue_fix_id($n) )[0] == RETURN_OK ) {
+    if ( defined $mini && $mini->{type} eq 'issue' && ( AAPP::MiniPlan::issue_fix_id($n) )[0] == RETURN_OK ) {
         return ( RETURN_FAIL, "$n is an issue's mini plan; drop it with 'aapp issue abort $mini->{key}'." );
     }
     if ( defined $mini && $mini->{type} ne 'issue' ) {
@@ -209,7 +209,7 @@ sub check_issue
 {
     my ($pf) = @_;
     my $n = AAPP::Plan::target_issue($pf);
-    if ( defined $n && !defined AAPP::State::ledger_locate($n) ) {
+    if ( defined $n && !defined AAPP::Issue::issue_locate($n) ) {
         return ( RETURN_FAIL, "Target issue #$n is in neither ISSUES.md nor done/000-issues-archive.md." );
     }
     return ( RETURN_OK, '' );
@@ -225,7 +225,7 @@ sub archive
     my ($ab)  = @_;
     my $plans = AAPP::State::plans_root();
     my ( $pf, $pid ) = @{$ab}{qw(pf pid)};
-    my @keep  = ( ( map { 'current/' . File::Basename::basename($_) } glob("$plans/current/*.md") ), $LEDGER, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ),
+    my @keep  = ( ( map { 'current/' . File::Basename::basename($_) } glob("$plans/current/*.md") ), $LEDGER, AAPP::Issue::ledger_commit_paths( 'issues', 'roadmap' ),
         $AAPP::Plan::QUEUE_FILE );
     my %snap = map { $_ => AAPP::Plan::snapshot("$plans/$_") } grep { -f "$plans/$_" } @keep;
     @{$ab}{qw(paths new dests issues rc)} = ( [], [], [], [], RETURN_OK );
@@ -256,7 +256,7 @@ sub archive
         }
     }
     AAPP::Plan::queue_prune($_) foreach map { AAPP::Plan::id_of($_) } @{ $ab->{dests} };
-    foreach my $f ( $LEDGER, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ), $AAPP::Plan::QUEUE_FILE ) {
+    foreach my $f ( $LEDGER, AAPP::Issue::ledger_commit_paths( 'issues', 'roadmap' ), $AAPP::Plan::QUEUE_FILE ) {
         my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [$f] } );
         push @{ $ab->{paths} }, $f if $changed;
     }
@@ -337,21 +337,22 @@ sub archive_one
     if ( $edited != RETURN_OK ) {
         return ( RETURN_ERROR, $e_why );
     }
-    my $led = "$plans/$LEDGER";
+    my $led = AAPP::Paths::aborted_ledger($plans);
+    require AAPP::Ledger::Aborted;
     if ( !-f $led ) {
-        my @head = ( '# 🗑️ Aborted Plans Ledger', '', 'Append-only ledger of plans abandoned with `aapp plan abort`.', '',
-            '| Date Aborted | Plan ID | Plan File | Target Issue | Reason | Commits |', '| :--- | :--- | :--- | :--- | :--- | :--- |' );
+        my @head = ( '# 🗑️ Aborted Plans Ledger', '', 'Append-only ledger of plans abandoned with `aapp plan abort`.', '', AAPP::Ledger::Aborted::table() );
         if ( AAPP::Plan::write_lines( $led, \@head ) != RETURN_OK ) {
             return ( RETURN_ERROR, "Could not write $led." );
         }
         push @{ $ab->{new} }, $led;
     }
-    my $row = "| $today | `$pid` | [`$bname`]($bname) | " . AAPP::Plan::target_cell($dest) . ' | ' . ( $reason =~ s/\|/\\|/gr ) . ' | ' . ( shas($dest) || 'none' ) . ' |';
-    if ( AAPP::Plan::archive_ledger_add( $led, $row ) != RETURN_OK ) {
-        return ( RETURN_ERROR, "Could not add $pid to $led." );
+    my $plan = { date => $today, plan_id => $pid, file => $bname, target_issue => AAPP::Plan::target_cell($dest), reason => $reason, commits => [ AAPP::State::plan_commits($dest) ] };
+    my ( $a_rc, $a_why ) = eval { AAPP::Ledger::Aborted::add( $led, $plan ) };
+    if ( !defined $a_rc || $a_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, "Could not add $pid to $led: " . ( $a_why // $@ ) =~ s/\n\z//r );
     }
     my $issue = AAPP::Plan::target_issue($dest);
-    if ( defined $issue && index( AAPP::State::ledger_row($issue) // '', "](current/$bname)" ) >= 0 ) {
+    if ( defined $issue && index( ( AAPP::Issue::issue_row($issue) // { link => '' } )->{link}, "](current/$bname)" ) >= 0 ) {
         my ( $i_rc, $i_why ) = AAPP::Issue::mark_incubated( $issue, "[$pid](aborted/$bname)" );
         if ( $i_rc != RETURN_OK ) {
             return ( RETURN_ERROR, $i_why );

@@ -9,6 +9,7 @@ use Encode ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Lease ();
 use AAPP::State ();
+use AAPP::Text ();
 
 # The ledger base (P-166): the rows of a Markdown table under a heading, and the list lines of a
 # section, read and written one per call. Plain Perl over the built-in open, no AAPP::Doc layer. It
@@ -272,6 +273,17 @@ sub line_remove
     );
 }
 
+# Usage     : my ( $rc, $message ) = rewrite($file, sub { my ($lines) = @_; ...; return \@new })
+# Purpose   : A change of a ledger file that is no row or line of its kind (a link rewritten across
+#             rows, an id renamed, a section reset), under the file's lease on a fresh read: the code
+#             gets the lines and returns the lines to write, or undef to write nothing.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message) when the lease is refused; dies on an I/O error.
+sub rewrite
+{
+    my ( $file, $code ) = @_;
+    return _leased( $file, sub { return $code->( $_[0] ) } );
+}
+
 # ------------------------------------------------------------------------------
 # Internals
 # ------------------------------------------------------------------------------
@@ -340,14 +352,16 @@ sub _append_line
 }
 
 # Usage     : my ( $from, $to ) = _section(\@lines, $heading, $file)
-# Purpose   : The lines under a heading, up to the next heading of any level (or the end).
+# Purpose   : The lines under a heading, up to the next heading of any level (or the end). Headings
+#             match by name: a leading emoji, on either side, is decoration (AAPP::Text::heading_name).
 # Returns   : (first index after the heading, index of the next heading); dies when the heading is missing.
 sub _section
 {
     my ( $lines, $heading, $file ) = @_;
+    my $want = AAPP::Text::strip_leading_emoji($heading);
     foreach my $i ( 0 .. $#{$lines} ) {
-        my ($text) = $lines->[$i] =~ $HEADING;
-        next if !defined $text || $text ne $heading;
+        my ( undef, $name ) = AAPP::Text::heading_name( $lines->[$i] );
+        next if !defined $name || $name ne $want;
         my $to = $i + 1;
         $to++ while $to < @{$lines} && $lines->[$to] !~ $HEADING;
         return ( $i + 1, $to );

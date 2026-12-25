@@ -187,6 +187,7 @@ sub test_fingerprint_guard
     my $r_edit = $self->verb_call( 'pickup', 'edit', '1', 'Hacked Title', 'Desc' );
     $self->eq_or_die( $r_edit->{exit}, 1, 'fingerprint mismatch refuses edit by index' );
     $self->match_or_die( $r_edit->{err}, qr/fingerprint mismatch/, 'diagnostic names fingerprint mismatch' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'restore', '--', 'pickup.md' );
 
     return 1;
 }

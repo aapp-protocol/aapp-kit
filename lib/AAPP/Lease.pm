@@ -42,25 +42,27 @@ sub lease_list
 }
 
 # Usage     : my ( $rc, $message ) = commit_leases($plans_root, { approved => 1 }, @paths)
-# Purpose   : Before a plans commit, the gate: every plan file among the paths is held by this process,
-#             unchanged since its holder's last write (content included); a file not leased yet is
-#             leased first, waiting while another command holds it. Unless approved (aapp plan commit,
-#             amend decision: hand edits their own checks let through), the file was clean when its
+# Purpose   : Before a plans commit, the gate: every plan file and ledger file (AAPP::Paths::is_ledger_rel)
+#             among the paths is held by this process, unchanged since its holder's last write (content
+#             included); a file not leased yet is leased first (plans or ledgers), waiting while another
+#             command holds it. Unless approved (aapp plan commit, amend decision, aapp issue commit,
+#             aapp pickup commit: hand edits their own checks let through), the file was clean when its
 #             lease was taken: its start hash is its committed version's (at its origin, for a moved
 #             plan; a file never committed passes). A removed file needs its lease only.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub commit_leases
 {
     my ( $plans, $opt, @paths ) = @_;
-    foreach my $rel ( grep { AAPP::Doc::is_plan_rel($_) } @paths ) {
-        my $file  = "$plans/$rel";
-        my $entry = lease_of($file);
+    foreach my $rel (@paths) {
+        my $domain = AAPP::Doc::is_plan_rel($rel) ? 'plans' : AAPP::Paths::is_ledger_rel($rel) ? 'ledgers' : next;
+        my $file   = "$plans/$rel";
+        my $entry  = lease_of($file);
         if ( !-e $file ) {
             next;
         }
         if ( !$entry ) {
             my $l_rc;
-            ( $l_rc, $entry ) = lease( 'plans', $file );
+            ( $l_rc, $entry ) = lease( $domain, $file );
             return ( $l_rc, $entry ) if $l_rc != RETURN_OK;
         }
         my ( $c_rc, $c_why ) = lease_check($entry);
@@ -68,11 +70,26 @@ sub commit_leases
             return ( $c_rc, $c_why );
         }
         if ( !$opt->{approved} && !started_clean( $plans, $entry ) ) {
-            require AAPP::Plan;
-            return ( RETURN_FAIL, "$rel has uncommitted edits; commit them with 'aapp plan commit " . AAPP::Plan::id_of($file) . " \"<what changed>\"' first." );
+            return ( RETURN_FAIL, "$rel has uncommitted edits; " . _clean_hint( $rel, $file ) );
         }
     }
     return ( RETURN_OK, '' );
+}
+
+# Usage     : my $hint = _clean_hint('ISSUES.md', $file)
+# Purpose   : How a file with hand edits gets committed (its approved channel) or put back.
+# Returns   : The hint.
+sub _clean_hint
+{
+    my ( $rel, $file ) = @_;
+    if ( AAPP::Doc::is_plan_rel($rel) ) {
+        require AAPP::Plan;
+        return "commit them with 'aapp plan commit " . AAPP::Plan::id_of($file) . " \"<what changed>\"' first.";
+    }
+    return "commit them with 'aapp pickup commit \"<what changed>\"' first." if $rel eq $AAPP::Paths::PICKUP_FILE;
+    return "commit them with 'aapp issue commit \"<what changed>\"' first."
+        if grep { $rel eq AAPP::Paths::ledger_rel($_) } qw(issues_ledger issues_queue);
+    return "put them back with 'git -C .plans restore -- $rel' first: a verb writes this file.";
 }
 
 # Usage     : if ( started_clean($plans_root, $lease_entry) ) { ... }

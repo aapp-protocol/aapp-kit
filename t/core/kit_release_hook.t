@@ -95,7 +95,10 @@ sub test_release_runs_kit_hook
     my ($self) = @_;
     File::Path::make_path('.plans/done');
     AAPP::Tests::write_text( '.plans/done/000-archive-ledger.md',
-        "# 🗄️ Master Archive Ledger\n| Date | Plan ID | Blueprint / Specification | Target Issue / Milestone | Verification Commit | Impact Summary |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n" );
+        "# 🏛️ Archival Ledger (Completed Plans DB)\n\n## 🏷️ Shipped Releases\n"
+          . "| Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |\n| :--- | :--- | :--- | :---: | :---: | :--- | :--- |\n\n"
+          . "## ⚡ Current Unreleased Cycle\n"
+          . "| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n" );
     AAPP::Tests::write_text( 'CHANGELOG.md', "# Changelog\n## [Unreleased]\n### Added\n- Sample feature\n" );
     $self->ok_cmd( 'git', 'add', '.plans', 'CHANGELOG.md' );
     $self->ok_cmd( 'git', 'commit', '-qm', 'setup for release' );

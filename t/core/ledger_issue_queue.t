@@ -155,43 +155,6 @@ sub test_writes
     return 1;
 }
 
-sub test_matches_todays_code
-{
-    my ($self) = @_;
-    project_queue($self);
-    my $old = sub { my ( $fn, @args ) = @_; return @{ $self->perl_call( {}, 'AAPP::State', $fn, @args )->{ret} } };
-    $self->eq_or_die( join( ' ', map { $_->{id} } AAPP::Ledger::IssueQueue::blockers($ROADMAP) ), join( ' ', $old->('roadmap_blockers') ), 'blockers as roadmap_blockers' );
-    $self->eq_or_die( join( ' ', map { $_->{id} } AAPP::Ledger::IssueQueue::queued($ROADMAP) ), join( ' ', $old->('roadmap_queued') ), 'queued as roadmap_queued' );
-    foreach my $id (qw(311 303 305 999)) {
-        $self->eq_or_die( AAPP::Ledger::IssueQueue::level_of( $ROADMAP, $id ) // 'undef', ( $old->( 'roadmap_queue_level', $id ) )[0] // 'undef', "level_of as roadmap_queue_level: #$id" );
-        $self->eq_or_die( AAPP::Ledger::IssueQueue::date_of( $ROADMAP, $id ) // 'undef', ( $old->( 'roadmap_queue_date', $id ) )[0] // 'undef', "date_of as roadmap_queue_date: #$id" );
-    }
-    $self->eq_or_die( join( ',', AAPP::Ledger::IssueQueue::sections($ROADMAP) ), join( ',', map { s/^#+\s+//r } $old->('roadmap_sections') ), 'sections as roadmap_sections' );
-    foreach my $line ( grep {/^\s*- \[/} split( /\n/, $QUEUE ), '- [x]#12 glued', '  - [X] #12 -> indented' ) {
-        my $new = eval { AAPP::Ledger::IssueQueue::queued_parse($line)->{done} } // 0;
-        $self->eq_or_die( $new, AAPP::State::queue_line_done($line), "done as queue_line_done: $line" );
-    }
-    my $empty = $QUEUE =~ s/- \[[ x]\] #30[05] .*\n//gr;
-    my @cases = (
-        [ 'blocker_add', [ 'roadmap_add_blocker', '314', 'x', 'P-12' ], [ 'blocker_add', $ROADMAP, { id => '314', text => 'x', plan => 'P-12' } ] ],
-        [ 'blocker_add to an empty section', [ 'roadmap_add_blocker', '314', 'x', 'P-12' ], [ 'blocker_add', $ROADMAP, { id => '314', text => 'x', plan => 'P-12' } ], $empty ],
-        [ 'queue_add at a level', [ 'roadmap_queue_add', '314', 'x', 'low', '2026-12-21' ], [ 'queue_add', $ROADMAP, { id => '314', text => 'x', date => '2026-12-21' }, 'low' ] ],
-        [ 'queue_add at the end of a filled level', [ 'roadmap_queue_add', '314', 'x', 'normal', '2026-12-21' ], [ 'queue_add', $ROADMAP, { id => '314', text => 'x', date => '2026-12-21' }, 'normal' ] ],
-        [ 'queue_set across levels', [ 'roadmap_queue_add', '310', 'ignored', 'urgent' ], [ 'queue_set', $ROADMAP, '310', 'urgent' ] ],
-        map { [ "prune of #$_", [ 'roadmap_prune', $_ ], [ 'prune', $ROADMAP, $_ ] ] } qw(305 300 303 999),
-    );
-    foreach my $case (@cases) {
-        my ( $what, $old_call, $new_call, $text ) = @{$case};
-        AAPP::Tests::write_text( $ROADMAP, $text // $QUEUE );
-        $self->perl_call( {}, 'AAPP::Issue', @{$old_call} );
-        my $want = AAPP::Tests::read_text($ROADMAP);
-        AAPP::Tests::write_text( $ROADMAP, $text // $QUEUE );
-        $self->lib_call( 'ledger_issue_queue', @{$new_call} );
-        $self->eq_or_die( AAPP::Tests::read_text($ROADMAP), $want, "$what writes what $old_call->[0] writes" );
-    }
-    return 1;
-}
-
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

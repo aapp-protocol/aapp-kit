@@ -35,7 +35,7 @@ sub sandbox
 
     AAPP::Tests::write_text( '.plans/ISSUES.md', join( "\n", '# Issues', '', $HDR, $SEP, _row( 1, 'a' ), _row( 2, 'b' ), _row( 3, 'c' ) ) . "\n" );
     AAPP::Tests::write_text( '.plans/issues_road_map.md',
-        "# 🗺️ Issue Work Queue\n\n## 📋 Queued\n- [ ] #1 -> Defect 1.\n- [ ] #2 -> Defect 2.\n- [ ] #3 -> Defect 3.\n" );
+        "# 🗺️ Issue Work Queue\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n- [ ] #1 -> Defect 1.\n- [ ] #2 -> Defect 2.\n- [ ] #3 -> Defect 3.\n### Low\n" );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
               "# Archive\n\n| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n"
             . "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n"
@@ -347,16 +347,14 @@ sub test_former_id_lookup_resolves_to_canonical
     rm_ctl( $ctl, 'fail.log' );
     set_ctl( $ctl, 'ids', "#403\n" );
     $self->verb_call( 'offline', 'sync' );
-    my ( $kind, $file, $loc_row ) = @{ $self->lib_call( 'state', 'ledger_locate', $tmp )->{ret} };
-    $self->true_or_die( ( $kind // '' ) eq 'active' && ( $loc_row // '' ) =~ /#403/, 'ledger_locate resolves former id' );
-    my $row = $self->lib_call( 'state', 'ledger_row', $tmp )->{ret}[0];
-    $self->match_or_die( $row // '', qr/#403/, 'ledger_row resolves former id' );
+    $self->eq_or_die( $self->lib_call( 'issue', 'issue_locate', $tmp )->{ret}[0] // '', 'active', 'issue_locate resolves former id' );
+    my $issue = $self->lib_call( 'issue', 'issue_row', $tmp )->{ret}[0];
+    $self->eq_or_die( ( $issue // {} )->{id} // '', '403', 'issue_row resolves former id' );
 
     my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
     my $cl = $self->verb_call( 'issue', 'close', '403', 'sha', $sha, 'summary', 'Fixed lookup.' );
     $self->eq_or_die( $cl->{exit}, 0, 'close #403 succeeds: ' . $cl->{err} );
-    my ($akind) = @{ $self->lib_call( 'state', 'ledger_locate', $tmp )->{ret} };
-    $self->eq_or_die( $akind // '', 'archive', 'ledger_locate resolves archived former id' );
+    $self->eq_or_die( $self->lib_call( 'issue', 'issue_locate', $tmp )->{ret}[0] // '', 'archive', 'issue_locate resolves archived former id' );
     return 1;
 } ## end sub test_former_id_lookup_resolves_to_canonical
 

@@ -103,7 +103,7 @@ sub to_issue
         AAPP::Issue::issue_unlock();
         return AAPP::Runner::refusal($why);
     }
-    my ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'draft', "#$n $item->{title}", 'pickup.md', AAPP::State::ledger_commit_paths(qw(issues roadmap)) );
+    my ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'draft', "#$n $item->{title}", 'pickup.md', AAPP::Issue::ledger_commit_paths(qw(issues roadmap)) );
     AAPP::Issue::issue_unlock();
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($sha);

@@ -338,7 +338,7 @@ sub archive
     my $close = AAPP::Plan::target_issue($pf);
     my $where = '';
     if ( defined $close ) {
-        $where = AAPP::State::ledger_locate($close) // '';
+        $where = AAPP::Issue::issue_locate($close) // '';
         if ( $where eq '' ) {
             return ( RETURN_FAIL, "Target issue #$close is in neither ISSUES.md nor done/000-issues-archive.md." );
         }
@@ -363,7 +363,7 @@ sub archive
         $landed = 1;
     }
     # What the archive changes, kept until its commit lands; a failure puts it back.
-    my @keep = ( ( map { 'current/' . File::Basename::basename($_) } glob("$plans/current/*.md") ), 'done/000-archive-ledger.md', AAPP::State::ledger_commit_paths(),
+    my @keep = ( ( map { 'current/' . File::Basename::basename($_) } glob("$plans/current/*.md") ), AAPP::Paths::ledger_rel('archive_ledger'), AAPP::Issue::ledger_commit_paths(),
         $AAPP::Plan::QUEUE_FILE );
     my %snap = map { $_ => AAPP::Plan::snapshot("$plans/$_") } grep { -f "$plans/$_" } @keep;
     my $undo = sub {
@@ -410,15 +410,16 @@ sub archive
     AAPP::State::forget($done);
     my ( $l_rc, $l_why ) = AAPP::Plan::change_log_add( $done, 'Plan implementation completed and archived to done/.' );
     AAPP::Logger::print_msg( RETURN_WARN, $l_why, 1 ) if $l_rc != RETURN_OK;
-    my $ledger = "$plans/done/000-archive-ledger.md";
+    my $ledger = AAPP::Paths::archive_ledger($plans);
     my $title  = AAPP::Plan::title_of($done);
     if ( -f $ledger ) {
         my $summary = $title ne '' ? $title : 'None';
         $summary .= " ($d->{badge})" if $d->{badge} ne '';
-        $summary =~ s/\|/\\|/g;
-        my $row = '| ' . AAPP::Plan::today() . " | `$pid` | [`$bname`]($bname) | " . AAPP::Plan::target_cell($done) . " | `$d->{sha}` | $summary |";
-        if ( AAPP::Plan::archive_ledger_add( $ledger, $row ) == RETURN_ERROR ) {
-            return $undo->("Could not add $pid to $ledger.");
+        require AAPP::Ledger::Archive;
+        my $plan = { date => AAPP::Plan::today(), plan_id => $pid, file => $bname, target_issue => AAPP::Plan::target_cell($done), commit => $d->{sha}, summary => $summary };
+        my ( $a_rc, $a_why ) = eval { AAPP::Ledger::Archive::plan_add( $ledger, $plan ) };
+        if ( !defined $a_rc || $a_rc != RETURN_OK ) {
+            return $undo->( "Could not add $pid to $ledger: " . ( $a_why // $@ ) =~ s/\n\z//r );
         }
     }
     my $summary = "[$pid]($bname) - $title";
@@ -434,7 +435,7 @@ sub archive
     }
     my $parent = AAPP::State::plan_base_branch($done) // '';
     foreach my $an ( map { s/^#//r } AAPP::State::plan_also_closes($done) ) {
-        if ( !defined AAPP::State::ledger_row($an) ) {
+        if ( !defined AAPP::Issue::issue_row($an) ) {
             push @notes, "   Also closes : #$an is already archived; skipped.";
             push @skipped, "#$an";
             next;
@@ -459,11 +460,11 @@ sub archive
     }
     my @paths = ( "current/$bname", "done/$bname" );
     push @paths, @amend_rels;
-    push @paths, 'done/000-archive-ledger.md' if -f $ledger;
+    push @paths, AAPP::Paths::ledger_rel('archive_ledger') if -f $ledger;
     if ( $where eq 'active' || @closed ) {
-        push @paths, AAPP::State::ledger_commit_paths(), @unblocked;
+        push @paths, AAPP::Issue::ledger_commit_paths(), @unblocked;
     } elsif ($relinked) {
-        push @paths, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' );
+        push @paths, AAPP::Issue::ledger_commit_paths( 'issues', 'roadmap' );
     }
     push @paths, $AAPP::Plan::QUEUE_FILE if AAPP::Plan::queue_prune($pid);
     my %seen;

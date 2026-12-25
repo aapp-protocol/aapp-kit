@@ -89,11 +89,11 @@ sub _off
 # Returns   : List of lines.
 sub staged
 {
-    if ( !AAPP::State::offline_mounted() ) {
+    if ( !AAPP::Paths::offline_mounted() ) {
         return ();
     }
     my $d = _dir();
-    my @out = ( ( map {"issue #$_"} AAPP::State::ledger_offline_ids('active') ), ( map {"closed #$_"} AAPP::State::ledger_offline_ids('archive') ) );
+    my @out = ( ( map {"issue #$_"} reverse AAPP::Issue::offline_ids('active') ), ( map {"closed #$_"} reverse AAPP::Issue::offline_ids('archive') ) );
     push @out, map {"plan $_"} _drafts($d);
     if ( open( my $fh, '<:encoding(UTF-8)', "$d/outbox" ) ) {
         while ( my $l = <$fh> ) {
@@ -150,7 +150,7 @@ sub _status
 {
     my ( undef, $data ) = @_;
     my $mode    = AAPP::Issue::offline_mode();
-    my $mounted = AAPP::State::offline_mounted() ? 1 : 0;
+    my $mounted = AAPP::Paths::offline_mounted() ? 1 : 0;
     my @staged  = $mounted ? staged() : ();
     %{$data} = ( %{$data}, mounted => $mounted, mode => $mode, staged => \@staged );
     if ( !$mounted ) {
@@ -160,11 +160,7 @@ sub _status
     if ( !@staged ) {
         return ( RETURN_OK, '', [ @lines, '   Nothing is staged.' ] );
     }
-    my @rows = do {
-        local @ENV{qw(AAPP_LEDGER_ISSUES AAPP_LEDGER_ARCHIVE AAPP_LEDGER_ROADMAP AAPP_LEDGER_OFFLINE)};
-        AAPP::State::ledger_use_offline();
-        AAPP::State::ledger_row_lines();
-    };
+    my @rows = map { AAPP::Issue::issue_line($_) } reverse AAPP::Issue::ledger_issues( AAPP::Paths::offline_ledger('issues_ledger') );
     push @lines, ( map {"   $_"} @rows, grep { !/^issue / } @staged ), "   Publish with 'aapp offline sync' when the provider answers.";
     return ( RETURN_OK, '', \@lines );
 }
@@ -176,7 +172,7 @@ sub _status
 #             or RETURN_ERROR; the message.
 sub _sync
 {
-    if ( !AAPP::State::offline_mounted() ) {
+    if ( !AAPP::Paths::offline_mounted() ) {
         return ( RETURN_OK, 'Nothing is staged: .offline is not mounted.' );
     }
     if ( AAPP::Issue::offline_mode() eq 'only' ) {
@@ -191,7 +187,7 @@ sub _sync
         AAPP::Logger::print_msg( RETURN_WARN, 'Steps remain in the outbox; they are sent first at the next sync.', 1 );
     }
     my @ids = sort { $a->[0] <=> $b->[0] || $a->[0] cmp $b->[0] }
-        ( ( map { [ $_, 'active' ] } AAPP::State::ledger_offline_ids('active') ), ( map { [ $_, 'archive' ] } AAPP::State::ledger_offline_ids('archive') ) );
+        ( ( map { [ $_, 'active' ] } AAPP::Issue::offline_ids('active') ), ( map { [ $_, 'archive' ] } AAPP::Issue::offline_ids('archive') ) );
     foreach my $id (@ids) {
         $left = 1 if _sync_issue( $plans, @{$id} ) != RETURN_OK;
     }
@@ -199,7 +195,7 @@ sub _sync
         $left = 1 if _sync_plan( $plans, "$d/current/$f" ) != RETURN_OK;
     }
     require AAPP::Git::Index;
-    my ( undef, $st ) = AAPP::Git::Index::status( { dir => $plans, untracked => 'all', paths => [ 'current', AAPP::State::ledger_commit_paths() ] } );
+    my ( undef, $st ) = AAPP::Git::Index::status( { dir => $plans, untracked => 'all', paths => [ 'current', AAPP::Issue::ledger_commit_paths() ] } );
     my @paths = map { $_->{path} } @{$st};
     my ( $c_rc, $c_why ) = @paths ? AAPP::CommitEngine::plans_commit( 'offline(sync): publish what was staged offline', @paths ) : ( RETURN_OK, '' );
     if ( $c_rc != RETURN_OK ) {
@@ -221,25 +217,21 @@ sub _sync_issue
 {
     my ( $plans, $n, $where ) = @_;
     my $d  = _dir();
-    my $oi = AAPP::State::offline_ledger_path('issues');
-    my $oa = AAPP::State::offline_ledger_path('archive');
-    my ( $members, @row, $commit, $summary );
+    my $oi = AAPP::Paths::offline_ledger('issues_ledger');
+    my $oa = AAPP::Paths::offline_ledger('issues_archive');
+    my ( $members, $issue, $commit, $summary );
     if ( $where eq 'active' ) {
-        my ($cells) = grep { $_->[0] eq "#$n" } AAPP::State::ledger_rows( undef, $oi );
-        @row = @{$cells};
-        my $branch = do { local @ENV{qw(AAPP_LEDGER_ISSUES AAPP_LEDGER_ARCHIVE)} = ( $oi, "$d/none" ); AAPP::State::ledger_branch($n) };
-        $members = AAPP::Issue::issue_members( '', @row[ 1 .. 7 ], $branch );
+        $issue   = AAPP::Issue::ledger_issue( $oi, $n );
+        $members = AAPP::Issue::issue_members( '', @{$issue}{qw(sev type date location symptom link status branch)} );
     } else {
-        my $line = _row_in( $oa, $n );
-        @row     = AAPP::State::split_row($line);
-        $commit  = $row[7] =~ tr/`//dr;
-        $summary = $row[8];
-        my $orig = _row_in( "$d/closed.rows", $n );
+        $issue   = AAPP::Issue::ledger_issue( $oa, $n );
+        $commit  = $issue->{commit};
+        $summary = $issue->{summary};
+        my $orig = AAPP::Issue::ledger_issue( "$d/closed.rows", $n );
         if ( defined $orig ) {
-            my @o = AAPP::State::split_row($orig);
-            $members = AAPP::Issue::issue_members( '', @o[ 3 .. 7 ], '', 'closed offline' );
+            $members = AAPP::Issue::issue_members( '', @{$orig}{qw(sev type date location symptom)}, '', 'closed offline' );
         } else {
-            $members = AAPP::Issue::issue_members( '', @row[ 3 .. 5 ], '—', $summary, '', 'closed offline' );
+            $members = AAPP::Issue::issue_members( '', @{$issue}{qw(sev type opened)}, '—', $summary, '', 'closed offline' );
         }
     }
     $members .= _text_members($n);
@@ -256,23 +248,23 @@ sub _sync_issue
             AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: aapp-issue-tracker answered without an id.", 1 );
             return RETURN_FAIL;
         }
-        ( my $b_rc, $real ) = AAPP::State::issue_id_body($raw);
+        ( my $b_rc, $real ) = AAPP::IssueId::issue_id_body($raw);
         if ( $b_rc != RETURN_OK ) {
             AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: $real", 1 );
             return RETURN_FAIL;
         }
-        if ( defined AAPP::State::ledger_locate($real) ) {
+        if ( defined AAPP::Issue::issue_locate($real) ) {
             AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: #$real is already an issue here.", 1 );
             return RETURN_FAIL;
         }
         AAPP::Issue::issue_meta_from_answer($real);
         AAPP::Issue::provider_drop();
     } else {
-        if ( $AAPP::Issue::PROVIDER_SEEN && AAPP::State::ledger_record_external() ) {
+        if ( $AAPP::Issue::PROVIDER_SEEN && AAPP::Issue::ledger_record_external() ) {
             AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: aapp-issue-tracker did not take it, and the tracker keeps the record.", 1 );
             return RETURN_FAIL;
         }
-        my ( $a_rc, $id ) = AAPP::State::allocate_issue_id();
+        my ( $a_rc, $id ) = AAPP::Issue::allocate_issue_id();
         if ( $a_rc != RETURN_OK ) {
             AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: $id", 1 );
             return RETURN_FAIL;
@@ -285,27 +277,26 @@ sub _sync_issue
         return RETURN_FAIL;
     }
     if ( $where eq 'active' ) {
-        my $line = _row_in( $oi, $n ) =~ s/^(\s*\|\s*`?)#\Q$n\E(`?\s*\|)/$1#$real$2/r;
-        my ( $a_rc, $a_why ) = AAPP::Issue::ledger_add_row($line);
+        my ( $a_rc, $a_why ) = AAPP::Issue::ledger_add_row( { %{$issue}, id => $real } );
         if ( $a_rc != RETURN_OK ) {
             AAPP::Logger::print_msg( RETURN_WARN, "#$n stays staged: $a_why", 1 );
             return RETURN_FAIL;
         }
         my ( $lv, $day ) = do {
             local @ENV{qw(AAPP_LEDGER_ISSUES AAPP_LEDGER_ARCHIVE AAPP_LEDGER_ROADMAP AAPP_LEDGER_OFFLINE)};
-            AAPP::State::ledger_use_offline();
-            ( AAPP::State::roadmap_queue_level($n), AAPP::State::roadmap_queue_date($n) );
+            AAPP::Paths::ledger_use_offline();
+            ( AAPP::Issue::queue_level($n), AAPP::Issue::queue_date($n) );
         };
         if ( defined $lv ) {
-            AAPP::Issue::roadmap_queue_add( $real, $row[5], $lv, $day );
+            AAPP::Issue::roadmap_queue_add( $real, $issue->{symptom}, $lv, $day );
             AAPP::Issue::issue_step( 'queue', $real, '"id": ' . AAPP::JSON::json_str("#$real") . ', "priority": ' . AAPP::JSON::json_str($lv) );
         }
         local @ENV{qw(AAPP_LEDGER_ISSUES AAPP_LEDGER_ARCHIVE AAPP_LEDGER_ROADMAP AAPP_LEDGER_OFFLINE)};
-        AAPP::State::ledger_use_offline();
+        AAPP::Paths::ledger_use_offline();
         AAPP::Issue::ledger_drop_row($n);
     } else {
         my $note = "$summary; logged offline as #$n";
-        AAPP::Issue::archive_add_row("| #$real | $row[3] | $row[4] | $row[5] | $row[6] | `$commit` | $note |");
+        AAPP::Issue::archive_add_row( { %{$issue}, id => $real, summary => $note } );
         AAPP::Issue::drop_matching_row( $oa, $n );
         if ( $commit eq 'aborted' ) {
             AAPP::Issue::issue_step( 'abort', $real, '"id": ' . AAPP::JSON::json_str("#$real") . ', "reason": ' . AAPP::JSON::json_str($note) );
@@ -315,30 +306,11 @@ sub _sync_issue
         AAPP::Issue::drop_matching_row( "$d/closed.rows", $n );
     }
     _rewrite_plans( AAPP::Issue::id_rewriter( $n, $real ), _plan_files( $plans, $d ) );
-    AAPP::Issue::rewrite_id( $n, $real, AAPP::State::ledger_path('roadmap') );
+    AAPP::Issue::rewrite_id( $n, $real, AAPP::Paths::issues_queue() );
     AAPP::Issue::issue_text_rename( $n, $real );
     AAPP::Issue::ledger_alias_add( $n, $real );
     AAPP::Logger::print_msg( RETURN_OK, "#$n is now #$real.", 1 );
     return RETURN_OK;
-}
-
-# Usage     : my $line = _row_in($file, $n)
-# Purpose   : #<n>'s row in a file of rows.
-# Returns   : The line, or undef.
-sub _row_in
-{
-    my ( $file, $n ) = @_;
-    open( my $fh, '<:encoding(UTF-8)', $file ) or return;
-    my $re = AAPP::State::_row_regex($n);
-    while ( my $l = <$fh> ) {
-        if ( $l =~ $re ) {
-            close($fh);
-            chomp $l;
-            return $l;
-        }
-    }
-    close($fh);
-    return;
 }
 
 # Usage     : my $members = _text_members($n)
@@ -449,7 +421,7 @@ sub _sync_plan
         return RETURN_FAIL;
     }
     _rewrite_plans( $change, grep { $_ ne "$plans/current/$new" } _plan_files( $plans, $d ) );
-    AAPP::Issue::rewrite_files( $change, AAPP::State::ledger_path('issues'), AAPP::State::ledger_path('roadmap') );
+    AAPP::Issue::rewrite_files( $change, AAPP::Paths::issues_ledger(), AAPP::Paths::issues_queue() );
     require AAPP::Runner::Plan::Commit;
     AAPP::Runner::Plan::Commit::checklist_after( "$plans/current/$new", $pid, 0 );
     AAPP::Logger::print_msg( RETURN_OK, "P-$temp is now P-$num (current/$new).", 1 );

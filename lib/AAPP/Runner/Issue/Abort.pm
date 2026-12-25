@@ -61,14 +61,14 @@ sub run
 sub abort
 {
     my ( $raw, $parsed, $data ) = @_;
-    my ( $b_rc, $n ) = AAPP::State::issue_id_body($raw);
+    my ( $b_rc, $n ) = AAPP::IssueId::issue_id_body($raw);
     if ( $b_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $n );
     }
     if ( AAPP::Issue::enter_offline($n) != RETURN_OK ) {
         return ( RETURN_FAIL, "#$n is staged offline and the offline ledgers were not found; nothing was aborted." );
     }
-    my $where = AAPP::State::ledger_locate($n) // '';
+    my $where = AAPP::Issue::issue_locate($n) // '';
     if ( $where ne 'active' ) {
         return ( RETURN_FAIL, $where eq 'archive' ? "#$n is already archived." : "#$n not found in ISSUES.md or done/000-issues-archive.md." );
     }
@@ -116,7 +116,7 @@ sub withdraw
     # What was opened for it goes first, through its own code and commit; a refusal leaves all as it was.
     my @went;
     my $final = RETURN_OK;
-    if ( ( AAPP::State::ledger_cell( $n, 'link' ) // '' ) =~ m{^\[(P-[0-9]+)\]\(current/([^)]+)\)$} && -f "$plans/current/$2" ) {
+    if ( _link($n) =~ m{^\[(P-[0-9]+)\]\(current/([^)]+)\)$} && -f "$plans/current/$2" ) {
         my $pid = $1;
         require AAPP::Runner::Plan::Abort;
         my $result = AAPP::Runner::Plan::Abort->run( $pid, @pass, 'reason', "Issue #$n aborted: $reason" );
@@ -130,7 +130,7 @@ sub withdraw
     }
 
     # The row now links the aborted plan, when one went (also on a second run).
-    my $link    = ( AAPP::State::ledger_cell( $n, 'link' ) // '' ) =~ m{^\[(P-[0-9]+)\]\(aborted/([^)]+)\)$} ? "[$1](../aborted/$2)" : '';
+    my $link    = _link($n) =~ m{^\[(P-[0-9]+)\]\(aborted/([^)]+)\)$} ? "[$1](../aborted/$2)" : '';
     my $summary = "Aborted: $reason" . ( $link ne '' ? " ($link)" : '' );
     my $issue   = AAPP::Issue::issue_payload($n) // '"id": ' . AAPP::JSON::json_str("#$n");
     my ( $rc, $touched ) = AAPP::Issue::archive_active( $n, 'aborted', $summary, "issue(abort): withdraw #$n" );
@@ -143,6 +143,16 @@ sub withdraw
         . ', "reason": ' . AAPP::JSON::json_str($reason) . '}' );
     %{$data} = ( id => "#$n", ended => 'issue', withdrawn => 1, reason => $reason, removed => \@went );
     return ( $final, "#$n withdrawn to done/000-issues-archive.md: $reason" . ( @went ? '. Removed with it: ' . join( ', ', @went ) . '.' : '' ) . $unblocked );
+}
+
+# Usage     : my $link = _link('12')
+# Purpose   : The Target Plan / Fix cell of #<n>'s active row.
+# Returns   : The cell as written, '' when there is no active row.
+sub _link
+{
+    my ($n) = @_;
+    my $issue = AAPP::Issue::issue_active($n);
+    return defined $issue ? $issue->{link} : '';
 }
 
 1;

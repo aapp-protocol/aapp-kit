@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd        ();
 use File::Path ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Tests ();
@@ -174,6 +175,29 @@ sub test_category_discovery
     $self->eq_or_die( $cats[2]{category}, 'empty_cat', 'third cat empty_cat' );
     $self->eq_or_die( $cats[2]{count}, 0, 'empty_cat count 0' );
 
+    return 1;
+}
+
+sub test_writes_leased_on_a_fresh_read
+{
+    my ($self) = @_;
+    File::Path::make_path('.plans/pickup');
+    my $file  = Cwd::getcwd() . '/.plans/pickup.md';
+    my @ideas = map { format_line( '2026-12-01', "Idea $_", '', "About $_", 0 ) } qw(A B);
+    AAPP::Tests::write_text( $file, join( '', map {"$_\n"} @ideas ) );
+    my ($items) = read_pickup($file);
+    my $other = format_line( '2026-12-02', 'Idea C', '', 'Added meanwhile', 0 );
+    AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) . "$other\n" );
+    my $r = $self->perl_call( {}, 'AAPP::Runner::Pickup', 'remove_line', $items->[0], { file => $file, dir => '.plans/pickup' } );
+    $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'remove_line writes: ' . $r->{err} );
+    $self->eq_or_die( AAPP::Tests::read_text($file), "$ideas[1]\n$other\n", 'the line read earlier goes; the line another writer added meanwhile stays' );
+    my $mark = sub { my ($lines) = @_; require AAPP::Lease; return [ @{$lines}, 'leased: ' . ( AAPP::Lease::lease_of($file) ? 1 : 0 ) ] };
+    $self->lib_call( 'pickup', 'write_pickup', $file, $mark );
+    $self->match_or_die( AAPP::Tests::read_text($file), qr/^leased: 1\n\z/m, 'the change runs under the file\'s lease in ledgers' );
+    my $before = AAPP::Tests::read_text($file);
+    $self->lib_call( 'pickup', 'write_pickup', $file, sub { return } );
+    $self->eq_or_die( AAPP::Tests::read_text($file), $before, 'a change that returns nothing writes nothing' );
+    $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'every lease released' );
     return 1;
 }
 

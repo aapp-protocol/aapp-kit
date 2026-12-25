@@ -14,6 +14,8 @@ use File::Basename ();
 use File::Copy ();
 use File::Spec ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_PROTECTED_BRANCHES DEFAULT_SYNC_WORKTREES);
+use AAPP::Ledger ();
+use AAPP::Ledger::Issues ();
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Config ();
@@ -292,28 +294,29 @@ sub _map_is_seed
     return 0;
 }
 
+# Usage     : my $ok = _issues_schema($root)
+# Purpose   : Whether the project's issue ledger has one table with every column AAPP::Ledger::Issues
+#             names (Branch is optional).
+# Returns   : 1 or 0; undef when there is no issue ledger.
+sub _issues_schema
+{
+    my ($root) = @_;
+    my $file = AAPP::Paths::issues_ledger("$root/.plans");
+    return if !defined $file || !-f $file;
+    my @need = grep { $_ ne $AAPP::Ledger::Issues::BRANCH } @AAPP::Ledger::Issues::ACTIVE_COLUMNS;
+    return eval { AAPP::Ledger::find( $file, undef, $_, '' ) foreach @need; 1 } ? 1 : 0;
+}
+
 sub _trig_issues_schema
 {
     my ($root) = @_;
-    my $issues_file = "$root/.plans/ISSUES.md";
-    if ( -f $issues_file ) {
-        open my $fh, '<:encoding(UTF-8)', $issues_file or return 0;
-        my $content = do { local $/; <$fh> } // '';
-        close $fh;
-        return 1 if $content !~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/;
-    }
-    return 0;
+    return ( _issues_schema($root) // 1 ) ? 0 : 1;
 }
 
 sub _chk_issues_schema
 {
     my ($root) = @_;
-    my $issues_file = "$root/.plans/ISSUES.md";
-    return 0 if !-f $issues_file;
-    open my $fh, '<:encoding(UTF-8)', $issues_file or return 0;
-    my $content = do { local $/; <$fh> } // '';
-    close $fh;
-    return $content =~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/ ? 1 : 0;
+    return _issues_schema($root) // 0;
 }
 
 sub _trig_protocol_block

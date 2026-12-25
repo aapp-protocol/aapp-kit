@@ -830,11 +830,10 @@ sub run
     }
 
     # Issue roadmap & ledger hygiene
-    my $roadmap_file = AAPP::State::ledger_path( 'roadmap', $repo_root );
+    my $roadmap_file = AAPP::Paths::issues_queue( $plans_dir ne '' ? $plans_dir : undef );
     if ( defined $roadmap_file && -f $roadmap_file ) {
-        my $content = _read_text($roadmap_file) // '';
-        my @lines   = split( /\r?\n/, $content );
-        if ( grep { AAPP::State::queue_line_done($_) } @lines ) {
+        require AAPP::Ledger::IssueQueue;
+        if ( eval { AAPP::Ledger::IssueQueue::done_ids($roadmap_file) } ) {
             require AAPP::Issue;
             AAPP::Issue::roadmap_prune( 'resolved', $roadmap_file );
             # Re-stage the pruned roadmap file
@@ -844,9 +843,12 @@ sub run
         }
     }
 
-    my $issues_file = AAPP::State::ledger_path( 'issues', $repo_root );
+    my $issues_file = AAPP::Paths::issues_ledger( $plans_dir ne '' ? $plans_dir : undef );
     if ( defined $issues_file && -f $issues_file ) {
-        if ( AAPP::State::ledger_resolved_rows($issues_file) ) {
+        require AAPP::Ledger::Issues;
+
+        # A file without a readable table has no rows to relocate; the table checks name its fault.
+        if ( eval { AAPP::Ledger::Issues::resolved($issues_file) } ) {
             AAPP::Logger::log_event( 'health', 'veto', { pair => 'pair8', file => $issues_file, reason => 'resolved_row_in_active_ledger' } );
             return AAPP::Logger::hook_refuse( 'Found resolved issue in active ' . File::Basename::basename($issues_file) . '.',
                 'The Relocation Invariant requires resolved rows to be moved to .plans/done/000-issues-archive.md.',

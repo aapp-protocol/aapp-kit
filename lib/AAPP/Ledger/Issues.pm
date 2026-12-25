@@ -9,6 +9,7 @@ use Fcntl ();
 use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK);
+use AAPP::IssueId ();
 use AAPP::Ledger ();
 use AAPP::Ledger::Archive ();
 use AAPP::Paths  ();
@@ -175,7 +176,7 @@ sub ids
     my ($file) = @_;
     my @ids;
     foreach my $row ( AAPP::Ledger::rows( $file, undef ) ) {
-        my ( $rc, $body ) = AAPP::State::issue_id_body( AAPP::Ledger::cell_text( $row->{'#'} ) );
+        my ( $rc, $body ) = AAPP::IssueId::issue_id_body( AAPP::Ledger::cell_text( $row->{'#'} ) );
         push @ids, $body if $rc == RETURN_OK;
     }
     return @ids;
@@ -379,13 +380,13 @@ sub _has_branch
 sub _row
 {
     my ( $file, $id ) = @_;
-    my ( $rc, $want ) = AAPP::State::issue_id_normalize($id);
+    my ( $rc, $want ) = AAPP::IssueId::issue_id_normalize($id);
     die "AAPP: $want\n" if $rc != RETURN_OK;
     my $found;
     AAPP::Ledger::each_row(
         $file, undef,
         sub {
-            my ( $r_rc, $have ) = AAPP::State::issue_id_normalize( AAPP::Ledger::cell_text( $_[0]{'#'} ) );
+            my ( $r_rc, $have ) = AAPP::IssueId::issue_id_normalize( AAPP::Ledger::cell_text( $_[0]{'#'} ) );
             $found = $_[0] if $r_rc == RETURN_OK && $have eq $want;
             return !defined $found;
         }
@@ -400,7 +401,7 @@ sub _row_or_die
 {
     my ( $file, $id ) = @_;
     my $row = _row( $file, $id );
-    die "AAPP: no row of " . ( AAPP::State::issue_id_normalize($id) )[1] . " in $file.\n" if !defined $row;
+    die "AAPP: no row of " . ( AAPP::IssueId::issue_id_normalize($id) )[1] . " in $file.\n" if !defined $row;
     return $row;
 }
 
@@ -410,7 +411,7 @@ sub _row_or_die
 sub _id_of
 {
     my ($row) = @_;
-    my ( $rc, $body ) = AAPP::State::issue_id_body( AAPP::Ledger::cell_text( $row->{'#'} ) );
+    my ( $rc, $body ) = AAPP::IssueId::issue_id_body( AAPP::Ledger::cell_text( $row->{'#'} ) );
     die "AAPP: $body\n" if $rc != RETURN_OK;
     return $body;
 }

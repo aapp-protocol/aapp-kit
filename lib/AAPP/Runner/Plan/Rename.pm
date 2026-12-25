@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Doc ();
+use AAPP::Issue  ();
 use AAPP::Logger ();
 use AAPP::Plan   ();
 use AAPP::State  ();
@@ -125,7 +126,7 @@ sub rename_plan
         close($out);
     }
     my @paths = ( "current/$old", "current/$new" );
-    push @paths, AAPP::State::ledger_commit_paths( 'issues', 'roadmap' ) if $count > 0;
+    push @paths, AAPP::Issue::ledger_commit_paths( 'issues', 'roadmap' ) if $count > 0;
     my ( $rc, $sha ) = AAPP::Plan::edit_commit( $subject, \%edit, @paths );
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, $sha );

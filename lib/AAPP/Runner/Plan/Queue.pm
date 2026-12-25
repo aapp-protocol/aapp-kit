@@ -69,42 +69,42 @@ sub queue
         return ( $s_rc, $s_why );
     }
     my @entries = AAPP::Plan::queue_entries();
-    my ($old) = grep { $_->[2] eq $pid } @entries;
-    my @kept  = grep { $_->[2] ne $pid } @entries;
-    my ( $subject, $said );
+    my ($old) = grep { $_->{id} eq $pid } @entries;
+    my ( $subject, $said, $w_rc, $w_why );
     if ($remove) {
         if ( !defined $old ) {
             return ( RETURN_FAIL, "$pid is not queued." );
         }
         ( $subject, $said ) = ( "plan(queue): $pid removed", "$pid is off the plans queue." );
+        $w_rc = AAPP::Plan::queue_prune($pid) ? RETURN_OK : RETURN_ERROR;
     } else {
-        my $line = defined $old ? $old->[1] : "- `$pid` " . AAPP::Plan::title_of($pf) . ' (queued ' . AAPP::Plan::today() . ')';
+        my $entry = { id => $pid, title => AAPP::Plan::title_of($pf), date => AAPP::Plan::today() };
         if ( defined $before ) {
             my ( $b_rc, $bf ) = AAPP::Plan::plan_file( $before, 'queue' );
             if ( $b_rc != RETURN_OK ) {
                 return ( RETURN_FAIL, $bf );
             }
             my $bid = AAPP::Plan::id_of($bf);
-            my ($at) = grep { $kept[$_][2] eq $bid } 0 .. $#kept;
+            my ($at) = grep { $_->{id} eq $bid && $_->{id} ne $pid } @entries;
             if ( !defined $at ) {
                 return ( RETURN_FAIL, "$bid is not queued; queue it first, or name a level." );
             }
             if ( $bid eq $pid ) {
                 return ( RETURN_FAIL, "$pid cannot be queued before itself." );
             }
-            $level = $kept[$at][0];
-            splice( @kept, $at, 0, [ $level, $line, $pid ] );
+            $level = $at->{level};
             ( $subject, $said ) = ( "plan(queue): $pid before $bid", "$pid is queued before $bid ($level)." );
+            ( $w_rc, $w_why ) = AAPP::Plan::queue_set( $entry, before => $bid );
         } else {
-            if ( defined $old && $old->[0] eq $level ) {
+            if ( defined $old && $old->{level} eq $level ) {
                 return ( RETURN_FAIL, "$pid is already queued ($level)." );
             }
-            push @kept, [ $level, $line, $pid ];
             ( $subject, $said ) = ( "plan(queue): $pid $level", defined $old ? "$pid moved to $level in the plans queue." : "$pid is queued ($level)." );
+            ( $w_rc, $w_why ) = AAPP::Plan::queue_set( $entry, $level );
         }
     }
-    if ( AAPP::Plan::queue_set(@kept) != RETURN_OK ) {
-        return ( RETURN_ERROR, "Could not write $AAPP::Plan::QUEUE_FILE." );
+    if ( $w_rc != RETURN_OK ) {
+        return ( RETURN_ERROR, "Could not write $AAPP::Plan::QUEUE_FILE." . ( $w_why ? "\n$w_why" : '' ) );
     }
     my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( $subject, $AAPP::Plan::QUEUE_FILE );
     if ( $c_rc != RETURN_OK ) {
@@ -121,7 +121,7 @@ sub queue
 # Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub seed
 {
-    my $file = AAPP::Plan::queue_file();
+    my $file = AAPP::Paths::plans_queue( AAPP::State::plans_root() );
     if ( -f $file ) {
         return ( RETURN_OK, '' );
     }

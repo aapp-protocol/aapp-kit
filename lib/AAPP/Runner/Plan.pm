@@ -14,7 +14,7 @@ use AAPP::Util   ();
 # A plan target: its id (P-<n>, <n>), file name or slug, resolved by the command (AAPP::Plan::plan_file).
 our $PLAN = { name => 'id', count => 'one' };
 
-# An issue target: an issue's id without the '#', a number or a tracker's key (AAPP::State::issue_id_valid).
+# An issue target: an issue's id without the '#', a number or a tracker's key (AAPP::IssueId::issue_id_valid).
 our $ISSUE = { name => 'num', count => 'one', check => \&issue_check };
 
 # 'plan [ <id> ]'
@@ -64,13 +64,13 @@ sub run
 }
 
 # Usage     : my $ok = issue_check('101')
-# Purpose   : The check of an issue target: an issue's id without the '#' (AAPP::State::issue_id_valid).
+# Purpose   : The check of an issue target: an issue's id without the '#' (AAPP::IssueId::issue_id_valid).
 # Returns   : 1 or 0.
 sub issue_check
 {
     my ($given) = @_;
     require AAPP::State;
-    return AAPP::State::issue_id_valid($given);
+    return AAPP::IssueId::issue_id_valid($given);
 }
 
 # Usage     : my $data = lifecycle_data($plan_file)

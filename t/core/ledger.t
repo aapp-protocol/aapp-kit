@@ -245,6 +245,23 @@ sub test_list_sections
     return 1;
 }
 
+sub test_headings_match_by_name
+{
+    my ($self) = @_;
+    project_ledger( $self, 'plans_queue' );
+    my $file = '.plans/by-name.md';
+    AAPP::Tests::write_text( $file, "# Queue\n\n## 🧱 Plan Blockers\n- a\n\n## 📋 Queued\n### 🟥 Urgent\n- b\n### Normal\n- c\n\n## 🏷️ Shipped Releases\n| Release | Plans |\n| :--- | :--- |\n| `v1` | 2 |\n" );
+    $self->eq_or_die( join( '|', AAPP::Ledger::lines( $file, 'Plan Blockers' ) ), '- a', 'a name without its emoji finds the heading that has one' );
+    $self->eq_or_die( join( '|', AAPP::Ledger::lines( $file, '🔺 Urgent' ) ), '- b', 'another emoji on the heading: the same section' );
+    $self->eq_or_die( join( '|', AAPP::Ledger::lines( $file, '🔹 Normal' ) ), '- c', 'an emoji asked for, none on the heading: the same section' );
+    $self->eq_or_die( scalar( AAPP::Ledger::rows( $file, 'Shipped Releases' ) ), 1, 'tables found by name alike' );
+    my $r = $self->lib_call( 'ledger', 'line_add', $file, '🔺 Urgent', '- d' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'line_add by name: ' . ( $r->{ret}[1] // '' ) );
+    $self->true_or_die( index( AAPP::Tests::read_text($file), "### 🟥 Urgent\n- b\n- d\n" ) >= 0, 'a write keeps the heading as the file has it' );
+    $self->match_or_die( died( sub { AAPP::Ledger::lines( $file, 'Urgen' ) } ), qr/AAPP: no heading 'Urgen'/, 'the name matches whole' );
+    return 1;
+}
+
 sub test_write_reads_fresh
 {
     my ($self) = @_;
@@ -256,6 +273,22 @@ sub test_write_reads_fresh
     my $r = $self->kit_run( ledger_code("AAPP::Ledger::append('$file', undef, { '#' => '#315' }); AAPP::Ledger::append('$file', undef, { '#' => '#316' }); AAPP::Lease::lease_release(AAPP::Lease::lease_files());") );
     $text = AAPP::Tests::read_text($file);
     $self->true_or_die( index( $text, "| #315 |" ) >= 0 && index( $text, "| #316 |" ) >= 0, 'a second write in one command reads the first one\'s result', $r->{all} . $text );
+    return 1;
+}
+
+sub test_rewrite_whole_file
+{
+    my ($self) = @_;
+    my ($file) = project_ledger( $self, 'issues_queue' );
+    AAPP::Tests::write_text( $file, AAPP::Tests::read_text($file) . "edited meanwhile\n" );
+    my $up = sub { my ($lines) = @_; require AAPP::Lease; return [ ( map { s/#310/#410/gr } @{$lines} ), 'leased: ' . ( AAPP::Lease::lease_of($file) ? 1 : 0 ) ] };
+    $self->eq_or_die( $self->lib_call( 'ledger', 'rewrite', $file, $up )->{ret}[0], RETURN_OK, 'rewrite writes' );
+    my $text = AAPP::Tests::read_text($file);
+    $self->true_or_die( index( $text, '#410' ) >= 0 && index( $text, '#310' ) < 0 && index( $text, "edited meanwhile\n" ) >= 0, 'the change applies to the file as it is now', $text );
+    $self->match_or_die( $text, qr/^leased: 1$/m, 'under the file\'s lease in ledgers' );
+    $self->lib_call( 'ledger', 'rewrite', $file, sub {return} );
+    $self->eq_or_die( AAPP::Tests::read_text($file), $text, 'a change that returns nothing writes nothing' );
+    $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'every lease released' );
     return 1;
 }
 

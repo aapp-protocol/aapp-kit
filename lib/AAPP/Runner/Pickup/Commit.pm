@@ -71,7 +71,7 @@ sub run
     }
 
     my $sha;
-    ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'commit', $msg, @commit_paths );
+    ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'commit', $msg, { approved => 1 }, @commit_paths );
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($sha);
     }

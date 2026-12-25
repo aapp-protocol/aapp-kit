@@ -170,7 +170,7 @@ sub run
     my $roadmap_plan_ids = [ @{ $plans->{queue} }[ 0 .. ( @{ $plans->{queue} } > 3 ? 2 : $#{ $plans->{queue} } ) ] ];
 
     my $overview = {
-        issues        => ( scalar( AAPP::State::ledger_rows() ) // 0 ),
+        issues        => scalar( AAPP::Issue::active_ids() ),
         next_issues   => $next_issue_ids,
         plans         => scalar( grep { $_->{depth} == 0 } @{ $plans->{items} } ),
         roadmap_plans => $roadmap_plan_ids,
@@ -393,30 +393,29 @@ sub _extract_tags
 sub _collect_issues
 {
     my ( $ctx, $notices ) = @_;
-    my @blockers = AAPP::State::roadmap_blockers();
-    my @queued   = AAPP::State::roadmap_queued();
+    require AAPP::Issue;
+    my @blockers = AAPP::Issue::queue_blocker_ids();
+    my @queued   = AAPP::Issue::queue_ids();
     my @ids;
     my %seen;
     foreach my $id ( @blockers, @queued ) {
         push @ids, $id unless $seen{$id}++;
     }
-    foreach my $row ( AAPP::State::ledger_offline_rows() ) {
-        my $id = $row->[0] =~ s/^#//r;
-        push @ids, $id unless $seen{$id}++;
+    foreach my $issue ( AAPP::Issue::offline_issues() ) {
+        push @ids, $issue->{id} unless $seen{ $issue->{id} }++;
     }
 
     my @records;
     if (@ids) {
-        @records = AAPP::State::issue_records(@ids);
-        if ( AAPP::State::ledger_branch_map() ) {
-            eval { require AAPP::Issue; };
+        @records = AAPP::Issue::issue_records(@ids);
+        if ( AAPP::Issue::issue_branch_map() ) {
             my $view_branch = eval { AAPP::Issue::issue_view_branch() };
             my $dev_branch  = eval { AAPP::Issue::issue_dev_branch() };
-            @records = AAPP::State::records_by_branch( \@records, $view_branch, $dev_branch, 0 );
+            @records = AAPP::Issue::records_by_branch( \@records, $view_branch, $dev_branch, 0 );
         }
     }
 
-    my $all_open   = scalar( AAPP::State::ledger_rows() ) // 0;
+    my $all_open   = scalar( AAPP::Issue::active_ids() );
     my $unqueued   = $all_open > scalar(@records) ? $all_open - scalar(@records) : 0;
 
     return {
@@ -436,9 +435,9 @@ sub _collect_plans
         $plan_map{ File::Basename::basename($p) } = $p;
     }
 
-    # Queue ordering: the plans queue's own reader (its '## 📋 Queued' section only; P-118/P-119, P-208)
+    # Queue ordering: the plans queue's own reader; a queue without its level headings gives no order
     require AAPP::Plan;
-    my @queued_ids = map { $_->[2] } AAPP::Plan::queue_entries();
+    my @queued_ids = map { $_->{id} } eval { AAPP::Plan::queue_entries() };
 
     # Notice for queued plan IDs missing from .plans/current/
     foreach my $qid (@queued_ids) {
@@ -574,7 +573,7 @@ sub _build_plan_record
     $grp =~ s/\s.*// if defined $grp;
     my $target_raw  = AAPP::State::plan_field( $pf, 'Target Issue' );
     my $target_iss;
-    if ( defined $target_raw && $target_raw =~ /(#[A-Za-z0-9_-]+)/ && AAPP::State::issue_id_valid($1) ) {
+    if ( defined $target_raw && $target_raw =~ /(#[A-Za-z0-9_-]+)/ && AAPP::IssueId::issue_id_valid($1) ) {
         $target_iss = $1;
     }
 
@@ -722,8 +721,9 @@ sub _collect_offline
     my $off_dir = "$ctx->{root}/.offline";
     return unless -d $off_dir;
 
-    my @active   = map { /^#/ ? $_ : "#$_" } AAPP::State::ledger_offline_ids('active');
-    my @archived = map { /^#/ ? $_ : "#$_" } AAPP::State::ledger_offline_ids('archive');
+    require AAPP::Issue;
+    my @active   = map {"#$_"} reverse AAPP::Issue::offline_ids('active');
+    my @archived = map {"#$_"} reverse AAPP::Issue::offline_ids('archive');
     my @plans    = map { 'current/' . File::Basename::basename($_) } glob("$off_dir/current/P*.md");
     my $steps = 0;
 
@@ -919,11 +919,10 @@ sub _terminal_view
     push @out, '', '🐛 [2/4] ISSUES (Work Queue & Ledger)';
     if ( @{ $issues->{queue} } ) {
         my @queue = @{ $issues->{queue} };
-        if ( AAPP::State::ledger_branch_map() ) {
-            eval { require AAPP::Issue; };
+        if ( AAPP::Issue::issue_branch_map() ) {
             my $view_branch = eval { AAPP::Issue::issue_view_branch() };
             my $dev_branch  = eval { AAPP::Issue::issue_dev_branch() };
-            @queue = AAPP::State::records_by_branch( \@queue, $view_branch, $dev_branch, 1 );
+            @queue = AAPP::Issue::records_by_branch( \@queue, $view_branch, $dev_branch, 1 );
         }
         push @out, AAPP::Output::issue_render_terminal( \@queue, $width, $ctx->{text_max} );
     }

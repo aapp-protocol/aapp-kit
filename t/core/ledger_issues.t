@@ -7,13 +7,9 @@ use 5.026;
 
 use File::Basename ();
 use File::Path ();
-use POSIX ();
-use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK);
-use AAPP::Issue ();
 use AAPP::Ledger ();
 use AAPP::Ledger::Issues ();
-use AAPP::State ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/ledger_issues.md. Run alone:
@@ -151,24 +147,6 @@ sub fields
     return join( ' ; ', map {"$_=$hash->{$_}"} sort keys %{$hash} );
 }
 
-# Usage     : my $text = sorted($file)
-# Purpose   : A file's lines sorted (file order excepted), or '' when it does not exist.
-# Returns   : The text.
-sub sorted
-{
-    my ($file) = @_;
-    return -e $file ? join( "\n", sort split( /\n/, AAPP::Tests::read_text($file) ) ) : '';
-}
-
-# Usage     : my $text = without_branch($ledger)
-# Purpose   : A ledger fixture with its table's last column (Branch) taken off.
-# Returns   : The text.
-sub without_branch
-{
-    my ($text) = @_;
-    return $text =~ s/^(\|.*\|)[^|\n]*\|[ \t]*$/$1/mgr;
-}
-
 sub test_rows
 {
     my ($self) = @_;
@@ -273,75 +251,6 @@ sub test_archive_and_overflow
     $self->lib_call( { config => { 'aapp.issueArchiveMax' => 3 } }, 'ledger_issues', 'archive', $ISSUES, $ARCHIVED, '310', { date => '2026-12-21', commit => '' } );
     $self->eq_or_die( join( ' ', AAPP::Ledger::Issues::ids($OVERFLOW) ), '196 303 312', 'then to the end of the existing one' );
     $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'every lease released' );
-    return 1;
-}
-
-sub test_reads_match_todays_code
-{
-    my ($self) = @_;
-    project_issues($self);
-    foreach my $case ( [ $ISSUES, $ACTIVE, \@AAPP::Ledger::Issues::ACTIVE_COLUMNS, \&AAPP::Ledger::Issues::active_parse, \&AAPP::Ledger::Issues::active_render ], [ $ARCHIVED, $ARCHIVE, [ @AAPP::Ledger::Issues::ARCHIVE_COLUMNS, 'Branch' ], \&AAPP::Ledger::Issues::archive_parse, \&AAPP::Ledger::Issues::archive_render ] ) {
-        my ( $file, $text, $columns, $parse, $render ) = @{$case};
-        my @lines = grep {/^\| #[0-9]/} split( /\n/, $text );
-        my @rows  = AAPP::Ledger::rows( $file, undef );
-        foreach my $i ( 0 .. $#lines ) {
-            my @old = AAPP::State::split_row( $lines[$i] );
-            $self->eq_or_die( join( ' ¦ ', map { $rows[$i]{$_} } @{$columns} ), join( ' ¦ ', @old[ 2 .. $#old - 1 ] ), "the cells split_row gives: $file row $i" );
-            $self->eq_or_die( line_of( $render->( $parse->( $rows[$i] ) ), @{$columns} ), $lines[$i], "parse and render give the row back: $file row $i" );
-        }
-    }
-    foreach my $id (qw(176 303 312)) {
-        my $old = $self->perl_call( {}, 'AAPP::State', 'ledger_row', $id )->{ret}[0];
-        $self->eq_or_die( line_of( AAPP::Ledger::Issues::active_render( AAPP::Ledger::Issues::find( $ISSUES, $id ) ), @AAPP::Ledger::Issues::ACTIVE_COLUMNS ), $old, "find gives the row ledger_row gives: #$id" );
-    }
-    $self->eq_or_die( join( ' ', AAPP::Ledger::Issues::ids($ISSUES) ), join( ' ', @{ $self->perl_call( {}, 'AAPP::State', 'ledger_ids', 'active' )->{ret} } ), 'ids as ledger_ids: active' );
-    foreach my $file ( $ARCHIVED, $RELEASE ) {
-        $self->eq_or_die( join( ' ', AAPP::Ledger::Issues::ids($file) ), join( ' ', @{ $self->perl_call( {}, 'AAPP::State', 'ledger_ids', 'archive', $file )->{ret} } ), "ids as ledger_ids: $file" );
-    }
-    my @old_resolved = map { /^\|\s*#(\d+)/ ? $1 : () } @{ $self->perl_call( {}, 'AAPP::State', 'ledger_resolved_rows' )->{ret} };
-    $self->eq_or_die( join( ' ', map { $_->{id} } AAPP::Ledger::Issues::resolved($ISSUES) ), "@old_resolved", 'resolved as ledger_resolved_rows' );
-    foreach my $id (qw(303 302 312)) {
-        my $new = AAPP::Ledger::Issues::branch_of( $ISSUES, $id ) // AAPP::Ledger::Issues::branch_of( $ARCHIVED, $id ) // 'undef';
-        $self->eq_or_die( $new, $self->perl_call( {}, 'AAPP::State', 'ledger_branch', $id )->{ret}[0] // 'undef', "branch_of as ledger_branch: #$id" );
-    }
-    $self->eq_or_die( join( ' ', map {"@{$_}"} AAPP::Ledger::Issues::branch_map($ISSUES) ), join( ' ', map {"@{$_}"} @{ $self->perl_call( {}, 'AAPP::State', 'ledger_branch_map' )->{ret} } ), 'branch_map as ledger_branch_map' );
-    $self->eq_or_die( AAPP::Ledger::Issues::archive_render( AAPP::Ledger::Issues::find( $ARCHIVED, '313' ) )->{'Target Commit / Release'}, $self->perl_call( {}, 'AAPP::State', 'ledger_cell', '313', 'commit', 'archive' )->{ret}[0], 'the commit cell ledger_cell gives' );
-    return 1;
-}
-
-sub test_writes_match_todays_code
-{
-    my ($self) = @_;
-    project_issues($self);
-    my $today  = POSIX::strftime( '%Y-%m-%d', localtime );
-    my $status = AAPP::Config::issue_status_render('incubated');
-    my $old_row = AAPP::Issue::_new_row( '314', 'Low', 'CORE', '2026-12-21', '`lib/x.pm`', 'a | b', '' );
-    my $new_row = AAPP::Ledger::Issues::active_render( { id => '314', sev => 'Low', type => 'CORE', date => '2026-12-21', location => '`lib/x.pm`', symptom => 'a | b', link => '', status => $status, branch => '' } );
-    my $i301    = { %{ AAPP::Ledger::Issues::find( $ISSUES, '301' ) }, status => 'Closed', link => 'done' };
-    my $max1    = { config => { 'aapp.issueArchiveMax' => 1 } };
-    my @cases = (
-        [ 'add', 'sorted', [ $ISSUES ], [ {}, 'ledger_add_row', $old_row ], [ {}, 'add', $ISSUES, $new_row ] ],
-        [ 'set_cell of Status', 'exact', [ $ISSUES ], [ {}, 'ledger_set_cell', '312', 'status', '🔵 `Planned`' ], [ {}, 'set_cell', $ISSUES, '312', 'Status', '🔵 `Planned`' ] ],
-        [ 'set_cell of the link', 'exact', [ $ISSUES ], [ {}, 'ledger_set_cell', '312', 'link', '[P-9](current/P9-x.md)' ], [ {}, 'set_cell', $ISSUES, '312', 'Target Plan / Fix', '[P-9](current/P9-x.md)' ] ],
-        [ 'set_cell of a Branch on a table without it', 'exact', [ $ISSUES ], [ {}, 'ledger_set_cell', '312', 'branch', '`release/2`' ], [ {}, 'set_cell', $ISSUES, '312', 'Branch', '`release/2`' ], without_branch($ACTIVE) ],
-        [ 'replace', 'exact', [ $ISSUES ], [ {}, 'ledger_replace_row', '301', line_of( AAPP::Ledger::Issues::active_render($i301), @AAPP::Ledger::Issues::ACTIVE_COLUMNS ) ], [ {}, 'replace', $ISSUES, '301', AAPP::Ledger::Issues::active_render($i301) ] ],
-        [ 'drop', 'exact', [ $ISSUES ], [ {}, 'ledger_drop_row', '176' ], [ {}, 'drop', $ISSUES, '176' ] ],
-        [ 'archive with a branch into a table without it, past the maximum', 'sorted', [ $ISSUES, $ARCHIVED, $OVERFLOW ], [ $max1, 'ledger_archive_row', '303', 'abc1234', '' ], [ $max1, 'archive', $ISSUES, $ARCHIVED, '303', { date => $today, commit => 'abc1234', summary => '' } ], $ACTIVE, $SEED_ARCHIVE ],
-        [ 'archive without a commit, a summary with a pipe', 'sorted', [ $ISSUES, $ARCHIVED, $OVERFLOW ], [ {}, 'ledger_archive_row', '312', '', 'a | b' ], [ {}, 'archive', $ISSUES, $ARCHIVED, '312', { date => $today, commit => '', summary => 'a | b' } ] ],
-    );
-    foreach my $case (@cases) {
-        my ( $what, $how, $files, $old, $new, @texts ) = @{$case};
-        my $read = $how eq 'sorted' ? \&sorted : sub { -e $_[0] ? AAPP::Tests::read_text( $_[0] ) : '' };
-        reset_ledgers(@texts);
-        my ( $old_opt, $old_fn, @old_args ) = @{$old};
-        $self->perl_call( $old_opt, 'AAPP::Issue', $old_fn, @old_args );
-        my @want = map { $read->($_) } @{$files};
-        reset_ledgers(@texts);
-        my ( $new_opt, $new_fn, @new_args ) = @{$new};
-        $self->lib_call( $new_opt, 'ledger_issues', $new_fn, @new_args );
-        my @have = map { $read->($_) } @{$files};
-        $self->eq_or_die( $have[$_], $want[$_], "$what writes what $old_fn writes: $files->[$_]" ) for 0 .. $#{$files};
-    }
     return 1;
 }
 

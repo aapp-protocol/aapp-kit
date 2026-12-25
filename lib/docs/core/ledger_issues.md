@@ -19,7 +19,7 @@ oldest first; a new row goes at the end.
   (`AAPP::Ledger::column_add`); an empty branch adds nothing.
 - **New tables:** `active_table` and `archive_table` give the header and separator lines.
 - **Lookups:** `issues` (parsed, in file order), `find($file, $id)` (the id as written, `312`, `#312`,
-  `` `#312` ``, normalised through `AAPP::State::issue_id_normalize`; undef when there is no row), `ids`
+  `` `#312` ``, normalised through `AAPP::IssueId::issue_id_normalize`; undef when there is no row), `ids`
   (bodies, in file order), `resolved` (active rows whose `Status` names no active status), `branch_of`
   (undef when the row names none), `branch_map` (`[id, branch]` of the rows that name one). Each reads
   one file; a caller that looks in several (the archive, its overflow, the releases') asks each.
@@ -40,5 +40,3 @@ Run: `aapp test ledger_issues`
 - `t/core/ledger_issues.t::test_lookups` -> `issues` in file order; `find` by each written form and undef for none; `ids` of the active ledger and a release archive; `resolved`; `branch_of` and `branch_map`; a malformed id refused
 - `t/core/ledger_issues.t::test_writes` -> `add` at the end; a branch added to a table without `Branch` adds the column, an empty one does not; `set_cell` of `Status`, of `Branch` on a table without it, empty `Branch` there writing nothing; `replace`; `drop`; an observation cell and an id with no row refused; no lease is left
 - `t/core/ledger_issues.t::test_archive_and_overflow` -> `archive` adds the row at the end of the archive with its branch (the column added) and the default summaries, takes it out of the active table and leaves the work queue; past `aapp.issueArchiveMax` the oldest rows move to the end of a new overflow with the archive's head, then of the existing one
-- `t/core/ledger_issues.t::test_reads_match_todays_code` -> equivalence with today's code (`P-171` removes it) on rows copied from the kit's ledgers: the cells `split_row` gives, the row `ledger_row` gives, `ids` as `ledger_ids`, `resolved` as `ledger_resolved_rows`, `branch_of` as `ledger_branch`, `branch_map` as `ledger_branch_map`, the commit cell `ledger_cell` gives
-- `t/core/ledger_issues.t::test_writes_match_todays_code` -> equivalence with today's code (`P-171` removes it): `add`, `set_cell`, `replace`, `drop` and `archive` write what `ledger_add_row`, `ledger_set_cell`, `ledger_replace_row`, `ledger_drop_row` and `ledger_archive_row` write, the overflow included, file order excepted

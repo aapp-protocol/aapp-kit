@@ -6,7 +6,7 @@ use utf8;
 use 5.026;
 
 use Exporter 'import';
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 
 our @EXPORT_OK = qw(plan_number plan_sort args_read snake_word allow_list);
 
@@ -237,6 +237,56 @@ sub plan_sort
         }
     } @items;
     return @sorted;
+}
+
+# ------------------------------------------------------------------------------
+# Id counters (git config settings)
+# ------------------------------------------------------------------------------
+
+# Usage     : my ($rc, $n) = counter_peek('aapp.issueId', 'Issue ID', \&seeder)
+# Purpose   : A counter's current value, read fresh from git (another process may have moved it): the
+#             seeder's answer when unset (1 without a seeder).
+# Returns   : (RETURN_OK, $n), or (RETURN_ERROR, $message) when the setting is not a whole number.
+sub counter_peek
+{
+    my ( $key, $label, $seeder ) = @_;
+    require AAPP::Git::Config;
+    my ( $g_rc, $cur ) = AAPP::Git::Config::config_get( $key, { fresh => 1 } );
+    if ( $g_rc != RETURN_OK || $cur eq '' ) {
+        return defined $seeder ? $seeder->() : ( RETURN_OK, 1 );
+    }
+    if ( $cur !~ /^[0-9]+$/ ) {
+        my $hint = defined $seeder ? "Run 'git config --unset $key' to reseed from the ledgers." : "Run 'aapp init' to reseed.";
+        return ( RETURN_ERROR, "$label: $key is not an integer: '$cur'. $hint" );
+    }
+    return ( RETURN_OK, $cur );
+}
+
+# Usage     : my ($rc, $n) = counter_claim('aapp.issueId', 'Issue ID', \&seeder)
+# Purpose   : Claims a counter's current value (as counter_peek reads it) and stores the next one.
+# Returns   : (RETURN_OK, $n), or (RETURN_ERROR, $message).
+sub counter_claim
+{
+    my ( $key, $label, $seeder ) = @_;
+    my ( $rc, $cur ) = counter_peek( $key, $label, $seeder );
+    return ( RETURN_ERROR, $cur ) if $rc != RETURN_OK;
+    require AAPP::Config;
+    my ( $set_rc, $set_msg ) = AAPP::Config::set( $key, $cur + 1 );
+    return ( RETURN_ERROR, $set_msg ) if $set_rc != RETURN_OK;
+    return ( RETURN_OK, $cur );
+}
+
+# Usage     : my ($rc, $message) = counter_past('aapp.issueId', 120)
+# Purpose   : Moves a counter past an id issued elsewhere (a provider's), so the local claim never gives
+#             it again: stores $n + 1 when the counter is unset, not a whole number, or at most $n.
+# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message) when git config refuses.
+sub counter_past
+{
+    my ( $key, $n ) = @_;
+    my ( $rc, $cur ) = counter_peek( $key, $key, sub { return ( RETURN_OK, 0 ) } );
+    return ( RETURN_OK, '' ) if $rc == RETURN_OK && $n < $cur;
+    require AAPP::Config;
+    return AAPP::Config::set( $key, $n + 1 );
 }
 
 1;

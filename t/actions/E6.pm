@@ -13,6 +13,8 @@ use POSIX        ();
 use Time::HiRes  ();
 use AAPP::Config    ();
 use AAPP::Doc::Plan ();
+use AAPP::Ledger::Archive ();
+use AAPP::Ledger::Issues ();
 use AAPP::Tests     ();
 
 # Epoch E6: archival (done), on the action worker's one copy of the prepared repository.
@@ -251,9 +253,10 @@ AAPP::Tests::register_action(
                 my $rfc_had   = -f $p_rfc ? 1 : 0;
                 my $c = done_case( $self, $p );
                 my ($row) = grep { index( $_, "`$p->{id}`" ) >= 0 } split( /\n/, AAPP::Tests::read_text('.plans/done/000-archive-ledger.md') );
+                my $plan  = AAPP::Ledger::Archive::find_by_id( '.plans/done/000-archive-ledger.md', $p->{id} ) // {};
                 my ($i43) = grep {/^\| #43 \|/} split( /\n/, AAPP::Tests::read_text('.plans/ISSUES.md') );
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(
-                    done => { %{$c}, %{ AAPP::T::Actions::E1::plans_head($self) }, base => $p->{base}, row => $row // '', issue_row => $i43 // '', buffer => AAPP::T::Actions::E2::buffer($self),
+                    done => { %{$c}, %{ AAPP::T::Actions::E1::plans_head($self) }, base => $p->{base}, row => $row // '', row_issue => $plan->{target_issue} // '', row_summary => $plan->{summary} // '', issue_row => $i43 // '', buffer => AAPP::T::Actions::E2::buffer($self),
                         rfc_before => $rfc_had, rfc => -f $p_rfc ? 1 : 0, other_rfc => -f $other_rfc ? 1 : 0, topic_rfc => -f $topic_rfc ? 1 : 0 } );
                 return { results => $r, facts => $f };
             }
@@ -551,8 +554,8 @@ sub pbranch
 sub ledger_sha
 {
     my ($id) = @_;
-    my ($line) = grep { index( $_, "| `$id` |" ) >= 0 } split( /\n/, AAPP::Tests::read_text('.plans/done/000-archive-ledger.md') );
-    return defined $line ? ( split( /\|/, $line ) )[5] =~ s/[` ]//gr : '';
+    my $plan = AAPP::Ledger::Archive::find_by_id( '.plans/done/000-archive-ledger.md', $id );
+    return defined $plan ? $plan->{commit} : '';
 }
 
 # Usage     : my $sha = row_sha($n)
@@ -561,8 +564,8 @@ sub ledger_sha
 sub row_sha
 {
     my ($n) = @_;
-    my ($line) = grep {/^\| #$n \|/} split( /\n/, AAPP::Tests::read_text('.plans/done/000-issues-archive.md') );
-    return defined $line ? ( split( /\|/, $line ) )[6] =~ s/[` ]//gr : '';
+    my $issue = AAPP::Ledger::Issues::find( '.plans/done/000-issues-archive.md', $n );
+    return defined $issue ? $issue->{commit} : '';
 }
 
 # Usage     : my $value = plan_commits($id)

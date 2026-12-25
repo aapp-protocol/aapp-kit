@@ -46,7 +46,7 @@ sub run
 sub block
 {
     my ( $query, $raw, $data ) = @_;
-    my ( $b_rc, $num ) = AAPP::State::issue_id_body($raw);
+    my ( $b_rc, $num ) = AAPP::IssueId::issue_id_body($raw);
     if ( $b_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $num );
     }
@@ -65,7 +65,7 @@ sub block
     if ( $s_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $s_why );
     }
-    if ( !defined AAPP::State::ledger_row($num) ) {
+    if ( !defined AAPP::Issue::issue_row($num) ) {
         return ( RETURN_FAIL, "#$num is not an active issue in ISSUES.md." );
     }
     %{$data} = ( plan_id => $pid, issue => "#$num", commit => '' );

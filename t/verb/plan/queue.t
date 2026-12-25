@@ -76,8 +76,9 @@ sub test_queue_ignores_corrections_section
     $self->eq_or_die( $self->verb_call( 'plan', 'queue', 'P-1', 'top' )->{exit}, 0, 'P-1 queued' );
     my $corrections = "\n## 🔧 Corrections\n- `P-152` C1 · by `P-210`\n- `P-90` C2 · by —\n";
     AAPP::Tests::write_text( '.plans/plans_road_map.md', AAPP::Tests::read_text('.plans/plans_road_map.md') . $corrections );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'test: corrections', '--no-verify', '--', 'plans_road_map.md' );
     my $ids = $self->perl_call( {}, 'AAPP::Plan', 'queue_entries' )->{ret};
-    $self->eq_or_die( join( ',', map { $_->[2] } @{$ids} ), 'P-1', 'queue_entries reads the Queued section only' );
+    $self->eq_or_die( join( ',', map { $_->{id} } @{$ids} ), 'P-1', 'queue_entries reads the Queued section only' );
     $self->eq_or_die( $self->verb_call( 'plan', 'queue', 'P-2', 'before', 'P-1' )->{exit}, 0, 'a reorder' );
     my $rm = AAPP::Tests::read_text('.plans/plans_road_map.md');
     $self->true_or_die( index( $rm, $corrections ) >= 0, 'the reorder keeps the Corrections lines', $rm );

@@ -13,7 +13,7 @@ use AAPP::State ();
 our @WORDS = qw(log hotfix fix queue close abort list commit branch note);
 
 # The target every word naming one issue takes: a number or a tracker's key (79, #79, PROJ-101).
-our $ISSUE = { name => 'num', count => 'one', check => sub { return AAPP::State::issue_id_valid( $_[0] ); } };
+our $ISSUE = { name => 'num', count => 'one', check => sub { return AAPP::IssueId::issue_id_valid( $_[0] ); } };
 
 # Usage     : AAPP::Runner::Issue->run(@args)
 # Purpose   : The issue noun: hands its first parameter, the word, to the delegate step; a bare noun answers

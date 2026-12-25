@@ -732,6 +732,12 @@ sub test_init_issue_ledgers
     my $out = init_in( $self, $p44 )->{all};
     $self->match_or_die( text("$p44/.plans/ISSUES.md"), qr/Custom Jira Export/, 'a custom ISSUES.md is kept' );
     $self->match_or_die( $out, qr{Found existing custom \.plans/ISSUES\.md}, 'with a notice' );
+    my $fresh = project( $self, 't193_proj' );
+    init_in( $self, $fresh );
+    $self->in_dir( $fresh, sub { $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'First issue of a fresh project' ) } );
+    my @rows = grep {/^\|\s*#\S/} split( /\n/, text("$fresh/.plans/ISSUES.md") );
+    $self->eq_or_die( scalar(@rows), 1, 'the first issue log writes the only row' );
+    $self->match_or_die( $rows[0] // '', qr/^\| #1 \|/, 'and numbers it #1' );
     return 1;
 }
 
@@ -742,10 +748,35 @@ sub test_template_shapes
     my $issues = text("$t/seeds/issues.md");
     $self->true_or_die( $issues !~ /^## /m, 'the issue table has no subheadings' );
     $self->true_or_die( index( $issues, '| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |' ) >= 0, 'and its eight columns' );
+    foreach my $seed (qw(issues.md done-issues-archive.md 000-archive-ledger.md)) {
+        my $body = text("$t/seeds/$seed");
+        $self->true_or_die( $body !~ /^\|\s*(?:#\S|YYYY)/m, "$seed holds no example row" );
+        $self->match_or_die( $body, qr/\| :--- [^\n]*\|\n\z/, "$seed ends with its table" );
+    }
     $self->eq_or_die( ( AAPP::Doc::Head->from_text( text("$t/documents/plan-template.md"), undef ) )[1]->header('Plan ID'), 'P-XX', 'the plan template has its Plan ID' );
     $self->match_or_die( text("$t/seeds/000-archive-ledger.md"), qr/\| Plan ID \|/,           'the archive ledger its Plan ID column' );
     $self->match_or_die( text("$t/seeds/pickup.md"),
         qr/- \[ \] \d{4}-\d{2}-\d{2} : Onboarding :  : Inspect repository codebase to populate \.agents\/CODEMAP\.md, ARCHITECTURE\.md, and \.agents\/PROJECT\.MD/, 'the pickup template its onboarding item' );
+    return 1;
+}
+
+sub test_seed_plan_id_reads_ledgers
+{
+    my ($self) = @_;
+    require AAPP::Constants;
+    require AAPP::Runner::Init;
+    require AAPP::Ledger::Archive;
+    my $plans = Cwd::getcwd() . '/seed_ids/.plans';
+    File::Path::make_path( "$plans/done", "$plans/current", "$plans/release/v1.0.0" );
+    $self->eq_or_die( AAPP::Runner::Init::seed_plan_id($plans), AAPP::Constants::DEFAULT_FIRST_PLAN_ID(), 'a project with no plans starts at the default' );
+    AAPP::Tests::write_text( "$plans/current/P3-open.md", "# open\n" );
+    my $table = join( '', map {"$_\n"} AAPP::Ledger::Archive::plan_table() );
+    AAPP::Tests::write_text( "$plans/release/v1.0.0/000-archive-ledger.md",
+        "# v1.0.0\n\n$table| 2026-01-01 | `P-40` | [`P40-old.md`](plans/P40-old.md) | none | `abc1234` | old |\n" );
+    $self->eq_or_die( AAPP::Runner::Init::seed_plan_id($plans), 41, 'a release ledger keeps the id of a pruned plan' );
+    AAPP::Tests::write_text( "$plans/done/000-archive-ledger.md",
+        text("$self->{kit}/templates/seeds/000-archive-ledger.md") . "| 2026-02-01 | `P-57` | [`P57-gone.md`](P57-gone.md) | none | `abc1235` | gone |\n" );
+    $self->eq_or_die( AAPP::Runner::Init::seed_plan_id($plans), 58, 'and so does the archive ledger' );
     return 1;
 }
 
