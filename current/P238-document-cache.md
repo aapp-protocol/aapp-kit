@@ -128,6 +128,9 @@ Reads stay fresh: each read still reads the file and compares its text, so a cha
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/State.pm` -> keeps repository facts; it reads documents through `plan_doc`, nothing else.
 
+### Amendments
+- **DEV-1** 2026-12-25 · `lib/AAPP/Cache.pm` · Documents keyed by file, not reader class: save does not know its reader; doc_read reuses a kept document only when it is of the module its reader gives
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
