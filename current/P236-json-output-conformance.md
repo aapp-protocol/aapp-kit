@@ -34,8 +34,9 @@ This plan brings all seven findings (`#318`–`#324`) into conformance with `doc
    - Report `command` as `"offline status"` (instead of `"offline"`), emit keys in verb-doc order (`word`, `mounted`, `mode`, `staged`), and document `offline status` in `docs/reference/08-output-json.md`.
 4. **`#321` — Numeric `timeout` in `aapp hooks list json` (`lib/AAPP/Runner/Hooks/List.pm`)**
    - `hooks[].timeout` is currently a string (e.g. `"900"`), inconsistent with `aapp hooks hash json` (`10`). Emit it as a number.
-5. **`#322` — Strip emojis from `aapp plan status <id> json` (`lib/AAPP/Runner/Plan/Status.pm`)**
-   - Strip leading emoji prefixes from `status` and `title` in the JSON payload (keep emojis in the human terminal view).
+5. **`#322` — Match `aapp status json` in `aapp plan status <id> json` (`lib/AAPP/Runner/Plan/Status.pm`)**
+   - Emit `status` as the registry slug (`AAPP::Config::plan_status_slug($pf)`) and `status_label` as the plain label without emoji (matching `aapp status json` in `docs/reference/08-output-json.md`).
+   - Strip leading emoji prefixes from `title` in the JSON payload (keep emojis in the human terminal view).
 6. **`#323` — Repo-relative paths in `plan status <id>` and `plan active` (`lib/AAPP/Runner/Plan/Status.pm`, `lib/AAPP/Runner/Plan/Active.pm`)**
    - Convert in-repo `file` (`plan status <id>`) and `buffer` (`plan active`) fields to repository-relative paths in JSON output (keeping human view unchanged).
 7. **`#324` — Reference doc updates (`docs/reference/08-output-json.md`)**
@@ -58,7 +59,7 @@ This plan brings all seven findings (`#318`–`#324`) into conformance with `doc
 - [ ] Task 2.1: Fix `subject_max_len`, `ai_notes`, and `credits` JSON types in `lib/AAPP/Runner/Ai/Status.pm` (`#319`).
 - [ ] Task 2.2: Fix `mounted` boolean, `command` string, and key order in `lib/AAPP/Runner/Offline.pm` (`#320`).
 - [ ] Task 2.3: Emit `hooks[].timeout` as a number in `lib/AAPP/Runner/Hooks/List.pm` / its underlying hook data builder (`#321`).
-- [ ] Task 2.4: Strip emojis from `status` and `title` in `aapp plan status <id> json` (`#322`).
+- [ ] Task 2.4: Emit `status` (slug) + `status_label` (plain text) and strip emoji from `title` in `aapp plan status <id> json` (`#322`).
 - [ ] Task 2.5: Normalize `file` and `buffer` to repo-relative paths in `lib/AAPP/Runner/Plan/Status.pm` and `lib/AAPP/Runner/Plan/Active.pm` (`#323`).
 
 ### Phase 3: Verification & Documentation
@@ -82,7 +83,7 @@ This plan brings all seven findings (`#318`–`#324`) into conformance with `doc
 - [ ] `lib/AAPP/Runner/Offline.pm` -> Emit boolean `mounted`, `command: "offline status"`, and doc-order keys (`#320`).
 - [ ] `lib/docs/verbs/offline.md` -> Align `offline status` verb documentation (`#320`).
 - [ ] `lib/AAPP/Runner/Hooks/List.pm` -> Ensure `hooks[].timeout` is serialized as a number (`#321`).
-- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Strip emojis from `status`/`title` and emit repo-relative `file` (`#322`, `#323`).
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Emit `status` slug + `status_label`, strip emoji from `title`, and emit repo-relative `file` (`#322`, `#323`).
 - [ ] `lib/AAPP/Runner/Plan/Active.pm` -> Emit repo-relative `buffer` (`#323`).
 - [ ] `docs/reference/08-output-json.md` -> Document `offline status`, add `corrections` to `status` summary, and note external-path exception for `hooks list` and `plugins list` (`#320`, `#324`).
 
@@ -95,9 +96,8 @@ This plan brings all seven findings (`#318`–`#324`) into conformance with `doc
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** For `aapp plan status <id> json`, should `status` be a single plain-text field without emoji (e.g. `"Under Review"`), or split into `status` (slug) + `status_label` to match `aapp status json`?
-* [ ] **Question 2:** Which test files (if any) assert the old string types, emojis, or absolute paths? Confirm before freeze so they can be listed in `### 📂 Target Files`.
-* [ ] **Question 3:** Does `hooks[].timeout` stringification originate in `lib/AAPP/Hook.pm` (`hook_list()`) rather than `lib/AAPP/Runner/Hooks/List.pm`? If so, add `lib/AAPP/Hook.pm` to Target Files before freeze.
+* [ ] **Question 1:** Which test files (if any) assert the old string types, emojis, or absolute paths? Confirm before freeze so they can be listed in `### 📂 Target Files`.
+* [ ] **Question 2:** Does `hooks[].timeout` stringification originate in `lib/AAPP/Hook.pm` (`hook_list()`) rather than `lib/AAPP/Runner/Hooks/List.pm`? If so, add `lib/AAPP/Hook.pm` to Target Files before freeze.
 
 ---
 
@@ -105,4 +105,5 @@ This plan brings all seven findings (`#318`–`#324`) into conformance with `doc
 *Tracks how the plan evolved across sessions.*
 * **2026-12-25:** Plan initialized from `#318` with `#319`–`#324` attached via `Also Closes`.
 * **2026-12-25:** Authored initial blueprint, target files, and open questions from the read-only JSON output audit.
+* **2026-12-25:** Resolved Q1: `aapp plan status <id> json` emits `status` (slug) + `status_label` (plain text) to match `aapp status json`.
 
