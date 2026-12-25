@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-25
 * **Target Issue:** #326
 * **Plan ID:** P-239
-* **Changelog:** Changed: A Documents Sub Blocks Break After Edits
+* **Changelog:** Fixed: a document reads the same after an edit as its saved text read fresh: readers descend sub-blocks, and the sub-block index survives a copy
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,65 +15,86 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+P-228 §2.3 set the rules for a section's list: "a walk skips a fence item (a hash of kind `fence`) and descends a sub-block (an array)", and "a writer passes the list's own index (a document's `{headers}`, a section's sub-block index)". The code breaks both:
+- `AAPP::Doc::Head::sub_blocks` nests a section's `###` parts into sub-lists on first use and keeps their index in `$self->{subs}{$list}`, keyed by the list's memory address. A deep copy gets new addresses: the index is lost, and the next `sub_blocks` treats the existing sub-lists as plain items, so `sub_block`, `sub_append` and `add_sub` find no sub-block.
+- Four readers filter `grep { !ref }` and so skip a nested sub-block (a fifth, `open_questions`, descends one level inline): they read nothing in a section `sub_blocks` has nested. After `add_sub`, `AAPP::Amend::requests` gives 0 lines in memory and 262 on the saved text read fresh.
+
+Every read parsed the file again, which hid both. P-238 (Document Cache) keeps a saved document as written and hands out copies, so both now break commands (`verb/amend`, `verb/group`).
+
+**Goal:** an edited document, and a copy of it, read the same as its text read fresh.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 The sub-block index comes from the list
+- `sub_blocks($key)` keeps no memo. It builds the index from the section's list each call: an item that is an array whose first line is a level-3 heading is an existing sub-block and is indexed as it stands; a section whose `###` headings are still lines is nested first, as now.
+- `$self->{subs}` goes, and with it the `delete` in `remove_section`.
+- Writers keep passing the index they were given (`add_sub`, `Runner/Plan/Tdd.pm::inject`); the next call reads the same positions from the list.
+
+### 2.2 One walk over a list
+- `AAPP::Doc::Head::body_lines($list)`: the lines of a list in order, descending sub-blocks (arrays), skipping items (fence items and the other hashes); lines as they stand (callers make them bare).
+- Its callers, each now reading a nested section as a flat one:
+  - `Doc::Head::sub_lines` (every section before the custom one, or the one named);
+  - `Doc::Head::open_questions` (today descends one level inline);
+  - `Doc::Targets::has_required_test_files` (Blast Radius);
+  - `Doc::Plan::task_counts` (Implementation Steps);
+  - `AAPP::Amend` claims: the landed `R<n> (by …)` Target Files lines of every section.
+- Readers by position (`Doc::Group` member slots and Architecture & Codemap entries, `Hooks/PreCommit.pm::_split_amendments`, `Runner/Plan/Done.pm::required_ticks` on one sub-block) keep their walks: they read sections `sub_blocks` never nests, or one sub-block's own lines.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### 🧪 Required Tests (Failure & Boundary Assertions)
+- [ ] `t/core/doc_head.t::test_sub_blocks_survive_a_copy` -> after `sub_blocks` and `add_sub`, a deep copy finds the same sub-blocks by name, and `sub_append` into one of them succeeds.
+- [ ] `t/core/doc_head.t::test_sub_blocks_index_from_the_list` -> calling `sub_blocks` twice gives the same index; a section already nested is not nested again.
+- [ ] `t/core/doc_head.t::test_nested_section_reads_as_parsed` -> after `add_sub` and `sub_append` on a group plan, `sub_lines`, `open_questions`, `AAPP::Amend::requests`, `Doc::Plan::task_counts` and `Doc::Targets::has_required_test_files` give what they give on `text()` read fresh.
+- [ ] `t/core/doc_head.t::test_body_lines_walk` -> `body_lines` descends sub-blocks and skips fence items.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 1: The index
+- [ ] Task 1.1: `sub_blocks` builds its index from the list; `{subs}` and its `delete` go (§2.1).
+
+### Phase 2: The walk
+- [ ] Task 2.1: `body_lines` in `Doc::Head`; `sub_lines` and `open_questions` use it.
+- [ ] Task 2.2: `Doc::Targets::has_required_test_files`, `Doc::Plan::task_counts` and the `AAPP::Amend` claims use it.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: Full suite.
+- [ ] Task 3.2: Contracts: `doc_head.md` (`sub_blocks`, `body_lines`, the new tests).
+- [ ] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md` where they describe sub-blocks.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Doc/Head.pm` -> `sub_blocks` from the list; `body_lines`; `sub_lines`, `open_questions`, `remove_section`.
+- [ ] `lib/AAPP/Doc/Targets.pm` -> `has_required_test_files` walks with `body_lines`.
+- [ ] `lib/AAPP/Doc/Plan.pm` -> `task_counts` walks with `body_lines`.
+- [ ] `lib/AAPP/Amend.pm` -> the claims walk with `body_lines`.
+- [ ] `t/core/doc_head.t` -> the required tests.
+- [ ] `lib/docs/core/doc_head.md` -> `sub_blocks`, `body_lines`, the tests.
+- [ ] `ARCHITECTURE.md` -> sub-blocks, if described.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Doc.pm` -> P-238 changes it in development; nothing here needs it.
+- [ ] `lib/AAPP/Cache.pm` -> P-238's.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** P-228 said readers walk `section_list` with "no new function". Five readers repeat the same walk, and four got it wrong the same way. One walk (`body_lines`, §2.2), or each reader descends sub-blocks itself?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-12-25:** Plan initialized from `pickup.md`.
-* **2026-12-25:** Refined blast radius and locked module boundaries.
-
+* **2026-12-25:** Drafted from #326 (hotfix of P-238): the sub-block index from the list, one walk that descends sub-blocks.
