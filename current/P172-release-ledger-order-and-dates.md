@@ -144,6 +144,9 @@ The group's last member takes the leftovers its members could not finish:
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.plans/release/v0.9.0/000-archive-ledger.md` -> Historical shipped release ledger stays untouched.
 
+### Amendments
+- **DEV-1** 2026-12-25 · `lib/AAPP/Runner/Release.pm` · 2.1: phase_a runs outside an eval, so the ledger read and the unlisted-plan check refuse through _refuse (same messages) in _plans_from_ledger instead of die
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
