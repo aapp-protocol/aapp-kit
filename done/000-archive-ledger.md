@@ -113,3 +113,4 @@
 | 2026-12-22 | `P-170` | [`P170-ledger-plan-resolver.md`](P170-ledger-plan-resolver.md) | none | `3ce98644` | Ledger Plan Resolver |
 | 2026-12-25 | `P-171` | [`P171-ledger-switch.md`](P171-ledger-switch.md) | none | `16f141e6` | Ledger Switch |
 | 2026-12-25 | `P-172` | [`P172-release-ledger-order-and-dates.md`](P172-release-ledger-order-and-dates.md) | #241 | `80027d2c` | Release Ledger Order And Dates |
+| 2026-12-25 | `P-166` | [`P166-ledger-documents.md`](P166-ledger-documents.md) | None | `3cf544a` | Ledger Documents |
