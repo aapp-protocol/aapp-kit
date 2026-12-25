@@ -127,7 +127,7 @@ Every ledger `aapp init` seeds ends with its table, so every append is one write
 
 ### Phase 3: Paths and closing
 - [x] Task 3.1: Every ledger path from `AAPP::Paths`; State's path and offline-location subs move there, tests in `t/core/paths.t` (§2.3).
-- [ ] Task 3.2: The kit's ledgers rewritten once: oldest first and the `Target Issue` header (§2.4); callers that list newest first reverse in memory.
+- [x] Task 3.2: The kit's ledgers rewritten once: oldest first and the `Target Issue` header (§2.4); callers that list newest first reverse in memory.
 - [x] Task 3.2a: `pickup.md`'s writers leased in `ledgers` on a fresh read (§2.4a); tests in `t/core/pickup.t` that a pickup write keeps a line another writer added meanwhile.
 - [x] Task 3.2b: The commit gate checks ledger files (§2.4a); `issue commit` and `pickup commit` commit `approved`; tests that a hand-edited ledger is refused by any other commit and passes through its own commit verb.
 - [x] Task 3.2c: The seed ledgers of §2.4b; `seed_issue_id`'s example-row skip and `release`'s flat-ledger conversion removed; tests that a fresh `init` gives each ledger its table at the end, no example row, and that the first `aapp issue log` writes `#1` (#193).
