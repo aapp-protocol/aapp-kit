@@ -229,6 +229,7 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 - **DEV-2** 2026-12-25 · `lib/AAPP/Doc/Head.pm` · Doc::Head gains sub_lines (the lines under a level-3 heading, by name, in one section or all): the one reader Doc::Targets, Doc::Plan and AAPP::Amend share, as State's _sub_lines and _subsection_lines were
 - **DEV-3** 2026-12-25 · `t/core/doc_head.t` · test_parse_plan_commits moves to doc_head.t, beside commits(), which Doc::Head owns, not doc_plan.t
 - **DEV-4** 2026-12-25 · `lib/AAPP/Doc/Group.pm` · Doc::Group gains group_doc($file): a group's document, else an empty group (landing feature, no branch, no members), so the group readers serve any file as State's group_* did
+- **DEV-5** 2026-12-25 · `lib/AAPP/Config.pm` · The Config plan_status_line/slug/text/is readers keep their file argument and read through plan_doc; callers holding a document use status_slug or header('Status')
 
 ---
 
