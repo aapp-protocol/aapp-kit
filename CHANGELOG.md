@@ -111,6 +111,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- a failed plans commit leaves nothing staged in .plans (`#303`)
 - issues seed and Two-Lane page: issue log usage names branch, unknown types are refused (`#317`)
 - release builds from the archive ledger: plans in completion order with their completion date and recorded commit; a plan a done hook moved out is released with its link as written (`P-172`)
 - the write guard reads its payload as bytes and decodes UTF-8 itself, so a payload holding a bare Latin-1 byte is decided instead of crashing (`#313`)

@@ -79,11 +79,14 @@ sub plans_commit
 }
 
 # Usage     : return _not_committed($rc, $subject, \@paths, $message)
-# Purpose   : Logs a plans commit that did not happen: 'refused' for RETURN_FAIL, else 'error'.
+# Purpose   : Logs a plans commit that did not happen: 'refused' for RETURN_FAIL, else 'error'. Its
+#             paths leave the .plans index, the work tree kept.
 # Returns   : ($rc, $message).
 sub _not_committed
 {
     my ( $rc, $subject, $paths, $message ) = @_;
+    my $plans = AAPP::State::plans_root();
+    my @unstaged = @{$paths} && defined $plans && -d $plans ? AAPP::Git::Index::unstage( $paths, { dir => $plans } ) : ();
     _log( $rc == RETURN_FAIL ? 'refused' : 'error', $subject, $paths, '' );
     return ( $rc, $message );
 }

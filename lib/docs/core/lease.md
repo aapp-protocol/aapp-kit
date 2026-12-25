@@ -27,6 +27,7 @@ Run: `aapp test lease`
 
 - `t/core/lease.t::test_two_writers_land_in_separate_commits` -> a second writer waits for the first's commit; each commit holds only its own change, and both locks are released
 - `t/core/lease.t::test_kit_commit_refuses_hand_edit` -> a kit commit of a plan that held an uncommitted hand edit when its lease was taken refuses, naming the file and `aapp plan commit`; nothing staged or committed
+- `t/core/lease.t::test_failed_commit_leaves_nothing_staged` -> a plans commit that fails after staging (strict attribution without identity) leaves nothing staged in `.plans`
 - `t/core/lease.t::test_kit_commit_refuses_hand_edited_ledger` -> a kit commit of a ledger file that held an uncommitted hand edit when its lease was taken refuses, naming the file and its channel (`aapp issue commit`, `aapp pickup commit`, else `git restore`); nothing committed, no lease left
 - `t/core/lease.t::test_ledger_hand_edit_passes_its_commit_verb` -> `aapp issue commit` and `aapp pickup commit` commit their ledger's hand edit (approved); no lease left
 - `t/core/lease.t::test_foreign_write_inside_lease_refused` -> a write by anything else during the lease refuses the holder's next write, naming the file

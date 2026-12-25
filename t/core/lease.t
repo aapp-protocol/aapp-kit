@@ -98,6 +98,18 @@ sub test_kit_commit_refuses_hand_edit
     return 1;
 }
 
+sub test_failed_commit_leaves_nothing_staged
+{
+    my ($self) = @_;
+    project($self);
+    $self->ok_cmd( 'git', 'config', 'aapp.aiAttribution', 'strict' );
+    local @ENV{qw(AAPP_AGENT_NAME AAPP_AGENT_VENDOR AAPP_AGENT_MODEL)};
+    my $r = $self->kit_run( set_header( 'Base', 'kit' ) . ' ' . AAPP::Tests::plans_commit_code( 'test: kit', 'current/P7-fixture.md' ) );
+    $self->true_or_die( $r->{exit} != 0, 'the commit fails after staging (strict, no identity)', $r->{all} );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'diff', '--cached', '--name-only' )->{out}, '', 'nothing staged' );
+    return 1;
+}
+
 # Usage     : ledger_hand_edits($self)
 # Purpose   : Commits pickup.md with an idea in .plans, then edits the issues ledger, pickup.md and the
 #             plans queue by hand.
