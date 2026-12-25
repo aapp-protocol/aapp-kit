@@ -273,6 +273,7 @@ Low
 - **R3** 2026-12-25 · P-165 · `t/core/plan_states.t` · test_sections_in_rank_order covers plan_state_slugs — committed
 - **R4** 2026-12-25 · P-165 · `aapp` · plan list joins @PLUGIN_STEP_READS: a reading word, as plan status is — committed
 - **DEV-1** 2026-12-25 · `lib/AAPP/Runner/Plan/List.pm` · repo_rel lives in Plan::List; Plan::Status reuses it for the json file path
+- **DEV-2** 2026-12-25 · `lib/AAPP/Runner/Plan/Status.pm` · Review line reads 'N findings (M open); fixes d/t'; Target Issue read via AAPP::IssueId::issue_id_refs, so a template placeholder gives none
 
 ---
 
