@@ -10,6 +10,7 @@ use File::Spec     ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL DEFAULT_AMENDMENT_APPROVAL DEFAULT_CHANGELOG_MAX_LEN);
 use AAPP::CommitEngine ();
 use AAPP::Amend        ();
+use AAPP::Cache        ();
 use AAPP::Config       ();
 use AAPP::Doc::Group   ();
 use AAPP::Doc::Head    ();
@@ -231,7 +232,7 @@ sub _commit
     my ( $rc, $why ) = AAPP::CommitEngine::plans_commit( $subject, $c->{rel}, @extra );
     if ( $rc != RETURN_OK ) {
         _restore( $plans, $c->{rel} );
-        AAPP::Util::forget( $c->{lf} );
+        AAPP::Cache::forget( $c->{lf} );
         return ( undef, ( $why ne '' ? $why : 'The plans commit was refused.' ) . "\n   Nothing committed; $c->{rel} is as it was." );
     }
     return ( report( $c, $ev ), '' );
@@ -575,7 +576,7 @@ sub _rollback
         AAPP::Logger::print_msg( RETURN_WARN, $r_why, 1 ) if $r_rc != RETURN_OK;
     }
     _restore( $plans, $c->{rel} );
-    AAPP::Util::forget( $c->{lf} );
+    AAPP::Cache::forget( $c->{lf} );
     return 1;
 }
 
@@ -1074,7 +1075,6 @@ sub return_requests
             return ( RETURN_FAIL, [], [ ( $e_rc != RETURN_OK ? $e_why : () ), "R$r->{n} could not be taken off $group_rel." ] );
         }
     }
-    AAPP::Util::forget($gf);
     push @notices, scalar(@moves) . " file request(s) of $gid returned to their plans." if @moves;
     return ( RETURN_OK, [ sort keys %rels ], \@notices );
 }

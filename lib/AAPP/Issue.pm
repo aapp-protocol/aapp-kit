@@ -15,6 +15,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT
     ISSUE_SYMPTOM_MAX DEFAULT_ISSUE_FIX_WAIT DEFAULT_OFFLINE_ID_OFFSET DEFAULT_ISSUE_SYNC_WINDOW DEFAULT_ISSUE_CACHE_MAX
     DEFAULT_FIX_MAX_FILES DEFAULT_FIX_MAX_LINES DEFAULT_FIX_COLLISION ISSUE_SEVERITIES ISSUE_TYPE_MAX_LEN STATE_HOME_DEFAULT DEFAULT_REMOTE);
 use AAPP::Attribution    ();
+use AAPP::Cache          ();
 use AAPP::CommitEngine   ();
 use AAPP::IssueId        ();
 use AAPP::Config         ();
@@ -115,7 +116,7 @@ sub _write
         unlink($tmp);
         return ( RETURN_ERROR, $why );
     }
-    AAPP::Util::forget($file);
+    AAPP::Cache::forget($file);
     return ( RETURN_OK, '' );
 }
 
@@ -848,7 +849,7 @@ sub issue_text_get
     if ( !-e $file ) {
         return ( RETURN_OK, '' );
     }
-    my $lines = AAPP::Util::file_lines($file);
+    my $lines = AAPP::Cache::file_lines($file);
     if ( !defined $lines ) {
         return ( RETURN_ERROR, undef );
     }
@@ -897,7 +898,7 @@ sub issue_text_counts
     my $file = issue_text_file();
     my %counts;
     my $id = '';
-    foreach my $line ( @{ AAPP::Util::file_lines($file) // [] } ) {
+    foreach my $line ( @{ AAPP::Cache::file_lines($file) // [] } ) {
         if ( $line =~ /^## (#.*)$/ ) {
             $id = $1;
             next;
@@ -987,7 +988,7 @@ sub forget_ledgers
 {
     foreach my $which (qw(issues archive roadmap)) {
         my $path = AAPP::Paths::ledger_file( $AAPP::Paths::ISSUE_LEDGERS{$which} );
-        AAPP::Util::forget($path) if defined $path;
+        AAPP::Cache::forget($path) if defined $path;
     }
     return RETURN_OK;
 }

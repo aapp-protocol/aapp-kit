@@ -105,7 +105,6 @@ sub unblock_closed
             return ( RETURN_FAIL, 'Could not unblock ' . File::Basename::basename($pf) . " from $id.\n   $u_why" );
         }
     }
-    AAPP::Util::forget($pf);
     AAPP::Logger::print_msg( RETURN_OK, AAPP::Plan::id_of($pf) . ' unblocked: ' . join( ', ', @{$ids} ) . ( @{$ids} == 1 ? ' is' : ' are' ) . ' closed.', 1 );
     return ( RETURN_OK, 1 );
 }

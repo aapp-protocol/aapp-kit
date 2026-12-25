@@ -42,6 +42,7 @@ our @AREAS = ( [ 'core', 'core', 'lib/docs/core' ], [ 'verb', 'verb', 'lib/docs/
 # Libraries for lib_call: each a Perl module, called in a fork of the test process.
 our %LIBRARIES = (
     util            => 'AAPP::Util',
+    cache           => 'AAPP::Cache',
     runner          => 'AAPP::Runner',
     config          => 'AAPP::Config',
     paths           => 'AAPP::Paths',
@@ -2409,7 +2410,7 @@ sub fresh_process
     %AAPP::Paths::held_locks = ();
     AAPP::Git::forget()   if defined &AAPP::Git::forget;
     AAPP::Config::reset() if defined &AAPP::Config::reset;
-    %AAPP::Util::files                  = ();
+    AAPP::Cache::forget_all() if defined &AAPP::Cache::forget_all;
     %AAPP::Adoption::init_files_changed = ();
     return 1;
 }

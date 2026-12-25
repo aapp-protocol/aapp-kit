@@ -43,9 +43,6 @@
 - **`counter_past($key, $n)`** moves a counter past an id a provider issued: it stores `$n + 1` when the
   counter is unset, not a whole number, or at most `$n`, so the local claim never gives that id again.
   `AAPP::Issue`'s issue ids and `AAPP::Plan`'s plan ids both count through these three.
-- **File cache:** `file_lines($path)` gives a text file's lines (no newlines), read once per process as
-  UTF-8 and kept in `%AAPP::Util::files`; undef when the file does not exist. `forget($path)` drops a
-  file after a writer changed it, so its next read sees the change.
 
 ## Tests
 Run: `aapp test util`

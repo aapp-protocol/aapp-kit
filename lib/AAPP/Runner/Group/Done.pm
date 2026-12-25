@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
+use AAPP::Cache ();
 use AAPP::Doc::Head ();
 use AAPP::Git::Refs ();
 use AAPP::Logger ();
@@ -103,7 +104,7 @@ sub prepare
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, $why );
     }
-    AAPP::Util::forget( $d->{pf} );
+    AAPP::Cache::forget( $d->{pf} );
     @{$d}{qw(wt wt_br wt_rel)} = AAPP::Plan::worktree_abs( $d->{pf} );
     AAPP::Runner::Plan::Done::read_commits($d);
     return ( RETURN_OK, '' );

@@ -25,6 +25,7 @@ use AAPP::Doc::Targets ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND
     DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
     DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN);
+use AAPP::Cache  ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
@@ -532,7 +533,6 @@ sub plan_edit
     }
     my ( $l_rc, $entry ) = AAPP::Lease::lease_checked( 'plans', $pf );
     return ( $l_rc, $entry ) if $l_rc != RETURN_OK;
-    AAPP::Util::forget($pf);
     my ( $r_rc, $doc ) = AAPP::Doc::Head->plan_read($pf);
     if ( $r_rc != RETURN_OK ) {
         return ( RETURN_ERROR, $doc );
@@ -568,7 +568,6 @@ sub plan_create
     $entry->{snapshot} = undef;
     my ( $rc, $message ) = $doc->save();
     AAPP::Lease::lease_stamp($entry);
-    AAPP::Util::forget($pf);
     return ( $rc, $rc == RETURN_OK ? '' : $message );
 }
 
@@ -600,7 +599,7 @@ sub plan_remove
     if ( !unlink($pf) ) {
         return ( RETURN_ERROR, "Cannot remove $pf: $!" );
     }
-    AAPP::Util::forget($pf);
+    AAPP::Cache::forget($pf);
     return ( RETURN_OK, '' );
 }
 
@@ -621,7 +620,7 @@ sub plan_rollback
         }
         if ( !defined $bytes ) {
             unlink($pf);
-            AAPP::Util::forget($pf);
+            AAPP::Cache::forget($pf);
             return ( RETURN_OK, '' );
         }
         my ( $w_rc, $w_why ) = AAPP::Lease::snapshot_write( $pf, $bytes );
@@ -671,7 +670,7 @@ sub write_lines
         unlink($tmp);
         return RETURN_ERROR;
     }
-    AAPP::Util::forget($file);
+    AAPP::Cache::forget($file);
     return RETURN_OK;
 }
 
@@ -693,14 +692,12 @@ sub change_log_add
 }
 
 # Usage     : my ( $rc, $message ) = set_status($plan_file, 'frozen')
-# Purpose   : Writes the plan's Status line from the registry and forgets the file's cached lines.
+# Purpose   : Writes the plan's Status line from the registry (the saved document stays cached).
 # Returns   : AAPP::Config::plan_set_status's (rc, message).
 sub set_status
 {
     my ( $pf, $slug ) = @_;
-    my ( $rc, $message ) = AAPP::Config::plan_set_status( $pf, $slug );
-    AAPP::Util::forget($pf);
-    return ( $rc, $message );
+    return AAPP::Config::plan_set_status( $pf, $slug );
 }
 
 # Usage     : my ( $rc, $message ) = refuse_unless_incubator($plan_file, 'Freeze')
@@ -2323,7 +2320,7 @@ sub restore_file
     open( my $out, '>:raw', $file ) or return ( RETURN_ERROR, "Cannot write $file back: $!" );
     print {$out} $bytes;
     close($out);
-    AAPP::Util::forget($file);
+    AAPP::Cache::forget($file);
     return ( RETURN_OK, '' );
 }
 
@@ -2901,7 +2898,7 @@ sub group_done_rollback
         AAPP::Logger::print_msg( RETURN_WARN, $w_why, 1 ) if $w_rc != RETURN_OK;
     }
     _restore_buffer($_) for @{ $prep->{released} // [] };
-    AAPP::Util::forget($gf);
+    AAPP::Cache::forget($gf);
     return 1;
 }
 
@@ -2958,7 +2955,7 @@ sub group_done_docs
         return ( RETURN_FAIL,
             "Could not commit the group's ARCHITECTURE.md and changelog in $wt_rel; nothing archived. Run 'aapp group done $gid' again once the cause is fixed." );
     }
-    AAPP::Util::forget($gf);
+    AAPP::Cache::forget($gf);
     return ( RETURN_OK, '' );
 }
 
@@ -3050,7 +3047,7 @@ sub _refresh_lines_add
 
     my ( $c_rc, $edited ) = AAPP::Git::Index::has_changes( { dir => AAPP::State::plans_root(), paths => ["current/$name"] } );
     return $done->( RETURN_FAIL, "Group $gid: its plan has uncommitted changes; $todo" ) if $c_rc != RETURN_OK || $edited;
-    AAPP::Util::forget($gf);
+    AAPP::Cache::forget($gf);
     my %open = map { ( "$_->{file}\0$_->{heading}" => 1 ) } grep { $_->{open} } AAPP::Amend::refreshes( AAPP::Doc::Head->plan_doc($gf) );
     @lines = grep { !$open{"$_->{file}\0$_->{heading}"} } @lines;
     return $done->( RETURN_OK, '' ) if !@lines;
@@ -3284,7 +3281,7 @@ sub ig_preflight
             AAPP::Logger::print_msg( $rb_rc, $rb_why, 1 );
             return ig_release( $ig, RETURN_FAIL, "Automated rebase encountered merge conflicts; rebase it first: aapp plan rebase $pid" );
         }
-        AAPP::Util::forget($pf);
+        AAPP::Cache::forget($pf);
         AAPP::Logger::print_msg( RETURN_OK, "[Integrate] Successfully rebased '$br' onto '$t' (0 conflicts).", 1 );
         $ig->{auto_rebased} = 1;
     }

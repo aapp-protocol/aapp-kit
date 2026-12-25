@@ -10,6 +10,7 @@ use AAPP::CommitEngine ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Amend ();
+use AAPP::Cache ();
 use AAPP::Doc::Body ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
@@ -151,7 +152,7 @@ sub done_steps
             return ( RETURN_FAIL, $f_why );
         }
         if ( $ig->{auto_rebased} ) {
-            AAPP::Util::forget($pf);
+            AAPP::Cache::forget($pf);
             read_commits( \%d );
         }
     }
@@ -408,7 +409,7 @@ sub archive
         }
         push @amend_rels, grep { $_ ne "done/$bname" } @rels;
     }
-    AAPP::Util::forget($done);
+    AAPP::Cache::forget($done);
     my $ddoc         = AAPP::Doc::Head->plan_doc($done);
     my $own_ledger   = AAPP::Amend::ledger_file($ddoc);
     my @own_requests = defined $own_ledger ? grep { $_->{requester} eq $pid && ( $_->{path} ne '' || $_->{heading} ne '' ) } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc($own_ledger) ) : ();

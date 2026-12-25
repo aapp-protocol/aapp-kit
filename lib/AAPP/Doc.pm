@@ -11,6 +11,7 @@ use Encode ();
 use File::Basename ();
 use File::Path ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
+use AAPP::Cache ();
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Text ();
@@ -23,8 +24,8 @@ our $FENCE_MIN   = 3;
 # and how a non-line item renders. Nothing here knows what the lines say.
 
 # Usage     : my ($rc, $doc) = AAPP::Doc->doc_read($file)
-# Purpose   : Reads a UTF-8 file into a raw list local to doc_read (lines keep their endings) and lets
-#             the kind cut it into blocks; the raw list ends empty. Malformed UTF-8 refuses.
+# Purpose   : Reads a UTF-8 file and lets the kind cut it into blocks; a document kept for the same text
+#             and of the module this reader gives (AAPP::Cache) is reused unparsed. Malformed UTF-8 refuses.
 # Returns   : (RETURN_OK, $doc), or (RETURN_FAIL, $message) when the file cannot be read.
 sub doc_read
 {
@@ -33,7 +34,28 @@ sub doc_read
     if ( $rc != RETURN_OK ) {
         return ( $rc, $text );
     }
-    return $class->from_text( $text, $file );
+    my $kept = AAPP::Cache::doc_cached( $file, $text );
+    if ( defined $kept && ref($kept) eq $class->type_module( _first_line($text) ) ) {
+        return ( RETURN_OK, $kept );
+    }
+    my ( $f_rc, $doc ) = $class->from_text( $text, $file );
+    if ( $f_rc == RETURN_OK ) {
+        AAPP::Cache::doc_keep( $file, $text, $doc );
+    }
+    return ( $f_rc, $doc );
+}
+
+# Usage     : my $line = _first_line($text)
+# Purpose   : A text's first line with its ending, as lines_of gives it.
+# Returns   : The line, or undef for an empty text.
+sub _first_line
+{
+    my ($text) = @_;
+    if ( $text eq '' ) {
+        return;
+    }
+    my $nl = index( $text, "\n" );
+    return $nl < 0 ? $text : substr( $text, 0, $nl + 1 );
 }
 
 # Usage     : my $module = $class->type_module($first_line)
@@ -536,7 +558,8 @@ sub _heading_range
 # Purpose   : Writes the blocks back in order, depth first, into the file itself (read-write, then cut
 #             to length: the file keeps its inode); records the written text's hash for a file under the plans root.
 #             A plan file (current/, done/, aborted/ of a plans root) is refused, by a die, unless this
-#             process holds its lease (AAPP::Plan::plan_edit and the other operations).
+#             process holds its lease (AAPP::Plan::plan_edit and the other operations). The cache
+#             (AAPP::Cache) drops the file's lines and keeps this document as written; a failed write drops both.
 # Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message) when the file cannot be written.
 sub save
 {
@@ -545,8 +568,10 @@ sub save
     if ( is_plan_file($file) && !( defined &AAPP::Lease::lease_held && AAPP::Lease::lease_held($file) ) ) {
         die "AAPP: $file is a plan file and is written only under its lock, through AAPP::Plan's operations.\n";
     }
-    my $bytes = Encode::encode( 'UTF-8', $self->text() );
+    my $text  = $self->text();
+    my $bytes = Encode::encode( 'UTF-8', $text );
     my $fh;
+    AAPP::Cache::forget($file);
     # In place: the file keeps its identity (device and inode), which its lock is keyed on.
     if ( !open( $fh, -e $file ? '+<:raw' : '>:raw', $file ) ) {
         return ( RETURN_ERROR, "[Doc] Cannot write $file: $!" );
@@ -555,20 +580,8 @@ sub save
         return ( RETURN_ERROR, "[Doc] Cannot write $file: $!" );
     }
     _record_hash( $file, Digest::SHA::sha256_hex($bytes) );
-    _saved($file);
+    AAPP::Cache::doc_keep( $file, $text, $self );
     return ( RETURN_OK, '' );
-}
-
-# Usage     : _saved($file)
-# Purpose   : Tells the file cache (AAPP::Util) that a file changed, so its next read in this process sees it.
-# Returns   : undef
-sub _saved
-{
-    my ($file) = @_;
-    if ( defined &AAPP::Util::forget ) {
-        AAPP::Util::forget($file);
-    }
-    return;
 }
 
 # Usage     : my ($rc, $message) = AAPP::Doc::move($from, $to)
@@ -592,8 +605,8 @@ sub move
         unlink($old);
         _record_hash( $to, $hash ) if defined $hash;
     }
-    _saved($from);
-    _saved($to);
+    AAPP::Cache::forget($from);
+    AAPP::Cache::forget($to);
     return ( RETURN_OK, '' );
 }
 

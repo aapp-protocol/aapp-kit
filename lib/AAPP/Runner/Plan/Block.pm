@@ -78,7 +78,6 @@ sub block
     if ( $s_rc != RETURN_OK ) {
         return ( RETURN_FAIL, 'Could not write the BLOCKED status into current/' . File::Basename::basename($pf) . ".\n   $s_why" );
     }
-    AAPP::Util::forget($pf);
     my ( $rc, $sha ) = AAPP::Plan::edit_commit( $subject, \%edit, 'current/' . File::Basename::basename($pf) );
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, $sha );

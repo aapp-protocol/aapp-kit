@@ -72,7 +72,6 @@ sub unblock
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, "Could not update $rel.\n   $why" );
     }
-    AAPP::Util::forget($pf);
     my ( $ok, $sha ) = AAPP::Plan::edit_commit( "plan(unblock): $pid from #$num", \%edit, $rel );
     if ( $ok != RETURN_OK ) {
         return ( RETURN_FAIL, $sha );

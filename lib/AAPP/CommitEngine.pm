@@ -8,9 +8,9 @@ use 5.026;
 use File::Temp ();
 use Time::HiRes ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR PLANS_COMMIT_ATTEMPTS PLANS_COMMIT_RETRY_DELAY);
+use AAPP::Cache ();
 use AAPP::Logger ();
 use AAPP::State ();
-use AAPP::Util ();
 use AAPP::Git ();
 use AAPP::Git::Index ();
 
@@ -59,7 +59,7 @@ sub plans_commit
     for my $attempt ( 1 .. PLANS_COMMIT_ATTEMPTS ) {
         my ( $status, $sha ) = AAPP::Git::Index::commit( $message, { dir => $plans, paths => \@paths, short => 1 } );
         if ( $status == RETURN_OK ) {
-            AAPP::Util::forget("$plans/$_") for @paths;
+            AAPP::Cache::forget("$plans/$_") for @paths;
             require AAPP::Doc;
             AAPP::Doc::record_text("$plans/$_") for grep { AAPP::Doc::is_plan_rel($_) && -f "$plans/$_" } @paths;
             AAPP::Lease::lease_release( map {"$plans/$_"} @paths );

@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
+use AAPP::Cache ();
 use AAPP::Config ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
@@ -214,7 +215,7 @@ sub _roadmap_sections
     my $blockers = AAPP::Text::strip_leading_emoji($AAPP::Ledger::IssueQueue::BLOCKERS);
     my $queued   = AAPP::Text::strip_leading_emoji($AAPP::Ledger::IssueQueue::QUEUED);
     my @levels   = map { AAPP::Text::strip_leading_emoji( $AAPP::Ledger::IssueQueue::HEADING{$_} ) } @AAPP::Ledger::IssueQueue::LEVELS;
-    foreach my $heading ( grep {/^###? /} @{ AAPP::Util::file_lines($roadmap_file) // [] } ) {
+    foreach my $heading ( grep {/^###? /} @{ AAPP::Cache::file_lines($roadmap_file) // [] } ) {
         my ( $level, $text ) = AAPP::Text::heading_name($heading);
         my $allowed = ( $level == 2 && ( $text eq $blockers || $text eq $queued ) ) || ( $level == 3 && grep { $text eq $_ } @levels );
         if ( !$allowed ) {
@@ -245,7 +246,7 @@ sub _pair3
         $known{$_} = 1 for _ids($archive_file);
     }
     my $bullet = qr/^\s*(?:[0-9]+\.|-\s*\[[ xX]?\]|\*)\s*(?:\*\*)?[\p{Alnum}\s]*(?:\p{S}\x{FE0F}?)?\s*$REF_PREFIXED/;
-    foreach my $line ( @{ AAPP::Util::file_lines($pickup_file) // [] } ) {
+    foreach my $line ( @{ AAPP::Cache::file_lines($pickup_file) // [] } ) {
         if ( $line !~ $bullet ) {
             next;
         }
@@ -424,7 +425,7 @@ sub file_commit_shas
 {
     my ($file) = @_;
     my %found;
-    foreach my $line ( @{ AAPP::Util::file_lines($file) // [] } ) {
+    foreach my $line ( @{ AAPP::Cache::file_lines($file) // [] } ) {
         while ( $line =~ /`([0-9a-fA-F]{$SHA_MIN_LEN,$SHA_MAX_LEN})`/g ) {
             $found{ lc $1 } = 1;
         }
@@ -516,7 +517,7 @@ sub _pair7
     }
     my $id_of = sub {
         my ($plan) = @_;
-        foreach my $line ( @{ AAPP::Util::file_lines($plan) // [] } ) {
+        foreach my $line ( @{ AAPP::Cache::file_lines($plan) // [] } ) {
             if ( $line =~ /^\s*\*\s*\*\*Plan ID:\*\*\s*(\S+)/ ) {
                 return $1;
             }
@@ -561,7 +562,7 @@ sub _table_shape
     }
     my ( $started, $gap, $want ) = ( 0, 0, 0 );
     my $n = 0;
-    foreach my $line ( @{ AAPP::Util::file_lines($issues_file) // [] } ) {
+    foreach my $line ( @{ AAPP::Cache::file_lines($issues_file) // [] } ) {
         $n++;
         if ( $line =~ /^\s*\|/ ) {
             if ( $started && $gap ) {

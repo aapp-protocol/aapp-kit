@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Cache ();
 use AAPP::Doc::Group ();
 use AAPP::Doc::Head ();
 use AAPP::Plan ();
@@ -46,7 +47,7 @@ sub run
     if ( $s_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($message);
     }
-    AAPP::Util::forget($gf);
+    AAPP::Cache::forget($gf);
     my $doc  = AAPP::Doc::Group->group_doc($gf);
     my %data = (
         group    => AAPP::Plan::id_of($gf),

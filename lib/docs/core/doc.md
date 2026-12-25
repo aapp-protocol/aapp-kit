@@ -20,17 +20,20 @@ markdown selectors (heading, list line). It knows nothing of what the lines say.
   higher level (heading line included): the lines, or undef; the first such section replaced, 1, or 0
   when the heading is absent.
 
-- `doc_read($file)`: the raw list lives in `doc_read` only; lines keep their endings. It prints
-  nothing: `(RETURN_OK, $doc)`, or `(RETURN_FAIL, $message)` for a file it cannot read or malformed UTF-8.
+- `doc_read($file)`: the raw list lives in `doc_read` only; lines keep their endings. It reads the file
+  every time and reuses the document `AAPP::Cache` kept for the same text, when of the module its reader
+  gives; else it parses and keeps the result. It prints nothing: `(RETURN_OK, $doc)`, or
+  `(RETURN_FAIL, $message)` for a file it cannot read or malformed UTF-8.
 - `index_move(\%index, $at, $delta)`: every value `>= $at` moves by `$delta`; a form that removes items
   first drops the keys pointing into the removed range.
 - `save`: writes into the file itself (read-write, cut to length: the inode stays); dies for a plan
   file (`is_plan_file`: directly in `current/`, `done/` or `aborted/` of a plans root, not a `000-`
   ledger) unless this process holds its lease; for a file under the plans root it records the hash of
-  what it wrote under `AAPP::Paths::doc_hash_dir`, and tells the file cache (`AAPP::Util::forget`) to drop the file. It
-  returns `(RETURN_OK, '')`, or `(RETURN_ERROR, $message)` when the file cannot be written.
-- `move($from, $to)`: renames (the same inode) and carries the recorded hash; a move across file
-  systems is refused, never copied. It returns `(rc, $message)`, as `save` does.
+  what it wrote under `AAPP::Paths::doc_hash_dir`. `AAPP::Cache` drops the file's lines and keeps the
+  document as written, so the next read needs no parse; a failed write drops both. It returns
+  `(RETURN_OK, '')`, or `(RETURN_ERROR, $message)` when the file cannot be written.
+- `move($from, $to)`: renames (the same inode) and carries the recorded hash; `AAPP::Cache` drops both
+  paths. A move across file systems is refused, never copied. It returns `(rc, $message)`, as `save` does.
 - `write_check($plans_dir)`: the plans in `current/` whose text differs from their recorded hash (a
   write outside `save`); a plan with no record is not judged.
 - `write_check_report($plans_dir, \%o)`: the one report, for the local hook handler

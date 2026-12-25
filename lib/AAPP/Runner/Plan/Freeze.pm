@@ -86,7 +86,6 @@ sub freeze
         if ( $w_rc != RETURN_OK ) {
             return ( RETURN_ERROR, $w_why );
         }
-        AAPP::Util::forget($pf);
     } else {
         my ( $t_rc, $t_why ) = AAPP::Plan::set_status( $pf, 'frozen' );
         if ( $t_rc != RETURN_OK ) {

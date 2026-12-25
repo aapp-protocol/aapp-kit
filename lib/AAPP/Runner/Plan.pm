@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_NOT_FOUND);
+use AAPP::Cache  ();
 use AAPP::Doc::Head ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
@@ -84,7 +85,7 @@ sub lifecycle_data
     require AAPP::Config;
     require AAPP::Git::Refs;
     require AAPP::State;
-    AAPP::Util::forget($pf);
+    AAPP::Cache::forget($pf);
     my $plans = AAPP::State::plans_root() // '';
     my ( undef, $branch ) = -f $pf ? AAPP::Doc::Head->plan_doc($pf)->worktree() : ();
     my ( undef, $sha ) = $plans ne '' ? AAPP::Git::Refs::rev( 'HEAD', { dir => $plans } ) : ();
