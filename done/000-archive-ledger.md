@@ -6,7 +6,7 @@
 | `v0.9.0` | 2026-10-19 | [`v0.9.0 Ledger`](../release/v0.9.0/000-archive-ledger.md) | 105 | 156 | `9319ea3` | Release milestone v0.9.0 |
 
 ## ⚡ Current Unreleased Cycle
-| Date Completed | Plan ID | Plan File | Target Issue / Milestone | Verification Commit | Impact Summary (Repo-Relative) |
+| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-10-19 | `P-113` | [`P113-slim-the-test-suites.md`](P113-slim-the-test-suites.md) | None | `6cd81b1` | Slim The Test Suites |
 | 2026-10-20 | `P-127` | [`P127-perl-foundation.md`](P127-perl-foundation.md) | None | `8e51e53` | Perl Foundation |

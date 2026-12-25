@@ -2,22 +2,21 @@
 
 Verified, shipped, and archived architecture blueprints for milestone `v0.9.0`.
 
-| Date Completed | Plan ID | Plan File | Target Issue / Milestone | Verification Commit | Impact Summary (Repo-Relative) |
+| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2026-10-16 | `P-100` | [`P100-json-errors-and-warnings.md`](plans/P100-json-errors-and-warnings.md) | none | `c388e16` | JSON Errors And Warnings |
-| 2026-10-16 | `P-101` | [`P101-group-amendments-member.md`](plans/P101-group-amendments-member.md) | none | `913c44b` | Group Amendments Member |
-| 2026-10-16 | `P-102` | [`P102-group-done-lifecycle-order.md`](plans/P102-group-done-lifecycle-order.md) | #165 | `f50a0f0` | Group Done Lifecycle Order |
-| 2026-10-16 | `P-103` | [`P103-group-lifecycle-and-amendments.md`](plans/P103-group-lifecycle-and-amendments.md) | none | `9def1ad` | 🧩 Group Plan P-103: Group Lifecycle And Amendments |
-| 2026-10-17 | `P-104` | [`P104-lifecycle-event-logger-hook.md`](plans/P104-lifecycle-event-logger-hook.md) | none | `47b9f4b` | Lifecycle Event Logger Hook |
-| 2026-10-17 | `P-105` | [`P105-architecture-rules-as-headings.md`](plans/P105-architecture-rules-as-headings.md) | #166 | `414e5f9` | Architecture Rules As Headings |
-| 2026-10-17 | `P-106` | [`P106-auto-rebase-and-doc-governance.md`](plans/P106-auto-rebase-and-doc-governance.md) | none | `6b37021` | Auto Rebase And Doc Governance |
-| 2026-10-18 | `P-107` | [`P107-integration-parent-lock-and-queue.md`](plans/P107-integration-parent-lock-and-queue.md) | none | `5ee8f8b` | Integration Parent Lock And Queue |
-| 2026-10-18 | `P-108` | [`P108-status-line-accessor.md`](plans/P108-status-line-accessor.md) | #85 | `14c321e` | Status Line Accessor |
+| 2026-09-09 | `plan-decouple-root-anchors-to-worktrees` | [`plan-decouple-root-anchors-to-worktrees.md`](plans/plan-decouple-root-anchors-to-worktrees.md) | Layout Optimization & Multi-Location Documentation Flexibility | `none` | 🗺️ Plan: Architectural Layout Refinement & Dual-Location Worktree Flexibility |
+| 2026-09-09 | `plan-v1.0.1-core-fixes` | [`plan-v1.0.1-core-fixes.md`](plans/plan-v1.0.1-core-fixes.md) | ISSUE-001, ISSUE-002, ISSUE-003, ISSUE-004, ISSUE-005, ISSUE-006, ISSUE-008, ISSUE-035, ISSUE-036 | `none` | 🗺️ Plan: AAPP v1.0.1 Core Engine, Layer 1 Write-Guard & Parser Fixes |
+| 2026-09-09 | `plan-v1.0.2-cli-reliability-and-posix-fallback` | [`plan-v1.0.2-cli-reliability-and-posix-fallback.md`](plans/plan-v1.0.2-cli-reliability-and-posix-fallback.md) | `ISSUE-009` (Batch 3: CLI, Init, Upgrade & POSIX Fallback Reliability Fixes) | `none` | 🗺️ Plan: CLI Reliability, POSIX Fallback & Upgrade Robustness |
 | 2026-09-10 | `P-10` | [`P10-remote-sync.md`](plans/P10-remote-sync.md) | Milestone v1.1.0 (Remote Worktree Automation) | `none` | Remote Worktree Synchronization (`aapp push`, `aapp pull`, `aapp sync`) |
-| 2026-10-19 | `P-110` | [`P110-docs-reference-renumber.md`](plans/P110-docs-reference-renumber.md) | #172 | `156739a` | Docs Reference Renumber & Modular Adoption Links |
 | 2026-09-10 | `P-12` | [`P12-lifecycle-hooks.md`](plans/P12-lifecycle-hooks.md) | Milestone v1.2.0 (Lifecycle Extension Engine) | `none` | Lifecycle Plugin Hooks Architecture (`.agents/skills/aapp-hooks/`) |
+| 2026-09-10 | `plan-feature-aapp-adaptive-branch-guard` | [`plan-feature-aapp-adaptive-branch-guard.md`](plans/plan-feature-aapp-adaptive-branch-guard.md) | Milestone v1.1.0 (Branch Protection & Onboarding) | `none` | 🗺️ Plan: Smart Adaptive Branch Protection & Getting Started Docs |
+| 2026-09-10 | `plan-feature-aapp-develop-mode` | [`plan-feature-aapp-develop-mode.md`](plans/plan-feature-aapp-develop-mode.md) | Feature: Developer Mode (`aapp develop`) | `none` | 🗺️ Plan: Developer Mode Verb (`aapp develop`) & Live Symlink Engine |
+| 2026-09-10 | `plan-feature-aapp-slash-commands` | [`plan-feature-aapp-slash-commands.md`](plans/plan-feature-aapp-slash-commands.md) | `ISSUE-061` | `none` | 🗺️ Plan: Universal AAPP Skills & Slash Commands (`.agents/skills/` & `.claude/skills/`) |
+| 2026-09-10 | `plan-v1.0.3-docs-templates-and-test-alignment` | [`plan-v1.0.3-docs-templates-and-test-alignment.md`](plans/plan-v1.0.3-docs-templates-and-test-alignment.md) | #ISSUE-020 (Batch 4: ISSUE-020 to ISSUE-030, ISSUE-033, ISSUE-034, ISSUE-039) | `none` | 🗺️ Plan: Documentation, Templates & Test Alignment (Batch 4) |
+| 2026-09-14 | `plan-feature-aapp-flat-issues-and-archival` | [`plan-feature-aapp-flat-issues-and-archival.md`](plans/plan-feature-aapp-flat-issues-and-archival.md) | Flat Issue Ledger & Archival Protocol | `none` | 🗺️ Plan: Flat Issue Ledger, Universal Domain Taxonomy & Archival Protocol |
 | 2026-09-15 | `P-13` | [`P13-plan-ids-and-shorthand-resolution.md`](plans/P13-plan-ids-and-shorthand-resolution.md) | Ergonomic Enhancement (Plan Lane Identity & CLI/Skill Shorthand) #[Issue ID or Milestone] | `none` | Plan IDs, ADR-Style Filenames & Command Shorthand Resolution |
 | 2026-09-15 | `P14-ai-attribution-suite` | [`P14-ai-attribution-suite.md`](plans/P14-ai-attribution-suite.md) | #66 | `none` | 🗺️ Plan: P-14 AI Attribution Suite, Safe-by-Default Protocol & Historical Scrubber |
+| 2026-09-15 | `P-9` | [`P9-guard-path-authorization.md`](plans/P9-guard-path-authorization.md) | `#65` (external-path false denial) — also closes the matcher half of `#53` | `none` | Guard Path Authorization — External Allowlist & Tool-Matcher Coverage |
 | 2026-09-16 | `P-16` | [`P16-frozen-plan-immutability.md`](plans/P16-frozen-plan-immutability.md) | `#68` | `none` | 🗺️ Plan: P-16 Frozen Plan Immutability & Design-Lock Enforcement |
 | 2026-09-16 | `P-17` | [`P17-blast-radius-precision-and-isolation.md`](plans/P17-blast-radius-precision-and-isolation.md) | #57 *(Superseded: dissolved by Single-Active-Plan Architecture)* | `none` | Multi-Agent Lifecycle Switchboard & Worktree Isolation |
 | 2026-09-17 | `P-18` | [`P18-glob-path-traversal-precision.md`](plans/P18-glob-path-traversal-precision.md) | #56 | `none` | Glob Path Traversal Precision & Bracket Syntax Safety |
@@ -90,6 +89,10 @@ Verified, shipped, and archived architecture blueprints for milestone `v0.9.0`.
 | 2026-10-13 | `P-87` | [`P87-rules-on-demand.md`](plans/P87-rules-on-demand.md) | #120 | `ef38986` | Rules On Demand |
 | 2026-10-13 | `P-88` | [`P88-status-recent-and-bounded.md`](plans/P88-status-recent-and-bounded.md) | #147 | `2c165e6` | Status Recent And Bounded |
 | 2026-10-15 | `P-89` | [`P89-issue-work-queue.md`](plans/P89-issue-work-queue.md) | none | `f450ec8` | Issue Work Queue |
+| 2026-10-16 | `P-100` | [`P100-json-errors-and-warnings.md`](plans/P100-json-errors-and-warnings.md) | none | `c388e16` | JSON Errors And Warnings |
+| 2026-10-16 | `P-101` | [`P101-group-amendments-member.md`](plans/P101-group-amendments-member.md) | none | `913c44b` | Group Amendments Member |
+| 2026-10-16 | `P-102` | [`P102-group-done-lifecycle-order.md`](plans/P102-group-done-lifecycle-order.md) | #165 | `f50a0f0` | Group Done Lifecycle Order |
+| 2026-10-16 | `P-103` | [`P103-group-lifecycle-and-amendments.md`](plans/P103-group-lifecycle-and-amendments.md) | none | `9def1ad` | 🧩 Group Plan P-103: Group Lifecycle And Amendments |
 | 2026-10-16 | `P-90` | [`P90-companion-worktree-bridge.md`](plans/P90-companion-worktree-bridge.md) | none | `9812ba3` | Companion Repository Bridge |
 | 2026-10-16 | `P-91` | [`P91-readable-and-parsable-output.md`](plans/P91-readable-and-parsable-output.md) | none | `59e5399` | 🧩 Group Plan P-91: Readable And Parsable Output |
 | 2026-10-16 | `P-92` | [`P92-output-records-and-wrapping.md`](plans/P92-output-records-and-wrapping.md) | none | `27accba` | Output Records And Wrapping |
@@ -100,12 +103,9 @@ Verified, shipped, and archived architecture blueprints for milestone `v0.9.0`.
 | 2026-10-16 | `P-97` | [`P97-draft-from-pickup-title.md`](plans/P97-draft-from-pickup-title.md) | #160 | `4a7da2f` | Draft From Pickup Title |
 | 2026-10-16 | `P-98` | [`P98-status-plan-progress.md`](plans/P98-status-plan-progress.md) | none | `2947af4` | Status Plan Progress |
 | 2026-10-16 | `P-99` | [`P99-amending-plans-in-development.md`](plans/P99-amending-plans-in-development.md) | none | `11ab9bc` | Amending Plans In Development |
-| 2026-09-15 | `P-9` | [`P9-guard-path-authorization.md`](plans/P9-guard-path-authorization.md) | `#65` (external-path false denial) — also closes the matcher half of `#53` | `none` | Guard Path Authorization — External Allowlist & Tool-Matcher Coverage |
-| 2026-09-09 | `plan-decouple-root-anchors-to-worktrees` | [`plan-decouple-root-anchors-to-worktrees.md`](plans/plan-decouple-root-anchors-to-worktrees.md) | Layout Optimization & Multi-Location Documentation Flexibility | `none` | 🗺️ Plan: Architectural Layout Refinement & Dual-Location Worktree Flexibility |
-| 2026-09-10 | `plan-feature-aapp-adaptive-branch-guard` | [`plan-feature-aapp-adaptive-branch-guard.md`](plans/plan-feature-aapp-adaptive-branch-guard.md) | Milestone v1.1.0 (Branch Protection & Onboarding) | `none` | 🗺️ Plan: Smart Adaptive Branch Protection & Getting Started Docs |
-| 2026-09-10 | `plan-feature-aapp-develop-mode` | [`plan-feature-aapp-develop-mode.md`](plans/plan-feature-aapp-develop-mode.md) | Feature: Developer Mode (`aapp develop`) | `none` | 🗺️ Plan: Developer Mode Verb (`aapp develop`) & Live Symlink Engine |
-| 2026-09-14 | `plan-feature-aapp-flat-issues-and-archival` | [`plan-feature-aapp-flat-issues-and-archival.md`](plans/plan-feature-aapp-flat-issues-and-archival.md) | Flat Issue Ledger & Archival Protocol | `none` | 🗺️ Plan: Flat Issue Ledger, Universal Domain Taxonomy & Archival Protocol |
-| 2026-09-10 | `plan-feature-aapp-slash-commands` | [`plan-feature-aapp-slash-commands.md`](plans/plan-feature-aapp-slash-commands.md) | `ISSUE-061` | `none` | 🗺️ Plan: Universal AAPP Skills & Slash Commands (`.agents/skills/` & `.claude/skills/`) |
-| 2026-09-09 | `plan-v1.0.1-core-fixes` | [`plan-v1.0.1-core-fixes.md`](plans/plan-v1.0.1-core-fixes.md) | ISSUE-001, ISSUE-002, ISSUE-003, ISSUE-004, ISSUE-005, ISSUE-006, ISSUE-008, ISSUE-035, ISSUE-036 | `none` | 🗺️ Plan: AAPP v1.0.1 Core Engine, Layer 1 Write-Guard & Parser Fixes |
-| 2026-09-09 | `plan-v1.0.2-cli-reliability-and-posix-fallback` | [`plan-v1.0.2-cli-reliability-and-posix-fallback.md`](plans/plan-v1.0.2-cli-reliability-and-posix-fallback.md) | `ISSUE-009` (Batch 3: CLI, Init, Upgrade & POSIX Fallback Reliability Fixes) | `none` | 🗺️ Plan: CLI Reliability, POSIX Fallback & Upgrade Robustness |
-| 2026-09-10 | `plan-v1.0.3-docs-templates-and-test-alignment` | [`plan-v1.0.3-docs-templates-and-test-alignment.md`](plans/plan-v1.0.3-docs-templates-and-test-alignment.md) | #ISSUE-020 (Batch 4: ISSUE-020 to ISSUE-030, ISSUE-033, ISSUE-034, ISSUE-039) | `none` | 🗺️ Plan: Documentation, Templates & Test Alignment (Batch 4) |
+| 2026-10-17 | `P-104` | [`P104-lifecycle-event-logger-hook.md`](plans/P104-lifecycle-event-logger-hook.md) | none | `47b9f4b` | Lifecycle Event Logger Hook |
+| 2026-10-17 | `P-105` | [`P105-architecture-rules-as-headings.md`](plans/P105-architecture-rules-as-headings.md) | #166 | `414e5f9` | Architecture Rules As Headings |
+| 2026-10-17 | `P-106` | [`P106-auto-rebase-and-doc-governance.md`](plans/P106-auto-rebase-and-doc-governance.md) | none | `6b37021` | Auto Rebase And Doc Governance |
+| 2026-10-18 | `P-107` | [`P107-integration-parent-lock-and-queue.md`](plans/P107-integration-parent-lock-and-queue.md) | none | `5ee8f8b` | Integration Parent Lock And Queue |
+| 2026-10-18 | `P-108` | [`P108-status-line-accessor.md`](plans/P108-status-line-accessor.md) | #85 | `14c321e` | Status Line Accessor |
+| 2026-10-19 | `P-110` | [`P110-docs-reference-renumber.md`](plans/P110-docs-reference-renumber.md) | #172 | `156739a` | Docs Reference Renumber & Modular Adoption Links |
