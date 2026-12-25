@@ -360,7 +360,7 @@ The kit's ledgers are Markdown tables: the archive ledger (Shipped Releases and 
 - **R32** 2026-12-23 · P-171 · § ### 🧱 Core State, Config, Paths, Text & JSON (`lib/AAPP/`) · State reads no ledger; Paths gains the ledger accessors moved from State — applied
 - **R33** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/Issue.pm`, `lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · issue_records and records_by_branch moved from AAPP::State to AAPP::Issue; the CODEMAP section follows — applied
 - **R34** 2026-12-23 · P-171 · § ### 🧾 Issue Records (`lib/AAPP/State.pm`, `lib/AAPP/Output.pm`) · the Issue Records section keeps the file's heading, so done replaces it in place (D6 named a new heading) — applied
-- **R35** 2026-12-25 · P-172 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · the release takes the plans the archive ledger lists, in completion order; a plan moved out of done/ keeps its link — pending
+- **R35** 2026-12-25 · P-172 · § ## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38) · the release takes the plans the archive ledger lists, in completion order; a plan moved out of done/ keeps its link — approved (Lorand Veres)
 
 ### Decisions
 - **D1** 2026-12-23 · § #### The Issue Work Queue (P-89) · R28 · work-queue accessors named in AAPP::Issue
