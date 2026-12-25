@@ -9,7 +9,7 @@
 * **Status:** ⚡ In Development
 * **Base:** `e1e6ce34` (develop)
 * **Worktree:** .workspace/P239 (plan/P239-a-documents-sub-blocks-break-after-edits)
-* **Commits:** `9b825bc8`
+* **Commits:** `9b825bc8`, `77295a3a`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
