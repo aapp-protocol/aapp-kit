@@ -36,7 +36,6 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #316 | `Medium` | `CORE` | 2026-12-25 | `.plans/release/v0.9.0/000-archive-ledger.md` | the P-13 row of release/v0.9.0/000-archive-ledger.md has four cells and no closing pipe (no commit, no summary; a milestone text in Target Issue): the P-166 ledger base refuses it, so the release scope and the ledger updater stop on it |  | 🟡 `Incubated` |  |
 | #315 | `Low` | `CORE` | 2026-12-22 | `lib/AAPP/Plan.pm` | archived_file scans done/ and release/*/plans/ itself: a second matcher beside the resolver's done and release scopes (P-170) |  | 🟡 `Incubated` |  |
 | #314 | `Low` | `CORE` | 2026-12-22 | `lib/AAPP/Issue.pm`, `lib/AAPP/Plan.pm` | today's date as the ledgers write it has several copies (AAPP::Issue::today, AAPP::Plan::today, inline strftime in Review.pm and TestRepo.pm); no one accessor |  | 🟡 `Incubated` |  |
 | #312 | `Low` | `CORE` | 2026-12-19 | `lib/AAPP/Plan.pm` | ig_decide reports "has no plan worktree: its commits are on the development branch already" whenever a plan has no worktree and integrate is requested, even if the plan is still unstarted or unimplemented in current. |  | 🟡 `Incubated` |  |
