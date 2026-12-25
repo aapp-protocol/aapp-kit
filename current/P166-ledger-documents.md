@@ -7,10 +7,11 @@
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
 * **Base:** `7b798d74` (develop)
+* **Worktree:** .workspace/P166 (feature/ledger-documents)
 * **Feature Branch:** feature/ledger-documents
 * **Landing:** feature
 * **Members:** P-167, P-168, P-169, P-170, P-171, P-172
-* **Commits:** none
+* **Commits:** `3cf544a4`
 <!-- AAPP-PROTOCOL v0.9.0 -->
 <!-- A group plan writes no code. `aapp start <group> [base <branch>]` cuts `feature/<slug>` from the parent
      branch; members are planned with `aapp draft <slug> group P-166` (or `aapp plan join <id> P-166`) and
