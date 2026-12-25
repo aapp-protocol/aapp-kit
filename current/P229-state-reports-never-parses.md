@@ -43,7 +43,7 @@ The issue ledger and work queue readers and the issue id counters leave State wi
 ### 2.2 One read, no copy
 - `_view` and its cache (`%plan_views`) leave: no second list of a document exists anywhere.
 - A caller reads a plan with `AAPP::Doc::Head->plan_read` and holds the document; what it needs it asks of the document (`header()`, `type()`) or of the parser owning a section, given that section's list. `status` reads each plan once and takes most of what it shows from `header()`.
-- `forget` keeps only the repository facts' cache.
+- `forget` leaves with the file cache (§2.5): it forgets one file, and State keeps no other per-file cache.
 
 ### 2.3 What stays in `AAPP::State`
 - Each document's facts at load time (its file, type, Status as read), so a later change in the same process cannot use a changed header to escape its lock, is the design of a plan of its own; this plan adds none.
@@ -57,12 +57,12 @@ Reading a setting is configuration, not repository state: `commit_mode`, `change
 Each moves with every caller, names and behaviour unchanged, its tests to the new module's contract:
 - **Plan id allocators** (`next_plan_id`, `allocate_plan_id` with its `aapp-planid` provider step, `normalize_plan_id`) go to `AAPP::Plan`, on `AAPP::Util`'s counter (`P-171` §2.2c).
 - **The issue text store** (`issue_text_file`, `issue_text_get`, `issue_text_counts`, `issue_notes_counted`) goes to `AAPP::Issue`; `state_file`, the per-machine state path, goes to `AAPP::Paths`.
-- **The file cache** (`file_lines`, `forget`'s file part) goes to `AAPP::Util`; `forget` keeps only the repository facts' cache (§2.2).
+- **The file cache** (`%files`, `file_lines`, `forget`) goes to `AAPP::Util`, with its 33 `forget` callers (§2.2).
 - **Shared documents:** `is_shared_doc`, a path rule, goes to `AAPP::Paths`.
 - **The plan resolver** (`resolve_plan_path`, `_scope_files`, `_name_glob`, `_find_plan_path`, `_find_in_current`, `_find_in_ledgers`, `_scope_plans`, `_scope_ledgers`, `_ledger_call`, `_linked_file`), as `P-170` leaves it, goes to `AAPP::Plan`.
 
 ### 2.6 `AAPP::Amend`
-The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::Pickup` and `AAPP::Review` are. It takes the ledger-line readers and the claims of §2.1: which ledger holds a plan's requests (`ledger_file`), a plan's requests, corrections, decisions, refreshes and deviations, and who holds a file (`claims_for_path`, `request_holders`, `granted_paths`, `open_ledgers`). Each line is parsed by `Doc::Ledger`; `AAPP::Amend` gathers the rows across documents and returns them. It calls the readers moved before it (header, type, Target Files), never State's plan readers. `AAPP::Runner::Amend` and every other caller call it.
+The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::Pickup` and `AAPP::Review` are. It takes the ledger-line readers and the claims of §2.1: which ledger holds a plan's requests (`ledger_file`), a plan's requests, corrections, decisions, refreshes and deviations, and who holds a file (`claims_for_path`, `request_holders`, `granted_paths`, `open_ledgers`). Each line is parsed by `Doc::Ledger`; `AAPP::Amend` gathers the rows across documents and returns them. It calls the readers moved before it (header, type, Target Files), never State's plan readers. `AAPP::Runner::Amend` and every other caller call it. The ledger's heading names (`$LEDGER_HEADING`, `$REQUESTS_HEADING`, `$DECISIONS_HEADING`, `$REFRESHES_HEADING`, `$AMENDS_HEADING`) and `$HOLDING_STATE` move with it; `AAPP::Plan`, `AAPP::Hooks::PreCommit` and `AAPP::Tests` read them there.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -74,7 +74,17 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
-- [ ] Written with the design (§5).
+- [ ] `t/core/doc_head.t::test_header_facts` -> asserts `effective_status`, `is_in_flight`, the Also Closes list and the declared changelog entry read from a document (a blocked plan with `(was ⚡ In Development)`, a plan in development, a frozen one).
+- [ ] `t/core/doc_group.t::test_group_landing_and_branch` -> asserts a group document's landing (`feature` when the field is missing) and its landing branch (the Feature Branch under `feature`, the Base branch under `parent`).
+- [ ] `t/core/config.t::test_commit_and_changelog_mode` -> asserts `AAPP::Config::commit_mode` and `changelog_mode`: their defaults and a set value.
+- [ ] `t/core/aapp_lib.t::test_state_parses_nothing` -> asserts none of the subs of §2.1 (but the counts), §2.4 and §2.5 is defined in `AAPP::State`.
+
+**Test inventory**
+- New: the four above.
+- Moved: `aapp_lib.t`'s plan reader tests to `doc_targets.t` (`test_blockquote_not_parsed`, `test_foreign_subsection_ends_region`, `test_foreign_heading_after_oob`, `test_required_test_files_is_parsed`, `test_required_tests_checklist_not_parsed`, `test_new_file_marker_skipped`, `test_fenced_example_not_parsed`, `test_heading_outside_section4_not_parsed`, `test_oob_paths_parsed`, `test_parse_required_test_files`) and `doc_plan.t` (`test_parse_required_tests`, `test_validate_tdd_correspondence_matches`, `test_validate_tdd_correspondence_opted_out`, `test_extract_plan_section`, `test_parse_plan_commits`), each dropped where the target file already checks the same shape; `test_subject_max_len` to `config.t`.
+- Removed: `plan_resolver.t::test_get_plan_id` (`doc_head.t` reads header values).
+- Altered: `plan_resolver.t` (`test_plan_counter_peek_and_allocate`, `test_normalize_plan_id`, `test_plan_id_provider` and the resolver tests call `AAPP::Plan`; `test_pair7_shared_docs_exempt` calls `AAPP::Paths`); `doc_group.t::test_plan_kind` reads `$doc->type`; `integrate.t`'s group `Worktree` read goes through `header()`.
+- Checked unchanged: `t/actions/E0.pm` (`plan_progress` stays in State); the verb suites (`t/verb/`), which run every moved reader through its command.
 
 ### Phase 1: One read
 - [ ] Task 1.1: `_view` and `%plan_views` leave; callers read the document once and hold it (§2.2).
@@ -87,8 +97,8 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 - [ ] Task 2.5: The plan id allocators to `AAPP::Plan`, the issue text store to `AAPP::Issue`, `state_file` and `is_shared_doc` to `AAPP::Paths`, the file cache to `AAPP::Util`, the plan resolver to `AAPP::Plan` (§2.5).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: State's tests for the readers that left go; the type modules' tests cover them.
-- [ ] Task 3.2: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: State's line.
+- [ ] Task 3.1: The test inventory of §3: moved, removed and altered tests with their contract lines; `grep` finds no call of a moved sub through `AAPP::State` in `lib/`, `t/`, `aapp`.
+- [ ] Task 3.2: `ARCHITECTURE.md`, `.agents/CODEMAP.md` and the verb contracts that name a moved sub (`amend.md`, `issue.md`, `status.md`), `doc.md` (`forget`), `util.md`, `doc_group.md`.
 - [ ] Task 3.3: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
@@ -96,37 +106,118 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 ## 💥 4. Blast Radius & System Boundaries
 
 ### 📂 Target Files (Modifications & Additions)
-> Written from the caller scan after P-227 and group P-166 land (§5).
-- [ ] `lib/AAPP/State.pm` -> Its plan readers leave; the cache holds the document.
-- [ ] `ARCHITECTURE.md` -> State's role.
-- [ ] `.agents/CODEMAP.md` -> State's line.
-- [ ] `t/core/aapp_lib.t` -> The plan reader tests (`test_blockquote_not_parsed` … `test_extract_plan_section`, `test_parse_plan_commits`: `plan_target_paths`, `plan_oob_paths`, `plan_required_test_files`, `plan_required_tests`, `plan_has_required_test_files`, `plan_tdd_correspondence`, `plan_section`, `plan_commits`) go where `t/core/doc_targets.t` and `t/core/doc_plan.t` cover the same shapes, else move there; `test_subject_max_len` moves to `t/core/config.t`; `test_aapp_os_branches` and `test_pickup_entry_split` stay.
-- [ ] `lib/docs/core/aapp_lib.md` -> Its test lines.
-- [ ] `t/core/doc_targets.t` -> Takes the Target Files, Out of Bounds and Required Test Files shapes `aapp_lib.t` checks and it lacks.
+> From the caller scan of 2026-12-25 (every call of the subs of §2.1, §2.4, §2.5 through `AAPP::State` in `lib/`, `t/`, `aapp`, by name and through `lib_call('state', …)`).
+
+**The modules that give and take**
+- [ ] `lib/AAPP/State.pm` -> Its plan readers, settings readers, allocators, issue text store, file cache, shared-doc rule and resolver leave; the counts and the repository facts stay.
+- [ ] `NEW FILE` -> `lib/AAPP/Amend.pm` -> The ledger lines and claims (§2.6).
+- [ ] `lib/AAPP/Doc/Head.pm` -> The header facts (§2.1).
+- [ ] `lib/AAPP/Doc/Group.pm` -> The group landing and landing branch.
+- [ ] `lib/AAPP/Doc/Targets.pm` -> Target Files, Out of Bounds and required test file paths over a section list.
+- [ ] `lib/AAPP/Doc/Plan.pm` -> Required tests, TDD correspondence, sections.
+- [ ] `lib/AAPP/Config.pm` -> The settings readers (§2.4).
+- [ ] `lib/AAPP/Paths.pm` -> `state_file`, `is_shared_doc`.
+- [ ] `lib/AAPP/Util.pm` -> The file cache.
+- [ ] `lib/AAPP/Plan.pm` -> The plan id allocators and the resolver; its own calls and the ledger heading names.
+- [ ] `lib/AAPP/Issue.pm` -> The issue text store; its own calls.
+
+**The callers (read the document once, call the new homes)**
+- [ ] `lib/AAPP/CommitEngine.pm` -> `forget`.
+- [ ] `lib/AAPP/Doc.pm` -> `forget`.
+- [ ] `lib/AAPP/Lease.pm` -> `forget`.
+- [ ] `lib/AAPP/Ledger.pm` -> Its one `forget` call only; ledger files keep no `Doc` layer (P-167).
+- [ ] `lib/AAPP/Pickup.pm` -> `forget`.
+- [ ] `lib/AAPP/Governance.pm` -> Its State call.
+- [ ] `lib/AAPP/Health.pm` -> `file_lines` and its plan reads.
+- [ ] `lib/AAPP/MiniPlan.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Review.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Its plan reads and the ledger heading.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Its plan reads and claims.
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Its State call.
+- [ ] `lib/AAPP/Runner/Amend.pm` -> `AAPP::Amend`.
+- [ ] `lib/AAPP/Runner/Commit.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Commit/Adopt.pm` -> Its State call.
+- [ ] `lib/AAPP/Runner/Commit/Request.pm` -> Its plan reads and claims.
+- [ ] `lib/AAPP/Runner/Group.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/Add.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/Check.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/Done.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/Info.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/Landing.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/List.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/Merge.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/Refresh.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/Remove.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Group/Start.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Issue/Abort.pm` -> Its State call.
+- [ ] `lib/AAPP/Runner/Issue/Branch.pm` -> Its State call.
+- [ ] `lib/AAPP/Runner/Issue/Close.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Issue/Hotfix.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Offline.pm` -> Its State calls.
+- [ ] `lib/AAPP/Runner/Pickup.pm` -> Its State call.
+- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> Its State call.
+- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> Its State call.
+- [ ] `lib/AAPP/Runner/Plan.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> Its plan reads and claims.
+- [ ] `lib/AAPP/Runner/Plan/Active.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/Block.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/Closes.pm` -> Its plan read.
+- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/ConflictCheck.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/ConflictFree.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/Draft.pm` -> Its plan reads and the allocator.
+- [ ] `lib/AAPP/Runner/Plan/Freeze.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/FreezeStart.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/Rebase.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Plan/Unblock.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Runner/Review/Draft.pm` -> `file_lines` and its plan reads.
+- [ ] `lib/AAPP/Runner/Status.pm` -> Its plan reads.
+- [ ] `lib/AAPP/Tests.pm` -> The per-test reset clears `AAPP::Util`'s file cache; `%AAPP::State::plan_views` goes; the ledger heading from `AAPP::Amend`.
+
+**Tests and their contracts**
+- [ ] `t/core/aapp_lib.t` -> The plan reader tests and `test_subject_max_len` leave (§3 inventory); `test_state_parses_nothing`; `test_aapp_os_branches` and `test_pickup_entry_split` stay.
+- [ ] `lib/docs/core/aapp_lib.md` -> Its test lines; it no longer names State's readers.
+- [ ] `t/core/doc_targets.t` -> The moved Target Files, Out of Bounds and required test file tests.
 - [ ] `lib/docs/core/doc_targets.md` -> Their test lines.
-- [ ] `t/core/doc_plan.t` -> Takes the required tests, TDD correspondence, section and commit shapes `aapp_lib.t` checks and it lacks.
+- [ ] `t/core/doc_plan.t` -> The moved required tests, TDD, section and commit tests.
 - [ ] `lib/docs/core/doc_plan.md` -> Their test lines.
-- [ ] `t/core/config.t` -> `test_subject_max_len`; new tests for `commit_mode` and `changelog_mode`, which have no direct test (§2.4).
+- [ ] `t/core/doc_head.t` -> `test_header_facts`.
+- [ ] `lib/docs/core/doc_head.md` -> Its test line.
+- [ ] `t/core/doc_group.t` -> `test_group_landing_and_branch`; `test_plan_kind` reads `$doc->type`.
+- [ ] `lib/docs/core/doc_group.md` -> Their test lines.
+- [ ] `t/core/config.t` -> `test_subject_max_len`, `test_commit_and_changelog_mode`.
 - [ ] `lib/docs/core/config.md` -> Their test lines.
-- [ ] `t/core/plan_resolver.t` -> `test_get_plan_id` goes (`plan_id` leaves; `t/core/doc_head.t` reads header values); the resolver tests and the plan counter tests (`test_plan_counter_peek_and_allocate`, `test_normalize_plan_id`, `test_plan_id_provider`) call `AAPP::Plan`; `test_pair7_shared_docs_exempt` takes `is_shared_doc` from `AAPP::Paths` (§2.5).
+- [ ] `t/core/plan_resolver.t` -> `test_get_plan_id` goes; the allocator and resolver tests call `AAPP::Plan`, `test_pair7_shared_docs_exempt` calls `AAPP::Paths`.
 - [ ] `lib/docs/core/plan_resolver.md` -> Its test lines name the new modules.
-- [ ] `t/core/doc_group.t` -> `test_plan_kind` reads the type from the document, if `plan_kind` leaves with `is_group_plan`.
-- [ ] `t/core/integrate.t` -> Its `AAPP::State::plan_field` read (the group's `Worktree`) through `header()`.
-- [ ] `lib/AAPP/Tests.pm` -> The per-test reset clears the file cache in `AAPP::Util`; `%AAPP::State::plan_views` goes with `_view` (§2.2, §2.5).
-- [ ] `t/actions/E0.pm` -> Checked: `plan_progress` stays a number State compounds (§2.3).
+- [ ] `t/core/integrate.t` -> The group's `Worktree` through `header()`.
+- [ ] `t/actions/E0.pm` -> Checked: `plan_progress` stays in State.
+
+**Documentation**
+- [ ] `ARCHITECTURE.md` -> State's role; `AAPP::Amend`; the subs it names by their new modules.
+- [ ] `.agents/CODEMAP.md` -> State's line, `AAPP::Amend`, the issue text store and `state_file` entries.
+- [ ] `lib/docs/core/doc.md` -> `forget` in `AAPP::Util`.
+- [ ] `lib/docs/core/util.md` -> The file cache; the resolver and allocators in `AAPP::Plan`.
+- [ ] `lib/docs/verbs/amend.md` -> `ledger_file` in `AAPP::Amend`.
+- [ ] `lib/docs/verbs/issue.md` -> `group_branch` in `Doc::Group`.
+- [ ] `lib/docs/verbs/status.md` -> The board reads the plan documents.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `lib/AAPP/Ledger.pm` -> Ledger files (P-167) have no `Doc` layer.
+- [ ] `lib/AAPP/Ledger/` -> The ledger type modules (P-166) are not part of this pass.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 * [x] **Where each group goes:** §2.1's last column, `AAPP::Amend` (§2.6), and the order of Phase 2.
 * [x] **The load-time snapshot:** a plan of its own (§2.3).
-* [ ] **Caller scan (gate, before freeze):** after P-227 and group P-166 land, every call of the subs in §2.1 in `lib/`, `t/`, `aapp`; Target Files and the test inventory (new, altered, removed, checked unchanged) follow.
+* [x] **Caller scan:** done 2026-12-25; §4 Target Files and the §3 test inventory follow it.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-25:** Caller scan: §4 Target Files and the §3 Required Tests and test inventory written; `forget` leaves with the file cache; the ledger heading names move to `AAPP::Amend`; `lib/AAPP/Ledger.pm` is a target for its `forget` call.
 * **2026-12-25:** Where each group goes (§2.1, `AAPP::Amend` §2.6) and Phase 2 order settled; the load-time snapshot goes to a plan of its own; §2.1 refreshed against develop.
 * **2026-11-26:** Drafted: State's plan readers and its copy of each document leave; a plan is read once by the `AAPP::Doc` reader and its sections passed as lists to the parsers that own them; State keeps the repository facts; after P-227 and group P-166.
