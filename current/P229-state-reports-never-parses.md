@@ -90,10 +90,10 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Test assertions that must fail before implementation and pass upon completion. Format: `path::test_name -> asserts <condition>`
-- [ ] `t/core/doc_head.t::test_header_facts` -> asserts `effective_status`, `is_in_flight`, the Also Closes list and the declared changelog entry read from a document (a blocked plan with `(was ⚡ In Development)`, a plan in development, a frozen one).
-- [ ] `t/core/doc_group.t::test_group_landing_and_branch` -> asserts a group document's landing (`feature` when the field is missing) and its landing branch (the Feature Branch under `feature`, the Base branch under `parent`).
-- [ ] `t/core/config.t::test_commit_and_changelog_mode` -> asserts `AAPP::Config::commit_mode` and `changelog_mode`: their defaults and a set value.
-- [ ] `t/core/aapp_lib.t::test_state_parses_nothing` -> asserts none of the subs of §2.1 (but the counts), §2.4 and §2.5 is defined in `AAPP::State`.
+- [x] `t/core/doc_head.t::test_header_facts` -> asserts `effective_status`, `is_in_flight`, the Also Closes list and the declared changelog entry read from a document (a blocked plan with `(was ⚡ In Development)`, a plan in development, a frozen one).
+- [x] `t/core/doc_group.t::test_group_landing_and_branch` -> asserts a group document's landing (`feature` when the field is missing) and its landing branch (the Feature Branch under `feature`, the Base branch under `parent`).
+- [x] `t/core/config.t::test_commit_and_changelog_mode` -> asserts `AAPP::Config::commit_mode` and `changelog_mode`: their defaults and a set value.
+- [x] `t/core/aapp_lib.t::test_state_parses_nothing` -> asserts none of the subs of §2.1 (but the counts), §2.4 and §2.5 is defined in `AAPP::State`.
 
 **Test inventory**
 - New: the four above.
@@ -103,19 +103,19 @@ The library of amendment requests across plans, named as `AAPP::Issue`, `AAPP::P
 - Checked unchanged: `t/actions/E0.pm` (`plan_progress` stays in State); the verb suites (`t/verb/`), which run every moved reader through its command.
 
 ### Phase 1: One read
-- [ ] Task 1.1: `_view` and `%plan_views` leave; callers read the document once and hold it (§2.2).
+- [x] Task 1.1: `_view` and `%plan_views` leave; callers read the document once and hold it (§2.2).
 
 ### Phase 2: The readers, one group at a time (§2.1), each calling only readers already moved
-- [ ] Task 2.1: Header values, header facts, the type and the group readers: callers read `header()` / `type()` and the `Doc::Head` / `Doc::Group` methods on the document they hold.
-- [ ] Task 2.2: Target Files, Out of Bounds and required test files to `Doc::Targets`; required tests and sections to `Doc::Plan`; the counts stay in State, compounded from their answers.
-- [ ] Task 2.3: `AAPP::Amend` (§2.6): the ledger lines and claims, on the readers of Tasks 2.1 and 2.2.
-- [ ] Task 2.4: The settings readers to `AAPP::Config`; `plan_commit_mode` leaves (§2.4).
-- [ ] Task 2.5: The plan id allocators to `AAPP::Plan`, the issue text store to `AAPP::Issue`, `state_file` and `is_shared_doc` to `AAPP::Paths`, the file cache to `AAPP::Util`, the plan resolver to `AAPP::Plan` (§2.5).
+- [x] Task 2.1: Header values, header facts, the type and the group readers: callers read `header()` / `type()` and the `Doc::Head` / `Doc::Group` methods on the document they hold.
+- [x] Task 2.2: Target Files, Out of Bounds and required test files to `Doc::Targets`; required tests and sections to `Doc::Plan`; the counts stay in State, compounded from their answers.
+- [x] Task 2.3: `AAPP::Amend` (§2.6): the ledger lines and claims, on the readers of Tasks 2.1 and 2.2.
+- [x] Task 2.4: The settings readers to `AAPP::Config`; `plan_commit_mode` leaves (§2.4).
+- [x] Task 2.5: The plan id allocators to `AAPP::Plan`, the issue text store to `AAPP::Issue`, `state_file` and `is_shared_doc` to `AAPP::Paths`, the file cache to `AAPP::Util`, the plan resolver to `AAPP::Plan` (§2.5).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: The test inventory of §3: moved, removed and altered tests with their contract lines; `grep` finds no call of a moved sub through `AAPP::State` in `lib/`, `t/`, `aapp`.
-- [ ] Task 3.2: `ARCHITECTURE.md`, `.agents/CODEMAP.md` and the verb contracts that name a moved sub (`amend.md`, `issue.md`, `status.md`), `doc.md` (`forget`), `util.md`, `doc_group.md`.
-- [ ] Task 3.3: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: The test inventory of §3: moved, removed and altered tests with their contract lines; `grep` finds no call of a moved sub through `AAPP::State` in `lib/`, `t/`, `aapp`.
+- [x] Task 3.2: `ARCHITECTURE.md`, `.agents/CODEMAP.md` and the verb contracts that name a moved sub (`amend.md`, `issue.md`, `status.md`), `doc.md` (`forget`), `util.md`, `doc_group.md`.
+- [x] Task 3.3: Full suite (`./aapp test strict quiet`); log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
