@@ -1,4 +1,6 @@
-# 🏛️ Archival Ledger (Master Release Index)
+# 🏛️ Archival Ledger (Completed Plans DB)
+
+Append-only master ledger of verified, shipped, and archived architecture blueprints.
 
 ## 🏷️ Shipped Releases
 | Release | Release Date | Tag Ledger | Plans | Issues | Verification Commit | Impact Summary |

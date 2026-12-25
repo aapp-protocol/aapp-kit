@@ -24,6 +24,7 @@
     - `DOCS`: Documentation, README, user manuals, starter templates.
     - `TEST`: Test suites, regression harnesses, CI/CD pipelines, assertions.
     - `PERF`: Performance, memory leaks, latency, caching, stream buffering.
+  - **Your own types**: add them to `aapp.issueTypes` (e.g., `ML`, `AUDIO`, `3D`); `aapp issue log` refuses a type not on the list.
 * **`Date`**: Date discovered (`YYYY-MM-DD`).
 * **`Location`**: File path and line reference (`path/to/file.ext:123`).
 * **`Symptom / Problem`**: What is wrong, in one line of at most 250 characters. **No real data**: nothing copied from a live system (record contents, log lines, identifiers, host names). Real data goes in the note (`aapp issue log … note "<text>"`, or later `aapp issue note <num> "<text>"`), which is kept outside Git and never in this file.
@@ -107,4 +108,3 @@
 | #323 | `Low` | `CORE` | 2026-12-25 | `lib/AAPP/Runner/Plan/Status.pm`, `lib/AAPP/Runner/Plan/Active.pm` | aapp plan status <id> json (file) and aapp plan active json (buffer) return absolute paths for in-repo files instead of repo-relative paths. |  | 🟡 `Incubated` |  |
 | #324 | `Low` | `CORE` | 2026-12-25 | `docs/reference/08-output-json.md` | 08-output-json.md omits corrections from the status summary line and should clarify that hooks list and plugins list may return absolute paths for external directories. |  | 🟡 `Incubated` |  |
 | #325 | `Low` | `CORE` | 2026-12-25 | `lib/AAPP/Plan.pm` | aapp done with an integration word on a plan without a plan worktree refuses (has no plan worktree); there is nothing to integrate, so done should archive the plan, skip integration and warn |  | 🟡 `Incubated` |  |
-
