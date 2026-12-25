@@ -106,29 +106,29 @@ Function-style calls of moved subs become method calls: `AAPP::Doc::Plan::sectio
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
-- [ ] `t/core/doc_body.t::test_sub_blocks_survive_a_copy` -> after `sub_blocks` and `add_sub`, a deep copy finds the same sub-blocks by name, and `sub_append` into one of them succeeds.
-- [ ] `t/core/doc_body.t::test_sub_blocks_index_from_the_list` -> calling `sub_blocks` twice gives the same index; a section already nested is not nested again.
-- [ ] `t/core/doc_body.t::test_nested_section_reads_as_parsed` -> after `add_sub` and `sub_append` on a group plan, `sub_lines`, `open_questions`, `AAPP::Amend::requests`, `Doc::Plan::task_counts` and `Doc::Targets::has_required_test_files` give what they give on `text()` read fresh.
-- [ ] `t/core/doc_body.t::test_body_lines_walk` -> `body_lines` descends sub-blocks and skips fence items.
-- [ ] `t/core/doc_body.t::test_checkbox_parse` -> `- [ ]`, `- [x]`, `- [X]` and `* [ ]` lines parse; other lines give undef.
-- [ ] `t/core/doc_body.t::test_section_table_drives_both_types` -> `section_key`, `default_heading` and `add_section` answer from each type's own table, for a plan and a group.
-- [ ] `t/core/doc_head.t::test_head_owns_no_body` -> `AAPP::Doc::Head` defines none of the moved subs; `AAPP::Doc::Plan` and `AAPP::Doc::Group` are `AAPP::Doc::Body`s and define no `section_key` or `order_check` of their own.
-- [ ] `t/core/doc_head.t::test_head_check` -> a missing title, a plan's protocol block without its start marker, and a group's unknown Landing value are each named.
+- [x] `t/core/doc_body.t::test_sub_blocks_survive_a_copy` -> after `sub_blocks` and `add_sub`, a deep copy finds the same sub-blocks by name, and `sub_append` into one of them succeeds.
+- [x] `t/core/doc_body.t::test_sub_blocks_index_from_the_list` -> calling `sub_blocks` twice gives the same index; a section already nested is not nested again.
+- [x] `t/core/doc_body.t::test_nested_section_reads_as_parsed` -> after `add_sub` and `sub_append` on a group plan, `sub_lines`, `open_questions`, `AAPP::Amend::requests`, `Doc::Plan::task_counts` and `Doc::Targets::has_required_test_files` give what they give on `text()` read fresh.
+- [x] `t/core/doc_body.t::test_body_lines_walk` -> `body_lines` descends sub-blocks and skips fence items.
+- [x] `t/core/doc_body.t::test_checkbox_parse` -> `- [ ]`, `- [x]`, `- [X]` and `* [ ]` lines parse; other lines give undef.
+- [x] `t/core/doc_body.t::test_section_table_drives_both_types` -> `section_key`, `default_heading` and `add_section` answer from each type's own table, for a plan and a group.
+- [x] `t/core/doc_head.t::test_head_owns_no_body` -> `AAPP::Doc::Head` defines none of the moved subs; `AAPP::Doc::Plan` and `AAPP::Doc::Group` are `AAPP::Doc::Body`s and define no `section_key` or `order_check` of their own.
+- [x] `t/core/doc_head.t::test_head_check` -> a missing title, a plan's protocol block without its start marker, and a group's unknown Landing value are each named.
 - Moved beside their module: `test_headings_by_name`, `test_level3_inside_their_section`, `test_sections_added_and_removed_keep_sub_blocks` (from `t/core/doc_head.t`); `test_sub_blocks_keep_fence_items`, `test_open_questions_skip_fences`, `test_missing_section_placed_by_headers` (from `t/core/doc_plan.t`); to `t/core/doc_body.t`. `test_order_check_rules` (`t/core/doc_plan.t`) and the group order tests (`t/core/doc_group.t`) stay, with the one wording.
 
 ### Phase 1: The body module
-- [ ] Task 1.1: `AAPP::Doc::Body` with the subs of §2.2 moved from `Doc::Head`; `Doc::Plan` and `Doc::Group` take it as parent; the moved tests go to `t/core/doc_body.t`; contracts `doc_body.md` (new), `doc_head.md`, `doc_plan.md`, `doc_group.md`.
-- [ ] Task 1.2: The table-driven body (§2.3): `section_table`, `checked_types`, and the one `section_key`, `default_heading`, `add_section`, `section_text`, section-order check; the copies in `Doc::Plan` and `Doc::Group` go; function-style callers (§2.8).
-- [ ] Task 1.3: Head facts and `head_check` (§2.4); one `order_check` (§2.5); `@LANDINGS` callers (§2.8).
+- [x] Task 1.1: `AAPP::Doc::Body` with the subs of §2.2 moved from `Doc::Head`; `Doc::Plan` and `Doc::Group` take it as parent; the moved tests go to `t/core/doc_body.t`; contracts `doc_body.md` (new), `doc_head.md`, `doc_plan.md`, `doc_group.md`.
+- [x] Task 1.2: The table-driven body (§2.3): `section_table`, `checked_types`, and the one `section_key`, `default_heading`, `add_section`, `section_text`, section-order check; the copies in `Doc::Plan` and `Doc::Group` go; function-style callers (§2.8).
+- [x] Task 1.3: Head facts and `head_check` (§2.4); one `order_check` (§2.5); `@LANDINGS` callers (§2.8).
 
 ### Phase 2: The fixes
-- [ ] Task 2.1: `sub_blocks` builds its index from the list; `{subs}` and its `delete` go (§2.6).
-- [ ] Task 2.2: `body_lines` and `checkbox_parse`, and their callers (§2.7).
+- [x] Task 2.1: `sub_blocks` builds its index from the list; `{subs}` and its `delete` go (§2.6).
+- [x] Task 2.2: `body_lines` and `checkbox_parse`, and their callers (§2.7).
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Full suite.
-- [ ] Task 3.2: `ARCHITECTURE.md` (the document modules paragraph) and `.agents/CODEMAP.md` (a `Doc/Body.pm` entry; `Doc/Head.pm`, `Doc/Plan.pm`, `Doc/Group.pm` entries).
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: Full suite.
+- [x] Task 3.2: `ARCHITECTURE.md` (the document modules paragraph) and `.agents/CODEMAP.md` (a `Doc/Body.pm` entry; `Doc/Head.pm`, `Doc/Plan.pm`, `Doc/Group.pm` entries).
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
