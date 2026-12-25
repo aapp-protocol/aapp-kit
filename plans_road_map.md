@@ -14,4 +14,5 @@
 - `P-229` State Reports Never Parses (queued 2026-12-25)
 - `P-165` Plan Status Shows The Whole Plan (queued 2026-12-25)
 - `P-236` Json Output Conformance (queued 2026-12-25)
+- `P-237` Issue Archive Keeps The Observation (queued 2026-12-25)
 ### Low
