@@ -72,24 +72,24 @@ Reads stay fresh: each read still reads the file and compares its text, so a cha
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
-- [ ] `t/core/cache.t`: `test_doc_reused_while_text_unchanged`: a second read of an unchanged file returns an equal document without parsing.
-- [ ] `t/core/cache.t`: `test_doc_reparsed_after_outside_change`: a file changed outside `save` is parsed again.
-- [ ] `t/core/cache.t`: `test_doc_copy_isolated`: a change in memory to a returned document does not reach the next read.
-- [ ] `t/core/cache.t`: `test_save_writes_through`: after `save`, the next read returns the document as written without parsing.
-- [ ] `t/core/cache.t`: `test_forget_drops_document`: after `forget`, the next read parses again.
-- [ ] `t/core/cache.t`: `test_file_lines_cached`: `file_lines` reads once until `forget`.
+- [x] `t/core/cache.t`: `test_doc_reused_while_text_unchanged`: a second read of an unchanged file returns an equal document without parsing.
+- [x] `t/core/cache.t`: `test_doc_reparsed_after_outside_change`: a file changed outside `save` is parsed again.
+- [x] `t/core/cache.t`: `test_doc_copy_isolated`: a change in memory to a returned document does not reach the next read.
+- [x] `t/core/cache.t`: `test_save_writes_through`: after `save`, the next read returns the document as written without parsing.
+- [x] `t/core/cache.t`: `test_forget_drops_document`: after `forget`, the next read parses again.
+- [x] `t/core/cache.t`: `test_file_lines_cached`: `file_lines` reads once until `forget`.
 
 ### Phase 1: The module
-- [ ] Task 1.1: `AAPP::Cache` with the file lines moved from `AAPP::Util`; callers switched.
-- [ ] Task 1.2: Parsed documents in `AAPP::Cache`; `AAPP::Doc` `doc_read`, `save` and `move` use them.
+- [x] Task 1.1: `AAPP::Cache` with the file lines moved from `AAPP::Util`; callers switched.
+- [x] Task 1.2: Parsed documents in `AAPP::Cache`; `AAPP::Doc` `doc_read`, `save` and `move` use them.
 
 ### Phase 2: Callers
-- [ ] Task 2.1: `forget` calls that only followed a `save` go; the rest stay (grep listed in the commit).
+- [x] Task 2.1: `forget` calls that only followed a `save` go; the rest stay (grep listed in the commit).
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Full suite; time `aapp status` and the suite before and after, numbers in the commit.
-- [ ] Task 3.2: Contracts: `cache.md` new; `util.md`, `doc.md` updated.
-- [ ] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the new module.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: Full suite; time `aapp status` and the suite before and after, numbers in the commit.
+- [x] Task 3.2: Contracts: `cache.md` new; `util.md`, `doc.md` updated.
+- [x] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: the new module.
+- [x] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
