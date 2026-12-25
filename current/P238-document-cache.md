@@ -131,6 +131,7 @@ Reads stay fresh: each read still reads the file and compares its text, so a cha
 
 ### Amendments
 - **DEV-1** 2026-12-25 · `lib/AAPP/Cache.pm` · Documents keyed by file, not reader class: save does not know its reader; doc_read reuses a kept document only when it is of the module its reader gives
+- **DEV-2** 2026-12-25 · `lib/AAPP/Plan.pm` · plan_edit's forget before its read goes too: doc_read reads the file fresh and reuses a kept document only for the same text, so the forget only forced a reparse
 
 ---
 
