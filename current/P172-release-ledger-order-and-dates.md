@@ -1,6 +1,6 @@
 # 🗺️ Plan P-172: Release Ledger Order And Dates
 * **Created:** 2026-11-18
-* **Last Refined:** 2026-12-24
+* **Last Refined:** 2026-12-25
 * **Target Issue:** #241
 * **Plan ID:** P-172
 * **Changelog:** Fixed: release builds from the archive ledger: plans in completion order with their completion date and recorded commit; a plan a done hook moved out is released with its link as written
@@ -84,7 +84,7 @@ Reachability checks each entry's `sha`, the commit `done` recorded, as today's l
 
 ### 2.4 Group Clean-up
 The group's last member takes the leftovers its members could not finish:
-- `P-171` DEV-1: `AAPP::Ledger::IssueQueue` calls `AAPP::IssueId::issue_id_body` (two calls) and `AAPP::State::issue_id_body`, the one-line forwarder kept for it, goes.
+- `P-171` DEV-1: `AAPP::Ledger::IssueQueue`'s two calls of `AAPP::State::issue_id_body` move to `AAPP::IssueId::issue_id_body`, and State's one-line forwarder, kept only for them, goes.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -104,7 +104,8 @@ The group's last member takes the leftovers its members could not finish:
 
 ### Phase 2: Verification
 - [ ] Task 2.1: Add/update tests in `t/core/release.t` and `lib/docs/core/release.md` covering: ledger order (oldest first, `P10` before `P100` when completed so); `Date Completed`, commit and summary from the archive row; reachability on the last recorded commit; a plan moved out of `done/` released with a notice and its link kept as written; a `done/` plan no row names refused.
-- [ ] Task 2.2: Run `aapp test strict quiet` and verify `CHANGELOG.md` updates.
+- [ ] Task 2.2: `docs/reference/02-cli-commands-and-verbs.md`: the `aapp release` section says the release takes the plans the archive ledger lists, in completion order, and that a plan moved out of `done/` is released with a notice and its link as written.
+- [ ] Task 2.3: Run `aapp test strict quiet` and verify `CHANGELOG.md` updates.
 
 ---
 
@@ -120,6 +121,9 @@ The group's last member takes the leftovers its members could not finish:
 - [ ] `lib/docs/core/release.md` -> Declare contract tests for release ledger ordering and dates.
 - [ ] `lib/AAPP/Ledger/IssueQueue.pm` -> Its issue-id calls go to `AAPP::IssueId` (§2.4).
 - [ ] `lib/AAPP/State.pm` -> The `issue_id_body` forwarder removed (§2.4).
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The `aapp release` section: ledger order, a plan moved out of `done/` (Task 2.2).
+
+**Group text:** the group's `ARCHITECTURE.md` section `## Milestone Release Bundling, Tag Ledgers & Hook Versioning (P-38)` says the completed plans in `.plans/done/` are moved into the bundle. It changes at implementation through a heading request and its decision in `P-166` (`aapp amend request P-172 heading "…"`, then `aapp amend decision`): the release takes the plans the archive ledger lists; a plan moved out of `done/` keeps its link.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.plans/release/v0.9.0/000-archive-ledger.md` -> Historical shipped release ledger stays untouched.
@@ -138,6 +142,7 @@ The group's last member takes the leftovers its members could not finish:
 * **2026-12-24:** Last in the group; carries the group clean-up (§2.4).
 * **2026-12-24:** §2.1 reads the archive ledger through `AAPP::Ledger::Archive` (the source scan's allow-list is empty since `P-171`); `_done_rows` dropped; the bundle keeps `plan_add`.
 * **2026-12-24:** The release is built from the archive rows alone: the recorded commit, plans moved out by a hook released with their link as written (defects 4 and 5).
+* **2026-12-25:** Freeze check: the CLI reference joins the targets; the group's release section is named for a heading request; §2.4 worded as the change it makes.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
      Neither is written by hand; `aapp review check <id>` lists what is still open (exit 1), so a
