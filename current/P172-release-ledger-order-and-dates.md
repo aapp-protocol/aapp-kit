@@ -10,7 +10,7 @@
 * **Base:** `16f141e6` (feature/ledger-documents)
 * **Worktree:** .workspace/P172 (plan/P172-release-ledger-order-and-dates)
 * **Group:** P-166
-* **Commits:** none
+* **Commits:** `bcf2dcd0`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
