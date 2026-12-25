@@ -72,6 +72,8 @@ A repository's archives in the old form (the live archive, its overflow files, e
 - [ ] Task 2.2: The full suite, `./aapp test strict`.
 - [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
+Sequencing: after `P-236`, which shares `lib/AAPP/Runner/Offline.pm` and `t/verb/offline.t`.
+
 ### The runs (the owner's steps, around this plan's done)
 1. The aapp-adm job of §2.4 lands.
 2. `aapp done P-237`, then `aapp-adm ledger update` in the kit, before any other command there.
