@@ -2,6 +2,7 @@
 
 | # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #241 | `Medium` | `CLI` | 2026-11-18 | 2026-12-25 | `80027d2c` | [P-172](P172-release-ledger-order-and-dates.md) - Release Ledger Order And Dates |  |
 | #313 | `Medium` | `CORE` | 2026-12-20 | 2026-12-20 | `7b798d74` | the write guard reads its payload as bytes and decodes UTF-8 itself, so a payload holding a bare Latin-1 byte is decided instead of crashing |  |
 | #196 | `Medium` | `CORE` | 2026-10-27 | 2026-12-20 |  | Duplicate of #310 |  |
 | #248 | `Medium` | `CORE` | 2026-11-19 | 2026-12-20 | `717c4f8b` | [P-175](P175-group-docs-removals-and-overlap.md) - Group Docs Removals And Overlap |  |
