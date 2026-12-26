@@ -42,7 +42,10 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 7. **Sweep of every `json` view**
    - Every form that takes `json` (the ingress lines of `lib/docs/verbs/*.md`) runs in a kit sandbox once, P-165's `plan status` / `plan list` and P-240's `issue list queue` included.
    - Each document is checked against `docs/reference/08-output-json.md`: it parses, its fields and key order match the page, numbers and booleans are typed, in-repo paths are repo-relative, labels carry no emoji.
-   - A gap in this plan's Target Files is fixed here; any other gap is logged as an issue (Task 3.5).
+   - A gap in this plan's Target Files is fixed here; any other gap is logged as an issue (Task 3.6).
+8. **Field tables for the new listings**
+   - `plan status`, `plan list`, `plan list queue` and `issue list queue` are documented as prose today; each gets its `### \`<command>\`` field table in `08-output-json.md`, with a table per nested object (`plan status` sections, lanes, levels, blockers).
+   - `t/core/output_json.t` builds a fixture object for each, so `test_fields_match_reference` checks their keys and order against the tables and fails on a table it never sees.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -67,7 +70,8 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 - [ ] Task 3.2: Run automated test suites and update any JSON contract assertions impacted by the corrected types, relative paths, and stripped emojis.
 - [ ] Task 3.3: Verify `aapp status json`, `aapp ai status json`, `aapp offline status json`, `aapp hooks list json`, `aapp plan active json`, and missing-arg error messages via `python3 -m json.tool`.
 - [ ] Task 3.4: Sweep every `json` view against `08-output-json.md` (§2.7).
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.5: Field tables for `plan status`, `plan list`, `plan list queue` and `issue list queue`, checked by `output_json.t` fixtures (§2.8).
+- [ ] Task 3.6: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -85,8 +89,8 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 - [ ] `lib/docs/verbs/offline.md` -> Align `offline status` verb documentation (`#320`).
 - [ ] `lib/AAPP/Hook.pm` -> Coerce `hooks[].timeout` to a number in `hook_list()` (`#321`).
 - [ ] `lib/AAPP/Runner/Plan/Active.pm` -> Emit repo-relative `buffer` (`#323`).
-- [ ] `docs/reference/08-output-json.md` -> Document `offline status`, add `corrections` to `status` summary, and note external-path exception for `hooks list` and `plugins list` (`#320`, `#324`).
-- [ ] `t/core/output_json.t` -> Covers the new `offline status` table: the test keeps the page equal to the code and fails on a documented table it never sees (`#320`, `#324`).
+- [ ] `docs/reference/08-output-json.md` -> Document `offline status`, add `corrections` to `status` summary, and note external-path exception for `hooks list` and `plugins list` (`#320`, `#324`); field tables for `plan status`, `plan list`, `plan list queue` and `issue list queue` (§2.8).
+- [ ] `t/core/output_json.t` -> Covers the new `offline status` table and the tables of §2.8: the test keeps the page equal to the code and fails on a documented table it never sees (`#320`, `#324`).
 - [ ] `t/verb/offline.t` -> `offline status json`: boolean `mounted`, `command` `"offline status"`, key order (`#320`).
 - [ ] `t/verb/hooks.t` -> `hooks list json` `timeout` is a number; today's joined-text check passes for a string too (`#321`).
 - [ ] `t/verb/ai.t` -> `ai status json` types: `subject_max_len` a number, `ai_notes` and `credits` booleans (`#319`).
@@ -113,4 +117,5 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 * **2026-12-25:** Moved `#322` and `plan status` repo-relative `file` (half of `#323`) to `P-165`, removing `lib/AAPP/Runner/Plan/Status.pm` from Target Files; sequencing order `P-229` → `P-165` → `P-236`.
 * **2026-12-25:** Resolved Q1 from the code: `t/core/output_json.t`, `t/verb/offline.t`, `t/verb/hooks.t`, `t/verb/ai.t` join Target Files; `t/core/aapp_lib.t` tests the `subject_max_len` function, not the JSON, and stays out. `P-237` shares `lib/AAPP/Runner/Offline.pm` and `t/verb/offline.t` and follows this plan.
 * **2026-12-26:** Added the sweep of every `json` view (§2.7, Task 3.4); runs after `P-240`.
+* **2026-12-26:** Added field tables for `plan status`, `plan list`, `plan list queue` and `issue list queue` (§2.8, Task 3.5).
 
