@@ -54,12 +54,12 @@
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: The fields
-- [ ] Task 1.1: The five fields (§2.1); `plan/list.t` `test_list_json_types_and_branches`: a plan, a member and a group plan, before and after start (a Base and a Worktree written in the header), a member of a `Landing: parent` group; contract line.
-- [ ] Task 1.2: The table rows (§2.2); `output_json.t` passes on them.
+- [x] Task 1.1: The five fields (§2.1); `plan/list.t` `test_list_json_types_and_branches`: a plan, a member and a group plan, before and after start (a Base and a Worktree written in the header), a member of a `Landing: parent` group; contract line.
+- [x] Task 1.2: The table rows (§2.2); `output_json.t` passes on them.
 
 ### Phase 2: Verification
-- [ ] Task 2.1: Run the full suite.
-- [ ] Task 2.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 2.1: Run the full suite.
+- [x] Task 2.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
