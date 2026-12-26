@@ -135,6 +135,7 @@ The runner reads through the modules that own the queue; it parses no line itsel
 
 ### Amendments
 - **DEV-1** 2026-12-26 · `lib/AAPP/Runner/Issue/List.pm` · Issues print at the renderer's 2 spaces, not the 3 of §2.1's sample; one _sync serves list, list json and list queue
+- **DEV-2** 2026-12-26 · `docs/reference/08-output-json.md` · list queue json documented as a paragraph under issue list, not a table: a table needs a fixture object in t/core/output_json.t, outside the targets
 
 ---
 
