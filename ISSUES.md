@@ -108,3 +108,4 @@
 | #327 | `Medium` | `CORE` | 2026-12-25 | `lib/AAPP/Rebase.pm`, `lib/docs/verbs/plan.md` | aapp plan rebase on a conflicting commit names only the files and says the rebase was undone: no conflicting lines, no commit it clashed with, no way forward; its help says a conflicting rebase stops with the commands to finish |  | 🟡 `Incubated` |  |
 | #328 | `Low` | `CORE` | 2026-12-26 | `lib/AAPP/Runner/Ai/Credits.pm` | ai credits json: keys come out alphabetical, not in the documented order |  | 🟡 `Incubated` |  |
 | #329 | `Low` | `CORE` | 2026-12-26 | `lib/AAPP/Runner/Plan/List.pm` | plan list json: plans[] adds worktree only when the plan has one; every listed field must always be present |  | 🟡 `Incubated` |  |
+| #330 | `Low` | `CORE` | 2026-12-26 | `lib/AAPP/Runner/Group.pm` | group info json on a plan not in current/: error code failed and exit 1, not not-found and exit 3 |  | 🟡 `Incubated` |  |
