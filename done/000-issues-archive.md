@@ -112,3 +112,5 @@ Append-only historical ledger of verified and resolved issues.
 | #324 | `Low` | `CORE` | 2026-12-25 | 2026-12-26 | `bebcc902` | [P-236](P236-json-output-conformance.md) - Json Output Conformance |  |
 | #331 | `Low` | `CORE` | 2026-12-26 | 2026-12-26 | `9ae04453` | hooks list json gives timeout as a number |  |
 | #328 | `Low` | `CORE` | 2026-12-26 | 2026-12-26 | `93628c26` | ai credits json keeps its key order; updated is a boolean |  |
+| #329 | `Low` | `CORE` | 2026-12-26 | 2026-12-26 | `aad666a3` | [P-241](P241-json-missing-keys-and-codes.md) - Json Missing Keys And Codes |  |
+| #330 | `Low` | `CORE` | 2026-12-26 | 2026-12-26 | `aad666a3` | [P-241](P241-json-missing-keys-and-codes.md) - Json Missing Keys And Codes |  |

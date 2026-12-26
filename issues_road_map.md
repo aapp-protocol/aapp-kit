@@ -14,6 +14,4 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
-- [ ] #329 -> plan list json: plans[] adds worktree only when the plan has one; every listed field must always be present (queued 2026-12-26)
-- [ ] #330 -> group info json on a plan not in current/: error code failed and exit 1, not not-found and exit 3 (queued 2026-12-26)
 ### Low
