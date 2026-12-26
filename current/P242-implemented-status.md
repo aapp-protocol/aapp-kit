@@ -90,7 +90,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - [x] Task 3.2: Hooks and events (§2.5); `hooks.t` lists them; `event_telemetry` contract.
 
 ### Phase 4: Documentation and verification
-- [ ] Task 4.1: `MANUAL.md` (the status, and implementation review on an implemented plan), `.agents/CODEMAP.md` (the new module), `01-lifecycle-state-machine.md` (the step and its rules), `21-review-process.md` (a finding reopens, settling all returns), `09-event-telemetry.md`, `04-plugin-and-hook-engine.md`, `02-cli-commands-and-verbs.md`, `08-output-json.md` (`implemented` among the status slugs).
+- [x] Task 4.1: `MANUAL.md` (the status, and implementation review on an implemented plan), `.agents/CODEMAP.md` (the new module), `01-lifecycle-state-machine.md` (the step and its rules), `21-review-process.md` (a finding reopens, settling all returns), `09-event-telemetry.md`, `04-plugin-and-hook-engine.md`, `02-cli-commands-and-verbs.md`, `08-output-json.md` (`implemented` among the status slugs).
 - [ ] Task 4.2: Run the full suite.
 - [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
