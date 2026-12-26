@@ -87,7 +87,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 
 ### Phase 3: Held, not writable
 - [ ] Task 3.1: Every slug match of §2.4 asks `holds_targets` or `may_write`; one task per command group, each with its tests: start and conflict checks (`plan/start.t`, `plan/conflict-check.t`, `plan/conflict-free.t`), amendments (`amend.t`), commits and amendment commits (`commit.t`), write guard and pre-commit (`write-guard.t`, `pre-commit.t`), rebase and done (`plan/rebase.t`, `plan/done.t`), readers (briefing, active plan, group, health, issue); an implemented group accepted by `group check`, `refresh`, `merge` and `done` (`group.t`).
-- [ ] Task 3.2: Hooks and events (§2.5); `hooks.t` lists them; `event_telemetry` contract.
+- [x] Task 3.2: Hooks and events (§2.5); `hooks.t` lists them; `event_telemetry` contract.
 
 ### Phase 4: Documentation and verification
 - [ ] Task 4.1: `MANUAL.md` (the status, and implementation review on an implemented plan), `.agents/CODEMAP.md` (the new module), `01-lifecycle-state-machine.md` (the step and its rules), `21-review-process.md` (a finding reopens, settling all returns), `09-event-telemetry.md`, `04-plugin-and-hook-engine.md`, `02-cli-commands-and-verbs.md`, `08-output-json.md` (`implemented` among the status slugs).
