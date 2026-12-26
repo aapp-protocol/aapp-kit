@@ -1,9 +1,9 @@
 # 🗺️ Plan P-243: Plan List Branches And Types
 * **Created:** 2026-12-26
 * **Last Refined:** 2026-12-26
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-243
-* **Changelog:** Changed: Plan List Branches And Types
+* **Changelog:** Added: plan list json gives each plan's type, group and branches
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,37 +15,35 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`plan list json` is the one document that lists every plan in `current/`, so a script, a UI or an agent planning next work reads it first. It tells a plan's status and worktree, but not what kind of plan it is, which group it belongs to, or which branches it works on and lands in. All of that is in each plan's header already; this plan reads it there (`AAPP::Doc::Head`), with no git call, and adds it to each plan of the listing. The terminal view is unchanged.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+1. **Fields of a lane plan (`lib/AAPP/Runner/Plan/List.pm`)**, after `worktree`, in this order:
+   - `type`: `plan`, `member` (a plan with a `Group` header), `group`, or the document's own type for the others (`miniplan`, `amendment`), from `$doc->type()`.
+   - `group`: a member's group id (its `Group` header); `null` otherwise.
+   - `branch`: the plan's own branch: its `Worktree` branch (`$doc->worktree()`); for a group plan its `Feature Branch`; `null` before start or without one.
+   - `base_branch`: the branch it was cut from, its `Base` branch (`$doc->base()`); `null` before start.
+   - `landing_branch`: where the plan itself lands: for a member, its group's landing branch (the group plan's `landing_branch()`: its feature branch, or its parent under `Landing: parent`); for every other plan, its `base_branch`; `null` before start.
+2. **Reference (`docs/reference/08-output-json.md`)**: the `plan list.lanes[].plans[]` table gains the five rows; `t/core/output_json.t`'s plan project (a group, a member, a plan with a Base) already checks the keys and their order against it.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The fields
+- [ ] Task 1.1: The five fields (§2.1); `plan/list.t` `test_list_json_types_and_branches`: a plan, a member and a group plan, before and after start (a Base and a Worktree written in the header), a member of a `Landing: parent` group; contract line.
+- [ ] Task 1.2: The table rows (§2.2); `output_json.t` passes on them.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
-
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 2: Verification
+- [ ] Task 2.1: Run the full suite.
+- [ ] Task 2.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -56,24 +54,24 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Runner/Plan/List.pm` -> `type`, `group`, `branch`, `base_branch`, `landing_branch` in a lane plan's json.
+- [ ] `t/verb/plan/list.t` -> `test_list_json_types_and_branches`.
+- [ ] `lib/docs/verbs/plan.md` -> Contract line; the `list` result names the fields.
+- [ ] `docs/reference/08-output-json.md` -> The five rows of `plan list.lanes[].plans[]`.
+- [ ] `t/core/output_json.t` -> Only if its plan project needs a started plan for the new rows.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Doc/Head.pm` -> Its readers (`type`, `worktree`, `base`, `header`, `landing_branch`) are used as they are.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-26:** Plan initialized from `pickup.md`.
-* **2026-12-26:** Refined blast radius and locked module boundaries.
-
+* **2026-12-26:** Drafted from the chat decisions: five header-read fields; `landing_branch` is where the plan itself lands. Starts after `P-241` and `P-242` land (shared `Plan/List.pm`, `08-output-json.md`).
