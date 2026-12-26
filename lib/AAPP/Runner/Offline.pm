@@ -47,11 +47,13 @@ sub run
         return AAPP::Runner::refusal( "Unknown offline word '$word'. Known: " . join( ', ', qw(mount unmount on off status sync) ) . "; see 'aapp help offline'" );
     }
     my ( $handler, $tokens ) = @{$entry};
+    AAPP::Runner::word_add($word);
     my ( $rc, $parsed ) = AAPP::Util::args_read( { verb => "offline $word", tokens => $tokens, texts => 0 }, @args );
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($parsed);
     }
-    my %data = ( word => $word );
+    my %data;
+    AAPP::JSON::set_key( \%data, word => $word );
     my ( $answer, $message, $view ) = $handler->( ( $parsed->{tokens}{force} ? 1 : 0 ), \%data );
     return { rc => $answer, message => $message, data => \%data, ( $view ? ( view => $view ) : () ) };
 }
@@ -152,7 +154,9 @@ sub _status
     my $mode    = AAPP::Issue::offline_mode();
     my $mounted = AAPP::Paths::offline_mounted() ? 1 : 0;
     my @staged  = $mounted ? staged() : ();
-    %{$data} = ( %{$data}, mounted => $mounted, mode => $mode, staged => \@staged );
+    AAPP::JSON::set_key( $data, mounted => $mounted ? $AAPP::JSON::true : $AAPP::JSON::false );
+    AAPP::JSON::set_key( $data, mode    => $mode );
+    AAPP::JSON::set_key( $data, staged  => \@staged );
     if ( !$mounted ) {
         return ( RETURN_OK, '', ["📡 .offline is not mounted. Mode: $mode."] );
     }

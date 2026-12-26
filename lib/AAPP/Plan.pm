@@ -235,14 +235,14 @@ sub _find_plan_path
     $verb  //= 'inspect';
     $scope //= 'current';
     if ( !defined $root ) {
-        return ( RETURN_FAIL, 'Plan resolver: not inside a Git repository.' );
+        return ( RETURN_FAIL, 'Not inside a Git repository.' );
     }
     my $plans = "$root/.plans";
     if ( !-d $plans ) {
-        return ( RETURN_FAIL, "Plan resolver: .plans/ directory not found in '$root'." );
+        return ( RETURN_FAIL, "No .plans/ directory in '$root'." );
     }
     if ( !grep { $_ eq $scope } @PLAN_SCOPES ) {
-        return ( RETURN_FAIL, "Plan resolver: invalid search scope '$scope' (must be " . join( ', ', @PLAN_SCOPES ) . ').' );
+        return ( RETURN_FAIL, "Invalid plan search scope '$scope' (must be " . join( ', ', @PLAN_SCOPES ) . ').' );
     }
     my @order = $scope eq 'all' ? ( 'current', @LEDGER_SCOPES ) : ($scope);
     my $rel   = sub { my ($p) = @_; return index( $p, "$root/" ) == 0 ? substr( $p, length($root) + 1 ) : $p };
@@ -254,7 +254,7 @@ sub _find_plan_path
         my ( $b_rc, $body ) = AAPP::IssueId::issue_id_body($query);
         if ( $b_rc == RETURN_OK && "#$body" eq $query ) {
             my $hint = AAPP::IssueId::issue_id_is_numeric($query) ? ' Did you mean ' . ( 'P-' . substr( $query, 1 ) ) . '?' : '';
-            return ( RETURN_FAIL, "Plan resolver: '$query' is an issue reference, not a plan.$hint" );
+            return ( RETURN_FAIL, "'$query' is an issue reference, not a plan.$hint" );
         }
     }
     if ( $query ne '' ) {
@@ -269,6 +269,13 @@ sub _find_plan_path
         }
     }
 
+    my $where_text = _scope_text($scope);
+    if ( $query ne '' ) {
+        return ( RETURN_NOT_FOUND, _not_found( $query, $where_text ) );
+    }
+    if ( $verb eq 'freeze' || $verb eq 'done' ) {
+        return ( RETURN_FAIL, "Name the plan for '$verb' (in $where_text)." );
+    }
     my @files;
     foreach my $where (@order) {
         my ( $rc, $found ) = _scope_plans( $where, $plans );
@@ -277,22 +284,42 @@ sub _find_plan_path
         }
         push @files, @{$found};
     }
-    my %seen;
-    my @names = grep { !$seen{$_}++ } sort map { File::Basename::basename($_) } @files;
-    my $avail = @names ? join( ', ', @names ) : '(none)';
-    if ( $query ne '' ) {
-        return ( RETURN_NOT_FOUND, "Plan resolver: plan '$query' not found. Plans in $scope/: $avail" );
-    }
-    if ( $verb eq 'freeze' || $verb eq 'done' ) {
-        return ( RETURN_FAIL, "Plan resolver: name the plan for '$verb'. Plans in $scope/: $avail" );
-    }
     if ( @files == 1 ) {
         return ( RETURN_OK, $rel->( $files[0] ) );
     }
     if ( !@files ) {
-        return ( RETURN_NOT_FOUND, "Plan resolver: no blueprints found in $scope/." );
+        return ( RETURN_NOT_FOUND, "No plans in $where_text." );
     }
-    return ( RETURN_FAIL, "Plan resolver: several blueprints in $scope/; name one: $avail" );
+    return ( RETURN_FAIL, "Several plans in $where_text; name one." );
+}
+
+# Usage     : my $text = _scope_text('all')
+# Purpose   : Where a scope searches, as a message names it.
+# Returns   : The text ('current/, done/, aborted/ or the release ledgers' for all).
+sub _scope_text
+{
+    my ($scope) = @_;
+    my %text = ( current => 'current/', done => 'done/', aborted => 'aborted/', release => 'the release ledgers' );
+    return $scope eq 'all' ? join( ', ', map { $text{$_} } 'current', 'done', 'aborted' ) . ' or ' . $text{release} : $text{$scope};
+}
+
+# Usage     : my $message = _not_found('P-500', 'current/')
+# Purpose   : The refusal for a query no scope holds: an id above the last one drafted says so (the
+#             aapp.planId counter holds the next id; unset, as in a fresh clone, it is not read); any
+#             other names the scopes searched.
+# Returns   : The message.
+sub _not_found
+{
+    my ( $query, $where_text ) = @_;
+    if ( $query =~ /^(?:[Pp]-?)?0*([0-9]+)\z/ ) {
+        my $n = $1;
+        my ( $rc, $next ) = defined AAPP::Config::get('aapp.planId') ? AAPP::Util::counter_peek( 'aapp.planId', 'Plan ID', undef ) : (RETURN_FAIL);
+        if ( $rc == RETURN_OK && $n >= $next ) {
+            return $next > 1 ? "No plan P-$n: the last plan drafted is P-" . ( $next - 1 ) . '.' : "No plan P-$n: no plan has been drafted yet.";
+        }
+        return "No plan P-$n in $where_text.";
+    }
+    return "No plan '$query' in $where_text.";
 }
 
 # Usage     : my ($rc, $file) = _find_in_current($query, $plans)
@@ -336,7 +363,7 @@ sub _find_in_current
     }
     if ( @matches > 1 ) {
         my $root = File::Basename::dirname($plans);
-        return ( RETURN_FAIL, "Plan resolver: '$query' is ambiguous: " . join( ', ', map { substr( $_, length($root) + 1 ) } @matches ) );
+        return ( RETURN_FAIL, "'$query' names several plans: " . join( ', ', map { substr( $_, length($root) + 1 ) } @matches ) );
     }
     return ( RETURN_OK, $matches[0] );
 }
@@ -373,7 +400,7 @@ sub _find_in_ledgers
         my $file = _linked_file( $ledger, $hits[0] );
         if ( !-f $file ) {
             my $at = substr( $ledger, length( File::Basename::dirname($plans) ) + 1 );
-            return ( RETURN_FAIL, "Plan resolver: the row of $hits[0]{plan_id} in $at links $hits[0]{link}, which is missing." );
+            return ( RETURN_FAIL, "The row of $hits[0]{plan_id} in $at links $hits[0]{link}, which is missing." );
         }
         return ( RETURN_OK, $file );
     }
@@ -427,7 +454,7 @@ sub _ledger_call
     my @rows = eval { $lookup->( $ledger, @args ) };
     if ( my $why = $@ ) {
         chomp($why);
-        return ( RETURN_FAIL, "Plan resolver: cannot read $ledger: $why" );
+        return ( RETURN_FAIL, "Cannot read $ledger: $why" );
     }
     return ( RETURN_OK, \@rows );
 }

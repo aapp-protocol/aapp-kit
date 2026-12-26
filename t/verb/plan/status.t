@@ -77,7 +77,9 @@ sub test_targets_by_amendment
 sub test_refuses_unknown_plan
 {
     my ($self) = @_;
-    $self->eq_or_die( run( $self, 'unknown' )->{exit}, 1, 'exit' );
+    my $r = run( $self, 'unknown' );
+    $self->eq_or_die( $r->{exit}, 3, 'exit 3, not found' );
+    $self->match_or_die( $r->{all}, qr/No plan P-999: the last plan drafted is P-\d+\.\n?\z/, 'the id above the last drafted, no plan files listed', $r->{all} );
     return 1;
 }
 
@@ -206,6 +208,8 @@ sub test_json_sections
     my $one = json( $self, 'json_token' );
     $self->true_or_die( exists $one->{tasks} && !exists $one->{targets}, 'with a token only its section' );
     $self->eq_or_die( $one->{tasks}{done}, 0, 'counts are numbers' );
+    $self->match_or_die( run( $self, 'json' )->{out}, qr/"commits": \{\s*"mode": "[^"]*",\s*"count": 2,/, 'commits.count a number' );
+    $self->match_or_die( run( $self, 'frozen_json' )->{out}, qr/"count": 0,/, 'commits.count a number when the plan has none' );
     return 1;
 }
 

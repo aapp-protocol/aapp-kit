@@ -158,7 +158,7 @@ sub test_short_json_refused
     $self->match_or_die( $r->{out}, qr/"error": \{/,      'an error document on stdout' );
     $self->match_or_die( $r->{out}, qr/"code": "usage"/, 'its code' );
     $self->true_or_die( $r->{out} !~ /"overview"/, 'no overview', $r->{out} );
-    $self->match_or_die( $r->{err}, qr/usage/i, 'the usage on stderr' );
+    $self->true_or_die( $r->{err} !~ /usage/i, 'no copy of the usage on stderr', $r->{err} );
     return 1;
 }
 

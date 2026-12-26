@@ -19,8 +19,8 @@
 - `aapp.statusOutputWidth` not a whole number of at least 40 -> exit 1, stderr names the key; `short` is not affected (P-92)
 - `aapp.statusItemsMax` or `aapp.statusTextMax` not a whole number of at least 1 -> exit 1, stderr names the key; `short` is not affected (P-88)
 - an unknown argument -> exit 1, nothing on stdout, stderr names it and `aapp help status`
-- `short json`, `short plans`, or `plans json` -> exit 1, usage on stderr, and on stdout the error document with `error.code` `usage` (P-94, P-100)
-- `json`: any failure -> exit non-zero; stdout holds the error document (`error.code`: `usage`, `invalid-setting` with `aapp_config`, `confirm-needed`, `sync-failed`, `failed`) and stderr the message (P-100); `aapp.jsonLocalPath` other than `true` or `false` -> `invalid-setting`, `repository` `null`. `aapp.statusOutputWidth` and `aapp.statusTextMax` are the terminal's and are not read (P-94)
+- `short json`, `short plans`, or `plans json` -> exit 1, and on stdout the error document with `error.code` `usage`, nothing on stderr (P-94, P-100, P-236)
+- `json`: any failure -> exit non-zero; stdout holds the error document (`error.code`: `usage`, `invalid-setting` with `aapp_config`, `confirm-needed`, `sync-failed`, `failed`), with no copy of the message on stderr (P-100, P-236); `aapp.jsonLocalPath` other than `true` or `false` -> `invalid-setting`, `repository` `null`. `aapp.statusOutputWidth` and `aapp.statusTextMax` are the terminal's and are not read (P-94)
 
 ## Effects (happy path)
 - the plan board is built from the plan files, each read once (`AAPP::Doc::Head->plan_doc`, the plan-state registry in `AAPP::Config`), ordered by the plans queue `.plans/plans_road_map.md`; the members nested under their group too: the queued ones first, in the queue's order, then the others in the group's §3 order (#214). Nothing writes the board: no other module or verb renders it
@@ -56,7 +56,7 @@
 Run: `aapp test verb status`
 
 - `t/verb/status.t::test_short_is_one_line` -> `status short` prints exactly one `📊 Overview:` line
-- `t/verb/status.t::test_short_json_refused` -> `status short json` exits 1 with usage on stderr and the error document (`code` `usage`) on stdout (P-94, P-100)
+- `t/verb/status.t::test_short_json_refused` -> `status short json` exits 1 with the error document (`code` `usage`) on stdout and no copy of the usage on stderr (P-94, P-100, P-236)
 - `t/verb/status.t::test_briefing_has_next_action` -> the full briefing ends with a `Next Action` line and exits 0
 - `t/verb/status.t::test_plan_worktree_shown_next_to_plan` -> a plan's worktree path follows its status (P-54)
 - `t/verb/status.t::test_overview_counts_open_adoption_tasks` -> open adoption tasks show in overview and briefing (P-63)

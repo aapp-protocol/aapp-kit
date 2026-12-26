@@ -16,11 +16,11 @@ aapp issue list all json      # every open issue
 
 ## The rules
 
-- **Stream.** Standard output always holds exactly one JSON object and nothing else: the document, or, when the run fails, the [error document](#error-document). The exit code says which: 0, or non-zero. The run never waits for input. A failed run prints its message on standard error too, for a person at a terminal.
+- **Stream.** Standard output always holds exactly one JSON object and nothing else: the document, or, when the run fails, the [error document](#error-document). The exit code says which: 0, or non-zero. The run never waits for input. Standard error carries only the steps and progress a command prints as it runs; a failed run's message is in the error document, not repeated there.
 - **Warnings.** Whatever a run says on the way, a tracker that did not answer, a drifted template, a file a pickup idea names that is not here, is a line on standard error (`[ WARN ]` for a warning), as `aapp.verbosity` lets it print. A run that warned still exits 0: its `state` is `warning`, so a reader checks `state` every time.
 - **Shape.** UTF-8, indented by 2 spaces, the keys in the order of the tables below. Every field listed is always present: an unknown or absent value is `null`, an empty list `[]`.
 - **Values.** Field names are `snake_case`. Enumerations are lowercase slugs (`under-review`, `medium`, `urgent`). Dates are `YYYY-MM-DD`; times are UTC ISO 8601 (`2026-10-16T12:04:11Z`). Ids keep their prefix (`#155`, `P-88`). Text fields hold the source text verbatim: inline Markdown as written, never wrapped or cut, no emoji added by the kit.
-- **Paths.** Every path is relative to the repository root, except `repository.root`. Set `aapp.jsonLocalPath false` to write `repository.root` as `null`, so that a published document names no local path.
+- **Paths.** Every path is relative to the repository root, except `repository.root` and the folders that may live outside the repository: `hooks list` (`samples.dir`) and `plugins list` (`skills`, `samples.dir`) give their absolute paths. Set `aapp.jsonLocalPath false` to write `repository.root` as `null`, so that a published document names no local path.
 - **Limits.** `aapp status json` lists the items the briefing lists (`aapp.statusItemsMax`, default 5, for Shipped and Pickup), their text whole; `more`, `unqueued` and `total` count the rest. `aapp issue list json` keeps the verb's own cap: `<n>`, `all`, default 20.
 - **Versions.** `version` is the contract's version. Adding a field keeps it; renaming, removing or retyping a field raises it.
 
@@ -100,7 +100,7 @@ One issue, the same in both documents.
 | `shown` | number | how many are listed |
 | `total` | number | how many are open |
 
-`aapp issue list queue json` lists the work queue instead (P-240): the envelope, then `blockers` (a list of `{plan, issue}`, the Plan Blockers in file order, an issue once per plan it blocks, `plan` the id its line names) and `levels` (a list of `{level, issues}`, `level` `urgent`, `normal` and `low` in that order, `issues` in queue order, `[]` for an empty level); every `issue` is the [`issue`](#issue) object of `issue list json`. No cap applies.
+`aapp issue list queue json` lists the work queue instead: [`issue list queue`](#issue-list-queue).
 
 ### `status`
 `aapp status json`: the envelope, then:
@@ -372,6 +372,229 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 | `file` | string | its detail file under `.plans/pickup/`, `""` when none |
 | `description` | string | its description |
 
+### `plan status`
+`aapp plan status <id> json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-plan)): the envelope, then the plan's fields and its sections. Without a token every section is present; with tokens only theirs. A section is `null` when the plan has none of it.
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `plan_id` | string | `P-<n>` |
+| `title` | string | its title, without emoji |
+| `status` | string | the registry slug; `done` or `aborted` for an archived plan |
+| `status_label` | string | the status's name, plain |
+| `file` | string | its file, repo-relative |
+| `archived` | object or `null` | where an archived plan is, below; `null` for a live plan |
+| `group` | object or `null` | a member's place in its group, below |
+| `branch` | object or `null` | its branch and worktree, below; a live plan only |
+| `commits` | object or `null` | its recorded commits, below |
+| `issues` | object or `null` | the issues it targets, closes or waits on, below |
+| `tasks` | object or `null` | its §3 tasks, below; `null` for a group plan |
+| `questions` | object or `null` | its open questions, below |
+| `amendments` | object or `null` | its requests, decisions and deviations, below |
+| `review` | object or `null` | its review findings and fixes, below |
+| `targets` | list or `null` | its target files, below |
+| `members` | list or `null` | a group plan's members, below |
+
+### `plan status.archived`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `where` | string | `done`, `aborted` or `release` |
+| `date` | string | the ledger row's date |
+| `commit` | string or `null` | the row's commit |
+| `release` | string or `null` | the release folder's tag; `null` outside one |
+| `reason` | string or `null` | an aborted plan's reason; `null` otherwise |
+
+### `plan status.group`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `id` | string | the group plan |
+| `order` | number | the member's place |
+| `of` | number | how many members |
+
+### `plan status.branch`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `branch` | string or `null` | the plan branch; `null` without a worktree |
+| `worktree` | string or `null` | its worktree, repo-relative |
+| `base` | string or `null` | the Base commit |
+| `base_branch` | string or `null` | the branch it started from |
+
+### `plan status.commits`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `mode` | string | how the plan lands its commits |
+| `count` | number | how many are recorded |
+| `commits` | list | each `{sha, subject}`, below |
+
+### `plan status.commits.commits[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `sha` | string | the hash recorded |
+| `subject` | string or `null` | its subject; `null` for a hash git cannot find |
+
+### `plan status.issues`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `target` | string or `null` | its Target Issue |
+| `milestone` | string or `null` | its milestone |
+| `also_closes` | list | the other issues it closes |
+| `blocked_on` | list | what it waits for |
+| `hotfixes` | list | the hotfixes it raised |
+
+### `plan status.tasks`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `done` | number | the ticked tasks |
+| `total` | number | all tasks |
+| `next` | string or `null` | the next unticked task; `null` when none or archived |
+| `tasks` | list | each `{done, text}`, below |
+
+### `plan status.tasks.tasks[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `done` | boolean | ticked |
+| `text` | string | the task's line |
+
+### `plan status.questions`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `open` | list | the unresolved lines |
+
+### `plan status.amendments`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `requests` | list | the request lines; a member's from its group's ledger |
+| `decisions` | list | the decision lines |
+| `deviations` | list | the deviation lines |
+
+### `plan status.review`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `open` | number | the open findings |
+| `findings` | list | the finding lines |
+| `fixes` | list | the fix lines |
+
+### `plan status.targets[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `path` | string | the file |
+| `source` | string | `plan` for a Target Files line; `amendment` for a file of the plan's approved, committed or landed request not in its Target Files, listed after them |
+| `request` | string or `null` | `R<n>` for a file added by an amendment |
+| `request_state` | string or `null` | the request's state, for an `amendment` entry |
+| `shared_with` | list | the plans in development, or with an open request, that hold it |
+
+### `plan status.members[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `order` | number | the member's place |
+| `id` | string | the member |
+| `status` | string | its status's name |
+
+### `plan list`
+`aapp plan list json`: the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `lanes` | list | the lanes of the status registry, in its order, below |
+| `unrecognized` | list | the plans whose Status names no registry entry, as `plans[]` |
+| `active` | string | the active plan buffer's value, `""` when empty |
+
+### `plan list.lanes[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `heading` | string | the lane's heading, plain |
+| `statuses` | list | the lane's status slugs |
+| `plans` | list | its plans, below |
+
+### `plan list.lanes[].plans[]`
+`worktree` follows `blocked_on` when the plan has one.
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `id` | string | `P-<n>` |
+| `file` | string | its file, repo-relative |
+| `status` | string | the registry slug |
+| `status_label` | string | the status's name, plain |
+| `queue` | object or `null` | its place in the plans queue, below |
+| `blocked_on` | list | what it waits for, `[]` when nothing |
+
+### `plan list.lanes[].plans[].queue`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `level` | string | `top`, `normal` or `low` |
+| `queued` | string | when it was queued |
+
+### `plan list queue`
+`aapp plan list queue json`: the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `levels` | list | `top`, `normal` and `low` in that order, below |
+
+### `plan list queue.levels[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `level` | string | `top`, `normal` or `low` |
+| `plans` | list | its plans in queue order, below; `[]` for an empty level |
+
+### `plan list queue.levels[].plans[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `id` | string | `P-<n>` |
+| `title` | string | its title |
+| `file` | string or `null` | its file, repo-relative; `null` for a queued plan not in `current/` |
+| `status` | string or `null` | the registry slug; `null` for a queued plan not in `current/` |
+| `status_label` | string | the status's name, plain |
+| `queued` | string | when it was queued |
+
+### `issue list queue`
+`aapp issue list queue json` lists the work queue (P-240): the envelope, then the lists below. No cap applies.
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `blockers` | list | the Plan Blockers in file order, below; an issue once per plan it blocks |
+| `levels` | list | `urgent`, `normal` and `low` in that order, below |
+
+### `issue list queue.blockers[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `plan` | string | the plan its line names |
+| `issue` | object | the [`issue`](#issue) |
+
+### `issue list queue.levels[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `level` | string | `urgent`, `normal` or `low` |
+| `issues` | list | the [`issue`](#issue) objects in queue order; `[]` for an empty level |
+
+### `offline status`
+`aapp offline status json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-offline)): the envelope, then:
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `word` | string | `status` |
+| `mounted` | boolean | `.offline` is mounted |
+| `mode` | string | `off` (`aapp.offlineEnabled false`), `only` (`aapp.offlineOnly true`) or `on` |
+| `staged` | list | what waits in `.offline`, one text each (`issue #<n>`, `closed #<n>`, `plan <file>`, `step <step> #<n>`); `[]` when not mounted |
+
 ### A command's document
 A command answers through one renderer: with the trailing `json` its result is one document, the envelope (its `repository` is `null` when the project cannot be read) followed by the command's own fields at the top level, named on this page under the command. A command without fields of its own (a rebase, a rename) adds one field, `message`: the line a person reads at the terminal, without its emoji. `aapp status` and `aapp issue list` keep the documents above. A failed run prints the [error document](#error-document) instead; a failed result with fields of its own (a test run with failures) adds them after `error`.
 
@@ -379,7 +602,7 @@ A command answers through one renderer: with the trailing `json` its result is o
 
 `aapp group … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-group)) adds: for `info` (and `aapp group <gid>`), `group`, `title`, `status`, `feature_branch`, `landing` (`feature` or `parent`), `landing_branch` (the branch its members start from and land on, `none` before start), `done`, `total`, `members` (a list of `{order, id, number, slug, title, status, location, description, tail}`, the status by its name, `location` `current`, `done` or `release/<tag>`) and `next` (the next member's id, `""` when none); for `next`, `group` and `next` (`{id, slug, title, status}`, or `""`); for `check`, `group` and `findings` (a list of `{kind, text}`, `kind` `members`, `orphan`, `lease`, `open`, `branch`, `drift` or `refresh`); for `spec`, `group`, `goal`, `shared_decisions`, `members` (a list of `{order, id, file, description}`), `architecture_and_codemap` and `decisions` (a list of `{k, date, heading, r, reason}`); for `list`, `groups` (a list of `{id, title, status, landing, location, release, done, total}`); for `add`, `order` and `remove`, `group`, `plan_id` (and `position`, and for `add` `r_num` and `text`) and `order`, the new §3 order; for `draft`, `plan_id`, `file`, `title`, `slug`, `kind`, `issue`; for `start`, `group`, `branch`, `parent`, `base_sha`; for `done`, `group`; for `refresh`, `group`, `refreshed` (a list of `{file, heading}`), `closed` (a list of `U<n>`) and `commit` (`""` when nothing changed), and while a section waits, the error document with `group` and `waiting` (a list of `{file, heading}`).
 
-`aapp plan … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-plan)), and its short forms (`aapp freeze`, `start`, `freeze-start`, `done`, `active`, `tdd`), adds: for the switchboard (`aapp plan [ <id> ]`), `plan_id` (`""` without one); for `status <id>`, `plan_id`, `title` (without emoji), `status` (the registry slug; `done` or `aborted` for an archived plan), `status_label` (its name, plain), `file` (repo-relative), `archived` (`{where, date, commit, release, reason}`, `where` `done`, `aborted` or `release`; `null` for a live plan), then its sections, every one without a token and only the token's with one, each `null` when the plan has none of it: `group` (`{id, order, of}`, a member only), `branch` (`{branch, worktree, base, base_branch}`, a live plan only), `commits` (`{mode, count, commits}`, `commits` a list of `{sha, subject}`, `subject` `null` for a hash git cannot find), `issues` (`{target, milestone, also_closes, blocked_on, hotfixes}`), `tasks` (`{done, total, next, tasks}`, `tasks` a list of `{done, text}`, `next` `null` when none or archived; `null` for a group plan), `questions` (`{open}`, the unresolved lines), `amendments` (`{requests, decisions, deviations}`, lists of lines; a member's requests from its group's ledger), `review` (`{open, findings, fixes}`, `open` a number, the others lists of lines), `targets` (a list of `{path, source, request, request_state, shared_with}`, `source` `plan` for a Target Files line, `amendment` for a file of the plan's approved, committed or landed request not in its Target Files (listed after them), `request` `R<n>` for one added by an amendment (`null` otherwise), `request_state` the request's state for an `amendment` entry (`null` otherwise), `shared_with` the plans in development or with an open request that hold it) and `members` (a list of `{order, id, status}`, a group plan only); for `list`, `lanes` (a list of `{heading, statuses, plans}`, `heading` plain, `statuses` the lane's slugs, `plans` a list of `{id, file, status, status_label, queue, blocked_on}` with `worktree` added when the plan has one, `queue` `{level, queued}` or `null`), `unrecognized` (the plans whose Status names no entry, as `plans`) and `active` (the buffer's value, `""` when empty); for `list queue`, `levels` (a list of `{level, plans}`, `level` `top`, `normal` or `low`, `plans` a list of `{id, title, file, status, status_label, queued}`, `file` and `status` `null` for a queued plan not in `current/`); for `active`, `active`, `previous` (`""` when none) and `buffer` (the buffer file); for `freeze`, `start`, `freeze-start`, `done` and `abort`, `plan_id`, `file` (under `.plans/`, where the plan now is), `status`, `branch` (the plan branch, `""` without a worktree) and `commit` (the plans commit made); for `tdd`, `plan_id` and `file`; for `commit`, `plan_id` and `commit`; for `rename`, `plan_id`, `file`, `commit` and `links` (a number, the issue links repaired); for `block`, `plan_id`, `issue` and `commit` (`""` when already blocked on it); for `unblock`, `plan_id`, `issue`, `commit` and `blocked_on` (what still blocks it, `""` when nothing); for `closes`, `plan_id`, `also_closes` (a list of `#<num>`) and `commit` (`""` when already listed); for `queue`, `plan_id`, `level` (`top`, `normal`, `low`, or `remove`), `before` and `commit`; for `rebase`, `plan_id`, `branch`, `parent`, `head` and `commit` (the plans commit of a new Base, `""` when none); for `conflict-check`, `clean` (a boolean), `plans`, `collisions` (a list of `{plan_a, plan_b, target}`) and `shared_docs`, the error document with these fields on a collision; for `conflict-free` without an id or with a plan id, `conflict_free` (a list of ids) and `conflicting` (a list of `{plan, collides_with, target}`); with a group id, `group`, `in_flight` and `waves` (a list of `{wave, plans, held_back}`, `held_back` only when a member was held back).
+`aapp plan … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-plan)), and its short forms (`aapp freeze`, `start`, `freeze-start`, `done`, `active`, `tdd`), adds: for the switchboard (`aapp plan [ <id> ]`), `plan_id` (`""` without one); for `status <id>`, `list` and `list queue`, the tables [`plan status`](#plan-status), [`plan list`](#plan-list) and [`plan list queue`](#plan-list-queue); for `active`, `active`, `previous` (`""` when none) and `buffer` (the buffer file); for `freeze`, `start`, `freeze-start`, `done` and `abort`, `plan_id`, `file` (under `.plans/`, where the plan now is), `status`, `branch` (the plan branch, `""` without a worktree) and `commit` (the plans commit made); for `tdd`, `plan_id` and `file`; for `commit`, `plan_id` and `commit`; for `rename`, `plan_id`, `file`, `commit` and `links` (a number, the issue links repaired); for `block`, `plan_id`, `issue` and `commit` (`""` when already blocked on it); for `unblock`, `plan_id`, `issue`, `commit` and `blocked_on` (what still blocks it, `""` when nothing); for `closes`, `plan_id`, `also_closes` (a list of `#<num>`) and `commit` (`""` when already listed); for `queue`, `plan_id`, `level` (`top`, `normal`, `low`, or `remove`), `before` and `commit`; for `rebase`, `plan_id`, `branch`, `parent`, `head` and `commit` (the plans commit of a new Base, `""` when none); for `conflict-check`, `clean` (a boolean), `plans`, `collisions` (a list of `{plan_a, plan_b, target}`) and `shared_docs`, the error document with these fields on a collision; for `conflict-free` without an id or with a plan id, `conflict_free` (a list of ids) and `conflicting` (a list of `{plan, collides_with, target}`); with a group id, `group`, `in_flight` and `waves` (a list of `{wave, plans, held_back}`, `held_back` only when a member was held back).
 
 `aapp review … json` ([02. CLI](02-cli-commands-and-verbs.md#aapp-review)) adds: for `draft`, `target` and `rfc` (the RFC's path); for `flag`, `plan_id`, `finding` (`F<n>`), `file` (`""` without one) and `outside_targets` (a boolean); for `fix`, `plan_id`, `finding` and `state` (`planned`, `done` or `declined`); for `check`, `plan_id` and `open` (a list of the open items), the error document with these fields while any is open.
 
@@ -403,7 +626,7 @@ A command answers through one renderer: with the trailing `json` its result is o
 
 `aapp hooks … json` ([02. CLI](02-cli-commands-and-verbs.md#4-hooks--plugins)) adds: for `list`, `registry`, `hooks` (a list of `{event, path, mode, timeout, state}`, `state` `valid`, `inert_sample`, `missing`, `not_executable` or `sha_mismatch`), `local` (a list of `{event, path, state}`, the git config overrides), `local_disabled` (a boolean) and `samples` (`{dir, location, names, url}`: the samples folder and its names, or `url` where they are documented); for `events`, `groups` (a list of `{key, title, events}`, `events` a list of `{event, description}`); for `test`, which prints the handlers' output on standard error, `event`, `plan_id` and `handlers` (a list of `{handler, source, mode, status}`, `source` `registry` or `local_config`, `status` `ok`, `veto`, `timeout` or `failed`), the error document with these fields when a handler refused; for `hash`, `event`, `path`, `sha256`, `timeout`, `mode`, `executable` (a boolean) and `line` (the registry line).
 
-`aapp plugins list json` ([02. CLI](02-cli-commands-and-verbs.md#4-hooks--plugins)) adds `skills` (the skills folder), `kit` (a list of `{name, role, state, path, planned, installed, sample_location, counter, counter_value}`, `state` `active`, `configured`, `reserved`, `sample_available` or `not_installed`), `own` (a list of `{name, path, reserved_prefix}`) and `samples` (as for `hooks list`).
+`aapp plugins list json` ([02. CLI](02-cli-commands-and-verbs.md#4-hooks--plugins)) adds `skills` (the skills folder), `kit` (a list of `{name, role, state, path, planned, installed, sample_location, counter, counter_value}`, `state` `active`, `configured`, `reserved`, `sample_available` or `not_installed`; `counter_value` the counter setting's value, a number when it holds one, `unset` when it is not set, empty for a plugin without a counter), `own` (a list of `{name, path, reserved_prefix}`) and `samples` (as for `hooks list`).
 
 `aapp init`, `install`, `upgrade`, `uninstall` and `version … json` ([02. CLI](02-cli-commands-and-verbs.md)) print their progress on standard error and add: for `init`, `root`, `kit_version` and `paths` (the paths it wrote, changed or removed); for `install`, `kit_version`, `binary` and `share`; for `upgrade`, `url` and `kit_version`; for `uninstall`, `removed` (the paths) and `develop_hook` (a boolean); for `version`, `kit_version`.
 
@@ -430,6 +653,7 @@ The values of `error.code`:
 | Code | When |
 | :--- | :--- |
 | `usage` | a token, or a combination of tokens, the command refuses (`aapp status short json`); every refusal that ends `see 'aapp help <verb>'`, an unknown command (`aapp bogus json`) included |
+| `not-found` | the plan named does not exist (`aapp plan status P-999 json`); the command exits 3 |
 | `invalid-setting` | an `aapp.*` setting holds a value it cannot have; `aapp_config` names it |
 | `confirm-needed` | the tracker's sync asks a question (letting the tracker keep the record): run again with `confirm` |
 | `sync-failed` | the tracker's sync refuses (it does not know issues open here) |
@@ -497,7 +721,7 @@ The values of `error.code`:
 }
 ```
 
-`aapp status json` holds the same envelope, then `overview`, `templates`, `pause`, `shipped`, `issues`, `plans`, `pickup`, `adoption`, `offline` and `next_action`, as the tables above list them.
+`aapp status json` holds the same envelope, then `overview`, `templates`, `pause`, `shipped`, `issues`, `plans`, `corrections`, `pickup`, `adoption`, `offline` and `next_action`, as the tables above list them.
 
 **Settings on this page:** [Branches, Remote & Sync](03-configuration-matrix.md#branches-remote--sync) · [Status & Output](03-configuration-matrix.md#status--output)
 

@@ -518,6 +518,7 @@ AAPP::Tests::register_action(
                     all             => $call->( 'status', $incubating, 'all' ),
                     json            => $call->( 'status', $incubating, 'json' ),
                     json_token      => $call->( 'status', $incubating, 'tasks', 'json' ),
+                    frozen_json     => $call->( 'status', $frozen, 'commits', 'json' ),
                     members_refused => $call->( 'status', $incubating, 'members' ),
                     unknown         => $call->( 'status', 'P-999' ),
                     group           => $call->( 'status', $group, 'amendments' ),

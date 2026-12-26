@@ -5,7 +5,7 @@
     - `mount`: creates or mounts the `.offline` worktree on orphan branch `offline`
     - `unmount [ force ]`: removes the worktree; `force` when something is still staged
     - `on` / `off`: sets or clears `aapp.offlineOnly` (the provider is not asked at all)
-    - `status`: what is staged; with the trailing `json` its result: `word`, `mounted`, `mode`, `staged`
+    - `status`: what is staged; with the trailing `json` its result (`command` `offline status`): `word`, `mounted` (a boolean), `mode`, `staged`, in that order
     - `sync`: publishes what is staged, once the provider answers
 - reads config: `aapp.offlineEnabled` (default on; `false` = a failing provider refuses and nothing is staged), `aapp.offlineOnly` (default off; `true` = the provider is skipped, with no wait), `aapp.offlineIdOffset` (default 1000), `aapp.pluginTimeout` (seconds a provider may take, default 10; a timeout is a failure)
 - reads: `.offline/` (`ISSUES.md`, `done/000-issues-archive.md`, `issues_road_map.md`, `outbox`, `closed.rows`, `current/`), the ledgers and plans in `.plans/`, the kit's store of descriptions and notes
@@ -56,7 +56,7 @@ Run: `aapp test verb offline`
 - `t/verb/offline.t::test_offline_only_skips_network` -> `offline on`: the provider is not called, and nothing waits
 - `t/verb/offline.t::test_offline_disabled_fails_closed` -> `aapp.offlineEnabled false`: a failing provider refuses, nothing is staged
 - `t/verb/offline.t::test_offline_issue_in_every_view` -> a staged issue shows, marked, in `issue list` and `status`, and blocks a plan
-- `t/verb/offline.t::test_status_reports_staged_offline_work` -> `status` has the Staged Offline Work section with the ids and the action
+- `t/verb/offline.t::test_status_reports_staged_offline_work` -> `status` has the Staged Offline Work section with the ids and the action; `offline status json` is `command` `offline status` with `word`, `mounted` (a boolean), `mode`, `staged` in order (#320)
 - `t/verb/offline.t::test_offline_issue_local_archive` -> closing a staged issue moves its row to the offline archive with the commit
 - `t/verb/offline.t::test_offline_issue_abort_archives_row` -> `issue abort` of a staged issue archives it there as `aborted` and unblocks the plan
 - `t/verb/offline.t::test_unmount_refuses_when_dirty` -> `unmount` refuses while something is staged; `force` unmounts, and the branch keeps it

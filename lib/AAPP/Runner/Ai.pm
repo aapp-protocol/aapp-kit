@@ -42,10 +42,15 @@ sub mode { return AAPP::Attribution::mode_setting(); }
 
 # Usage     : my $data = settings()
 # Purpose   : The attribution settings as they now are.
-# Returns   : { mode, ai_notes, credits }
+# Returns   : { mode, ai_notes, credits }, the two switches AAPP::JSON booleans.
 sub settings
 {
-    return { mode => mode(), ai_notes => setting( 'aapp.aiNotes', 'false' ), credits => setting( 'aapp.aiCredits', 'false' ) };
+    my $on = sub { return setting( $_[0], 'false' ) eq 'true' ? $AAPP::JSON::true : $AAPP::JSON::false; };
+    my %data;
+    AAPP::JSON::set_key( \%data, mode     => mode() );
+    AAPP::JSON::set_key( \%data, ai_notes => $on->('aapp.aiNotes') );
+    AAPP::JSON::set_key( \%data, credits  => $on->('aapp.aiCredits') );
+    return \%data;
 }
 
 # Usage     : my $answer = write_settings(\@pairs, $event, \@said [, $credits_updated])

@@ -153,7 +153,7 @@ sub advisory
 # Usage     : my $rc = AAPP::Runner::render('plan freeze', $result)
 # Purpose   : Renders a command's result: as text, its view as it is, then its message at level 0 through
 #             AAPP::Logger::print_msg; under json, one document on stdout with its state, the error document
-#             on failure (the result's own fields after error) with the message also on stderr.
+#             on failure (the result's own fields after error; its rc gives the code), stdout only.
 # Returns   : The result's return number.
 sub render
 {
@@ -168,8 +168,7 @@ sub render
         if ( $rc == RETURN_OK || $rc == RETURN_WARN ) {
             print STDOUT AAPP::JSON::result_document( $command, $result );
         } else {
-            print STDOUT AAPP::JSON::error_document( $command, $message, $result->{data} );
-            AAPP::Logger::print_msg( $rc, $message, 0 );
+            print STDOUT AAPP::JSON::error_document( $command, $message, $result->{data}, $rc );
         }
         return $rc;
     }

@@ -77,8 +77,48 @@ sub fixture
     AAPP::Tests::write_text( 'error.exit', "$r->{exit}\n" );
     $self->ok_cmd( 'git', 'config', '--unset', 'aapp.statusItemsMax' );
     my $here = Cwd::getcwd();
-    File::Path::make_path('pickup-project');
+    File::Path::make_path( 'pickup-project', 'plan-project' );
     $self->in_dir( 'pickup-project', sub { pickup_documents( $self, $here ) } );
+    $self->in_dir( 'plan-project',   sub { plan_documents( $self, $here ) } );
+    return 1;
+}
+
+# Usage     : plan_documents($self, $dir)
+# Purpose   : In a project of its own (the briefing stays as saved): a group with a member, a queued plan
+#             with a Base and a plan blocker, an archived plan; a document of each plan status form, the
+#             plan and issue queues and offline status, kept as $dir/<name>.json.
+# Returns   : 1
+sub plan_documents
+{
+    my ( $self, $dir ) = @_;
+    $self->init_project();
+    $self->ok_cmd( 'git', 'config', $_->[0], $_->[1] ) for [ 'aapp.issueFixWait', '0' ], [ 'aapp.offlineEnabled', 'false' ];
+    my %id;
+    foreach my $draft ( [ 'gid', 'group', 'draft', 'json-group' ], [ 'mid', 'draft', 'json-member' ], [ 'pid', 'draft', 'json-plan' ] ) {
+        my ( $key, @call ) = @{$draft};
+        $id{$key} = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+$//r );
+        $self->ok_cmd( 'aapp', @call );
+    }
+    $self->ok_cmd( 'aapp', 'group', 'add', $id{gid}, $id{mid}, 'last', 'the json member' );
+    $self->ok_cmd( 'aapp', 'plan', 'queue', $id{pid}, 'normal' );
+    my $head = $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+$//r;
+    my ($file) = glob( '.plans/current/P' . ( $id{pid} =~ s/^P-//r ) . '-*.md' );
+    AAPP::Tests::plan_set( $file, Base => "`$head` (main)" );
+    AAPP::Tests::write_text( '.plans/ISSUES.md', join( "\n", '# Issues', '',
+        '| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |', '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+        '| #1 | `High` | `CLI` | 2026-10-01 | `src/a.sh` | A blocker. |  | 🟡 `Incubated` |',
+        '| #2 | `Low` | `CORE` | 2026-10-02 | `src/b.sh` | Queued. |  | 🟡 `Incubated` |' ) . "\n" );
+    AAPP::Tests::write_text( '.plans/issues_road_map.md', join( "\n", '# 🗺️ Issue Work Queue', '', '## 🧱 Plan Blockers', "- [ ] #1 -> A blocker. (blocks $id{pid})", '',
+        '## 📋 Queued', '', '### 🔺 Urgent', '', '### Normal', '- [ ] #2 -> Queued. (queued 2026-10-05)', '', '### Low' ) . "\n" );
+    AAPP::T::Actions::E0::archived_fixture();
+    save( $self, "$dir/plan-status.json",       'plan', 'status', $id{mid}, 'json' );
+    save( $self, "$dir/plan-status-group.json", 'plan', 'status', $id{gid}, 'json' );
+    save( $self, "$dir/plan-status-plan.json",  'plan', 'status', $id{pid}, 'json' );
+    save( $self, "$dir/plan-status-done.json",  'plan', 'status', 'P-90', 'json' );
+    save( $self, "$dir/plan-list.json",         'plan', 'list', 'json' );
+    save( $self, "$dir/plan-list-queue.json",   'plan', 'list', 'queue', 'json' );
+    save( $self, "$dir/issue-list-queue.json",  'issue', 'list', 'queue', 'json' );
+    save( $self, "$dir/offline-status.json",    'offline', 'status', 'json' );
     return 1;
 }
 
@@ -243,17 +283,53 @@ sub test_fields_match_reference
     };
     $plan->( $_, 'plans.items[]' ) for @{ $st->{plans}{items} };
     $check->( 'status.pickup.items[]', $_, 'pickup.items[]' ) for @{ $st->{pickup}{items} };
-    foreach my $command (qw(list categories add edit delete draft commit)) {
-        my $d    = doc( $self, "pickup-$command.json" );
+    my $top = sub {
+        my ( $d, $t ) = @_;
         my @keys = AAPP::JSON::key_order($d);
-        push @errors, "pickup $command: [@keys[ @env .. $#keys ]] != `pickup $command`" if join( ',', @keys[ @env .. $#keys ] ) ne join( ',', @{ $tables{"pickup $command"} // [] } );
-        $seen{"pickup $command"} = 1;
+        push @errors, "$t: [@keys[ @env .. $#keys ]] != `$t`" if join( ',', @keys[ @env .. $#keys ] ) ne join( ',', @{ $tables{$t} // [] } );
+        $seen{$t} = 1;
+    };
+    foreach my $command (qw(list categories add edit delete draft commit)) {
+        my $d = doc( $self, "pickup-$command.json" );
+        $top->( $d, "pickup $command" );
         $check->( 'pickup idea', $d->{idea}, "pickup $command.idea" );
         $check->( 'pickup idea', $_, "pickup $command.ideas[]" ) for @{ $d->{ideas} // [] };
     }
     $check->( 'pickup list.items[]',            $_, 'pickup list.items[]' )            for @{ doc( $self, 'pickup-list.json' )->{items} };
     $check->( 'pickup categories.categories[]', $_, 'pickup categories.categories[]' ) for @{ doc( $self, 'pickup-categories.json' )->{categories} };
     $check->( 'pickup draft.plan', doc( $self, 'pickup-draft.json' )->{plan}, 'pickup draft.plan' );
+    foreach my $f (qw(plan-status plan-status-group plan-status-plan plan-status-done)) {
+        my $d = doc( $self, "$f.json" );
+        $top->( $d, 'plan status' );
+        $check->( "plan status.$_", $d->{$_}, "$f.$_" ) for qw(archived group branch commits issues tasks questions amendments review);
+        $check->( 'plan status.commits.commits[]', $_, "$f.commits[]" ) for @{ ( $d->{commits} // {} )->{commits} // [] };
+        $check->( 'plan status.tasks.tasks[]',     $_, "$f.tasks[]" )   for @{ ( $d->{tasks}   // {} )->{tasks}   // [] };
+        $check->( 'plan status.targets[]',         $_, "$f.targets[]" ) for @{ $d->{targets} // [] };
+        $check->( 'plan status.members[]',         $_, "$f.members[]" ) for @{ $d->{members} // [] };
+    }
+    my $pl = doc( $self, 'plan-list.json' );
+    $top->( $pl, 'plan list' );
+    foreach my $p ( @{ $pl->{unrecognized} }, map { $check->( 'plan list.lanes[]', $_, 'plan list.lanes[]' ); @{ $_->{plans} } } @{ $pl->{lanes} } ) {
+        $check->( 'plan list.lanes[].plans[]',       $p,          "plan list $p->{id}" );
+        $check->( 'plan list.lanes[].plans[].queue', $p->{queue}, "plan list $p->{id}.queue" );
+    }
+    my $pq = doc( $self, 'plan-list-queue.json' );
+    $top->( $pq, 'plan list queue' );
+    foreach my $level ( @{ $pq->{levels} } ) {
+        $check->( 'plan list queue.levels[]', $level, "plan list queue.$level->{level}" );
+        $check->( 'plan list queue.levels[].plans[]', $_, "plan list queue.$level->{level}.plans[]" ) for @{ $level->{plans} };
+    }
+    my $iq = doc( $self, 'issue-list-queue.json' );
+    $top->( $iq, 'issue list queue' );
+    foreach my $b ( @{ $iq->{blockers} } ) {
+        $check->( 'issue list queue.blockers[]', $b, 'issue list queue.blockers[]' );
+        $issue->( $b->{issue}, 'issue list queue.blockers[].issue' );
+    }
+    foreach my $level ( @{ $iq->{levels} } ) {
+        $check->( 'issue list queue.levels[]', $level, "issue list queue.$level->{level}" );
+        $issue->( $_, "issue list queue.$level->{level}.issues[]" ) for @{ $level->{issues} };
+    }
+    $top->( doc( $self, 'offline-status.json' ), 'offline status' );
     my $e    = doc( $self, 'error.json' );
     my @keys = AAPP::JSON::key_order($e);
     push @errors, 'error document: envelope differs' if join( ',', @keys[ 0 .. $#env ] ) ne join( ',', @env );
@@ -383,7 +459,7 @@ sub test_failure_is_error_document
     $self->true_or_die( exit_of('error.json') != 0, 'a failing run exits non-zero' );
     $self->eq_or_die( $e->{command}, 'status', 'the command' );
     $self->true_or_die( exists $e->{error} && !exists $e->{overview}, 'the error document, not the status document' );
-    $self->match_or_die( AAPP::Tests::read_text('status.err'), qr/aapp\.statusItemsMax/, 'the message also on stderr' );
+    $self->true_or_die( AAPP::Tests::read_text('status.err') !~ /aapp\.statusItemsMax/, 'no copy of the message on stderr' );
     return 1;
 }
 
@@ -458,7 +534,13 @@ sub test_error_codes
     $self->true_or_die( $u1->{exit} != 0 && $u2->{exit} != 0, 'usage errors exit non-zero' );
     $self->eq_or_die( $code->('e-usage.json'),  'usage,null', 'issue list sideways' );
     $self->eq_or_die( $code->('e-usage2.json'), 'usage,null', 'status short json' );
+    save( $self, 'e-missing.json', 'issue', 'note', 'json' );
+    $self->match_or_die( doc( $self, 'e-missing.json' )->{error}{message}, qr/^<num> is missing/, 'a missing argument keeps its <' );
     $self->eq_or_die( $code->('error.json'),    'invalid-setting,aapp.statusItemsMax', 'a bad setting names it' );
+    my $nf = save( $self, 'e-notfound.json', 'plan', 'status', 'P-999', 'json' );
+    $self->eq_or_die( $nf->{exit}, 3, 'a plan not found exits 3' );
+    $self->eq_or_die( $code->('e-notfound.json'), 'not-found,null', 'a plan not found' );
+    $self->true_or_die( ( $nf->{err} // '' ) !~ /No plan/, 'its message is not repeated on stderr' );
     my $plain = "$self->{dir}.plain";
     File::Path::make_path($plain);
     $self->ok_cmd( 'git', 'init', '-q', $plain );
@@ -472,6 +554,17 @@ sub test_error_codes
     my $c = save( $self, 'e-confirm.json', 'issue', 'list', 'json' );
     $self->true_or_die( $c->{exit} != 0, 'a needed answer fails a JSON run' );
     $self->eq_or_die( $code->('e-confirm.json'), 'confirm-needed,null', 'it never waits for an answer' );
+    return 1;
+}
+
+sub test_plan_active_buffer_relative
+{
+    my ($self) = @_;
+    save( $self, 'active.json', 'plan', 'active', 'json' );
+    my $d    = doc( $self, 'active.json' );
+    my @keys = AAPP::JSON::key_order($d);
+    $self->eq_or_die( join( ',', @keys[ -3 .. -1 ] ), 'active,previous,buffer', 'its fields in order' );
+    $self->match_or_die( $d->{buffer}, qr{^\.git/aapp_active_plan\z}, 'the buffer repo-relative' );
     return 1;
 }
 

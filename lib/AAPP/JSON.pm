@@ -8,7 +8,7 @@ use 5.026;
 use B ();
 use POSIX ();
 use Scalar::Util ();
-use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_REMOTE JSON_FORMAT_VERSION);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND DEFAULT_REMOTE JSON_FORMAT_VERSION);
 use AAPP::Config ();
 use AAPP::Logger ();
 use AAPP::Paths ();
@@ -575,7 +575,7 @@ sub _parse_string
 sub plain
 {
     my ($text) = @_;
-    $text =~ s/^[^\]\[A-Za-z0-9(#`.]+//;
+    $text =~ s/^[^\]\[A-Za-z0-9(#`.<]+//;
     return $text;
 }
 
@@ -672,14 +672,14 @@ sub state_of
     return 'error';
 }
 
-# Usage     : my $doc = error_document('status', $message [, $data])
-# Purpose   : The error document of a failed JSON run; error.code from the message: usage,
-#             confirm-needed, sync-failed, invalid-setting (with aapp_config), or failed. The fields of a
-#             failed result that has its own ($data, in its key order) follow error.
+# Usage     : my $doc = error_document('status', $message [, $data, $rc])
+# Purpose   : The error document of a failed JSON run; error.code not-found for RETURN_NOT_FOUND, else from
+#             the message: usage, confirm-needed, sync-failed, invalid-setting (with aapp_config), or
+#             failed. The fields of a failed result that has its own ($data, in its key order) follow error.
 # Returns   : The pretty-printed document.
 sub error_document
 {
-    my ( $command, $message, $data ) = @_;
+    my ( $command, $message, $data, $rc ) = @_;
     if ( !defined $message || $message eq '' ) {
         $message = 'The command failed.';
     }
@@ -693,7 +693,9 @@ sub error_document
     my $text = join( ' ', @parts );
     my $code = 'failed';
     my $key;
-    if ( $message =~ /[Uu]sage:|see 'aapp help\b/ ) {
+    if ( defined $rc && $rc == RETURN_NOT_FOUND ) {
+        $code = 'not-found';
+    } elsif ( $message =~ /[Uu]sage:|see 'aapp help\b/ ) {
         $code = 'usage';
     } elsif ( $message =~ /needs a confirmation|issue list confirm/ ) {
         $code = 'confirm-needed';

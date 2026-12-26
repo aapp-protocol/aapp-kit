@@ -77,7 +77,7 @@ Run: `aapp test runner`
 - `t/core/runner.t::test_render_prints_view` -> a result's `view` is printed as it is in text mode and left out under `json`
 - `t/core/runner.t::test_one_printer_scan` -> no print to STDOUT or STDERR and no tag string in a `print_msg` call in `lib/` or `aapp` outside `AAPP::Logger`, `AAPP::Runner`, `AAPP::Signals` and `AAPP::Tests`
 - `t/core/runner.t::test_render_json_fields_top_level` -> under `json` the envelope holds the command's fields at the top level, or `message`
-- `t/core/runner.t::test_render_failure_error_document` -> a failed result prints the error document on stdout and its message on stderr; a failed result with fields of its own adds them after `error`
+- `t/core/runner.t::test_render_failure_error_document` -> a failed result prints the error document on stdout and no copy of its message on stderr; a failed result with fields of its own adds them after `error`
 - `t/core/runner.t::test_unknown_word_json_error_document` -> `aapp bogus json` prints the error document
 - `t/core/runner.t::test_bare_noun_answers_advisory` -> `delegate` with no word returns `aapp issue <word>: <words>; see 'aapp help issue'`, rc OK, nothing else printed
 - `t/core/runner.t::test_last_help_is_an_argument` -> `aapp hooks list help` is refused naming `help`, ending `see 'aapp help hooks'`, nothing run; `aapp -h` and `aapp --help` print the catalog

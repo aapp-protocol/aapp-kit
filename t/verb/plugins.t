@@ -37,6 +37,9 @@ sub test_plugins_list
     $self->true_or_die( ( grep { $_->{name} eq 'aapp-planid' } @{ $doc->{kit} // [] } ) ? 1 : 0, 'the kit plugins in the data', $j->{out} );
     $self->eq_or_die( join( ',', map {"$_->{name}:$_->{path}"} @{ $doc->{own} // [] } ), 'my-tool:.agents/skills/my-tool/run', 'your own in the data' );
     $self->true_or_die( ref( $doc->{samples} ) eq 'HASH', 'the samples in the data' );
+    $self->ok_cmd( 'git', 'config', 'aapp.planId', '42' );
+    my $n = $self->verb_call( 'plugins', 'list', 'json' );
+    $self->match_or_die( $n->{out}, qr/"counter": "aapp\.planId",\s*"counter_value": 42\b/, 'a counter value is a number', $n->{out} );
     return 1;
 }
 

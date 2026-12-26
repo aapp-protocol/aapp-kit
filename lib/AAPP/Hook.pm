@@ -138,7 +138,7 @@ sub hook_list
             AAPP::JSON::set_key( \%hook, 'event',   $event );
             AAPP::JSON::set_key( \%hook, 'path',    $path // '' );
             AAPP::JSON::set_key( \%hook, 'mode',    ( $mode // '' ) eq '' ? default_mode($event) : $mode );
-            AAPP::JSON::set_key( \%hook, 'timeout', ( $timeout // '' ) eq '' ? DEFAULT_HOOK_TIMEOUT : $timeout );
+            AAPP::JSON::set_key( \%hook, 'timeout', ( ( $timeout // '' ) eq '' ? DEFAULT_HOOK_TIMEOUT : $timeout ) + 0 );
             AAPP::JSON::set_key( \%hook, 'state',   $state );
             push @hooks, \%hook;
         }
@@ -206,7 +206,8 @@ sub plugin_list
         AAPP::JSON::set_key( \%plugin, 'installed',       -d $dir ? $AAPP::JSON::true : $AAPP::JSON::false );
         AAPP::JSON::set_key( \%plugin, 'sample_location', $has_sample ? _tilde($base) . '/' . File::Basename::dirname($sample) . '/' : '' );
         AAPP::JSON::set_key( \%plugin, 'counter',         ( $counter eq '-' ) ? '' : $counter );
-        AAPP::JSON::set_key( \%plugin, 'counter_value',   ( $counter eq '-' || $counter eq '' ) ? '' : AAPP::Config::git_get($counter) // 'unset' );
+        my $value = ( $counter eq '-' || $counter eq '' ) ? '' : AAPP::Config::git_get($counter) // 'unset';
+        AAPP::JSON::set_key( \%plugin, 'counter_value', $value =~ /^[0-9]+\z/ ? $value + 0 : $value );
         push @kit, \%plugin;
     }
     close($fh);

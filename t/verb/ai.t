@@ -34,6 +34,8 @@ sub test_ai_status_default
     my $r2 = $self->verb_call( 'ai', 'status' );
     $self->eq_or_die( $r2->{exit}, 0, 'aapp ai status exits 0' );
     $self->match_or_die( $r2->{out}, qr/Commit Trailers|Attribution/i, 'prints status block' );
+    my $j = $self->verb_call( 'ai', 'status', 'json' );
+    $self->match_or_die( $j->{out}, qr/"mode": "\w+",\n\s*"ai_notes": (?:true|false),\n\s*"credits": (?:true|false),\n\s*"subject_max_len": \d+,\n\s*"pending"/, 'in the documented order: switches as booleans, the limit a number', $j->{out} );
     return 1;
 }
 

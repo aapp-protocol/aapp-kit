@@ -49,7 +49,7 @@
 ## Failure modes
 - `draft`: `.plans/` missing, no slug/notes non-interactive, empty normalised slug, unknown/archived `issue <num>`, an argument outside `[ <slug> ] [ issue <num> ]` (`group` included), failed Plan ID allocation, missing template or refine checklist (`templates/checklists/refine-checklist.md`), or failing plans commit -> exit 1 before spending an ID; a vetoing `pre-refine` (its payload names the new ID, so the ID is spent; nothing is written) or `on-refine` (what the draft wrote is put back, nothing committed) -> exit 1
 - `tdd`: `.plans/current` missing, unknown plan, plan not in incubator, or TDD sections already present -> exit 1
-- `status`: no `id`, or one that resolves to no plan -> exit 1; `members` on a plan that is no group plan -> exit 1, naming the tokens that fit
+- `status`: no `id` -> exit 1; one that resolves to no plan -> exit 3; `members` on a plan that is no group plan -> exit 1, naming the tokens that fit
 - `freeze`: missing `id`, unknown plan, plan not in incubator, uncommitted plan edits (`aapp plan commit`), unchecked `* [ ]` in §5, no Target Files in §4, a Target File its own Out of Bounds covers (matched as the write guard matches), group plan without `## Architecture & Codemap`, invalid/over-long `* **Changelog:**`, or vetoing `pre-freeze` -> exit 1
 - every word: an argument its form does not name, a keyword without its value, or a missing target -> exit 1 before any change, naming it and `see 'aapp help plan'`
 - `start` / `freeze-start`: missing/unknown `id`, `branch` without worktree, run from planning worktree, wrong status, bound in another worktree, Target File shared with `⚡` plan or held by open amendment request, Target File in queued Plan Blocker's Location (unless already started once), missing base branch or existing branch/path, vetoing `pre-start` / `on-start` (rolled back), a plan without exactly one protocol marker pair (start before end; named, nothing changed), or for group/member: unstarted group or nested group -> exit 1
@@ -60,10 +60,10 @@
 - `status`: a plan whose first line is not its title -> exit 1, naming its unreadable header (#239)
 - `tdd` / `freeze` / `freeze-start`: a plan outside the incubator -> exit 1, naming the word that refused (`Only 🟣 Under Review or 📝 Refining plans take 'tdd'`)
 - `conflict-check` with fewer than two plans after group expansion -> exit 1, `needs two or more plans`
-- an `id` resolving to no plan in `current/` -> exit 1, `Plan '<id>' not found`
+- an `id` resolving to no plan in `current/` -> exit non-zero, `No plan P-<n> in current/.` (`No plan '<slug>' in current/.` for a slug; `No plan P-<n>: the last plan drafted is P-<m>.` for an id above the last one drafted), no plan files listed; `plan status` exits 3 and, under `json`, its error document's `code` is `not-found`
 - `abort`, every refusal before any change (exit 1):
     - `reason` of several lines
-    - a plan in `done/` or `aborted/` -> `Plan '<id>' not found`
+    - a plan in `done/` or `aborted/` -> `No plan P-<n> in current/.`
     - a mini plan (`fix-<num>`) -> points to `aapp issue abort <num>`
     - run from inside the plan's own worktree -> names the main checkout
     - the plan's worktree has tracked or untracked changes, without `force` -> lists them
@@ -73,7 +73,7 @@
 - `abort`: the plans commit fails -> exit 1; the plan, ledgers and queue are restored; no worktree or branch is removed
 - `restore`, every refusal before any change (exit 1):
     - an unknown argument (`group` included), or `reason` without a value or of several lines -> names it and `aapp help plan`
-    - no row of the aborted ledger matches (by id or slug, the resolver's `aborted` scope) -> `not found. Plans in aborted/: …`; a row whose file is missing -> names the row and the ledger
+    - no row of the aborted ledger matches (by id or slug, the resolver's `aborted` scope) -> `No plan … in aborted/.` (an id above the last one drafted: `No plan P-<n>: the last plan drafted is P-<m>.`), no plan files listed; a row whose file is missing -> names the row and the ledger
     - a plan in `current/` has its id or slug -> names it
     - a group plan -> its members were aborted with it; restore them one by one
     - a file it writes (the plan, the aborted ledger, the issue ledgers) has uncommitted changes -> lists them
@@ -268,7 +268,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/tdd.t::test_done_succeeds_and_records_ledger_badge` -> done succeeds when all tests verified and records tdd (N/N)
 - `t/verb/plan/status.t::test_single_plan_lists_targets` -> the summary counts the Target Files; `targets` lists them, no blockquote prose (P-165)
 - `t/verb/plan/status.t::test_targets_by_amendment` -> the files of the plan's approved, committed or landed requests count apart (`N + M by amendment`) and list under `by amendment:` with request and state; a pending request adds none; json `source` `amendment` with `request` and `request_state`, `plan` for a Target Files entry (P-165)
-- `t/verb/plan/status.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 1
+- `t/verb/plan/status.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 3, `No plan P-<n>: the last plan drafted is P-<m>.` for an id above the counter, no plan files listed (P-236)
 - `t/verb/plan/status.t::test_status_unreadable_header_refused` -> a stray line before the title: the unreadable header named, exit 1 (#239)
 - `t/verb/plan/status.t::test_plan_status_lists_requests` -> `amendments` lists a group's ledger requests with their states and its decisions, and a plan's deviations (P-130, P-165)
 - `t/verb/plan/status.t::test_member_summary` -> a member's place in its group, its requests from the group's ledger counted by state, and its deviation (P-165)
@@ -281,7 +281,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/status.t::test_commits_token` -> `commits` lists each recorded commit with its subject in Commits order; a hash git cannot find is `(not found)` (P-165)
 - `t/verb/plan/status.t::test_all_token` -> `all` prints every list and no hint (P-165)
 - `t/verb/plan/status.t::test_token_of_another_kind_refused` -> `members` on a plan in no group: exit 1, the tokens that fit named (P-165)
-- `t/verb/plan/status.t::test_json_sections` -> `json`: `status` slug, plain `status_label` and `title`, repo-relative `file`; every section without a token, only its own with one; counts as numbers (P-165)
+- `t/verb/plan/status.t::test_json_sections` -> `json`: `status` slug, plain `status_label` and `title`, repo-relative `file`; every section without a token, only its own with one; counts as numbers, `commits.count` too when the plan has none (P-165, P-236)
 - `t/verb/plan/status.t::test_archived_plans` -> a plan in `done/`, `aborted/` or a release folder: its Status line from its ledger row, no live-only line; `json` names where it is (P-165)
 - `t/verb/plan/status.t::test_status_needs_a_plan` -> `plan status` without an id: refused as a missing `<id>`, exit 1 (P-165)
 - `t/verb/plan/list.t::test_lanes_by_status` -> each lane counts the plans carrying its Status (P-165)

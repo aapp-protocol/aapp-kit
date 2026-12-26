@@ -25,5 +25,5 @@
 ## Tests
 Run: `aapp test verb plugins`
 
-- `t/verb/plugins.t::test_plugins_list` -> the kit's reserved plugins, your own and the samples; under `json` one document
+- `t/verb/plugins.t::test_plugins_list` -> the kit's reserved plugins, your own and the samples; under `json` one document, a counter's set value a number (`counter_value`)
 - `t/verb/plugins.t::test_plugins_bare_advisory` -> `aapp plugins` answers the advisory, exit 0

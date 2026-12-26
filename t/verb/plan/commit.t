@@ -85,7 +85,7 @@ sub test_commit_refuses_bad_input_and_no_change
 
     my $unk = $self->verb_call( 'plan', 'commit', 'P-999', 'msg' );
     $self->true_or_die( $unk->{exit} != 0, 'unknown plan exits non-zero' );
-    $self->match_or_die( $unk->{err} . $unk->{out}, qr/not found/i, 'unknown plan named' );
+    $self->match_or_die( $unk->{err} . $unk->{out}, qr/No plan P-999/, 'unknown plan named' );
 
     my $clean = $self->verb_call( 'plan', 'commit', 'P-1', 'no edit' );
     $self->true_or_die( $clean->{exit} != 0, 'unchanged plan exits non-zero' );

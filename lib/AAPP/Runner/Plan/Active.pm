@@ -15,7 +15,8 @@ use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Plan   ();
 use AAPP::Runner ();
-use AAPP::Runner::Plan ();
+use AAPP::Runner::Plan       ();
+use AAPP::Runner::Plan::List ();
 use AAPP::State  ();
 use AAPP::Util   ();
 
@@ -44,7 +45,13 @@ sub run
     }
     my $buf  = AAPP::State::active_buffer_file();
     my $prev = "$buf.prev";
-    my $data = sub { return { active => AAPP::Plan::buffer_value($buf), previous => -f $prev ? AAPP::Plan::buffer_value($prev) : '', buffer => $buf } };
+    my $data = sub {
+        my %d;
+        AAPP::JSON::set_key( \%d, active   => AAPP::Plan::buffer_value($buf) );
+        AAPP::JSON::set_key( \%d, previous => -f $prev ? AAPP::Plan::buffer_value($prev) : '' );
+        AAPP::JSON::set_key( \%d, buffer   => AAPP::Runner::Plan::List::repo_rel($buf) );
+        return \%d;
+    };
     my $word = $given[0] // '';
     if ( $word eq '' ) {
         my ( $view, $message ) = show($buf);

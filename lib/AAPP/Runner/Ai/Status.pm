@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN DEFAULT_SUBJECT_MAX_LEN);
+use AAPP::JSON       ();
 use AAPP::Logger     ();
 use AAPP::Paths      ();
 use AAPP::Runner     ();
@@ -36,14 +37,14 @@ sub run
         AAPP::Logger::print_msg( RETURN_WARN, $max, 1 );
         $max = DEFAULT_SUBJECT_MAX_LEN;
     }
-    $data->{subject_max_len} = $max;
-    $data->{pending} = [];
+    AAPP::JSON::set_key( $data, subject_max_len => $max + 0 );
+    AAPP::JSON::set_key( $data, pending         => [] );
     my $dir = AAPP::Paths::resolve()->{git_dir};
     foreach my $pn ( defined $dir && -d $dir ? sort glob("$dir/aapp_pending_note.*") : () ) {
         my $mtime = ( stat($pn) )[9];
         push @{ $data->{pending} }, { hash => File::Basename::basename($pn) =~ s/^aapp_pending_note\.//r, age_minutes => defined $mtime && $mtime > 0 ? int( ( time() - $mtime ) / 60 ) : -1 };
     }
-    AAPP::Logger::log_event( 'ai', 'status', { mode => $data->{mode}, ai_notes => $data->{ai_notes}, credits_updated => 0 } );
+    AAPP::Logger::log_event( 'ai', 'status', { mode => $data->{mode}, ai_notes => $data->{ai_notes} ? 'true' : 'false', credits_updated => 0 } );
     return { rc => $m_rc == RETURN_OK ? RETURN_OK : RETURN_WARN, message => '', data => $data, view => [ status_view($data) ] };
 }
 
@@ -58,9 +59,9 @@ sub status_view
         '============================================================',
         "  Commit Trailers   : $data->{mode} (aapp.aiAttribution)",
         '  Trailers Policy   : ' . ( $POLICY{ $data->{mode} } // 'Disabled (pure human authoring)' ),
-        "  AI Git Notes      : $data->{ai_notes} (aapp.aiNotes)",
-        "  Max Subject Length: $data->{subject_max_len} chars (aapp.subjectMaxLen)",
-        "  Credits Footer    : $data->{credits} (aapp.aiCredits)",
+        '  AI Git Notes      : ' . ( $data->{ai_notes} ? 'true' : 'false' ) . ' (aapp.aiNotes)',
+        '  Max Subject Length: ' . ( $data->{subject_max_len} + 0 ) . ' chars (aapp.subjectMaxLen)',
+        '  Credits Footer    : ' . ( $data->{credits} ? 'true' : 'false' ) . ' (aapp.aiCredits)',
         '',
         '📝 Pending Note Buffers (' . scalar( @{ $data->{pending} } ) . '):',
         ( @{ $data->{pending} } ? () : '  (no pending note buffers)' ),

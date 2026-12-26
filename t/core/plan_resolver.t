@@ -186,7 +186,7 @@ sub test_resolve_refuses_empty_query_on_transitions
     foreach my $verb (qw(freeze done)) {
         my $r = plan_call( $self, 'resolve_plan_path', '', $verb, 'current', $self->{dir} );
         $self->true_or_die( $r->{ret}[0] != RETURN_OK, "an empty query is refused for $verb" );
-        $self->match_or_die( $r->{ret}[1], qr/name the plan for '$verb'/, "the refusal for $verb" );
+        $self->match_or_die( $r->{ret}[1], qr/^Name the plan for '$verb'/, "the refusal for $verb" );
     }
     return 1;
 }
@@ -457,11 +457,11 @@ sub test_resolve_done_scope_through_the_ledger
     $self->eq_or_die( $rc, RETURN_NOT_FOUND, 'a file in done/ that no row lists is not found' );
     ( $rc, $why ) = resolved( $self, 'P-6', 'done' );
     $self->eq_or_die( $rc, RETURN_FAIL, 'a row whose file is missing is refused' );
-    $self->match_or_die( $why, qr{the row of P-6 in \.plans/done/000-archive-ledger\.md links P6-gone\.md, which is missing}, 'naming the row and the ledger' );
+    $self->match_or_die( $why, qr{^The row of P-6 in \.plans/done/000-archive-ledger\.md links P6-gone\.md, which is missing}, 'naming the row and the ledger' );
     AAPP::Tests::write_text( '.plans/done/000-archive-ledger.md', "| Date Completed | Plan ID |\n| :--- | :--- |\n" );
     ( $rc, $why ) = resolved( $self, 'P-7', 'done' );
     $self->eq_or_die( $rc, RETURN_FAIL, 'a ledger the module refuses is refused' );
-    $self->match_or_die( $why, qr{cannot read .*000-archive-ledger\.md}, 'naming the ledger' );
+    $self->match_or_die( $why, qr{^Cannot read .*000-archive-ledger\.md}, 'naming the ledger' );
     return 1;
 }
 
@@ -503,9 +503,27 @@ sub test_resolve_all_scope_order
     $self->eq_or_die( resolve( $self, 'P-9', 'inspect', 'all' ),  '.plans/current/P9-guard-path-authorization.md', 'current/ before the ledgers' );
     $self->eq_or_die( resolve( $self, 'P-9', 'inspect', 'done' ), '.plans/done/P9-guard-path-authorization.md',    'the done scope alone' );
     $self->eq_or_die( resolve( $self, 'P-21', 'inspect', 'all' ), '.plans/aborted/P21-late-idea.md',               'a ledger after current/' );
-    my ( $rc, $why ) = resolved( $self, 'P-404', 'all' );
+    my ( $rc, $why ) = resolved( $self, 'P-22', 'all' );
     $self->eq_or_die( $rc, RETURN_NOT_FOUND, 'nowhere: not found' );
-    $self->match_or_die( $why, qr/plan 'P-404' not found\. Plans in all\/: .*P21-late-idea\.md/, 'listing the plans of every scope' );
+    $self->eq_or_die( $why, 'No plan P-22 in current/, done/, aborted/ or the release ledgers.', 'naming every scope searched, no plan files' );
+    return 1;
+}
+
+sub test_resolve_not_found_messages
+{
+    my ($self) = @_;
+    my ( $rc, $why ) = resolved( $self, 'P-500', 'current' );
+    $self->eq_or_die( $why, 'No plan P-500 in current/.', 'with no counter set (a fresh clone) the scope is named' );
+    $self->ok_cmd( 'git', 'config', 'aapp.planId', '30' );
+    ( $rc, $why ) = resolved( $self, 'P-500', 'current' );
+    $self->eq_or_die( $rc, RETURN_NOT_FOUND, 'an id above the counter: not found' );
+    $self->eq_or_die( $why, 'No plan P-500: the last plan drafted is P-29.', 'the last plan drafted named' );
+    ( undef, $why ) = resolved( $self, '500', 'all' );
+    $self->match_or_die( $why, qr/^No plan P-500: the last/, 'a bare number reads as an id' );
+    ( undef, $why ) = resolved( $self, 'P-2', 'current' );
+    $self->eq_or_die( $why, 'No plan P-2 in current/.', 'an id in range names the scope' );
+    ( $rc, $why ) = resolved( $self, 'no-such-slug', 'done' );
+    $self->eq_or_die( "$rc $why", RETURN_NOT_FOUND . " No plan 'no-such-slug' in done/.", 'a slug names the scope' );
     return 1;
 }
 

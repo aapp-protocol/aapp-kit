@@ -53,7 +53,8 @@ sub list_view
         my $note = ( $plugin->{planned} ne '' && $plugin->{installed} ) ? " — reserved for $plugin->{planned}; may be replaced" : '';
         push @lines, sprintf( '    • %-18s %-24s -> %s%s', $plugin->{name}, "[$plugin->{role}]", $STATUS{ $plugin->{state} }->($plugin), $note );
         if ( $plugin->{state} ne 'active' && $plugin->{state} ne 'reserved' && $plugin->{counter} ne '' ) {
-            push @lines, sprintf( '      %-18s (Fallback Active: local git config %s = %s)', '', $plugin->{counter}, $plugin->{counter_value} );
+            my $value = $plugin->{counter_value};    # a copy: printing must not turn the data's number into a string
+            push @lines, sprintf( '      %-18s (Fallback Active: local git config %s = %s)', '', $plugin->{counter}, $value );
         }
     }
     push @lines, '', '==========================', '', '  Your Plugins (installed in .agents/skills/, not managed by the kit):';

@@ -129,7 +129,7 @@ sub test_abort_refuses_archived_plan
     my ($self) = @_;
     my $c = case( $self, 'A120', 'archived' );
     $self->true_or_die( $c->{exit} != 0, 'refused' );
-    $self->true_or_die( $c->{all} =~ /not found/i, 'not found', $c->{all} );
+    $self->true_or_die( $c->{all} =~ /No plan /, 'not found', $c->{all} );
     $self->true_or_die( $c->{head_same}, 'nothing committed' );
     return 1;
 }

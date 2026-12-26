@@ -8,6 +8,7 @@ use 5.026;
 use File::Path  ();
 use File::Temp      ();
 use AAPP::Doc::Plan ();
+use AAPP::JSON      ();
 use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/offline.md. Run alone: perl -Ilib t/verb/offline.t
@@ -244,6 +245,12 @@ sub test_status_reports_staged_offline_work
     my $st = $self->verb_call('status');
     $self->match_or_die( $st->{out}, qr/Staged Offline Work.*#$id/s, 'status has Staged Offline Work section' );
     $self->match_or_die( $st->{out}, qr/offline sync/i,              'status mentions offline sync action' );
+    my $j = $self->verb_call( 'offline', 'status', 'json' );
+    my ( undef, $doc ) = AAPP::JSON::decode( $j->{out} );
+    $self->eq_or_die( $doc->{command}, 'offline status', 'the json names the word' );
+    $self->eq_or_die( join( ',', grep { $_ ne 'version' && $_ ne 'command' && $_ ne 'generated_at' && $_ ne 'repository' && $_ ne 'state' } AAPP::JSON::key_order($doc) ),
+        'word,mounted,mode,staged', 'its keys in the documented order' );
+    $self->true_or_die( ref( $doc->{mounted} ) eq 'AAPP::JSON::Boolean' && $doc->{mounted}, 'mounted a boolean' );
     return 1;
 }
 

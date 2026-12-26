@@ -520,7 +520,7 @@ sub test_render_failure_error_document
     my ( $rc, $doc ) = AAPP::JSON::decode( $r->{out} );
     $self->eq_or_die( $rc, RETURN_OK, 'the error document on stdout', $r->{out} );
     $self->eq_or_die( $doc->{error}{code}, 'usage', "a refusal pointing to aapp help is a usage error" );
-    $self->match_or_die( $r->{err}, qr/Unknown argument 'x'/, 'the message on stderr' );
+    $self->true_or_die( $r->{err} !~ /Unknown argument 'x'/, 'no copy of the message on stderr', $r->{err} );
     $self->eq_or_die( join( ' ', AAPP::JSON::key_order($doc) ), 'version command generated_at repository state error', 'nothing after error for a refusal' );
     my %data;
     AAPP::JSON::set_key( \%data, 'failed', 2 );

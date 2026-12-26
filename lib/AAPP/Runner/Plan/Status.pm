@@ -63,7 +63,7 @@ sub run
     }
     my ( $r_rc, $out, $data ) = plan_report( $parsed->{targets}[0], \%asked );
     if ( $r_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal($out);
+        return AAPP::Runner::refusal( $out, $r_rc );
     }
     return { rc => RETURN_OK, message => '', data => $data, view => $out };
 }
@@ -72,14 +72,14 @@ sub run
 # Purpose   : The report of one plan: the summary, the lists the tokens ask for, and the json sections
 #             (every section without a token, else the tokens' own). A plan whose first line is not its
 #             title has an unreadable header.
-# Returns   : (RETURN_OK, the lines, the plan's fields), or (RETURN_FAIL, $message).
+# Returns   : (RETURN_OK, the lines, the plan's fields), or (RETURN_FAIL or RETURN_NOT_FOUND, $message).
 sub plan_report
 {
     my ( $query, $asked ) = @_;
     $asked //= {};
     my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'status', 'all' );
     if ( $p_rc != RETURN_OK ) {
-        return ( RETURN_FAIL, $pf );
+        return ( $p_rc, $pf );
     }
     my $title = AAPP::Plan::heading_of($pf);
     if ( $title eq '' ) {
@@ -278,7 +278,7 @@ sub section_commits
     }
     my %json;
     AAPP::JSON::set_key( \%json, mode    => $mode );
-    AAPP::JSON::set_key( \%json, count   => scalar(@shas) );
+    AAPP::JSON::set_key( \%json, count   => scalar(@shas) + 0 );
     AAPP::JSON::set_key( \%json, commits => \@json );
     return { label => 'Commits', line => @shas ? scalar(@shas) . ( $mode ne '' ? " ($mode)" : '' ) : undef, token => 1, list => \@list, json => \%json };
 }
