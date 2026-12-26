@@ -57,14 +57,14 @@ Two json gaps the P-236 sweep found, each too wide for a fix (four files or more
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: plan list
-- [ ] Task 1.1: `worktree` always in a lane plan's json (§2.1); `test_list_json` asserts the key order with `worktree` `null`; contract line; `08-output-json.md` row.
+- [x] Task 1.1: `worktree` always in a lane plan's json (§2.1); `test_list_json` asserts the key order with `worktree` `null`; contract line; `08-output-json.md` row.
 
 ### Phase 2: group words
-- [ ] Task 2.1: `group_doc` keeps the resolver's rc; the ten callers refuse with it (§2.2); `group.t` `test_unknown_group_not_found` (`group info P-999 json`: exit 3, `code` `not-found`; `group check P-999`: exit 3); contract line; `08-output-json.md` `not-found` row.
+- [x] Task 2.1: `group_doc` keeps the resolver's rc; the ten callers refuse with it (§2.2); `group.t` `test_unknown_group_not_found` (`group info P-999 json`: exit 3, `code` `not-found`; `group check P-999`: exit 3); contract line; `08-output-json.md` `not-found` row.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Run the full suite.
-- [ ] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Run the full suite.
+- [x] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
