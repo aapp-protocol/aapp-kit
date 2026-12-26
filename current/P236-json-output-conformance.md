@@ -146,7 +146,7 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 - [ ] `lib/AAPP/Runner/Hooks.pm` -> External `samples.dir` remains absolute by design.
 
 ### Amendments
-- **R1** 2026-12-26 · P-236 · `lib/AAPP/Runner/Ai.pm` · settings() is the one reader of ai_notes and credits for every ai json document: it gives them as booleans (#319) — approved (Lorand Veres)
+- **R1** 2026-12-26 · P-236 · `lib/AAPP/Runner/Ai.pm` · settings() is the one reader of ai_notes and credits for every ai json document: it gives them as booleans (#319) — committed
 
 ---
 
