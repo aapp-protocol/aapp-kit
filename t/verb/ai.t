@@ -67,6 +67,12 @@ sub test_ai_credits_runs_cleanly
     AAPP::Tests::write_text( 'README.md', "# Demo\n" );
     my $r = $self->verb_call( 'ai', 'credits' );
     $self->eq_or_die( $r->{exit}, 0, 'ai credits exits 0: ' . $r->{err} );
+    my $order = qr/"mode": "\w+",\n\s*"ai_notes": (?:true|false),\n\s*"credits": (?:true|false),\n\s*"roster": \[[^\]]*\],\n\s*"updated": (?:true|false)\n/;
+    my $j     = $self->verb_call( 'ai', 'credits', 'json' );
+    $self->match_or_die( $j->{out}, $order, 'json in the documented order, updated a boolean', $j->{out} );
+    $self->ok_cmd( 'git', 'config', 'aapp.aiAttribution', 'none' );
+    $j = $self->verb_call( 'ai', 'credits', 'json' );
+    $self->match_or_die( $j->{out}, $order, 'the same when nothing changes', $j->{out} );
     return 1;
 }
 

@@ -7,6 +7,7 @@ use 5.026;
 
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_ERROR);
+use AAPP::JSON       ();
 use AAPP::Paths      ();
 use AAPP::Runner::Ai ();
 
@@ -80,8 +81,7 @@ sub run
         close($out) or return failed("Cannot write $readme: $!");
     }
     my $answer = AAPP::Runner::Ai::write_settings( [ [ 'aapp.aiCredits', 'true' ] ], 'credits', [$message], $updated );
-    $answer->{data}{roster}  = \@unique;
-    $answer->{data}{updated} = $updated;
+    credits_data( $answer->{data}, \@unique, $updated );
     return $answer;
 }
 
@@ -110,7 +110,18 @@ sub roster
 sub said
 {
     my ( $message, $roster, $updated ) = @_;
-    return { rc => RETURN_OK, message => $message, data => { %{ AAPP::Runner::Ai::settings() }, roster => $roster, updated => $updated } };
+    return { rc => RETURN_OK, message => $message, data => credits_data( AAPP::Runner::Ai::settings(), $roster, $updated ) };
+}
+
+# Usage     : credits_data(\%data, \@roster, $updated)
+# Purpose   : Adds roster and updated (a boolean) after the settings, keeping the key order.
+# Returns   : \%data.
+sub credits_data
+{
+    my ( $data, $roster, $updated ) = @_;
+    AAPP::JSON::set_key( $data, roster  => $roster );
+    AAPP::JSON::set_key( $data, updated => $updated ? $AAPP::JSON::true : $AAPP::JSON::false );
+    return $data;
 }
 
 # Usage     : return failed($message)
