@@ -31,7 +31,7 @@ sub run
     }
     my ( $g_rc, $file, $doc ) = AAPP::Runner::Group::group_doc( $parsed->{targets}[0] );
     if ( $g_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal($file);
+        return AAPP::Runner::refusal( $file, $g_rc );
     }
     my $gid  = $doc->header('Plan ID') // '';
     my $next = AAPP::Runner::Group::next_member( AAPP::Runner::Group::member_board($doc) );

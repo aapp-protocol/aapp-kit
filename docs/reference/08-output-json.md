@@ -520,7 +520,6 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 | `plans` | list | its plans, below |
 
 ### `plan list.lanes[].plans[]`
-`worktree` follows `blocked_on` when the plan has one.
 
 | Field | Type | Holds |
 | :--- | :--- | :--- |
@@ -530,6 +529,7 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 | `status_label` | string | the status's name, plain |
 | `queue` | object or `null` | its place in the plans queue, below |
 | `blocked_on` | list | what it waits for, `[]` when nothing |
+| `worktree` | string or `null` | its worktree, repo-relative; `null` without one |
 
 ### `plan list.lanes[].plans[].queue`
 
@@ -653,7 +653,7 @@ The values of `error.code`:
 | Code | When |
 | :--- | :--- |
 | `usage` | a token, or a combination of tokens, the command refuses (`aapp status short json`); every refusal that ends `see 'aapp help <verb>'`, an unknown command (`aapp bogus json`) included |
-| `not-found` | the plan named does not exist (`aapp plan status P-999 json`); the command exits 3 |
+| `not-found` | the plan named does not exist (`aapp plan status P-999 json`, a group word's `<gid>`: `aapp group info P-999 json`); the command exits 3 |
 | `invalid-setting` | an `aapp.*` setting holds a value it cannot have; `aapp_config` names it |
 | `confirm-needed` | the tracker's sync asks a question (letting the tracker keep the record): run again with `confirm` |
 | `sync-failed` | the tracker's sync refuses (it does not know issues open here) |

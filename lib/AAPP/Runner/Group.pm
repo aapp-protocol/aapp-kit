@@ -79,7 +79,8 @@ our @STARTED = ( 'In Development', 'Done' );
 
 # Usage     : my ($rc, $file_or_message, $doc) = group_doc('P-9')
 # Purpose   : A group plan in current/ (by number, slug or file name) read as AAPP::Doc::Group.
-# Returns   : (RETURN_OK, $file, $doc), or (RETURN_FAIL, $message) for an unknown plan or no group plan.
+# Returns   : (RETURN_OK, $file, $doc); (RETURN_NOT_FOUND, $message) for an unknown plan; (RETURN_FAIL,
+#             $message) for a plan that is no group plan.
 sub group_doc
 {
     my ($query) = @_;
@@ -87,7 +88,7 @@ sub group_doc
     require AAPP::Doc::Group;
     my ( $f_rc, $file ) = AAPP::Plan::plan_file( $query, 'group' );
     if ( $f_rc != RETURN_OK ) {
-        return ( RETURN_FAIL, $file );
+        return ( $f_rc, $file );
     }
     if ( ( AAPP::Doc::Head->plan_doc($file)->type() // '' ) ne 'group' ) {
         my $name = $file =~ s{.*/}{}r =~ s/\.md\z//r;

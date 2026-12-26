@@ -51,7 +51,7 @@ sub run
     }
     my ( $g_rc, $gf, $gdoc ) = AAPP::Runner::Group::group_doc( $parsed->{targets}[0] );
     if ( $g_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal($gf);
+        return AAPP::Runner::refusal( $gf, $g_rc );
     }
     my $gid = AAPP::Plan::id_of($gf);
     if ( !$gdoc->in_flight() ) {

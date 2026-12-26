@@ -131,6 +131,20 @@ sub group
     return $r;
 }
 
+sub test_unknown_group_not_found
+{
+    my ($self) = @_;
+    seed_group($self);
+    my $j = group( $self, 'info', 'P-999', 'json' );
+    my ( undef, $doc ) = AAPP::JSON::decode( $j->{out} );
+    $self->eq_or_die( $j->{exit}, 3, 'group info of no plan exits 3', $j->{all} );
+    $self->eq_or_die( ( $doc // {} )->{error}{code} // '', 'not-found', 'its error code is not-found', $j->{out} );
+    my $c = group( $self, 'check', 'P-999' );
+    $self->eq_or_die( $c->{exit}, 3, 'group check of no plan exits 3', $c->{all} );
+    $self->match_or_die( $c->{all}, qr/No plan P-999/, 'naming the plan' );
+    return 1;
+}
+
 sub test_bare_group_runs_info
 {
     my ($self) = @_;

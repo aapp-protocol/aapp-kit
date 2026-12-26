@@ -34,7 +34,7 @@ sub run
     }
     my ( $g_rc, $file, $doc ) = AAPP::Runner::Group::group_doc( $parsed->{targets}[0] );
     if ( $g_rc != RETURN_OK ) {
-        return AAPP::Runner::refusal($file);
+        return AAPP::Runner::refusal( $file, $g_rc );
     }
     my @board = AAPP::Runner::Group::member_board($doc);
     my $done  = grep { $_->{status_name} eq 'Done' } @board;

@@ -29,7 +29,7 @@
 Every refusal comes before any change (exit 1):
 - a bare `aapp group` answers `aapp group <word>: <its words>; see 'aapp help group'` (exit 0); an unknown word -> names the known ones and `aapp help group`
 - an unknown argument, a missing `<gid>`, `<pid>` or position, a missing or empty text -> names the argument and `aapp help group`
-- `<gid>` names no plan, or a plan that is no group plan -> `start` and `done` name `aapp plan start <pid>` / `aapp plan done <pid>`
+- `<gid>` names no plan, or a plan that is no group plan -> `start` and `done` name `aapp plan start <pid>` / `aapp plan done <pid>`; for the other words a `<gid>` naming no plan exits 3 (`not-found` under `json`)
 - `landing`: no value, more than one, or another value -> names `feature` and `parent`; the group frozen or later -> names the way back (its Status to 📝 Refining, then `landing` again)
 - `merge`: a group not in development, a `parent` group, the feature branch or parent missing, the feature branch checked out elsewhere (naming the `git switch` there), uncommitted changes in `.workspace/P<n>` -> nothing changed; a conflict -> the merge stays in `.workspace/P<n>`, the files named with the next steps; a run while files are still unmerged -> names them
 - `refresh`: before start -> names `aapp plan commit`; a checkout not bound to the group; the ledger lock held; an uncommitted change outside the entries stale in the committed plan -> its place named, nothing written
@@ -53,6 +53,7 @@ Every refusal comes before any change (exit 1):
 ## Tests
 Run: `aapp test verb group`
 
+- `t/verb/group.t::test_unknown_group_not_found` -> `info P-999 json` and `check P-999`: exit 3, the plan named; under `json` `code` `not-found` (P-241)
 - `t/verb/group.t::test_bare_group_runs_info` -> `aapp group <gid>` prints the same board as `group info <gid>`; a bare `aapp group` answers the advisory
 - `t/verb/group.t::test_info_board_order_and_tails` -> rows in §3 order; tails: worktree, archive folder and commit, blocking issue, `current/`; the progress and the next member
 - `t/verb/group.t::test_info_status_by_name_not_glyph` -> a status is read by its name; another glyph, or none, changes nothing

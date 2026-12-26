@@ -180,8 +180,8 @@ sub plan_line
 }
 
 # Usage     : my $obj = plan_json($plan)
-# Purpose   : A lane's plan as json: id, file, status, status_label, queue, blocked_on, and worktree when
-#             it has one.
+# Purpose   : A lane's plan as json: id, file, status, status_label, queue, blocked_on and worktree (undef
+#             without one).
 # Returns   : Hash ref, keys in order.
 sub plan_json
 {
@@ -199,7 +199,7 @@ sub plan_json
     }
     AAPP::JSON::set_key( \%o, queue      => $q );
     AAPP::JSON::set_key( \%o, blocked_on => $p->{blocked_on} );
-    AAPP::JSON::set_key( \%o, worktree   => $p->{worktree} ) if defined $p->{worktree};
+    AAPP::JSON::set_key( \%o, worktree   => $p->{worktree} );
     return \%o;
 }
 

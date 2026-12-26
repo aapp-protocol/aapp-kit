@@ -95,7 +95,8 @@ sub test_list_json
     $self->eq_or_die( $lanes[0]{heading}, 'Human Thought & Refinement (The Incubator)', 'a plain heading' );
     $self->eq_or_die( join( ',', @{ $lanes[0]{statuses} } ), 'under-review,refining', 'the lane statuses as slugs' );
     my ($first) = @{ $lanes[0]{plans} };
-    $self->eq_or_die( join( ',', AAPP::JSON::key_order($first) ), 'id,file,status,status_label,queue,blocked_on', 'a plan keys, no worktree without one' );
+    $self->eq_or_die( join( ',', AAPP::JSON::key_order($first) ), 'id,file,status,status_label,queue,blocked_on,worktree', 'a plan keys, worktree last' );
+    $self->true_or_die( exists $first->{worktree} && !defined $first->{worktree}, 'worktree null without one' );
     $self->match_or_die( $first->{file}, qr{^\.plans/current/P\d+-}, 'file is repo-relative' );
     $self->eq_or_die( "$first->{status} $first->{status_label} $first->{queue}{level}", 'under-review Under Review normal', 'status and queue' );
     my ($blocked) = map { @{ $_->{plans} } } grep { $_->{heading} =~ /Blocked/ } @lanes;
