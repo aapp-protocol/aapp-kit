@@ -123,3 +123,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-26 | `P-240` | [`P240-issue-list-queue.md`](P240-issue-list-queue.md) | none | `9dbcca76` | Issue List Queue |
 | 2026-12-26 | `P-236` | [`P236-json-output-conformance.md`](P236-json-output-conformance.md) | #318 | `bebcc902` | Json Output Conformance |
 | 2026-12-26 | `P-241` | [`P241-json-missing-keys-and-codes.md`](P241-json-missing-keys-and-codes.md) | #329 | `aad666a3` | Json Missing Keys And Codes |
+| 2026-12-26 | `P-243` | [`P243-plan-list-branches-and-types.md`](P243-plan-list-branches-and-types.md) | none | `cbd7c1aa` | Plan List Branches And Types |
