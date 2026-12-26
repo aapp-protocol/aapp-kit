@@ -168,6 +168,9 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> `issue fix … group` retargets only to a group In Development; an implemented group takes no new fix.
 
+### Amendments
+- **DEV-1** 2026-12-26 · `lib/AAPP/Plan.pm` · group done's own docs commit passes the implemented refusal through AAPP_DONE_COMMIT, set only by group_done_docs (done stays allowed)
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
