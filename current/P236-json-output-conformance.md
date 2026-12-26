@@ -149,7 +149,7 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 - **R1** 2026-12-26 · P-236 · `lib/AAPP/Runner/Ai.pm` · settings() is the one reader of ai_notes and credits for every ai json document: it gives them as booleans (#319) — committed
 - **R2** 2026-12-26 · P-236 · `t/verb/plan/commit.t` · test_plan_commit_refusals matches the resolver's old 'not found' wording; it reads 'No plan' (§2.10) — committed
 - **R3** 2026-12-26 · P-236 · `t/verb/plan/abort.t` · test_abort_refuses_archived_plan matches the resolver's old 'not found' wording; it reads 'No plan' (§2.10) — committed
-- **R4** 2026-12-26 · P-236 · `t/actions/E0.pm` · A002 calls plan status json on a plan with no commits, for the commits.count 0 check — pending
+- **R4** 2026-12-26 · P-236 · `t/actions/E0.pm` · A002 calls plan status json on a plan with no commits, for the commits.count 0 check — approved (Lorand Veres)
 
 ---
 
