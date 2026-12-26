@@ -100,12 +100,12 @@ The runner reads through the modules that own the queue; it parses no line itsel
 - **Unchanged, run:** `issue.t::test_list_default_cap_in_ledger_order`, `issue.t::test_list_layout`, `issue.t::test_list_facts_line`, `issue.t::test_list_shows_severity_dates_status`, `issue.t::test_status_empty_queue_lists_no_issue`.
 
 ### Phase 1: The listing
-- [ ] Task 1.1: `aapp issue list queue` (§2.1, §2.3), text and `json` (§2.2); `test_list_queue`, `test_list_queue_json`, `test_list_queue_with_cap_refused`; contract lines in `issue.md`; the fields in `08-output-json.md`.
+- [x] Task 1.1: `aapp issue list queue` (§2.1, §2.3), text and `json` (§2.2); `test_list_queue`, `test_list_queue_json`, `test_list_queue_with_cap_refused`; contract lines in `issue.md`; the fields in `08-output-json.md`.
 
 ### Phase 2: Verification & Documentation
-- [ ] Task 2.1: Full suite.
-- [ ] Task 2.2: `CHEATSHEET.md` and `docs/reference/02-cli-commands-and-verbs.md`: `aapp issue list queue`. The work queue rule in `AGENTS.md` (`.agents/` and `templates/seeds/`) and the work queue seed's header: listed by `aapp issue list queue`.
-- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 2.1: Full suite.
+- [x] Task 2.2: `CHEATSHEET.md` and `docs/reference/02-cli-commands-and-verbs.md`: `aapp issue list queue`. The work queue rule in `AGENTS.md` (`.agents/` and `templates/seeds/`) and the work queue seed's header: listed by `aapp issue list queue`.
+- [x] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
