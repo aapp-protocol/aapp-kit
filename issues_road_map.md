@@ -14,4 +14,5 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
+- [ ] #328 -> ai credits json: keys come out alphabetical, not in the documented order (queued 2026-12-26)
 ### Low
