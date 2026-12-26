@@ -133,6 +133,9 @@ The runner reads through the modules that own the queue; it parses no line itsel
 - [ ] `lib/AAPP/Runner/Issue/Queue.pm` -> `aapp issue queue` still places issues; listing is `issue list queue`.
 - [ ] `lib/AAPP/Runner/Status.pm` -> `aapp status` keeps its Issues pillar.
 
+### Amendments
+- **DEV-1** 2026-12-26 · `lib/AAPP/Runner/Issue/List.pm` · Issues print at the renderer's 2 spaces, not the 3 of §2.1's sample; one _sync serves list, list json and list queue
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
