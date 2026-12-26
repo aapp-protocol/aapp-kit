@@ -77,8 +77,8 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: The status and the module
-- [ ] Task 1.1: The registry row (§2.1); `plan_states.t` reads it and its lane; contract line.
-- [ ] Task 1.2: `AAPP::Implemented` with `implemented_ready`, `implemented_sync`, `holds_targets`, `may_write` (§2.2); `t/core/implemented.t` (ready and not ready: an unticked task, no §3 task, a mini plan, an open finding, a planned finding, an unticked fix, a declined fix; a group plan with no member, with a member in `current/`, an implemented member, every member archived; the switch both ways and its events); contract `lib/docs/core/implemented.md`.
+- [x] Task 1.1: The registry row (§2.1); `plan_states.t` reads it and its lane; contract line.
+- [x] Task 1.2: `AAPP::Implemented` with `implemented_ready`, `implemented_sync`, `holds_targets`, `may_write` (§2.2); `t/core/implemented.t` (ready and not ready: an unticked task, no §3 task, a mini plan, an open finding, a planned finding, an unticked fix, a declined fix; a group plan with no member, with a member in `current/`, an implemented member, every member archived; the switch both ways and its events); contract `lib/docs/core/implemented.md`.
 
 ### Phase 2: The switch in the verbs
 - [ ] Task 2.1: `plan commit` runs the switch (§2.3); `plan/commit.t`: the last tick turns the plan implemented in the same commit, an untick sends it back, a §2 or §4 change of an implemented plan is refused by the design lock; contract lines.
