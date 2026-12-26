@@ -10,7 +10,7 @@
 * **Also Closes:** #330
 * **Base:** `93628c26` (develop)
 * **Worktree:** .workspace/P241 (plan/P241-json-missing-keys-and-codes)
-* **Commits:** `efcfd7dd`
+* **Commits:** `efcfd7dd`, `291af797`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
