@@ -10,7 +10,7 @@
 * **Also Closes:** #319, #320, #321, #323, #324
 * **Base:** `9dbcca76` (develop)
 * **Worktree:** .workspace/P236 (plan/P236-json-output-conformance)
-* **Commits:** `0f1455fa`, `df53c5de`, `2eef6f7f`, `cbffa3e2`, `a49df9d9`, `55f95aad`, `25e3678b`
+* **Commits:** `0f1455fa`, `df53c5de`, `2eef6f7f`, `cbffa3e2`, `a49df9d9`, `55f95aad`, `25e3678b`, `ed3c212a`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
