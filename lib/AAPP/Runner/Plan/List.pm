@@ -140,17 +140,18 @@ sub queue_index
 }
 
 # Usage     : my $plan = plan_entry($plan_file, \%queued)
-# Purpose   : What a lane shows of a plan: id, file, status (slug and text), queue place, worktree and the
-#             issues it is blocked on.
-# Returns   : Hash ref { id, name, file, status, text, queue, worktree, blocked_on }.
+# Purpose   : What a lane shows of a plan: id, file, status (slug and text), queue place, worktree, the
+#             issues it is blocked on, and from its header its type, group and branches.
+# Returns   : Hash ref { id, name, file, status, text, queue, worktree, blocked_on, type, group, branch,
+#             base_branch, landing_branch }.
 sub plan_entry
 {
     my ( $pf, $queued ) = @_;
     my $doc  = AAPP::Doc::Head->plan_doc($pf);
     my $id   = $doc->plan_id() // AAPP::Plan::id_of($pf);
-    my ($wt) = $doc->worktree();
+    my ( $wt, $wt_branch ) = $doc->worktree();
     my ($blocked) = AAPP::Doc::Head::blocked_on_parse( $doc->header('Blocked On') // '' );
-    return {
+    my %entry = (
         id         => $id,
         name       => File::Basename::basename($pf),
         file       => repo_rel($pf),
@@ -159,7 +160,32 @@ sub plan_entry
         queue      => $queued->{$id},
         worktree   => $wt,
         blocked_on => $blocked,
-    };
+    );
+    return { %entry, branches( $doc, $wt_branch ) };
+}
+
+# Usage     : my %fields = branches($doc, $worktree_branch)
+# Purpose   : A plan's type, group and branches, read from its header: its own branch (the worktree's, a
+#             group plan's Feature Branch), the branch it was cut from (Base), and where it lands (a
+#             member: its group's landing branch; any other plan: its Base branch).
+# Returns   : ( type, group, branch, base_branch, landing_branch ); undef for what the header lacks.
+sub branches
+{
+    my ( $doc, $wt_branch ) = @_;
+    my $type  = $doc->type() // 'plan';
+    my $gid   = $doc->header('Group') // '';
+    my $base  = $doc->base_branch();
+    my %f     = ( type => $type, group => undef, branch => $wt_branch, base_branch => $base, landing_branch => $base );
+    if ( $type eq 'group' ) {
+        my $fb = $doc->header('Feature Branch') // '';
+        $f{branch} = $fb ne '' && $fb ne 'none' ? $fb : undef;
+    } elsif ( $type eq 'plan' && $gid =~ /^P-[0-9]+\z/ ) {
+        require AAPP::Amend;
+        my $gf = AAPP::Amend::ledger_file($doc);
+        @f{qw(type group)} = ( 'member', $gid );
+        $f{landing_branch} = defined $gf ? AAPP::Doc::Head->plan_doc($gf)->landing_branch() : undef;
+    }
+    return %f;
 }
 
 # Usage     : my $line = plan_line($plan, $with_status)
@@ -180,8 +206,8 @@ sub plan_line
 }
 
 # Usage     : my $obj = plan_json($plan)
-# Purpose   : A lane's plan as json: id, file, status, status_label, queue, blocked_on and worktree (undef
-#             without one).
+# Purpose   : A lane's plan as json: id, file, status, status_label, queue, blocked_on, worktree (undef
+#             without one), type, group, branch, base_branch, landing_branch.
 # Returns   : Hash ref, keys in order.
 sub plan_json
 {
@@ -200,6 +226,7 @@ sub plan_json
     AAPP::JSON::set_key( \%o, queue      => $q );
     AAPP::JSON::set_key( \%o, blocked_on => $p->{blocked_on} );
     AAPP::JSON::set_key( \%o, worktree   => $p->{worktree} );
+    AAPP::JSON::set_key( \%o, $_ => $p->{$_} ) for qw(type group branch base_branch landing_branch);
     return \%o;
 }
 

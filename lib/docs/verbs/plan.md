@@ -288,6 +288,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/list.t::test_lanes_from_the_registry` -> one lane per registry heading in rank order: a blocked plan in its lane with its issues, a declared `aapp.planState` status in its own lane; no Unrecognized lane when every Status is known (P-165)
 - `t/verb/plan/list.t::test_lanes_in_queue_order` -> queued plans first in their lane, by level and queue order, with level and date; the rest by id (P-165)
 - `t/verb/plan/list.t::test_list_json` -> `lanes` with plain `heading` and slugs; each plan's repo-relative `file`, `status`, `status_label`, `queue`, `blocked_on`, `worktree` (`null` without one); `unrecognized`, `active` (P-165)
+- `t/verb/plan/list.t::test_list_json_types_and_branches` -> each plan's `type` (`plan`, `member`, `group`), `group` (a member's group id), `branch` (its worktree's, a group's Feature Branch), `base_branch` (its Base) and `landing_branch` (a member: its group's landing branch, feature or parent; else its Base branch), all from the header, `null` before start (P-243)
 - `t/verb/plan/list.t::test_list_queue` -> `list queue`: the levels in order, lines in queue order with status and date, `(none)` for an empty level (P-165)
 - `t/verb/plan/list.t::test_list_queue_json` -> `list queue json`: `levels`, each `{level, plans}` with `id`, `title`, `file`, `status`, `status_label`, `queued` (P-165)
 - `t/verb/plan/freeze.t::test_freezes_and_commits` -> status, changelog line and one commit

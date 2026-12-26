@@ -95,7 +95,7 @@ sub test_list_json
     $self->eq_or_die( $lanes[0]{heading}, 'Human Thought & Refinement (The Incubator)', 'a plain heading' );
     $self->eq_or_die( join( ',', @{ $lanes[0]{statuses} } ), 'under-review,refining', 'the lane statuses as slugs' );
     my ($first) = @{ $lanes[0]{plans} };
-    $self->eq_or_die( join( ',', AAPP::JSON::key_order($first) ), 'id,file,status,status_label,queue,blocked_on,worktree', 'a plan keys, worktree last' );
+    $self->eq_or_die( join( ',', AAPP::JSON::key_order($first) ), 'id,file,status,status_label,queue,blocked_on,worktree,type,group,branch,base_branch,landing_branch', 'a plan keys in order' );
     $self->true_or_die( exists $first->{worktree} && !defined $first->{worktree}, 'worktree null without one' );
     $self->match_or_die( $first->{file}, qr{^\.plans/current/P\d+-}, 'file is repo-relative' );
     $self->eq_or_die( "$first->{status} $first->{status_label} $first->{queue}{level}", 'under-review Under Review normal', 'status and queue' );
@@ -103,6 +103,36 @@ sub test_list_json
     $self->eq_or_die( join( ',', @{ $blocked->{blocked_on} } ), '#101', 'blocked_on' );
     $self->eq_or_die( ref( $doc->{unrecognized} ), 'ARRAY', 'unrecognized a list' );
     $self->true_or_die( exists $doc->{active} && !exists $doc->{in_development}, 'active; the old fixed keys gone' );
+    return 1;
+}
+
+sub test_list_json_types_and_branches
+{
+    my ($self) = @_;
+    $self->init_project();
+    my %id;
+    foreach my $draft ( [ 'g1', 'group', 'draft', 'feature-group' ], [ 'm1', 'draft', 'started-member' ], [ 'g2', 'group', 'draft', 'parent-group' ],
+        [ 'm2', 'draft', 'parent-member' ], [ 'p', 'draft', 'lone-plan' ] )
+    {
+        my ( $key, @call ) = @{$draft};
+        $id{$key} = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+$//r );
+        $self->ok_cmd( 'aapp', @call );
+    }
+    $self->ok_cmd( 'aapp', 'group', 'add', $id{g1}, $id{m1}, 'last', 'a started member' );
+    $self->ok_cmd( 'aapp', 'group', 'add', $id{g2}, $id{m2}, 'last', 'a member landing on the parent' );
+    my $file = sub { my ($n) = $_[0] =~ /(\d+)/; return ( glob(".plans/current/P$n-*.md") )[0]; };
+    AAPP::Tests::plan_set( $file->( $id{g1} ), Base => '`abc12345` (develop)', 'Feature Branch' => 'feature/feature-group' );
+    AAPP::Tests::plan_set( $file->( $id{m1} ), Base => '`abc12345` (feature/feature-group)', Worktree => ".workspace/P1 (plan/started-member)" );
+    AAPP::Tests::plan_set( $file->( $id{g2} ), Base => '`abc12345` (develop)', Landing => 'parent' );
+    my $r = $self->verb_call( 'plan', 'list', 'json' );
+    my ( undef, $doc ) = AAPP::JSON::decode( $r->{out} );
+    $self->true_or_die( ref($doc) eq 'HASH', 'one JSON document', $r->{all} // $r->{out} );
+    my %by = map { ( $_->{id} => $_ ) } map { @{ $_->{plans} } } @{ $doc->{lanes} };
+    my $row = sub { my $p = $by{ $_[0] } // {}; return join( ',', map { $_ // 'null' } @{$p}{qw(type group branch base_branch landing_branch)} ); };
+    $self->eq_or_die( $row->( $id{g1} ), 'group,null,feature/feature-group,develop,develop', 'a started group: its feature branch, landing on its parent' );
+    $self->eq_or_die( $row->( $id{m1} ), "member,$id{g1},plan/started-member,feature/feature-group,feature/feature-group", 'a started member: its branch, landing on the feature branch' );
+    $self->eq_or_die( $row->( $id{m2} ), "member,$id{g2},null,null,develop", 'a member of a parent-landing group lands on the parent, before its start' );
+    $self->eq_or_die( $row->( $id{p} ), 'plan,null,null,null,null', 'a plan before start: no branch' );
     return 1;
 }
 

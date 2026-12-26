@@ -89,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- plan list json gives each plan's type, group and branches (`P-243`)
 - `aapp issue list queue` lists the work queue: the plan blockers, then the queued issues by level (`P-240`)
 - `AAPP::Ledger::Issues`, the active issue and issue archive row formats, defined once (`P-169`)
 - `AAPP::Ledger::Archive` and `::Aborted`, the archive, release and aborted ledger row formats, defined once (`P-168`)

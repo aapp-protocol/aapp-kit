@@ -530,6 +530,11 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 | `queue` | object or `null` | its place in the plans queue, below |
 | `blocked_on` | list | what it waits for, `[]` when nothing |
 | `worktree` | string or `null` | its worktree, repo-relative; `null` without one |
+| `type` | string | `plan`, `member` (a plan in a group), `group`, or the document's own type (`miniplan`, `amendment`) |
+| `group` | string or `null` | a member's group plan; `null` otherwise |
+| `branch` | string or `null` | its own branch: its worktree's, a group plan's feature branch; `null` before start |
+| `base_branch` | string or `null` | the branch it was cut from (its Base); `null` before start |
+| `landing_branch` | string or `null` | where it lands: a member, its group's landing branch (the feature branch, or the group's parent under `Landing: parent`); any other plan, its `base_branch` |
 
 ### `plan list.lanes[].plans[].queue`
 
