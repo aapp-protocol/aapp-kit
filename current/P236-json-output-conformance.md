@@ -89,7 +89,7 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 ### Phase 2: Command JSON Payloads
 - [x] Task 2.1: Fix `subject_max_len`, `ai_notes`, and `credits` JSON types in `lib/AAPP/Runner/Ai/Status.pm` (`#319`).
 - [x] Task 2.2: Fix `mounted` boolean, `command` string, and key order in `lib/AAPP/Runner/Offline.pm` (`#320`).
-- [ ] Task 2.3: Coerce `hooks[].timeout` to a number in `lib/AAPP/Hook.pm` (`hook_list()`, `#321`).
+- [x] Task 2.3: Coerce `hooks[].timeout` to a number in `lib/AAPP/Hook.pm` (`hook_list()`, `#321`).
 - [x] Task 2.4: Normalize `buffer` to a repo-relative path in `lib/AAPP/Runner/Plan/Active.pm` (`#323`).
 - [x] Task 2.5: No stderr copy of the error under `json` (§2.9); `test_render_failure_error_document`, `test_failure_is_error_document`, `test_short_json_refused` updated; contract lines.
 - [x] Task 2.6: Resolver messages and the `not-found` code (§2.10); `plan_resolver.t` cases for an id above the counter, an id in range, a slug; `plan/status.t` `not-found` json; contract lines.
@@ -98,7 +98,7 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 ### Phase 3: Verification & Documentation
 - [x] Task 3.1: Update `docs/reference/08-output-json.md` (add `offline status`, add `corrections` to `status` summary line, document external-path exception for `hooks list` and `plugins list`) and align `lib/docs/verbs/offline.md` (`#320`, `#324`).
 - [x] Task 3.2: Run automated test suites and update any JSON contract assertions impacted by the corrected types, relative paths, and stripped emojis.
-- [ ] Task 3.3: Verify `aapp status json`, `aapp ai status json`, `aapp offline status json`, `aapp hooks list json`, `aapp plan active json`, and missing-arg error messages via `python3 -m json.tool`.
+- [x] Task 3.3: Verify `aapp status json`, `aapp ai status json`, `aapp offline status json`, `aapp hooks list json`, `aapp plan active json`, and missing-arg error messages via `python3 -m json.tool`.
 - [x] Task 3.4: Sweep every `json` view against `08-output-json.md` (§2.7).
 - [x] Task 3.5: Field tables for `plan status`, `plan list`, `plan list queue` and `issue list queue`, checked by `output_json.t` fixtures (§2.8).
 - [x] Task 3.6: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
