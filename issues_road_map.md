@@ -14,5 +14,4 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
-- [ ] #331 -> hooks list json: timeout comes out as a string; list_view prints the data's number with %s, which turns it into a string (queued 2026-12-26)
 ### Low
