@@ -46,6 +46,17 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 8. **Field tables for the new listings**
    - `plan status`, `plan list`, `plan list queue` and `issue list queue` are documented as prose today; each gets its `### \`<command>\`` field table in `08-output-json.md`, with a table per nested object (`plan status` sections, lanes, levels, blockers).
    - `t/core/output_json.t` builds a fixture object for each, so `test_fields_match_reference` checks their keys and order against the tables and fails on a table it never sees.
+9. **One error, one place (`lib/AAPP/Runner.pm`)**
+   - Under `json` a failed run prints the error document on stdout only; `AAPP::Runner::render` no longer repeats its message on stderr. Step and progress lines stay on stderr.
+   - `08-output-json.md` (Stream rule), `runner.md`, `output_json.md`, `status.md` and `issue.md` drop the stderr copy; `runner.t`, `output_json.t` and `status.t` assert stderr holds no copy of the message.
+10. **Plan resolver messages (`lib/AAPP/Plan.pm`)**
+    - A numeric query above the last id drafted (`aapp.planId` holds the next): `No plan P-500: the last plan drafted is P-240.`
+    - A query in the id range, a slug or a file name found nowhere: `No plan P-225 in current/, done/, aborted/ or the release ledgers.` (the scopes searched, by the query's scope).
+    - No message lists plan files, and none carries the `Plan resolver:` prefix; a missing plan name for `freeze` and `done` names the command and the scope only.
+    - `AAPP::JSON::error_document` takes the result's rc: `RETURN_NOT_FOUND` gives `error.code` `not-found`, documented with the other codes.
+11. **Number types found by the sweep**
+    - `plan status json`: `commits.count` a number when the plan has no commits (`lib/AAPP/Runner/Plan/Status.pm`).
+    - `plugins list json`: `kit[].counter_value` a number (`lib/AAPP/Runner/Plugins/List.pm`).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -64,6 +75,9 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 - [ ] Task 2.2: Fix `mounted` boolean, `command` string, and key order in `lib/AAPP/Runner/Offline.pm` (`#320`).
 - [ ] Task 2.3: Coerce `hooks[].timeout` to a number in `lib/AAPP/Hook.pm` (`hook_list()`, `#321`).
 - [ ] Task 2.4: Normalize `buffer` to a repo-relative path in `lib/AAPP/Runner/Plan/Active.pm` (`#323`).
+- [ ] Task 2.5: No stderr copy of the error under `json` (§2.9); `test_render_failure_error_document`, `test_failure_is_error_document`, `test_short_json_refused` updated; contract lines.
+- [ ] Task 2.6: Resolver messages and the `not-found` code (§2.10); `plan_resolver.t` cases for an id above the counter, an id in range, a slug; `plan/status.t` `not-found` json; contract lines.
+- [ ] Task 2.7: `commits.count` and `counter_value` numbers (§2.11); assertions in `plan/status.t` and `plugins.t`.
 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: Update `docs/reference/08-output-json.md` (add `offline status`, add `corrections` to `status` summary line, document external-path exception for `hooks list` and `plugins list`) and align `lib/docs/verbs/offline.md` (`#320`, `#324`).
@@ -94,6 +108,22 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 - [ ] `t/verb/offline.t` -> `offline status json`: boolean `mounted`, `command` `"offline status"`, key order (`#320`).
 - [ ] `t/verb/hooks.t` -> `hooks list json` `timeout` is a number; today's joined-text check passes for a string too (`#321`).
 - [ ] `t/verb/ai.t` -> `ai status json` types: `subject_max_len` a number, `ai_notes` and `credits` booleans (`#319`).
+- [ ] `lib/AAPP/Runner.pm` -> No stderr copy of the error under `json` (§2.9).
+- [ ] `lib/docs/core/runner.md` -> The render contract without the stderr copy.
+- [ ] `t/core/runner.t` -> `test_render_failure_error_document`: stdout the document, stderr no copy.
+- [ ] `lib/docs/core/output_json.md` -> Contract lines of §2.8–§2.10.
+- [ ] `lib/docs/verbs/status.md` -> `short json` refusal without the stderr copy.
+- [ ] `t/verb/status.t` -> `test_short_json_refused`.
+- [ ] `lib/docs/verbs/issue.md` -> `list … json` failure without the stderr copy.
+- [ ] `lib/AAPP/Plan.pm` -> Resolver messages: id above the counter, not found, no file list (§2.10).
+- [ ] `lib/docs/core/plan_resolver.md` -> Contract lines of the new messages.
+- [ ] `t/core/plan_resolver.t` -> Cases: id above the counter, id in range, slug.
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> `commits.count` a number (§2.11).
+- [ ] `lib/docs/verbs/plan.md` -> Contract lines of the `plan/status.t` cases.
+- [ ] `t/verb/plan/status.t` -> `not-found` json for an unknown plan; `commits.count` a number.
+- [ ] `lib/AAPP/Runner/Plugins/List.pm` -> `counter_value` a number (§2.11).
+- [ ] `lib/docs/verbs/plugins.md` -> Contract line of the `plugins.t` case.
+- [ ] `t/verb/plugins.t` -> `counter_value` a number.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plugins.pm` -> External plugin/skills paths remain absolute by design.
@@ -118,4 +148,5 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 * **2026-12-25:** Resolved Q1 from the code: `t/core/output_json.t`, `t/verb/offline.t`, `t/verb/hooks.t`, `t/verb/ai.t` join Target Files; `t/core/aapp_lib.t` tests the `subject_max_len` function, not the JSON, and stays out. `P-237` shares `lib/AAPP/Runner/Offline.pm` and `t/verb/offline.t` and follows this plan.
 * **2026-12-26:** Added the sweep of every `json` view (§2.7, Task 3.4); runs after `P-240`.
 * **2026-12-26:** Added field tables for `plan status`, `plan list`, `plan list queue` and `issue list queue` (§2.8, Task 3.5).
+* **2026-12-26:** Sweep findings added: one error place under `json` (§2.9), resolver messages with the id check and `not-found` (§2.10), number types (§2.11); Tasks 2.5–2.7.
 
