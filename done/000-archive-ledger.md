@@ -119,3 +119,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-25 | `P-229` | [`P229-state-reports-never-parses.md`](P229-state-reports-never-parses.md) | none | `e1e6ce34` | State Reports Never Parses |
 | 2026-12-25 | `P-239` | [`P239-a-documents-sub-blocks-break-after-edits.md`](P239-a-documents-sub-blocks-break-after-edits.md) | #326 | `9d11476c` | A Documents Sub Blocks Break After Edits |
 | 2026-12-25 | `P-238` | [`P238-document-cache.md`](P238-document-cache.md) | none | `337ad492` | Document Cache |
+| 2026-12-26 | `P-165` | [`P165-plan-status-shows-the-whole-plan.md`](P165-plan-status-shows-the-whole-plan.md) | none | `7563195a` | Plan Status Shows The Whole Plan |
