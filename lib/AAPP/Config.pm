@@ -915,4 +915,14 @@ sub plan_state_sections
     return @headings;
 }
 
+# Usage     : my @slugs = plan_state_slugs('🧠 Human Thought & Refinement (The Incubator)')
+# Purpose   : The statuses listed under a matrix section heading, in registry order.
+# Returns   : List of slugs; empty for a heading no status has.
+sub plan_state_slugs
+{
+    my ($heading) = @_;
+    plan_states_load();
+    return map { $_->{slug} } grep { $_->{heading} eq ( $heading // '' ) } @PLAN_STATES;
+}
+
 1;

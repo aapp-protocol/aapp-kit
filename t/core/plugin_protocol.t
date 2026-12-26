@@ -221,7 +221,7 @@ sub test_write_verb_refused_inside_plugin
     plugin( 'cat >/dev/null', '[ -n "$INNER" ] && { echo \'{"status": "ok"}\'; exit 0; }; export INNER=1',
         qq{aapp issue close 14 sha $sha summary direct > "$inner" 2>&1; echo "rc=\$?" >> "$inner"},
         qq{aapp issue list > "$read" 2>&1; echo "rc=\$?" >> "$read"},
-        qq{aapp plan status > "$plan" 2>&1},
+        qq{aapp plan list > "$plan" 2>&1},
         'echo \'{"status": "ok"}\'' );
     AAPP::Tests::write_text( '.plans/ISSUES.md',
         AAPP::Tests::read_text('.plans/ISSUES.md') . "| #20 | `Low` | `CORE` | 2026-09-06 | `f.sh` | Sixth defect. |  | 🟡 `Incubated` |\n" );
@@ -238,7 +238,7 @@ sub test_write_verb_refused_inside_plugin
     $self->match_or_die( $rd, qr/^rc=0/m, 'the reading verb runs' );
     $self->match_or_die( $rd, qr/#14/,    'and lists the issues' );
     my $ps = AAPP::Tests::read_text($plan);
-    $self->true_or_die( $ps ne '' && $ps !~ /during a plugin step/, 'plan status, a reading word of the plan noun, runs', $ps );
+    $self->true_or_die( $ps ne '' && $ps !~ /during a plugin step/, 'plan list, a reading word of the plan noun, runs', $ps );
     return 1;
 }
 

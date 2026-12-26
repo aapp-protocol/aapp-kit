@@ -115,9 +115,10 @@ aapp plan conflict-check <id> [ <id> ]...
 aapp plan conflict-free [ <id> ]
 aapp plan abort <id> [ keep-branch ] [ keep-review ] [ force ] [ force-cleanup ] [ confirm ] [ reason "<text>" ]
 aapp plan restore <id> [ reason "<text>" ]
-aapp plan status [ <id> ]
+aapp plan status <id> [ tasks | questions | amendments | review | targets | commits | members | all ]
+aapp plan list [ queue ]
 ```
-- *(no argument)* / `<id>`: the planning switchboard: how to plan; with a plan, its commands first. An id that names no plan is refused. (`draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status` are also words under `aapp plan`; `aapp draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done` and `active` are their aliases, in `lib/aliases.tsv`.)
+- *(no argument)* / `<id>`: the planning switchboard: how to plan; with a plan, its commands first. A query that names no plan and no plan word is refused with the plan words, and `Did you mean '<word>'?` when it begins one or is one letter from one; anything after the plan is refused, pointing to `aapp plan status <id>`. (`draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status`, `list` are also words under `aapp plan`; `aapp draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done` and `active` are their aliases, in `lib/aliases.tsv`.)
 - `commit "<what changed>"`: commits hand/agent edits to that plan file alone in `.plans/` (`plan(refine): <id> <what changed>`). **Not to be confused with `aapp commit`, which commits staged code in the code worktree.** Details: [01. Lifecycle §3.4](01-lifecycle-state-machine.md#34-committing-plan-edits-aapp-plan-commit).
 - `rename <id> <new-slug>`: renames the plan file and repairs every link to it (`plan(rename): <id> file renamed`, the new name in the body).
 - `block <id> <num>` / `unblock <id> <num>`: blocks the plan on an active issue (`plan(block): <id> on #<num>`), or takes a closed issue off by hand (`plan(unblock): <id> from #<num>`).
@@ -129,7 +130,8 @@ aapp plan status [ <id> ]
 - `json` (last, on every word): the word's result as one JSON document ([08. Output JSON](08-output-json.md)).
 - `abort <id>`: abandons a plan, any status: archived to `.plans/aborted/`, its worktree and branch removed (`keep-branch` keeps the branch), its issue back to `🟡 Incubated`. `force` discards uncommitted work in its worktree; `force-cleanup` deletes ignored files there too; `confirm` skips the prompt for a group. Run it from the main checkout, and only when a person asks.
 - `restore <id>`: brings an aborted plan back from `.plans/aborted/`, in no group (it rejoins one with `aapp group add`).
-- `status [ <id> ]`: the lane overview of every plan in `.plans/current/`, or one plan: title, Status, file, unresolved open questions, Target Files. Read-only. Custom statuses: `aapp.planState.<slug>` ([Plans & Worktrees](03-configuration-matrix.md#plans--worktrees)).
+- `status <id>`: one plan, live or archived (found in `current/`, then the `done`, `aborted` and release ledgers). A summary: title, Status (for an archived plan, its ledger row), then one line per part: group, branch, commits, issues (target, milestone, also closes, blocked on, hotfixes), tasks (with the next one on a live plan), questions, amendments (a member's requests from its group's ledger, counted by state), review (findings and fixes), targets (the Target Files, then apart the files of the plan's approved or committed requests, and those shared with other plans), and a group's members by status. A line with a list names its token: `tasks`, `questions`, `amendments`, `review`, `targets`, `commits`, `members` lists that part under its line; `all` lists every part. `members` is refused on a plan that is not a group. Without an id it is refused. Read-only.
+- `list`: the plans in `.plans/current/` in one lane per status of the registry, in rank order; queued plans first in queue order, each with its level and date, its blockers and worktree. `list queue`: the plans queue (`.plans/plans_road_map.md`) by level, in the order they are meant to be developed. Read-only. Custom statuses: `aapp.planState.<slug>` ([Plans & Worktrees](03-configuration-matrix.md#plans--worktrees)).
 
 ### `aapp amend`
 ```text

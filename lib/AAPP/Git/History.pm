@@ -54,9 +54,10 @@ sub message
 
 # Usage     : my ($rc, $lines) = log_lines({ range => 'develop..HEAD', format => '%h %s', grep => '^Amendment: R12$',
 #                                            reverse => 1, first_parent => 1, all => 1, max => 15, paths => [...], dir => $wt })
+#             my ($rc, $lines) = log_lines({ revs => [$sha, ...], no_walk => 1, format => '%h %s' })
 # Purpose   : One line per commit of a range (or of every ref with 'all'), in the given format; 'patch'
 #             adds each commit's changed lines (no context, merges against each parent), 'date' the
-#             format of %ad.
+#             format of %ad. 'revs' with 'no_walk' reads just those commits, in the order given.
 # Returns   : ($rc, array ref of lines); RETURN_FAIL and [] for a bad range.
 sub log_lines
 {
@@ -70,7 +71,9 @@ sub log_lines
     push @args, '--first-parent' if $opt->{first_parent};
     push @args, '--all'          if $opt->{all};
     push @args, "-n$opt->{max}"  if $opt->{max};
+    push @args, '--no-walk=unsorted' if $opt->{no_walk};
     push @args, $opt->{range} if defined $opt->{range};
+    push @args, @{ $opt->{revs} // [] };
     push @args, '--', @{ $opt->{paths} // [] };
     my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, @args );
     return $code == 0 ? ( RETURN_OK, [ split( /\n/, $out ) ] ) : ( RETURN_FAIL, [] );

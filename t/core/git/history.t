@@ -105,6 +105,8 @@ sub test_log_reads
     $self->eq_or_die( join( ',', @{$lines} ), 'second', 'grep on the message' );
     ( $rc, $lines ) = AAPP::Git::History::log_lines( { format => '%s', paths => ['c.txt'] } );
     $self->eq_or_die( join( ',', @{$lines} ), 'third', 'limited to paths' );
+    ( $rc, $lines ) = AAPP::Git::History::log_lines( { revs => [ $third, $first ], no_walk => 1, format => '%s' } );
+    $self->eq_or_die( join( ',', @{$lines} ), 'third,first', 'no_walk: the commits given, in their order, no history walked' );
     ( $rc, $lines ) = AAPP::Git::History::log_lines( { format => 'commit %ad', date => 'short', patch => 1, max => 1, paths => ['c.txt'] } );
     $self->true_or_die( $lines->[0] =~ /\Acommit \d{4}-\d\d-\d\d\z/ && ( grep { $_ eq '+c' } @{$lines} ) && !grep { $_ eq ' c' } @{$lines},
         'with patch and date: the commit line, then its added lines and no context', join( '|', @{$lines} ) );

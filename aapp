@@ -23,7 +23,7 @@ our @OUTSIDE_REPO = qw(version help install upgrade uninstall develop);
 our @PLUGIN_STEP_READS = (
     qr/^(?:status|version|help) /,
     qr/^(?:hooks list|hooks events|hooks hash|plugins list)$/,
-    qr/^(?:plan status|issue list|note show|companion list|companion status)$/,
+    qr/^(?:plan status|plan list|issue list|note show|companion list|companion status)$/,
 );
 
 # The words that ask for help, as the command: `aapp help`, `aapp -h`, `aapp --help`.

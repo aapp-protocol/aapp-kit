@@ -9,7 +9,7 @@ Run: `aapp test plugin_protocol`
 - `t/core/plugin_protocol.t::test_newer_version_refused` -> an answer of a newer protocol version is refused; the current version is accepted
 - `t/core/plugin_protocol.t::test_list_file_read_per_line` -> the plugin's list file is read one JSON line per item
 - `t/core/plugin_protocol.t::test_do_list_runs_accepted_commands_in_order` -> the `do` list runs after the step, in order; a command off the whitelist is refused by name and the rest still run; the plugin is not called again
-- `t/core/plugin_protocol.t::test_write_verb_refused_inside_plugin` -> a plugin calling a writing verb during its step is refused and pointed to the `do` list; a reading verb runs
+- `t/core/plugin_protocol.t::test_write_verb_refused_inside_plugin` -> a plugin calling a writing verb during its step is refused and pointed to the `do` list; a reading verb (`aapp plan list`) runs
 - `t/core/plugin_protocol.t::test_hooks_reads_inside_plugin` -> during a plugin step `aapp hooks list` and `aapp plugins list` run; `aapp hooks test <event>` is refused and pointed to the `do` list
 - `t/core/plugin_protocol.t::test_timeout_ends_plugin` -> a plugin running past `aapp.pluginTimeout` is stopped, reported as failed, and the step completes
 - `t/core/plugin_protocol.t::test_envelope_carries_no_secret` -> the envelope and the plugin's environment carry the remote URL without its credentials, plus the `do` and list file paths

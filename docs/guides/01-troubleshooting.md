@@ -73,7 +73,7 @@ aapp plan active <plan-id>
 ```
 Or check existing active plans and worktrees:
 ```bash
-aapp plan status
+aapp plan list
 git worktree list
 ```
 

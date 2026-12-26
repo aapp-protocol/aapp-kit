@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use Cwd         ();
+use File::Basename  ();
 use File::Path      ();
 use AAPP::Doc       ();
 use AAPP::Doc::Plan ();
@@ -281,6 +282,33 @@ sub worktree_plan
     return $id;
 }
 
+# Usage     : archived_fixture()
+# Purpose   : Three archived plans and their ledger rows: P-90 in done/, P-91 in aborted/, P-92 in the
+#             v1.0.0 release folder (two §3 tasks, one ticked).
+# Returns   : 1
+sub archived_fixture
+{
+    my $plan = sub {
+        my ( $file, $id, $title, @body ) = @_;
+        File::Path::make_path( File::Basename::dirname($file) );
+        AAPP::Tests::write_text( $file, join( '', map {"$_\n"} "# 🗺️ Plan $id: $title", AAPP::Tests::field_line( 'Plan ID', $id ),
+            AAPP::Tests::field_line( 'Status', '✅ Done' ), AAPP::Tests::field_line( 'Commits', '`abc12345`' ), AAPP::Tests::protocol_seed('plan'), '', @body ) );
+    };
+    my $row = sub { my ( $id, $link ) = @_; return "| 2026-11-17 | `$id` | [`" . ( $link =~ s{.*/}{}r ) . "`]($link) | none | `f8f5b49b` | A plan |"; };
+    $plan->( '.plans/done/P90-old-done.md', 'P-90', 'Old Done' );
+    my $ledger = '.plans/done/000-archive-ledger.md';
+    AAPP::Tests::write_text( $ledger, AAPP::Tests::read_text($ledger) =~ s/(## ⚡ Current Unreleased Cycle\n(?:\|[^\n]*\n){2})/$1 . $row->( 'P-90', 'P90-old-done.md' ) . "\n"/er );
+    $plan->( '.plans/aborted/P91-dropped.md', 'P-91', 'Dropped' );
+    AAPP::Tests::write_text( '.plans/aborted/000-aborted-ledger.md', join( "\n",
+        '# 🗑️ Aborted Plans Ledger', '', '| Date Aborted | Plan ID | Plan File | Target Issue | Reason | Commits |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- |', '| 2026-11-18 | `P-91` | [`P91-dropped.md`](P91-dropped.md) | none | Not needed | none |', '' ) );
+    $plan->( '.plans/release/v1.0.0/plans/P92-released.md', 'P-92', 'Released', '## 🔨 3. Implementation Steps & Execution Checklist', '- [x] Task 1.1: first', '- [ ] Task 1.2: second' );
+    AAPP::Tests::write_text( '.plans/release/v1.0.0/000-archive-ledger.md', join( "\n",
+        '# 🏛️ Archival Ledger (v1.0.0)', '', '| Date Completed | Plan ID | Plan File | Target Issue | Verification Commit | Impact Summary (Repo-Relative) |',
+        '| :--- | :--- | :--- | :--- | :--- | :--- |', $row->( 'P-92', 'plans/P92-released.md' ), '' ) );
+    return 1;
+}
+
 # Usage     : track_init_files($self)
 # Purpose   : Commits what init left untracked (and ignores .env), so worktree starts find a clean checkout.
 # Returns   : 1
@@ -368,13 +396,23 @@ AAPP::Tests::register_action(
             $self,
             'plan-noun',
             sub {
-                my $id   = draft( $self, 'noun-plan' );
+                my $id = draft( $self, 'noun-plan' );
+                archived_fixture();
+                $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'archived fixture' );
                 my $snap = sub {
                     return join( "\n", map { $self->run_cmd( 'git', @{$_} )->{out} } [ 'status', '--porcelain', '--ignored' ], [ '-C', '.plans', 'status', '--porcelain' ],
                         [ '-C', '.plans', 'rev-parse', 'HEAD' ] );
                 };
                 my $before = $snap->();
-                my %r      = ( switchboard => $self->verb_call('plan'), query => $self->verb_call( 'plan', $id ), unknown => $self->verb_call( 'plan', 'P-999' ) );
+                my %r      = (
+                    switchboard => $self->verb_call('plan'),
+                    query       => $self->verb_call( 'plan', $id ),
+                    unknown     => $self->verb_call( 'plan', 'P-999' ),
+                    archived    => $self->verb_call( 'plan', 'P-90' ),
+                    near        => $self->verb_call( 'plan', 'statuss' ),
+                    extra       => $self->verb_call( 'plan', $id, 'extra' ),
+                );
                 return { results => \%r, facts => { same => $snap->() eq $before ? 1 : 0 } };
             }
         );
@@ -398,11 +436,6 @@ AAPP::Tests::register_action(
                 my $frozen     = draft( $self, 'frozen-one' );
                 prep( $self, $frozen );
                 verb_ok( $self, 'freeze', $frozen );
-                my %r = (
-                    overview => $self->verb_call( 'plan', 'status' ),
-                    detail   => $self->verb_call( 'plan', 'status', $incubating ),
-                    unknown  => $self->verb_call( 'plan', 'status', 'P-999' ),
-                );
                 my $group = draft( $self, 'ledger', 'group' );
                 my %req = ( date => '2026-10-17', requester => 'P-9', path => '', heading => '' );
                 AAPP::Tests::plan_change(
@@ -428,10 +461,80 @@ AAPP::Tests::register_action(
                             AAPP::Doc::Ledger::deviation_render( { n => 1, date => '2026-10-18', path => 'src/b.sh', why => 'kept the old reader' } ) );
                     }
                 );
+                append( plan_file($plan), '', '## 🔍 7. Implementation Review',
+                    AAPP::Doc::Plan::finding_render( { n => 1, text => '2026-10-19 · Claude · `src/b.sh` · reads twice', state => 'open' } ),
+                    AAPP::Doc::Plan::finding_render( { n => 2, text => '2026-10-19 · Claude · a stale line', state => 'done' } ),
+                    '', '## 🧩 8. Review Fixes', AAPP::Doc::Plan::fix_render( { n => 1, done => 0, task => 'read once' } ),
+                    AAPP::Doc::Plan::fix_render( { n => 2, done => 1, task => 'drop the line' } ) );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'ledger fixture' );
-                $r{group}     = $self->verb_call( 'plan', 'status', $group );
-                $r{deviating} = $self->verb_call( 'plan', 'status', $plan );
-                return { results => \%r };
+                my $member = draft( $self, 'member-one', 'group', $group );
+                AAPP::Tests::plan_change(
+                    plan_file($group),
+                    sub {
+                        my ($doc) = @_;
+                        $doc->sub_append( 'Amendments Ledger', 'Scope Requests',
+                            AAPP::Doc::Ledger::request_render( { %req, requester => $member, n => 3, path => 'src/m.sh', summary => 'needs m', state => 'pending' } ) );
+                        return $doc->sub_append( 'Amendments Ledger', 'Scope Requests',
+                            AAPP::Doc::Ledger::request_render( { %req, requester => $member, n => 4, path => 'src/n.sh', summary => 'needs n', state => 'committed' } ) );
+                    }
+                );
+                AAPP::Tests::plan_change(
+                    plan_file($member),
+                    sub {
+                        my ($doc) = @_;
+                        $doc->add_sub( 'Blast Radius', '### Amendments' );
+                        return $doc->sub_append( 'Blast Radius', 'Amendments',
+                            AAPP::Doc::Ledger::deviation_render( { n => 1, date => '2026-10-18', path => 'src/c.sh', why => 'kept the member reader' } ) );
+                    }
+                );
+                my $holder = draft( $self, 'holder' );
+                AAPP::Tests::plan_set( plan_file($holder), Status => '⚡ In Development' );
+                my $stuck = draft( $self, 'stuck' );
+                AAPP::Tests::plan_set( plan_file($stuck), Status => '🟥 BLOCKED', 'Blocked On' => '#101 (was 🟣 Under Review)' );
+                $self->ok_cmd( 'git', 'config', 'aapp.planState.awaiting-review', '👀|Awaiting Review|👀 Awaiting External Review|35' );
+                my $waiting = draft( $self, 'waiting' );
+                AAPP::Tests::plan_set( plan_file($waiting), Status => '👀 Awaiting Review' );
+                my $head = $self->ok_cmd( 'git', 'rev-parse', '--short=8', 'HEAD' )->{out} =~ s/\s+\z//r;
+                AAPP::Tests::plan_set( plan_file($incubating), Commits => "`$head`, `deadbee`", Base => "`$head` (main)" );
+                $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'status fixture' );
+                verb_ok( $self, 'plan', 'queue', $frozen, 'top' );
+                verb_ok( $self, 'plan', 'queue', $plan );
+                verb_ok( $self, 'plan', 'queue', $incubating );
+                archived_fixture();
+                $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+                $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'archived fixture' );
+                my $call = sub { return $self->verb_call( 'plan', @_ ) };
+                my %ids = ( incubating => $incubating, frozen => $frozen, group => $group, member => $member, deviating => $plan, holder => $holder, stuck => $stuck, waiting => $waiting, head => $head );
+                my %r = (
+                    overview        => $call->('list'),
+                    overview_json   => $call->( 'list', 'json' ),
+                    queue           => $call->( 'list', 'queue' ),
+                    queue_json      => $call->( 'list', 'queue', 'json' ),
+                    bare            => $call->('status'),
+                    summary         => $call->( 'status', $incubating ),
+                    detail          => $call->( 'status', $incubating, 'targets' ),
+                    tokens          => $call->( 'status', $incubating, 'tasks', 'questions', 'commits' ),
+                    all             => $call->( 'status', $incubating, 'all' ),
+                    json            => $call->( 'status', $incubating, 'json' ),
+                    json_token      => $call->( 'status', $incubating, 'tasks', 'json' ),
+                    members_refused => $call->( 'status', $incubating, 'members' ),
+                    unknown         => $call->( 'status', 'P-999' ),
+                    group           => $call->( 'status', $group, 'amendments' ),
+                    group_summary   => $call->( 'status', $group ),
+                    group_members   => $call->( 'status', $group, 'members' ),
+                    member          => $call->( 'status', $member ),
+                    member_targets  => $call->( 'status', $member, 'targets' ),
+                    member_json     => $call->( 'status', $member, 'targets', 'json' ),
+                    deviating       => $call->( 'status', $plan, 'amendments' ),
+                    review          => $call->( 'status', $plan, 'review' ),
+                    blocked         => $call->( 'status', $stuck ),
+                    done            => $call->( 'status', 'P-90' ),
+                    done_json       => $call->( 'status', 'P-90', 'json' ),
+                    aborted         => $call->( 'status', 'P-91' ),
+                    release         => $call->( 'status', 'P-92', 'tasks' ),
+                );
+                return { results => \%r, facts => \%ids };
             }
         );
     }

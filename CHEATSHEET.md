@@ -38,11 +38,12 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp plan queue <id> [ top \| normal \| low \| before <id> \| remove ]` | **✅ Yes** | Order `.plans/plans_road_map.md` (a person's decision) |
 | `aapp issue branch <num> <name>` | **✅ Yes** | Name the branch issue `#<num>`'s fix must land on (the development branch clears it) |
 | `aapp tdd ( <id> \| <slug> )` | **✅ Yes** | Declare a plan's failure-first tests (§3 identifiers, §4 test files) before freeze |
-| `aapp plan [ <id> ]` | **✅ Yes** | Educational planning switchboard; with a plan, its commands first (an id naming no plan is refused) |
+| `aapp plan [ <id> ]` | **✅ Yes** | Educational planning switchboard; with a plan, its commands first (a query naming no plan and no plan word is refused, with the nearest word; anything after the plan is refused) |
 | `aapp plan conflict-check <id> [ <id> ]...` | **✅ Yes** | Can these plans run at the same time? A group id counts as its members, so one group id is enough; fewer than two plans is refused; exit 1 on a collision |
 | `aapp plan conflict-free [ <id> ]` | **✅ Yes** | No id: every pending plan against the plans in development; a plan id: every other plan against it; a group id: its members in waves for parallel agents |
 | `aapp plan abort <id> [ keep-branch ] [ keep-review ] [ force ] [ force-cleanup ] [ confirm ] [ reason "<text>" ]` | **✅ Yes** | Abandon a plan: archived to `aborted/`, worktree and branch removed, its issue back to 🟡 `Incubated`; a group plan takes its open members and feature branch after a confirmation |
-| `aapp plan status [ <id> ]` | **✅ Yes** | Inspect plan lane overview or specific blueprint details |
+| `aapp plan status <id> [ tasks \| questions \| amendments \| review \| targets \| commits \| members \| all ] [ json ]` | **✅ Yes** | One plan, live or archived: a summary line per part (branch, commits, issues, tasks, questions, amendments, review, targets; a group's members), each naming its token; a token lists its part, `all` every part |
+| `aapp plan list [ queue ] [ json ]` | **✅ Yes** | The plans in `current/` in lanes from the status registry, queued plans first; `queue`: the plans queue (`.plans/plans_road_map.md`) by level |
 | `aapp review draft ( <id> \| <slug> )` | **✅ Yes** | Design review: write a plan's (or a topic's) RFC in `.plans/pickup/`, from the template; local, not committed (`/aapp-review`) |
 | `aapp review flag <id> [ file <path> ] "<finding>"` | **✅ Yes** | Implementation review: sign a finding into the ⚡ plan's §7, from any checkout |
 | `aapp review fix <id> F<n> "<task>"` / `fix done <id> F<n>` / `fix decline <id> F<n> "<reason>"` | **✅ Yes** | The implementer answers a finding from the plan's own checkout: a task in §8, ticked, or declined with a reason |

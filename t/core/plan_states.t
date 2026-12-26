@@ -95,6 +95,8 @@ sub test_sections_in_rank_order
     my @sections = config( $self, 'plan_state_sections' );
     $self->eq_or_die( scalar(@sections), 4, 'four sections' );
     $self->eq_or_die( $sections[0], '🧠 Human Thought & Refinement (The Incubator)', 'the Incubator first' );
+    $self->eq_or_die( join( ',', config( $self, 'plan_state_slugs', $sections[0] ) ), 'under-review,refining', 'the statuses of a section, in registry order' );
+    $self->eq_or_die( scalar( config( $self, 'plan_state_slugs', 'No Such Section' ) ), 0, 'none for a heading no status has' );
     return 1;
 }
 

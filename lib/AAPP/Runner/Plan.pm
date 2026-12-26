@@ -28,17 +28,16 @@ our %SPEC = (
 
 # The words of the plan noun, in the order help shows them. They are reserved after 'aapp plan':
 # a plan named like one is named by its id.
-our @WORDS = qw(draft tdd freeze start freeze-start done active status queue commit rename block unblock closes
+our @WORDS = qw(draft tdd freeze start freeze-start done active status list queue commit rename block unblock closes
     abort restore rebase conflict-check conflict-free);
 
 # The words that resolve by kind: a group goes to its 'group' word, a plan to its own module.
 our %KIND_WORDS = ( start => 'start', 'freeze-start' => 'start', done => 'done' );
 
 # Usage     : AAPP::Runner::Plan->run(@args)
-# Purpose   : The plan noun: a first parameter that is one of its words goes to the delegate step, and
-#             so does any call of more than one parameter (an unknown word is refused there); a lone
-#             other parameter (or nothing) is the planning switchboard's: a plan, refused when it names
-#             none in current/.
+# Purpose   : The plan noun: a first parameter that is one of its words goes to the delegate step; any
+#             other is a plan, live or archived, for the switchboard; a query naming no plan and no word
+#             is refused with the words, and a plan followed by more is refused naming what was not taken.
 # Returns   : The word's answer; the switchboard's result.
 sub run
 {
@@ -46,23 +45,61 @@ sub run
     if ( @args > 1 && exists $KIND_WORDS{ $args[0] } ) {
         return kind_switch(@args);
     }
-    if ( @args > 1 || ( @args && grep { $_ eq $args[0] } @WORDS ) ) {
+    if ( @args && grep { $_ eq $args[0] } @WORDS ) {
         return AAPP::Runner::delegate( 'AAPP::Runner::Plan', 'plan word', \@WORDS, @args );
+    }
+    if ( @args > 1 ) {
+        my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $args[0], 'plan', 'all' );
+        return refuse_query( $args[0] ) if $p_rc != RETURN_OK;
+        my $pid = AAPP::Plan::id_of($pf);
+        return AAPP::Runner::refusal( "'aapp plan $pid' takes nothing after the plan; '" . join( ' ', @args[ 1 .. $#args ] ) . "' is not taken. Its words come first: aapp plan status $pid" );
     }
     my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($parsed);
     }
     my $query = $parsed->{targets}[0];
-    my $pid;
+    my ( $pid, $live );
     if ( defined $query ) {
-        my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'plan' );
-        if ( $p_rc != RETURN_OK ) {
-            return AAPP::Runner::refusal("No plan '$query' in .plans/current/; see 'aapp help plan'");
-        }
-        $pid = AAPP::Plan::id_of($pf);
+        my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'plan', 'all' );
+        return refuse_query($query) if $p_rc != RETURN_OK;
+        $pid  = AAPP::Plan::id_of($pf);
+        $live = ( grep { AAPP::Plan::same_file( $_, $pf ) } AAPP::Plan::current_files() ) ? 1 : 0;
     }
-    return switchboard($pid);
+    return switchboard( $pid, $live );
+}
+
+# Usage     : return refuse_query('stauts')
+# Purpose   : The refusal of a query that names no plan and no plan word: the words, and the one it is
+#             close to.
+# Returns   : The refusal.
+sub refuse_query
+{
+    my ($query) = @_;
+    my $near = near_word($query);
+    return AAPP::Runner::refusal( "No plan or plan word '$query'." . ( defined $near ? " Did you mean '$near'?" : '' ) . ' Plan words: ' . join( ', ', @WORDS ) . "; see 'aapp help plan'" );
+}
+
+# Usage     : my $word = near_word('freez')
+# Purpose   : The plan word a query is close to: one it begins (two letters or more), or one a single
+#             letter added, dropped or changed away.
+# Returns   : The word, or undef when none is close.
+sub near_word
+{
+    my ($query) = @_;
+    return if !defined $query || length($query) < 2;
+    foreach my $word (@WORDS) {
+        return $word if index( $word, $query ) == 0;
+    }
+    foreach my $word (@WORDS) {
+        my ( $a, $b ) = length($query) <= length($word) ? ( $query, $word ) : ( $word, $query );
+        next if length($b) - length($a) > 1;
+        my $i = 0;
+        $i++ while $i < length($a) && substr( $a, $i, 1 ) eq substr( $b, $i, 1 );
+        my $skip = length($a) == length($b) ? 1 : 0;
+        return $word if substr( $a, $i + $skip ) eq substr( $b, $i + 1 );
+    }
+    return;
 }
 
 # Usage     : my $ok = issue_check('101')
@@ -167,22 +204,24 @@ sub is_word
     return ( defined $text && grep { $_ eq $text } @WORDS ) ? 1 : 0;
 }
 
-# Usage     : my $result = switchboard([$pid])
+# Usage     : my $result = switchboard([$pid, $live])
 # Purpose   : The planning switchboard: the commands that inspect, bind, plan and abandon plans; with a
-#             plan, the commands for it first, as its view.
+#             plan, the commands for it first, as its view (an archived plan the status hint only).
 # Returns   : The result: plan_id ('' without one).
 sub switchboard
 {
-    my ($pid) = @_;
+    my ( $pid, $live ) = @_;
     my @lines = ( '🗺️  AAPP Planning Switchboard', '--------------------------------------------------' );
     if ( defined $pid ) {
-        push @lines, "ℹ️  To inspect plan status: aapp plan status $pid", "ℹ️  To set execution buffer: aapp plan active $pid",
-            "ℹ️  To draft a blueprint: use '/plan <idea>' in chat", '';
+        push @lines, "ℹ️  To inspect plan status: aapp plan status $pid";
+        push @lines, "ℹ️  To set execution buffer: aapp plan active $pid" if $live;
+        push @lines, "ℹ️  To draft a blueprint: use '/plan <idea>' in chat", '';
     }
     push @lines,
         'To inspect plans:',
-        '  aapp status plans                  The plan board',
-        '  aapp plan status <plan-id>         Inspect a plan: status, open questions, targets',
+        '  aapp plan list                     The plans by status, queued first',
+        '  aapp plan list queue               The plans queue, in the order of development',
+        '  aapp plan status <plan-id>         One plan: its summary; a token lists its detail',
         '',
         'To manage the execution buffer:',
         '  aapp plan active <plan-id>         Set the active plan for guard enforcement',

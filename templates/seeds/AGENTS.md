@@ -205,7 +205,8 @@ Every chore has a verb; use it instead of editing ledgers or running git on `.pl
 | `aapp draft` | `/aapp-digest` | Claim a Plan ID, scaffold blueprint, register and commit it; can promote an issue. |
 | `aapp tdd` | `/aapp-tdd` | Inject failure-test sections into an incubator blueprint before freeze. |
 | `aapp plan` | `/aapp-plan`, `/plan` | Planning switchboard. `aapp plan abort` abandons a plan (archived to `aborted/`). Plan edits: `commit` (an edit of its text), `rename`, `block`, `unblock`, `closes`, `queue`, `rebase`. |
-| `aapp plan status` | — | Read-only plan lane by status, or one plan's details. `aapp status plans` prints the board. |
+| `aapp plan list [ queue ]` | — | Read-only plan lanes by status, queued plans first; `queue`: the plans queue by level. |
+| `aapp plan status <id>` | — | Read-only report on one plan, live or archived; a token (`tasks`, `amendments`, `targets`, …) or `all` lists its parts. |
 | `aapp amend` | — | Every plan's amendments, in the ledger of the plan named: `request`, `approve`, `refuse`, `withdraw`, `decision`, `deviation`, `status`. |
 | `aapp group` | — | Group plans: `<gid>` (or `info`) shows the member pipeline; `next`, `check`, `spec` (the target architecture), `list`; `add`, `order`, `remove` members; `draft`, `start`, `done` a group. |
 | `aapp review` | `/aapp-review` | Plan review: `draft` writes RFC; `flag` signs finding; `fix` addresses tasks; `check` audits. |

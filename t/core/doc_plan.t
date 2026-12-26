@@ -164,6 +164,31 @@ EOF
     return 1;
 }
 
+sub test_next_task
+{
+    my ($self) = @_;
+    AAPP::Tests::plan_hand_edit( 'plan_next.md', $HEAD . <<'EOF' );
+## 🔨 3. Implementation Steps & Execution Checklist
+### 🧪 Required Tests (Failure & Boundary Assertions)
+- [ ] `tests/a_test.py::test_fail_early` -> asserts exit 1
+### Phase 1: Readers
+- [x] Task 1.1: Done already
+### Phase 2: The report
+- [ ] Task 2.1: Print the summary
+- [ ] Task 2.2: The tokens
+## 💥 4. Blast Radius & System Boundaries
+EOF
+    $self->eq_or_die( AAPP::Doc::Plan::next_task( file_doc('plan_next.md') ), 'Task 2.1: Print the summary', 'the first unticked task, past a Required Tests box' );
+    AAPP::Tests::plan_hand_edit( 'plan_all.md', $HEAD . <<'EOF' );
+## 🔨 3. Implementation Steps & Execution Checklist
+### Phase 1: Readers
+- [x] Task 1.1: Done already
+## 💥 4. Blast Radius & System Boundaries
+EOF
+    $self->true_or_die( !defined AAPP::Doc::Plan::next_task( file_doc('plan_all.md') ), 'undef when every task is ticked' );
+    return 1;
+}
+
 sub test_validate_tdd_correspondence_matches
 {
     my ($self) = @_;

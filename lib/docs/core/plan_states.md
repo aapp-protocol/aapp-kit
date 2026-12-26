@@ -5,7 +5,7 @@ Run: `aapp test plan_states`
 
 - `t/core/plan_states.t::test_defaults_resolve_by_name` -> the five kit statuses resolve to their slugs by name
 - `t/core/plan_states.t::test_status_line_shapes` -> a Status line resolves with either list marker, extra spacing, or trailing prose
-- `t/core/plan_states.t::test_sections_in_rank_order` -> Under Review and Refining share one section; five statuses give four sections, the Incubator first
+- `t/core/plan_states.t::test_sections_in_rank_order` -> Under Review and Refining share one section; five statuses give four sections, the Incubator first; `plan_state_slugs` gives a section's statuses in registry order, none for an unknown heading
 - `t/core/plan_states.t::test_custom_status_from_config` -> an `aapp.planState.<slug>` entry resolves and sorts into its rank
 - `t/core/plan_states.t::test_override_by_slug_keeps_position` -> an entry for a kit slug replaces its heading and keeps its position
 - `t/core/plan_states.t::test_malformed_entries_skipped` -> malformed entries are skipped with one warning each; the registry still resolves and a skipped entry resolves to nothing

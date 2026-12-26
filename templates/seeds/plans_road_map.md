@@ -6,7 +6,7 @@
 >
 > **Corrections.** The lines of `## 🔧 Corrections` are written by `aapp amend archived` and its follow-ups (`approve`, `refuse`, `withdraw`, the correction's landing): each points to an open correction of an archived plan. They carry no order and are no person's queueing.
 >
-> **Rule for Agents:** Never queue a plan yourself: the order is the person's call. Read it with `aapp status`.
+> **Rule for Agents:** Never queue a plan yourself: the order is the person's call. Read it with `aapp plan list queue`.
 
 ---
 

@@ -246,4 +246,19 @@ sub task_counts
     return ( $done, $total );
 }
 
+# Usage     : my $text = next_task($doc)
+# Purpose   : The first unticked 'Task' checkbox of §3 (Implementation Steps), its text as written.
+# Returns   : The text ('Task 3.3: …'); undef when every task is ticked or §3 has none.
+sub next_task
+{
+    my ($doc) = @_;
+    my $list = $doc->section_list('Implementation Steps') // return;
+    foreach my $line ( AAPP::Doc::Body::body_lines($list) ) {
+        my $box = AAPP::Doc::Body::checkbox_parse($line) // next;
+        next if $box->{ticked} || $box->{text} !~ /^Task\b/;
+        return $box->{text} =~ s/\s+\z//r;
+    }
+    return;
+}
+
 1;

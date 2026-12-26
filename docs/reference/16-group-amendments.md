@@ -177,7 +177,8 @@ A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. A small
 
 - `aapp status`: under the plan, `<k> request(s) wait for approval: aapp amend status <id>`; waiting approvals come first in Next Action. JSON: `requests`, `must_rebase` ([08. JSON Output Schemas](08-output-json.md)).
 - `aapp status`: under a group, `<k> section(s) to refresh (U<n>, …): aapp group refresh <id>`. JSON: `refreshes`.
-- `aapp amend status <pid> [ json ]` (any plan, in any status) or `aapp plan status <id>`: every `R<n>` with its state, and a group's `Decisions`; for an archived plan, its corrections.
+- `aapp amend status <pid> [ json ]` (any plan, in any status): every `R<n>` with its state, and a group's `Decisions`; for an archived plan, its corrections.
+- `aapp plan status <id>`: the plan's requests counted by state (a member's, from its group's ledger), with its deviations; `aapp plan status <id> amendments` lists them.
 - `aapp status`: under the board, `🔧 Corrections to archived plans:`, each one waiting for approval (`aapp amend approve <pid> <k>`, also a Next Action) or in work in its mini plan. JSON: `corrections`.
 
 ---

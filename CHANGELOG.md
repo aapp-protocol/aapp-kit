@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `aapp plan status <id>` shows the plan's amendments, tasks, review, branch and issues; `aapp plan list` lists the plans in lanes from the status registry, in queue order, and `aapp plan list queue` the plans queue; the switchboard hints name working commands only (`P-165`)
 - a document unchanged on disk is parsed once per aapp call, and a saved one is kept as written (`P-238`)
 - AAPP::State reports repository facts only; plan documents are read through their type modules, with no State step between (`P-229`)
 - the plan and issue ledgers are read and written through one ledger base and one module per ledger type; archived plans are found through their ledgers (`P-166`)
