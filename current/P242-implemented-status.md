@@ -29,23 +29,24 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
    - Matched by its name, like every status; the glyph is decoration.
 2. **The module (`lib/AAPP/Implemented.pm`, NEW)**
    - **Condition** `implemented_ready($pf)`: no open review item (`AAPP::Review::findings` and `AAPP::Review::tasks`: no finding `open` or `planned`, no fix unticked; a fix `declined` is settled), and:
-     - a plan or a member: every §3 task ticked (`AAPP::Doc::Plan::task_counts`);
-     - a group plan: every member archived, in `done/` or a release folder, none left in `current/` (`AAPP::Runner::Group::member_board` locations). A member only Implemented has not landed on the feature branch yet, so it keeps its group In Development.
+     - a plan or a member: at least one §3 task and every one ticked (`AAPP::Doc::Plan::task_counts`: `$total > 0 && $done == $total`);
+     - a group plan: at least one member and every member archived, in `done/` or a release folder, none left in `current/` (`AAPP::Runner::Group::member_board` locations). A member only Implemented has not landed on the feature branch yet, so it keeps its group In Development;
+     - a mini plan (`AAPP::MiniPlan::is_mini`) never: it lands through `aapp issue close`.
    - **Switch** `implemented_sync($pf)`: for a plan In Development that is ready, sets `implemented`; for an implemented plan that is not, sets In Development; anything else is left alone. It writes the Status through `AAPP::Plan::set_status` (the caller's commit carries it), logs `plan.implemented` or `plan.reopened`, and returns what changed so the caller can name it and dispatch `post-implemented` / `post-reopened` after its commit.
    - **Holding** `holds_targets($pf_or_slug)`: true for `in-development` and `implemented`. Every check that keeps another plan off a plan's Target Files asks this, never a slug by name.
    - **Writing** `may_write($pf_or_slug)`: true for `in-development` only. The write guard, the pre-commit gate and `aapp commit` ask this.
 3. **Where the switch runs**
-   - `aapp plan commit` (`lib/AAPP/Runner/Plan/Commit.pm`): after the edit, before the commit: ticks, unticks and added tasks.
+   - `aapp plan commit` (`lib/AAPP/Runner/Plan/Commit.pm`): after the edit, before the commit: a tick or an untick. The design lock stays as it is (a locked plan takes only ticks and Change Log lines; no §3 task is added), and it covers an implemented plan as it covers one In Development: `Plan/Commit.pm` and the pre-commit gate's §2/§4 lock (`lib/AAPP/Hooks/PreCommit.pm`) include `implemented`.
    - `aapp review flag` (`lib/AAPP/Runner/Review/Flag.pm`): a new open finding sends an implemented plan back.
    - `aapp review fix … done | declined` (`lib/AAPP/Runner/Review/Fix.pm`): the last open item settled turns it implemented.
-   - For a group plan: a member's `done` (`lib/AAPP/Runner/Plan/Done.pm`) runs the switch on its group, so the last member archived turns the group implemented; `group add` (`lib/AAPP/Runner/Group/Add.pm`) sends it back (a restored plan comes back in no group and rejoins only through `group add`). `review flag` and `review fix` on the group plan work as for any plan.
+   - For a group plan: a member's `done` (`lib/AAPP/Runner/Plan/Done.pm`) runs the switch on its group, so the last member archived turns the group implemented; `group add` (`lib/AAPP/Runner/Group/Add.pm`) sends it back (a restored plan comes back in no group and rejoins only through `group add`). `group remove` (`lib/AAPP/Runner/Group/Remove.pm`) runs the switch on its group, and `group add` also on the old group a member moves out of: either can leave a group with every remaining member archived. `review flag` and `review fix` on the group plan work as for any plan.
    - Each in the same commit as the change that triggered it.
 4. **Held, not writable**
-   - Conflict checks count an implemented plan as holding its files: `start` / `freeze-start` refusals and the shared-target check (`lib/AAPP/Plan.pm`), `conflict-check` / `conflict-free`, `plan status` `shared_with`, amendment waits (`lib/AAPP/Amend.pm`, `lib/AAPP/Runner/Amend.pm`), the write guard's held-plan scan (`lib/AAPP/Hooks/WriteGuard.pm`), the pre-commit gate (`lib/AAPP/Hooks/PreCommit.pm`), the health engine (`lib/AAPP/Health.pm`), issue checks on plan files (`lib/AAPP/Issue.pm`).
-   - Writes and code commits are refused for it: the write guard, the pre-commit gate, `aapp commit` (`lib/AAPP/Runner/Commit.pm`) and `aapp commit request` (`lib/AAPP/Runner/Commit/Request.pm`), naming the way back (a §3 task unticked or added, or a review finding).
+   - Conflict checks count an implemented plan as holding its files: `start` / `freeze-start` refusals and the shared-target check (`lib/AAPP/Plan.pm`), and in the same file `refuse_unless_incubator` (no `freeze` or `tdd` of an implemented plan), `owner_check` (only its owner's checkout commits it), `member_recorded` (under `strict`, a `group add` into an implemented group writes its ledger entry) and `waves` (no implemented member in a pending wave), `conflict-check` / `conflict-free`, `plan status` `shared_with`, amendment waits (`lib/AAPP/Amend.pm`, `lib/AAPP/Runner/Amend.pm`), the write guard's held-plan scan (`lib/AAPP/Hooks/WriteGuard.pm`), the pre-commit gate (`lib/AAPP/Hooks/PreCommit.pm`), the health engine (`lib/AAPP/Health.pm`), issue checks on plan files (`lib/AAPP/Issue.pm`).
+   - Writes and code commits are refused for it: the write guard, the pre-commit gate, `aapp commit` (`lib/AAPP/Runner/Commit.pm`) and `aapp commit request` (`lib/AAPP/Runner/Commit/Request.pm`), naming the way back (a §3 task unticked, or a review finding). In the pre-commit gate the refusal covers code commits only, never a plans commit, and runs before its TDD and atomic-commit checks.
    - Still allowed: `aapp plan rebase` (`lib/AAPP/Runner/Plan/Rebase.pm`), plan commits, `done` (`lib/AAPP/Runner/Plan/Done.pm`). `done` keeps accepting a plan In Development.
-   - Readers that mean "in flight" count it: `in_flight` (`lib/AAPP/Doc/Head.pm`), the active-plan discovery (`lib/AAPP/Runner/Plan/Active.pm`, `lib/AAPP/Runner/Commit.pm`), the briefing (`lib/AAPP/Runner/Status.pm`), a group's started members (`lib/AAPP/Runner/Group.pm`) and the members `group merge` rebases (`lib/AAPP/Runner/Group/Merge.pm`). The review gate's implementing statuses (`lib/AAPP/Review.pm`) take it too.
-   - An implemented group still holds its feature branch and its ledger: `group check` (`lib/AAPP/Runner/Group/Check.pm`), `group refresh` and its docs check (`lib/AAPP/GroupDocs.pm`), `group merge` (`lib/AAPP/Runner/Group/Merge.pm`) and `group done` (`lib/AAPP/Runner/Group/Done.pm`) accept it as they accept a group In Development; a group's members still start from it only while it is In Development (`lib/AAPP/Plan.pm`, a group implemented has no member left to start).
+   - Readers that mean "in flight" count it: `in_flight` (`lib/AAPP/Doc/Head.pm`), the active-plan discovery (`lib/AAPP/Runner/Plan/Active.pm`, `lib/AAPP/Runner/Commit.pm`), the briefing (`lib/AAPP/Runner/Status.pm`), a group's started members and a member's board tail, which shows its worktree for an implemented member as for one In Development (`lib/AAPP/Runner/Group.pm`) and the members `group merge` rebases (`lib/AAPP/Runner/Group/Merge.pm`). The review gate's implementing statuses (`lib/AAPP/Review.pm`) take it too.
+   - An implemented group still holds its feature branch and its ledger: `group check` (`lib/AAPP/Runner/Group/Check.pm`), `group refresh` and its docs check (`lib/AAPP/GroupDocs.pm`), `group merge` (`lib/AAPP/Runner/Group/Merge.pm`) and `group done` (through `Plan/Done.pm`, which it delegates to) accept it as they accept a group In Development; a group's members still start from it only while it is In Development (`lib/AAPP/Plan.pm`, a group implemented has no member left to start).
 5. **Events and hooks (`lib/AAPP/Hook.pm`)**
    - Events `plan.implemented` and `plan.reopened` with the plan id and the trigger (`plan commit`, `review flag`, `review fix`).
    - Hooks `post-implemented` and `post-reopened` (observers) in the catalog.
@@ -61,19 +62,19 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 
 ### Phase 1: The status and the module
 - [ ] Task 1.1: The registry row (§2.1); `plan_states.t` reads it and its lane; contract line.
-- [ ] Task 1.2: `AAPP::Implemented` with `implemented_ready`, `implemented_sync`, `holds_targets`, `may_write` (§2.2); `t/core/implemented.t` (ready and not ready: an unticked task, an open finding, a planned finding, an unticked fix, a declined fix; a group plan with a member in `current/`, an implemented member, every member archived; the switch both ways and its events); contract `lib/docs/core/implemented.md`.
+- [ ] Task 1.2: `AAPP::Implemented` with `implemented_ready`, `implemented_sync`, `holds_targets`, `may_write` (§2.2); `t/core/implemented.t` (ready and not ready: an unticked task, no §3 task, a mini plan, an open finding, a planned finding, an unticked fix, a declined fix; a group plan with no member, with a member in `current/`, an implemented member, every member archived; the switch both ways and its events); contract `lib/docs/core/implemented.md`.
 
 ### Phase 2: The switch in the verbs
-- [ ] Task 2.1: `plan commit` runs the switch (§2.3); `plan/commit.t`: the last tick turns the plan implemented in the same commit, an untick or a new task sends it back; contract lines.
+- [ ] Task 2.1: `plan commit` runs the switch (§2.3); `plan/commit.t`: the last tick turns the plan implemented in the same commit, an untick sends it back, a §2 or §4 change of an implemented plan is refused by the design lock; contract lines.
 - [ ] Task 2.2: `review flag` and `review fix` run the switch (§2.3); `review.t`: a flag reopens, the last fix done or declined turns it implemented; contract lines.
-- [ ] Task 2.3: The group switch (§2.3): a member's `done` runs it on the group (`plan/done.t`: the last member archived turns the group implemented in the archive commit); `group add` sends it back (`group.t`); contract lines.
+- [ ] Task 2.3: The group switch (§2.3): a member's `done` runs it on the group (`plan/done.t`: the last member archived turns the group implemented in the archive commit); `group add` sends it back; `group remove` of the last open member, and `group add` moving it out of its old group, turn that group implemented (`group.t`); contract lines.
 
 ### Phase 3: Held, not writable
 - [ ] Task 3.1: Every slug match of §2.4 asks `holds_targets` or `may_write`; one task per command group, each with its tests: start and conflict checks (`plan/start.t`, `plan/conflict-check.t`, `plan/conflict-free.t`), amendments (`amend.t`), commits and amendment commits (`commit.t`), write guard and pre-commit (`write-guard.t`, `pre-commit.t`), rebase and done (`plan/rebase.t`, `plan/done.t`), readers (briefing, active plan, group, health, issue); an implemented group accepted by `group check`, `refresh`, `merge` and `done` (`group.t`).
 - [ ] Task 3.2: Hooks and events (§2.5); `hooks.t` lists them; `event_telemetry` contract.
 
 ### Phase 4: Documentation and verification
-- [ ] Task 4.1: `01-lifecycle-state-machine.md` (the step and its rules), `21-review-process.md` (a finding reopens, settling all returns), `09-event-telemetry.md`, `04-plugin-and-hook-engine.md`, `02-cli-commands-and-verbs.md`, `08-output-json.md` (`implemented` among the status slugs).
+- [ ] Task 4.1: `MANUAL.md` (the status, and implementation review on an implemented plan), `.agents/CODEMAP.md` (the new module), `01-lifecycle-state-machine.md` (the step and its rules), `21-review-process.md` (a finding reopens, settling all returns), `09-event-telemetry.md`, `04-plugin-and-hook-engine.md`, `02-cli-commands-and-verbs.md`, `08-output-json.md` (`implemented` among the status slugs).
 - [ ] Task 4.2: Run the full suite.
 - [ ] Task 4.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -91,14 +92,14 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - [ ] `NEW FILE` -> `lib/docs/core/implemented.md` -> The module's contract.
 - [ ] `lib/AAPP/Config.pm` -> The registry row.
 - [ ] `lib/AAPP/Review.pm` -> Implementing statuses through the module.
-- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> Runs the switch.
+- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> Runs the switch; the design lock covers `implemented`.
 - [ ] `lib/AAPP/Runner/Review/Flag.pm` -> Runs the switch.
 - [ ] `lib/AAPP/Runner/Review/Fix.pm` -> Runs the switch.
-- [ ] `lib/AAPP/Plan.pm` -> Start refusals and conflict checks through `holds_targets`.
+- [ ] `lib/AAPP/Plan.pm` -> Start refusals, conflict checks, `refuse_unless_incubator`, `owner_check`, `member_recorded`, `waves` through `holds_targets`.
 - [ ] `lib/AAPP/Amend.pm` -> Amendment waits through `holds_targets`.
 - [ ] `lib/AAPP/Runner/Amend.pm` -> Requests refused on an implemented plan; waits through `holds_targets`.
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Held through `holds_targets`, writes through `may_write`.
-- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Held through `holds_targets`, commits through `may_write`.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Held through `holds_targets`; code commits through `may_write`, before the TDD and atomic checks; the §2/§4 lock covers `implemented`.
 - [ ] `lib/AAPP/Runner/Commit.pm` -> Code commits refused on an implemented plan; active discovery.
 - [ ] `lib/AAPP/Runner/Commit/Request.pm` -> Amendment commits refused on an implemented plan.
 - [ ] `lib/AAPP/Runner/Plan/Rebase.pm` -> Accepts an implemented plan.
@@ -111,10 +112,12 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - [ ] `lib/AAPP/Health.pm` -> Counts it with the plans in flight.
 - [ ] `lib/AAPP/Issue.pm` -> Issue checks on plan files count it as holding.
 - [ ] `lib/AAPP/Hook.pm` -> `post-implemented`, `post-reopened` in the catalog.
-- [ ] `lib/AAPP/Runner/Group/Add.pm` -> A new member sends an implemented group back.
+- [ ] `lib/AAPP/Runner/Group/Add.pm` -> A new member sends an implemented group back; the switch also runs on the old group.
+- [ ] `lib/AAPP/Runner/Group/Remove.pm` -> Runs the switch on its group.
 - [ ] `lib/AAPP/Runner/Group/Check.pm` -> Accepts an implemented group.
 - [ ] `lib/AAPP/GroupDocs.pm` -> Accepts an implemented group.
-- [ ] `lib/AAPP/Runner/Group/Done.pm` -> Accepts an implemented group.
+- [ ] `MANUAL.md` -> The status; implementation review on an implemented plan.
+- [ ] `.agents/CODEMAP.md` -> The new module.
 - [ ] `t/verb/group.t` -> Group switch on `group add`; an implemented group accepted by check, refresh, merge, done.
 - [ ] `lib/docs/verbs/group.md` -> Contract lines and effects.
 - [ ] `t/core/plan_states.t` -> The registry row and its lane.
@@ -160,5 +163,6 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-26:** Design review: the design lock stays and covers `implemented` (no added §3 task); an empty §3, an empty group and a mini plan are never ready; four `Plan.pm` checks listed; `group remove` and the old group of `group add` run the switch; `group info` tail, pre-commit order, `MANUAL.md`, `.agents/CODEMAP.md`.
 * **2026-12-26:** A group plan turns implemented when every member is archived; a member's `done` and `group add` run its switch.
 * **2026-12-26:** Drafted from the chat decisions: set by `plan commit`, `review flag` and `review fix` from ticks and review items; held, not writable; events and hooks; one module.
