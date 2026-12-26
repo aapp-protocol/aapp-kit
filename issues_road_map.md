@@ -15,4 +15,5 @@
 ### Normal
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
 - [ ] #328 -> ai credits json: keys come out alphabetical, not in the documented order (queued 2026-12-26)
+- [ ] #329 -> plan list json: plans[] adds worktree only when the plan has one; every listed field must always be present (queued 2026-12-26)
 ### Low
