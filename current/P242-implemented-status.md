@@ -170,6 +170,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 
 ### Amendments
 - **DEV-1** 2026-12-26 · `lib/AAPP/Plan.pm` · group done's own docs commit passes the implemented refusal through AAPP_DONE_COMMIT, set only by group_done_docs (done stays allowed)
+- **DEV-2** 2026-12-26 · `lib/docs/core/event_telemetry.md` · Unchanged: it names only event_telemetry.t tests, not a target; plan.implemented/reopened and their hooks are tested in implemented.t
 
 ---
 
