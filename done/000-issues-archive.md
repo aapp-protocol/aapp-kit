@@ -104,3 +104,9 @@ Append-only historical ledger of verified and resolved issues.
 | #326 | `High` | `CORE` | 2026-12-25 | 2026-12-25 | `9d11476c` | [P-239](P239-a-documents-sub-blocks-break-after-edits.md) - A Documents Sub Blocks Break After Edits |  |
 | #239 | `Medium` | `BUG` | 2026-11-17 | 2026-12-25 | `5513cda5` | Direct fix (no plan) |  |
 | #322 | `Low` | `CORE` | 2026-12-25 | 2026-12-26 | `7563195a` | [P-165](P165-plan-status-shows-the-whole-plan.md) - Plan Status Shows The Whole Plan |  |
+| #318 | `Medium` | `CORE` | 2026-12-25 | 2026-12-26 | `bebcc902` | [P-236](P236-json-output-conformance.md) - Json Output Conformance |  |
+| #319 | `Low` | `CORE` | 2026-12-25 | 2026-12-26 | `bebcc902` | [P-236](P236-json-output-conformance.md) - Json Output Conformance |  |
+| #320 | `Low` | `CORE` | 2026-12-25 | 2026-12-26 | `bebcc902` | [P-236](P236-json-output-conformance.md) - Json Output Conformance |  |
+| #321 | `Low` | `CORE` | 2026-12-25 | 2026-12-26 | `bebcc902` | [P-236](P236-json-output-conformance.md) - Json Output Conformance |  |
+| #323 | `Low` | `CORE` | 2026-12-25 | 2026-12-26 | `bebcc902` | [P-236](P236-json-output-conformance.md) - Json Output Conformance |  |
+| #324 | `Low` | `CORE` | 2026-12-25 | 2026-12-26 | `bebcc902` | [P-236](P236-json-output-conformance.md) - Json Output Conformance |  |

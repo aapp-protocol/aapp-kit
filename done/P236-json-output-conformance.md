@@ -6,27 +6,12 @@
 * **Changelog:** Fixed: JSON output conformance across error messages, `ai status`, `offline status`, `hooks list`, `plan active`, and `docs/reference/08-output-json.md`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Also Closes:** #319, #320, #321, #323, #324
 * **Base:** `9dbcca76` (develop)
 * **Worktree:** .workspace/P236 (plan/P236-json-output-conformance)
-* **Commits:** `0f1455fa`, `df53c5de`, `2eef6f7f`, `cbffa3e2`, `a49df9d9`, `55f95aad`, `25e3678b`, `ed3c212a`, `d90db847`
+* **Commits:** `bebcc902`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-INVARIANTS v0.9.0 -->
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit [ note "<text>" ] [ agent <Agent> vendor <Vendor> model <Model> ] "<msg>"` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking* (a bug, gap or stale text, including outside your Target Files): do not fix it; log it as an issue (`aapp issue log <sev> <type> file <path> [ file <path> ]... "<symptom>"`) and continue your plan.
->    - *Blocking and unrelated to this plan's change* (even in one of your own Target Files): run `aapp issue hotfix file <path> [ file <path> ]... "<symptom>"` (`plan` after `hotfix` when it clearly needs its own plan) and stop; it logs the issue, queues it and blocks this plan (in a single checkout it also stashes your uncommitted work in those files). The fix runs in the main checkout (`aapp issue fix next-blocker`).
->    - *Caused by this plan's change, or in code it must rewrite anyway*: that is plan work; fix it here.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants. A group member (`* **Group:**`) leaves both to its group plan's `## Architecture & Codemap` section, which the group's `done` applies.
-> 8. **Fail-Closed Invariant**: Silent fallbacks (`|| true`, `|| pwd`, unchecked defaults, empty catch blocks) are strictly prohibited. Every operation must fail closed with a clear diagnostic unless a fallback is explicitly justified in code comments and registered under §2's Fallback Inventory.
-> 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/pickup/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty, and update its `Handoff State` before yielding. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file; never cite the scratch file in a plan, a commit or the changelog.
-> 10. **Project Rules**: Apply every rule in `.agents/PROJECT.MD` while implementing: its conventions, checks and documentation targets bind this plan as much as the invariants above.
 <!-- AAPP-PROTOCOL:END -->
 
 ---
@@ -140,17 +125,25 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 - [ ] `lib/AAPP/Runner/Plugins/List.pm` -> `counter_value` a number (§2.11).
 - [ ] `lib/docs/verbs/plugins.md` -> Contract line of the `plugins.t` case.
 - [ ] `t/verb/plugins.t` -> `counter_value` a number.
+- [x] `lib/AAPP/Runner/Ai.pm` -> R1 (by P-236)
+- [x] `t/verb/plan/commit.t` -> R2 (by P-236)
+- [x] `t/verb/plan/abort.t` -> R3 (by P-236)
+- [x] `t/actions/E0.pm` -> R4 (by P-236)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plugins.pm` -> External plugin/skills paths remain absolute by design.
 - [ ] `lib/AAPP/Runner/Hooks.pm` -> External `samples.dir` remains absolute by design.
 
 ### Amendments
-- **R1** 2026-12-26 · P-236 · `lib/AAPP/Runner/Ai.pm` · settings() is the one reader of ai_notes and credits for every ai json document: it gives them as booleans (#319) — committed
-- **R2** 2026-12-26 · P-236 · `t/verb/plan/commit.t` · test_plan_commit_refusals matches the resolver's old 'not found' wording; it reads 'No plan' (§2.10) — committed
-- **R3** 2026-12-26 · P-236 · `t/verb/plan/abort.t` · test_abort_refuses_archived_plan matches the resolver's old 'not found' wording; it reads 'No plan' (§2.10) — committed
-- **R4** 2026-12-26 · P-236 · `t/actions/E0.pm` · A002 calls plan status json on a plan with no commits, for the commits.count 0 check — committed
+- **R1** 2026-12-26 · P-236 · `lib/AAPP/Runner/Ai.pm` · settings() is the one reader of ai_notes and credits for every ai json document: it gives them as booleans (#319) — closed · landed `bebcc902`
+- **R2** 2026-12-26 · P-236 · `t/verb/plan/commit.t` · test_plan_commit_refusals matches the resolver's old 'not found' wording; it reads 'No plan' (§2.10) — closed · landed `bebcc902`
+- **R3** 2026-12-26 · P-236 · `t/verb/plan/abort.t` · test_abort_refuses_archived_plan matches the resolver's old 'not found' wording; it reads 'No plan' (§2.10) — closed · landed `bebcc902`
+- **R4** 2026-12-26 · P-236 · `t/actions/E0.pm` · A002 calls plan status json on a plan with no commits, for the commits.count 0 check — closed · landed `bebcc902`
 - **DEV-1** 2026-12-26 · `t/verb/hooks.t` · timeout number assertion not added: Hooks.pm (Out of Bounds) view stringifies it; #331
+- R1 2026-12-26 · `lib/AAPP/Runner/Ai.pm` · settings() is the one reader of ai_notes and credits for every ai json document: it gives them as booleans (#319) (by P-236, landed `bebcc902`)
+- R2 2026-12-26 · `t/verb/plan/commit.t` · test_plan_commit_refusals matches the resolver's old 'not found' wording; it reads 'No plan' (§2.10) (by P-236, landed `bebcc902`)
+- R3 2026-12-26 · `t/verb/plan/abort.t` · test_abort_refuses_archived_plan matches the resolver's old 'not found' wording; it reads 'No plan' (§2.10) (by P-236, landed `bebcc902`)
+- R4 2026-12-26 · `t/actions/E0.pm` · A002 calls plan status json on a plan with no commits, for the commits.count 0 check (by P-236, landed `bebcc902`)
 
 ---
 
@@ -162,6 +155,7 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-26:** Plan implementation completed and archived to done/.
 * **2026-12-26:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-12-25:** Plan initialized from `#318` with `#319`–`#324` attached via `Also Closes`.

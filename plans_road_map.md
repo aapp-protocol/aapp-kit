@@ -11,6 +11,5 @@
 ## 📋 Queued
 ### 🔺 Top
 ### Normal
-- `P-236` Json Output Conformance (queued 2026-12-25)
 - `P-237` Issue Archive Keeps The Observation (queued 2026-12-25)
 ### Low

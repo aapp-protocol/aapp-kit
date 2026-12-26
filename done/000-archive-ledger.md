@@ -121,3 +121,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-25 | `P-238` | [`P238-document-cache.md`](P238-document-cache.md) | none | `337ad492` | Document Cache |
 | 2026-12-26 | `P-165` | [`P165-plan-status-shows-the-whole-plan.md`](P165-plan-status-shows-the-whole-plan.md) | none | `7563195a` | Plan Status Shows The Whole Plan |
 | 2026-12-26 | `P-240` | [`P240-issue-list-queue.md`](P240-issue-list-queue.md) | none | `9dbcca76` | Issue List Queue |
+| 2026-12-26 | `P-236` | [`P236-json-output-conformance.md`](P236-json-output-conformance.md) | #318 | `bebcc902` | Json Output Conformance |
