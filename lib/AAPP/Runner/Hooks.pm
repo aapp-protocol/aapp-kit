@@ -54,7 +54,8 @@ sub list_view
     my ($data) = @_;
     my @lines = ("🪝 AAPP Lifecycle Hooks ($data->{registry})");
     foreach my $hook ( @{ $data->{hooks} } ) {
-        push @lines, sprintf( '  • %-12s -> %-45s [%s, %ss] (%s)', $hook->{event}, $hook->{path}, $hook->{mode}, $hook->{timeout}, $BADGE{ $hook->{state} } );
+        my $timeout = $hook->{timeout};    # a copy: printing must not turn the data's number into a string
+        push @lines, sprintf( '  • %-12s -> %-45s [%s, %ss] (%s)', $hook->{event}, $hook->{path}, $hook->{mode}, $timeout, $BADGE{ $hook->{state} } );
     }
     if ( @{ $data->{local} } ) {
         push @lines, '', '🔧 Local Clone Overrides (git config aapp.hook.*, mode=notify)';

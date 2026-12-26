@@ -41,7 +41,7 @@
 Run: `aapp test verb hooks`
 
 - `t/verb/hooks.t::test_hooks_bare_advisory` -> `aapp hooks` answers the advisory, naming its words, and exits 0
-- `t/verb/hooks.t::test_hooks_list_states` -> registered hooks with mode, timeout and state, local overrides and samples; under `json` one document
+- `t/verb/hooks.t::test_hooks_list_states` -> registered hooks with mode, timeout and state, local overrides and samples; under `json` one document, `timeout` a number
 - `t/verb/hooks.t::test_hooks_test_sets_dry_run` -> the handler reads `"dry_run": true` on stdin and `AAPP_DRY_RUN=1` in its environment; the command says a handler that ignores it acts for real
 - `t/verb/hooks.t::test_hooks_test_unknown_event_refused` -> an event outside the catalog is refused by its check
 - `t/verb/hooks.t::test_hooks_hash_keywords` -> `hash <path> event pre-freeze timeout 30 mode gate` prints the five-column line; positional values after the path are refused; a mode outside `gate notify` and a timeout of 0 are refused; `event post-done` without `mode` writes `notify`

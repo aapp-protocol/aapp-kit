@@ -77,6 +77,7 @@ sub test_hooks_list_states
     $self->true_or_die( $rc && ref($doc) eq 'HASH', 'one JSON document', $j->{out} );
     my @hooks = @{ $doc->{hooks} // [] };
     $self->eq_or_die( join( ',', map {"$_->{event}:$_->{mode}:$_->{timeout}:$_->{state}"} @hooks ), 'pre-freeze:gate:10:valid,post-done:notify:10:missing', 'the hooks in the data' );
+    $self->match_or_die( $j->{out}, qr/"timeout": 10,/, 'timeout is a number', $j->{out} );
     $self->eq_or_die( join( ',', map {"$_->{event}:$_->{state}"} @{ $doc->{local} // [] } ), 'post-start:valid', 'the local overrides in the data' );
     $self->true_or_die( ref( $doc->{samples} ) eq 'HASH', 'the samples in the data' );
     return 1;
