@@ -109,3 +109,4 @@
 | #328 | `Low` | `CORE` | 2026-12-26 | `lib/AAPP/Runner/Ai/Credits.pm` | ai credits json: keys come out alphabetical, not in the documented order |  | 🟡 `Incubated` |  |
 | #329 | `Low` | `CORE` | 2026-12-26 | `lib/AAPP/Runner/Plan/List.pm` | plan list json: plans[] adds worktree only when the plan has one; every listed field must always be present |  | 🟡 `Incubated` |  |
 | #330 | `Low` | `CORE` | 2026-12-26 | `lib/AAPP/Runner/Group.pm` | group info json on a plan not in current/: error code failed and exit 1, not not-found and exit 3 |  | 🟡 `Incubated` |  |
+| #331 | `Low` | `CORE` | 2026-12-26 | `lib/AAPP/Runner/Hooks.pm` | hooks list json: timeout comes out as a string; list_view prints the data's number with %s, which turns it into a string |  | 🟡 `Incubated` |  |
