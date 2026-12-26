@@ -39,6 +39,10 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 6. **`#324` — Reference doc updates (`docs/reference/08-output-json.md`)**
    - Add `corrections` to the `aapp status json` summary line (~line 498).
    - Clarify under the path rule (~line 23) that `hooks list` (`samples.dir`) and `plugins list` (`skills`, `samples.dir`) may return absolute paths when those directories live outside the repository.
+7. **Sweep of every `json` view**
+   - Every form that takes `json` (the ingress lines of `lib/docs/verbs/*.md`) runs in a kit sandbox once, P-165's `plan status` / `plan list` and P-240's `issue list queue` included.
+   - Each document is checked against `docs/reference/08-output-json.md`: it parses, its fields and key order match the page, numbers and booleans are typed, in-repo paths are repo-relative, labels carry no emoji.
+   - A gap in this plan's Target Files is fixed here; any other gap is logged as an issue (Task 3.5).
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -62,7 +66,8 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 - [ ] Task 3.1: Update `docs/reference/08-output-json.md` (add `offline status`, add `corrections` to `status` summary line, document external-path exception for `hooks list` and `plugins list`) and align `lib/docs/verbs/offline.md` (`#320`, `#324`).
 - [ ] Task 3.2: Run automated test suites and update any JSON contract assertions impacted by the corrected types, relative paths, and stripped emojis.
 - [ ] Task 3.3: Verify `aapp status json`, `aapp ai status json`, `aapp offline status json`, `aapp hooks list json`, `aapp plan active json`, and missing-arg error messages via `python3 -m json.tool`.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.4: Sweep every `json` view against `08-output-json.md` (§2.7).
+- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -107,4 +112,5 @@ This plan brings findings `#318`–`#321`, `#323` (`plan active` `buffer`), and 
 * **2026-12-25:** Replaced `lib/AAPP/Runner/Hooks/List.pm` with `lib/AAPP/Hook.pm` (where `hook_list()` serializes `timeout`) and narrowed remaining open question to candidate `t/` test files.
 * **2026-12-25:** Moved `#322` and `plan status` repo-relative `file` (half of `#323`) to `P-165`, removing `lib/AAPP/Runner/Plan/Status.pm` from Target Files; sequencing order `P-229` → `P-165` → `P-236`.
 * **2026-12-25:** Resolved Q1 from the code: `t/core/output_json.t`, `t/verb/offline.t`, `t/verb/hooks.t`, `t/verb/ai.t` join Target Files; `t/core/aapp_lib.t` tests the `subject_max_len` function, not the JSON, and stays out. `P-237` shares `lib/AAPP/Runner/Offline.pm` and `t/verb/offline.t` and follows this plan.
+* **2026-12-26:** Added the sweep of every `json` view (§2.7, Task 3.4); runs after `P-240`.
 
