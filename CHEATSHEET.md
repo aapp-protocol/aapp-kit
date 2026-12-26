@@ -16,7 +16,7 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | Command | CLI? | Role & Purpose |
 | :--- | :---: | :--- |
 | `aapp status [ short \| plans ]` | **✅ Yes** | 4-pillar context recovery briefing (`short` for 1-line remote pulse; `plans` for the plan board and queue); unblocks a plan once its blocker's fix commit is in the plan's parent branch |
-| `aapp status json` \| `aapp issue list [ <n> \| all ] json` | **✅ Yes** | The briefing, or the issue list, as one JSON document for scripts (P-94); fields in `docs/reference/08-output-json.md` |
+| `aapp status json` \| `aapp issue list [ <n> \| all \| queue ] json` | **✅ Yes** | The briefing, or the issue list, as one JSON document for scripts (P-94); fields in `docs/reference/08-output-json.md` |
 | `aapp draft [slug]` | **✅ Yes** | Scaffold blueprint from template, stamp ID & date, write refine checklist to `.plans/pickup/scratch/` |
 | `aapp draft <slug> issue <num>` | **✅ Yes** | Promote issue `#<num>`: Target Issue, Planned row and link in the draft commit |
 | `aapp group draft <slug>` | **✅ Yes** | A group plan (`🧩 Group Plan`, with its `## 📋 Amendments Ledger`); its specification ends at `<!-- AAPP-GROUP-SPEC:END -->` |
@@ -69,6 +69,7 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp test … jobs <n>` | **✅ Yes** | Run up to `<n>` suites at once (`aapp.testMode` `parallel`/`linear`, `aapp.testWorkers`; default: CPU count rounded down to a multiple of 4) |
 | `aapp note ( status \| stage … \| push [ <remote> ] \| pull [ <remote> ] )` | **✅ Yes** | Inspect, stage, push, or pull general and AI Git notes; `note stage ( msg "<msg>" \| msg-file <path> ) [ text "<text>" ] [ agent <A> vendor <V> model <M> ]` |
 | `aapp issue queue <num> [ urgent \| low \| remove ]` | **✅ Yes** | A person clears an issue for work in a level of `## 📋 Queued` (Normal by default; another level moves it), or takes it off; `aapp issue fix` opens only queued issues and plan blockers (P-89) |
+| `aapp issue list queue [ json ]` | **✅ Yes** | The work queue in the order of work: Plan Blockers (once per plan blocked), then Urgent, Normal, Low; uncapped |
 | `aapp issue abort <num> [ keep-branch ] [ force ] [ force-cleanup ] [ confirm ] [ reason "<text>" ]` | **✅ Yes** | By state: an open fix ends (`force` only; the issue stays queued); without one, the issue is withdrawn (wrong, invalid, unwanted): archived as `aborted`, its plan goes through `plan abort`, plans it blocked resume |
 | `aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] [ branch <name> ] [ note "<text>" ] "<symptom>"` | **✅ Yes** | Log an issue: the id (the tracker's, or the kit's counter) and the row in `ISSUES.md`, one commit (no road-map line; queue with `aapp issue queue`); `<sev>` as the kit writes it (`High`), `<type>` one word of `aapp.issueTypes` as the list writes it (default `CORE`); `note` is kept outside Git |
 | `aapp issue close <id> [ sha <sha> ] [ summary "<text>" ]` \| `list [ <n> \| all ] [ confirm ]` \| `list note <num>` | **✅ Yes** | Close an issue; list the open ones (syncing with a provider that lists); show one with its description and notes |

@@ -271,7 +271,7 @@ aapp issue fix ( <num> | next-blocker ) [ file <path> [ file <path> ]... ] [ gro
 aapp issue queue <num> [ urgent | low | remove ]
 aapp issue close <id> [ sha <sha> ] [ summary "<text>" ]
 aapp issue abort <num> [ keep-branch ] [ force ] [ force-cleanup ] [ confirm ] [ reason "<text>" ]
-aapp issue list [ <n> | all ] [ confirm ]
+aapp issue list [ <n> | all | queue ] [ confirm ]
 aapp issue list note <num>
 aapp issue commit "<msg>"
 aapp issue branch <num> <name>
@@ -283,7 +283,7 @@ aapp issue note <num> "<text>"
 - `queue <num>`: clears an issue for work, at Normal, `urgent` or `low` level; `remove` takes it off. **A person's decision: agents never run it.**
 - `close <id>`: closes a fixed issue: its fix lands as one commit and the row moves to the archive. `sha` and `summary` set what the archive records.
 - `abort <num>`: by the issue's state. With an open fix, the fix ends (its mini plan, worktree and branch) and the issue stays queued; only `force` is taken, for a fix with recorded commits. Without one, the issue is withdrawn as wrong or unwanted, with its plan; only when a person asks. The tokens pass to `aapp plan abort`.
-- `list`: the open issues (20 by default; `<n>` or `all`); with the trailing `json`, one document; `list note <num>`: one issue with its description and notes.
+- `list`: the open issues (20 by default; `<n>` or `all`); with the trailing `json`, one document. `list queue`: the work queue in the order of work: the Plan Blockers (an issue once per plan it blocks), then the Urgent, Normal and Low levels, in queue order, uncapped (the pair of `aapp plan list queue`). `list note <num>`: one issue with its description and notes.
 - `commit "<msg>"`: commits hand edits to existing rows of `ISSUES.md` and `issues_road_map.md` (new rows come only from `aapp issue log`).
 - `branch <num> <name>`: names the branch an issue's fix must land on.
 - `note <num> "<text>"`: adds a dated, signed note kept outside Git.

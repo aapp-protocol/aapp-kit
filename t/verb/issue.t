@@ -11,6 +11,7 @@ use File::Temp  ();
 use Cwd             ();
 use AAPP::Constants qw(RETURN_WARN RETURN_FAIL);
 use AAPP::Doc::Plan ();
+use AAPP::JSON      ();
 use AAPP::Tests     ();
 
 # The Status a block writes (the plan-state registry's 'blocked').
@@ -671,6 +672,60 @@ sub test_list_cap_tokens
     $self->match_or_die( $ra->{out}, qr/#34\b/, 'all shows all' );
     my $bad = $self->verb_call( 'issue', 'list', '-5' );
     $self->true_or_die( $bad->{exit} != 0, '-n refused' );
+    return 1;
+}
+
+# The work queue of the listing tests: #12 blocks two plans, #11 urgent, #10 then #13 normal, low empty.
+my $QUEUE = "# Board\n\n## 🧱 Plan Blockers\n- [ ] #12 -> Third defect. (blocks P-3)\n- [ ] #12 -> Third defect. (blocks P-4)\n\n"
+    . "## 📋 Queued\n### 🔺 Urgent\n- [ ] #11 -> Second defect. (queued 2026-09-05)\n### Normal\n- [ ] #13 -> Fourth defect. (queued 2026-09-06)\n"
+    . "- [ ] #10 -> Pipe breaks. (queued 2026-09-07)\n### Low\n";
+
+sub queue_sandbox
+{
+    my ($self) = @_;
+    my $rows = join( "\n", _row( 10, '`Low`', '`CLI`', '2026-09-01', '`a.sh`', 'Pipe breaks.' ), _row(11), _row(12), _row(13) );
+    return sandbox( $self, rows => $rows, roadmap => $QUEUE );
+}
+
+sub test_list_queue
+{
+    my ($self) = @_;
+    queue_sandbox($self);
+    my $r = $self->verb_call( 'issue', 'list', 'queue' );
+    $self->eq_or_die( $r->{exit}, 0, 'exit', $r->{err} );
+    my $out = $r->{out};
+    $self->match_or_die( $out, qr/🧱 Plan Blockers\n  #12 .*\[blocks P-3\]\n.*\n  #12 .*\[blocks P-4\]\n/, 'a blocker once per plan it blocks, with its plan', $out );
+    $self->match_or_die( $out, qr/🔺 Urgent\n  #11 .*\n.*\nNormal\n  #13 .*\n.*\n  #10 .*\n.*\nLow\n  \(none\)\n?\z/, 'the levels in order, lines in queue order, (none) for an empty level' );
+    $self->true_or_die( index( $out, 'Plan Blockers' ) < index( $out, 'Urgent' ), 'blockers first' );
+    return 1;
+}
+
+sub test_list_queue_json
+{
+    my ($self) = @_;
+    queue_sandbox($self);
+    my $r = $self->verb_call( 'issue', 'list', 'queue', 'json' );
+    $self->eq_or_die( $r->{exit}, 0, 'exit', $r->{err} );
+    my ( undef, $doc ) = AAPP::JSON::decode( $r->{out} );
+    $self->eq_or_die( $doc->{command}, 'issue list', 'the command' );
+    $self->eq_or_die( join( ',', map {"$_->{plan}:$_->{issue}{id}"} @{ $doc->{blockers} } ), 'P-3:#12,P-4:#12', 'blockers with their plan' );
+    $self->eq_or_die( join( ';', map { $_->{level} . '=' . join( ',', map { $_->{id} } @{ $_->{issues} } ) } @{ $doc->{levels} } ),
+        'urgent=#11;normal=#13,#10;low=', 'levels in order, issues in queue order' );
+    my ( undef, $list ) = AAPP::JSON::decode( $self->verb_call( 'issue', 'list', 'json' )->{out} );
+    my ($ten) = grep { $_->{id} eq '#10' } @{ $list->{issues} };
+    $self->true_or_die( AAPP::JSON::same_data( $doc->{levels}[1]{issues}[1], $ten ), 'the issue object of issue list json' );
+    return 1;
+}
+
+sub test_list_queue_with_cap_refused
+{
+    my ($self) = @_;
+    queue_sandbox($self);
+    for my $cap ( '5', 'all' ) {
+        my $r = $self->verb_call( 'issue', 'list', 'queue', $cap );
+        $self->eq_or_die( $r->{exit}, 1, "queue with $cap refused" );
+        $self->match_or_die( $r->{err} . $r->{out}, qr/one of <n>, all or queue/, 'the three named' );
+    }
     return 1;
 }
 

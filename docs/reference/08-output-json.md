@@ -100,6 +100,8 @@ One issue, the same in both documents.
 | `shown` | number | how many are listed |
 | `total` | number | how many are open |
 
+`aapp issue list queue json` lists the work queue instead (P-240): the envelope, then `blockers` (a list of `{plan, issue}`, the Plan Blockers in file order, an issue once per plan it blocks, `plan` the id its line names) and `levels` (a list of `{level, issues}`, `level` `urgent`, `normal` and `low` in that order, `issues` in queue order, `[]` for an empty level); every `issue` is the [`issue`](#issue) object of `issue list json`. No cap applies.
+
 ### `status`
 `aapp status json`: the envelope, then:
 
