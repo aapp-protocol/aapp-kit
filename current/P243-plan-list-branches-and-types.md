@@ -23,7 +23,7 @@
 1. **Fields of a lane plan (`lib/AAPP/Runner/Plan/List.pm`)**, after `worktree`, in this order:
    - `type`: `plan`, `member` (a plan with a `Group` header), `group`, or the document's own type for the others (`miniplan`, `amendment`), from `$doc->type()`.
    - `group`: a member's group id (its `Group` header); `null` otherwise.
-   - `branch`: the plan's own branch: its `Worktree` branch (`$doc->worktree()`); for a group plan its `Feature Branch`; `null` before start or without one.
+   - `branch`: the plan's own branch: its `Worktree` branch (`$doc->worktree()`); for a group plan its `Feature Branch` (`none` or empty is `null`, as `landing_branch()` reads it); `null` before start or without one.
    - `base_branch`: the branch it was cut from, its `Base` branch (`$doc->base()`); `null` before start.
    - `landing_branch`: where the plan itself lands: for a member, its group's landing branch (the group plan's `landing_branch()`: its feature branch, or its parent under `Landing: parent`); for every other plan, its `base_branch`; `null` before start.
 2. **Reference (`docs/reference/08-output-json.md`)**: the `plan list.lanes[].plans[]` table gains the five rows; `t/core/output_json.t`'s plan project (a group, a member, a plan with a Base) already checks the keys and their order against it.
