@@ -126,3 +126,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-26 | `P-243` | [`P243-plan-list-branches-and-types.md`](P243-plan-list-branches-and-types.md) | none | `cbd7c1aa` | Plan List Branches And Types |
 | 2026-12-27 | `P-242` | [`P242-implemented-status.md`](P242-implemented-status.md) | none | `7575ec41` | Implemented Status |
 | 2026-12-27 | `P-237` | [`P237-issue-archive-keeps-the-observation.md`](P237-issue-archive-keeps-the-observation.md) | none | `3dad5b79` | Issue Archive Keeps The Observation |
+| 2026-12-27 | `P-245` | [`P245-review-implemented-plans.md`](P245-review-implemented-plans.md) | #334 | `c18dc03a` | Review Implemented Plans |
