@@ -67,7 +67,7 @@
 │       ├── GroupDocs.pm   # Group plan ARCHITECTURE.md / CODEMAP.md section stamper & applier
 │       ├── Issue.pm       # Issue domain helpers, provider exchange, outbox & fix-worktree engine
 │       ├── MiniPlan.pm    # Mini plans of issue fixes and `land-now` amendments: worktree, squash, landing
-│       ├── Review.pm      # Plan review: RFC in design, signed findings and fixes in development
+│       ├── Review.pm      # Plan review: RFC in design, signed findings and fixes in development or implemented
 │       ├── Implemented.pm # 🏁 Implemented: readiness, the switch both ways, held-not-writable checks
 │       ├── Plan.pm        # Plan lifecycle, worktree (wt_*), squash (sq_*) & integration (ig_*)
 │       ├── Rebase.pm      # Named stash set-aside/put-back (refs/aapp/stash/<id>) & rebase onto a parent

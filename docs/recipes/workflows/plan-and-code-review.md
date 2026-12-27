@@ -11,13 +11,13 @@ tags: [review, rfc, multi-agent, hitl, flag, fix, check]
 ## 🎯 Goal
 Run disciplined, low-churn reviews across two distinct phases with you (the human) steering one or more agent chats:
 1. **Planning (Design) Review** (`🟣 Under Review` or `📝 Refining`, or a topic slug) — stress-test the blueprint in one shared local RFC (`aapp review draft`) before `aapp freeze`.
-2. **Implementation Review** (`⚡ In Development`) — audit the code with signed findings (`aapp review flag`) that the owning worktree resolves (`aapp review fix`) before `aapp done`.
+2. **Implementation Review** (`⚡ In Development` or `🏁 Implemented`) — audit the code with signed findings (`aapp review flag`) that the owning worktree resolves (`aapp review fix`) before `aapp done`.
 
 When you invoke `/aapp-review <id>`, the skill reads the plan's `Status` and **auto-detects** which phase applies.
 
 ## 📋 Prerequisites
 - For Design Review: a plan in `🟣 Under Review` or `📝 Refining` (or a topic slug).
-- For Implementation Review: a plan in `⚡ In Development` with code commits to inspect.
+- For Implementation Review: a plan in `⚡ In Development` or `🏁 Implemented` with code commits to inspect.
 - Familiarity with [21. Review Process](../../reference/21-review-process.md) and [Refining a Plan to Freeze](refining-a-plan-to-freeze.md).
 
 ---
@@ -61,6 +61,16 @@ Agents in separate chat windows never talk to each other directly — **you** pa
    aapp review fix done P-204 F1
    ```
    If `F1` was outside Target Files, request and land the amendment (see [16. Group Amendments](../../reference/16-group-amendments.md)), include `(R<n>)` in the task text, then run `aapp review fix done P-204 F1`. Use `aapp review fix decline P-204 F1 "<reason>"` if a finding is invalid or out of scope.
+3. **Reviewing an implemented plan before done:** a plan whose tasks are all ticked is `🏁 Implemented` and still open to findings. A finding sends it back; the last one settled returns it:
+   ```bash
+   aapp review flag P-204 file lib/AAPP/Util.pm "stale comment in parse()"
+   # F1 flagged on P-204. P-204 is back ⚡ In Development.
+   aapp review fix P-204 F1 "correct the comment"
+   # ... fix, commit with aapp commit ...
+   aapp review fix done P-204 F1
+   # F1 on P-204 is done. P-204 is now 🏁 Implemented.
+   aapp done P-204
+   ```
 
 ---
 

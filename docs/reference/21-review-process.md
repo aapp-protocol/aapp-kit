@@ -5,7 +5,7 @@ description: Design reviews via local RFCs (aapp review draft) and implementatio
 
 # 🔍 21. Review Process
 
-AAPP separates **Design Review** (while a blueprint is open for design) from **Implementation Review** (while a blueprint is in development). The plan's `Status` enforces which phase is active; `/aapp-review` follows the same split.
+AAPP separates **Design Review** (while a blueprint is open for design) from **Implementation Review** (while a blueprint is in development or implemented). The plan's `Status` enforces which phase is active; `/aapp-review` follows the same split.
 
 | Plan Status | Phase | Entry Command | Where Output Lives |
 | :--- | :--- | :--- | :--- |

@@ -1,6 +1,6 @@
 ---
 name: aapp-review
-description: Review a plan. In design, through its RFC; in development, through signed findings the implementer answers with fixes before done.
+description: Review a plan. In design, through its RFC; in development or implemented, through signed findings the implementer answers with fixes before done.
 disable-model-invocation: false
 argument-hint: "[plan-id or topic-slug]"
 ---
@@ -15,7 +15,7 @@ Review one plan, or a topic that has no plan yet. The plan's Status decides the 
 1. Run `aapp help review` once, then `aapp plan status <id>` and read the plan's Status.
 2. **No plan yet** (a topic or a pickup idea): go to Step 2 with its slug.
 3. **🟣 Under Review or 📝 Refining:** a design review (Step 2).
-4. **⚡ In Development:** an implementation review (Step 3).
+4. **⚡ In Development or 🏁 Implemented:** an implementation review (Step 3).
 5. **🔷 Frozen, 🟥 BLOCKED, ✅ Done:** stop; tell the user the plan is not open to review in that Status.
 
 ### Step 2: Design review (the plan's RFC)
@@ -36,8 +36,9 @@ Review one plan, or a topic that has no plan yet. The plan's Status decides the 
    - `aapp review fix <id> F<n> "<task>"`: a task in §8 (name its amendment request as `(R<n>)` when the file is outside the targets);
    - `aapp review fix done <id> F<n>`: the task done;
    - `aapp review fix decline <id> F<n> "<reason>"`: declined, with the reason.
-4. `aapp review check <id>` lists what is still open (exit 1); a `pre-done` gate that runs it refuses `done` until every finding is answered.
-5. Report the findings flagged to the user.
+4. The Status follows the findings: a finding flagged on a 🏁 Implemented plan takes it back ⚡ In Development; the last finding settled (`fix done` or `fix decline`) on a plan whose §3 tasks are all ticked turns it 🏁 Implemented again. The command's message names the switch.
+5. `aapp review check <id>` lists what is still open (exit 1); a `pre-done` gate that runs it refuses `done` until every finding is answered.
+6. Report the findings flagged to the user.
 
 ---
 *Canonical Specification: Refer to `.agents/AGENTS.md` for full protocol governance.*

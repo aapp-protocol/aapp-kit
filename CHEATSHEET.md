@@ -45,7 +45,7 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp plan status <id> [ tasks \| questions \| amendments \| review \| targets \| commits \| members \| all ] [ json ]` | **✅ Yes** | One plan, live or archived: a summary line per part (branch, commits, issues, tasks, questions, amendments, review, targets; a group's members), each naming its token; a token lists its part, `all` every part |
 | `aapp plan list [ queue ] [ json ]` | **✅ Yes** | The plans in `current/` in lanes from the status registry, queued plans first; `queue`: the plans queue (`.plans/plans_road_map.md`) by level |
 | `aapp review draft ( <id> \| <slug> )` | **✅ Yes** | Design review: write a plan's (or a topic's) RFC in `.plans/pickup/`, from the template; local, not committed (`/aapp-review`) |
-| `aapp review flag <id> [ file <path> ] "<finding>"` | **✅ Yes** | Implementation review: sign a finding into the ⚡ plan's §7, from any checkout |
+| `aapp review flag <id> [ file <path> ] "<finding>"` | **✅ Yes** | Implementation review: sign a finding into the ⚡ or 🏁 plan's §7 (a finding takes a 🏁 plan back ⚡), from any checkout |
 | `aapp review fix <id> F<n> "<task>"` / `fix done <id> F<n>` / `fix decline <id> F<n> "<reason>"` | **✅ Yes** | The implementer answers a finding from the plan's own checkout: a task in §8, ticked, or declined with a reason |
 | `aapp review check <id>` | **✅ Yes** | Lists open findings and unticked fixes; exit 1 while any is open |
 | `aapp freeze <id>` | **✅ Yes** | Lock blueprint blast radius & design into frozen backlog spec |
