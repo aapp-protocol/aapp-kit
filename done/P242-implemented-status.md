@@ -6,26 +6,11 @@
 * **Changelog:** Added: a plan whose tasks are all ticked and whose review items are settled turns Implemented
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** ✅ Done
 * **Base:** `cbd7c1aa` (develop)
 * **Worktree:** .workspace/P242 (plan/P242-implemented-status)
-* **Commits:** `dac5e101`, `4817e1c8`, `e44513fb`, `649c3b50`, `07c63f25`, `2c8c428f`, `469df205`, `fae0fc95`, `e8c2ba1b`, `013c1d4b`, `9378d5cd`, `7d0c76b3`, `43bfba88`, `80c21ff9`, `65d772a9`, `d1d3ee67`
+* **Commits:** `7575ec41`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-INVARIANTS v0.9.0 -->
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit [ note "<text>" ] [ agent <Agent> vendor <Vendor> model <Model> ] "<msg>"` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking* (a bug, gap or stale text, including outside your Target Files): do not fix it; log it as an issue (`aapp issue log <sev> <type> file <path> [ file <path> ]... "<symptom>"`) and continue your plan.
->    - *Blocking and unrelated to this plan's change* (even in one of your own Target Files): run `aapp issue hotfix file <path> [ file <path> ]... "<symptom>"` (`plan` after `hotfix` when it clearly needs its own plan) and stop; it logs the issue, queues it and blocks this plan (in a single checkout it also stashes your uncommitted work in those files). The fix runs in the main checkout (`aapp issue fix next-blocker`).
->    - *Caused by this plan's change, or in code it must rewrite anyway*: that is plan work; fix it here.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants. A group member (`* **Group:**`) leaves both to its group plan's `## Architecture & Codemap` section, which the group's `done` applies.
-> 8. **Fail-Closed Invariant**: Silent fallbacks (`|| true`, `|| pwd`, unchecked defaults, empty catch blocks) are strictly prohibited. Every operation must fail closed with a clear diagnostic unless a fallback is explicitly justified in code comments and registered under §2's Fallback Inventory.
-> 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/pickup/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty, and update its `Handoff State` before yielding. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file; never cite the scratch file in a plan, a commit or the changelog.
-> 10. **Project Rules**: Apply every rule in `.agents/PROJECT.MD` while implementing: its conventions, checks and documentation targets bind this plan as much as the invariants above.
 <!-- AAPP-PROTOCOL:END -->
 
 ---
@@ -164,6 +149,16 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - [ ] `docs/reference/04-plugin-and-hook-engine.md` -> The two hooks.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The status in the verbs that read it.
 - [ ] `docs/reference/08-output-json.md` -> `implemented` among the status slugs.
+- [x] `t/core/event_telemetry.t` -> R1 (by P-242)
+- [x] `t/verb/status.t` -> R2 (by P-242)
+- [x] `lib/docs/verbs/status.md` -> R3 (by P-242)
+- [x] `t/verb/plan/active.t` -> R4 (by P-242)
+- [x] `t/core/plan_resolver.t` -> R5 (by P-242)
+- [x] `lib/docs/core/plan_resolver.md` -> R6 (by P-242)
+- [x] `t/verb/issue.t` -> R7 (by P-242)
+- [x] `lib/docs/verbs/issue.md` -> R8 (by P-242)
+- [x] `t/core/group_docs.t` -> R9 (by P-242)
+- [x] `lib/docs/core/group_docs.md` -> R10 (by P-242)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Issue/Fix.pm` -> `issue fix … group` retargets only to a group In Development; an implemented group takes no new fix.
@@ -171,16 +166,26 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 ### Amendments
 - **DEV-1** 2026-12-26 · `lib/AAPP/Plan.pm` · group done's own docs commit passes the implemented refusal through AAPP_DONE_COMMIT, set only by group_done_docs (done stays allowed)
 - **DEV-2** 2026-12-26 · `lib/docs/core/event_telemetry.md` · Unchanged: it names only event_telemetry.t tests, not a target; plan.implemented/reopened and their hooks are tested in implemented.t — withdrawn: rejected by the developer; R1 tests the events in event_telemetry.t
-- **R1** 2026-12-27 · P-242 · `t/core/event_telemetry.t` · plan.implemented and plan.reopened hook test beside the event_telemetry contract — committed
-- **R2** 2026-12-27 · P-242 · `t/verb/status.t` · briefing shows an implemented plan's progress — committed
-- **R3** 2026-12-27 · P-242 · `lib/docs/verbs/status.md` · contract line for the implemented progress test — committed
-- **R4** 2026-12-27 · P-242 · `t/verb/plan/active.t` · auto-discovery finds an implemented plan — committed
-- **R5** 2026-12-27 · P-242 · `t/core/plan_resolver.t` · health pair7 counts implemented plans — committed
-- **R6** 2026-12-27 · P-242 · `lib/docs/core/plan_resolver.md` · contract line for the pair7 implemented test — committed
-- **R7** 2026-12-27 · P-242 · `t/verb/issue.t` · issue close names an implemented plan listing a fixed file — committed
-- **R8** 2026-12-27 · P-242 · `lib/docs/verbs/issue.md` · contract line for the implemented listing test — committed
-- **R9** 2026-12-27 · P-242 · `t/core/group_docs.t` · an implemented group's stale section names group refresh — committed
-- **R10** 2026-12-27 · P-242 · `lib/docs/core/group_docs.md` · contract line for the implemented refresh hint — committed
+- **R1** 2026-12-27 · P-242 · `t/core/event_telemetry.t` · plan.implemented and plan.reopened hook test beside the event_telemetry contract — closed · landed `7575ec41`
+- **R2** 2026-12-27 · P-242 · `t/verb/status.t` · briefing shows an implemented plan's progress — closed · landed `7575ec41`
+- **R3** 2026-12-27 · P-242 · `lib/docs/verbs/status.md` · contract line for the implemented progress test — closed · landed `7575ec41`
+- **R4** 2026-12-27 · P-242 · `t/verb/plan/active.t` · auto-discovery finds an implemented plan — closed · landed `7575ec41`
+- **R5** 2026-12-27 · P-242 · `t/core/plan_resolver.t` · health pair7 counts implemented plans — closed · landed `7575ec41`
+- **R6** 2026-12-27 · P-242 · `lib/docs/core/plan_resolver.md` · contract line for the pair7 implemented test — closed · landed `7575ec41`
+- **R7** 2026-12-27 · P-242 · `t/verb/issue.t` · issue close names an implemented plan listing a fixed file — closed · landed `7575ec41`
+- **R8** 2026-12-27 · P-242 · `lib/docs/verbs/issue.md` · contract line for the implemented listing test — closed · landed `7575ec41`
+- **R9** 2026-12-27 · P-242 · `t/core/group_docs.t` · an implemented group's stale section names group refresh — closed · landed `7575ec41`
+- **R10** 2026-12-27 · P-242 · `lib/docs/core/group_docs.md` · contract line for the implemented refresh hint — closed · landed `7575ec41`
+- R1 2026-12-27 · `t/core/event_telemetry.t` · plan.implemented and plan.reopened hook test beside the event_telemetry contract (by P-242, landed `7575ec41`)
+- R2 2026-12-27 · `t/verb/status.t` · briefing shows an implemented plan's progress (by P-242, landed `7575ec41`)
+- R3 2026-12-27 · `lib/docs/verbs/status.md` · contract line for the implemented progress test (by P-242, landed `7575ec41`)
+- R4 2026-12-27 · `t/verb/plan/active.t` · auto-discovery finds an implemented plan (by P-242, landed `7575ec41`)
+- R5 2026-12-27 · `t/core/plan_resolver.t` · health pair7 counts implemented plans (by P-242, landed `7575ec41`)
+- R6 2026-12-27 · `lib/docs/core/plan_resolver.md` · contract line for the pair7 implemented test (by P-242, landed `7575ec41`)
+- R7 2026-12-27 · `t/verb/issue.t` · issue close names an implemented plan listing a fixed file (by P-242, landed `7575ec41`)
+- R8 2026-12-27 · `lib/docs/verbs/issue.md` · contract line for the implemented listing test (by P-242, landed `7575ec41`)
+- R9 2026-12-27 · `t/core/group_docs.t` · an implemented group's stale section names group refresh (by P-242, landed `7575ec41`)
+- R10 2026-12-27 · `lib/docs/core/group_docs.md` · contract line for the implemented refresh hint (by P-242, landed `7575ec41`)
 
 ---
 
@@ -192,6 +197,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-27:** Plan implementation completed and archived to done/.
 * **2026-12-26:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-12-26:** Design review: the design lock stays and covers `implemented` (no added §3 task); an empty §3, an empty group and a mini plan are never ready; four `Plan.pm` checks listed; `group remove` and the old group of `group add` run the switch; `group info` tail, pre-commit order, `MANUAL.md`, `.agents/CODEMAP.md`.
