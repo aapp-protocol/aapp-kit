@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-27
 * **Target Issue:** #341
 * **Plan ID:** P-249
-* **Changelog:** Changed: Retire Doc Write Check
+* **Changelog:** Changed: plan writes no longer leave hash files in `.plans/pickup/`; the doc write check and its hook sample are gone
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,67 +15,68 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`AAPP::Doc::save` records a SHA-256 of every file it writes under the plans root in `.plans/pickup/doc-hashes/`; `move` carries it and `aapp plan commit` re-records it. The only reader is `write_check`, reached through the opt-in sample `examples/hooks/doc-write-check.sample`, which warns about plans written outside `save`. It served the `AAPP::Doc` migration; the plan-file lease in `save` and the pre-commit gate now guard plan writes. Every save still writes a hash file nobody reads, and orphans pile up (a removed mini plan keeps its hash).
+
+Goal: remove the hashing, the write check, its log path and the sample. Clean break.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- `lib/AAPP/Doc.pm`: `save` stops recording a hash; `move` stops carrying one. Removed: `_hash_file`, `_record_hash`, `_write_hash`, `_file_sha`, `_read_hash`, `record_text`, `write_check`, `write_check_report`, and `use Digest::SHA` (no other user in the module).
+- `lib/AAPP/Paths.pm`: `doc_hash_dir` and `doc_gate_log` removed.
+- `lib/AAPP/CommitEngine.pm`: the `record_text` call after a plans commit removed, with its `require AAPP::Doc` (its only use there).
+- `examples/hooks/doc-write-check.sample`: deleted. `aapp hooks list` lists samples from the folder, so no catalog changes.
+- Unchanged: the plan-file lease (`AAPP::Lease`, its own start hashes), `GroupDocs` section checksums, hook registry hashes.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
+- **Compatibility Mode**: `Clean Break`
+- **Fallback Inventory**: `None (Clean Break)`. Existing `.plans/pickup/doc-hashes/` folders in other clones are left as they are: the kit neither reads nor removes them (gitignored, local).
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Tests and contracts
+- [ ] Task 1.1: `t/core/doc.t`: remove `test_hash_recorded_and_moved`, `test_write_check_names_outside_writes`, `test_write_check_report_warns_once`, `test_write_check_report_keeps_recorded_hash`, `test_handler_warns_never_refuses`; `lib/docs/core/doc.md`: remove their five contract lines and the hash text of `save`, `move`, `write_check`, `write_check_report`. The moved plan's inode stays tested by `test_move_keeps_inode`.
+- [ ] Task 1.2: `t/verb/plan/commit.t`: remove `test_plan_commit_records_hash`; `lib/docs/verbs/plan.md`: remove its contract line.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Code
+- [ ] Task 2.1: `lib/AAPP/Doc.pm`: remove the hashing from `save` and `move` and the subs listed in §2.
+- [ ] Task 2.2: `lib/AAPP/Paths.pm`: remove `doc_hash_dir` and `doc_gate_log`.
+- [ ] Task 2.3: `lib/AAPP/CommitEngine.pm`: remove the `record_text` call.
+- [ ] Task 2.4: delete `examples/hooks/doc-write-check.sample`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
-
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+- [ ] Task 3.1: `grep -rn` the removed names (`record_text`, `write_check`, `doc_hash_dir`, `doc_gate_log`, `doc-hashes`, `doc-gate`, `AAPP_DOC_GATE_LOG`, `doc-write-check`) across `lib`, `t`, `docs`, `examples`, `templates`, `.agents`: no hit left. Run `aapp test`.
+- [ ] Task 3.2: `.agents/CODEMAP.md`: the `lib/AAPP/Doc.pm` line drops the hash and write-check clauses.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Doc.pm` -> hashing and write check removed (Task 2.1).
+- [ ] `lib/AAPP/Paths.pm` -> `doc_hash_dir`, `doc_gate_log` removed (Task 2.2).
+- [ ] `lib/AAPP/CommitEngine.pm` -> `record_text` call removed (Task 2.3).
+- [ ] `examples/hooks/doc-write-check.sample` -> deleted (Task 2.4).
+- [ ] `lib/docs/core/doc.md` -> contract text and five test lines removed (Task 1.1).
+- [ ] `t/core/doc.t` -> five tests removed (Task 1.1).
+- [ ] `lib/docs/verbs/plan.md` -> one test line removed (Task 1.2).
+- [ ] `t/verb/plan/commit.t` -> one test removed (Task 1.2).
+- [ ] `.agents/CODEMAP.md` -> `Doc.pm` line updated (Task 3.2).
+- [ ] `CHANGELOG.md` -> the plan's entry, written by `aapp commit`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Lease.pm` -> lease start hashes are a different mechanism and stay.
+- [ ] `ARCHITECTURE.md` -> its hash mentions are the lease's; no change.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-12-27:** Plan initialized from `pickup.md`.
-* **2026-12-27:** Refined blast radius and locked module boundaries.
-
+* **2026-12-27:** Promoted from #341; callers, tests and contract lines inventoried.
