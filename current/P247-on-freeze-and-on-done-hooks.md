@@ -48,7 +48,7 @@ Goal:
 - `AAPP::Hook::default_mode`: `on-pickup` defaults to `notify` (the other `on-*` stay `gate`).
 
 ### 2.4 Hook runs in the log
-- `AAPP::HookDispatcher::dispatch_single_handler`: every run writes one log line, `[ HOOK ] <event> <handler> <mode> <status> exit <n>`; a failure, a veto or a timeout adds the last lines (at most 20) of the handler's error output, through `AAPP::Logger::log_output`, without emoji.
+- Every handler run already writes one `[EVENT]` JSON line to `aapp.logFile`: the `hook dispatch` event (`AAPP::Logger::log_event`). That line gains `exit` (the handler's exit code) and, on a failure, a veto or a timeout, `stderr`: the handler's error output as one JSON string (newlines escaped), cut to its last 500 characters. One run, one line; no second format.
 - The first handler run with `aapp.logFile` absent at every level sets it in the repository's config to `aapp.log` (in the common Git directory) and prints one notice naming the file. A value set to empty stays off: the person chose no log.
 
 ### 2.5 Catalog and lists (#339)
@@ -72,7 +72,7 @@ Goal:
 - [ ] Task 1.2: `t/verb/plan/freeze-start.t`: `test_on_freeze_refusal_starts_nothing` (no lock, no worktree, no commit; `on-start` not run).
 - [ ] Task 1.3: `t/verb/plan/done.t`: `test_on_done_refusal_restores_archive` (plan back in current/, ledgers unchanged, branch not landed) and `test_on_done_runs_before_archive` (the handler sees the plan still in current/ and the branch landed; its edit to a plans-worktree file is in the done commit).
 - [ ] Task 1.4: `t/verb/pickup.t`: `test_on_pickup_lines_join_the_commit` (a handler's idea is in the `pickup(add)` commit), `test_on_pickup_on_list_commits_pull` (`pickup(pull)` before the list), `test_on_pickup_bad_line_restored` (a line failing the check is put back; the local idea still commits), `test_on_pickup_failure_never_blocks` (a failing handler: warning, idea committed).
-- [ ] Task 1.5: `t/core/hooks.t`: `test_hook_run_logged` (status and exit code in the log; a failure's error output too) and `test_log_file_set_on_first_run` (absent key set to `aapp.log`; an empty value left off).
+- [ ] Task 1.5: `t/core/hooks.t`: `test_hook_run_logged` (one JSON line per run: status and exit code; a failure's error output as one escaped string) and `test_log_file_set_on_first_run` (absent key set to `aapp.log`; an empty value left off).
 
 ### Phase 2: Core Implementation
 - [ ] Task 2.1: §2.1 in `lib/AAPP/Runner/Plan/Freeze.pm`, `lib/AAPP/Runner/Plan/Start.pm` and `lib/AAPP/Plan.pm`.
