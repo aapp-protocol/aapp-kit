@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-27
 * **Target Issue:** #310
 * **Plan ID:** P-261
-* **Changelog:** Changed: Done Refuses Open Tasks
+* **Changelog:** Changed: `done` refuses a plan with open §3 tasks; a dropped task is closed by `aapp amend deviation <id> task <n.m>`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,68 +15,108 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`aapp done` archives a plan with no §3 task ticked: it checks only Required Tests boxes and review items (#310). A plan is archived as finished, so every task must be closed first. A task given up must not block `done` forever: it is closed by a deviation, which records why in the amendment ledger.
+
+Scope: the first two points of pickup `task-gates-phase-checkpoints.md` (done refuses open tasks; deviation-closed tasks). Phase checkpoints stay out.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### Closed tasks (`AAPP::Doc::Plan`)
+- `AAPP::Doc::Body::checkbox_parse` reads a third box state, `- [-]`: `{ ticked => 0, dropped => 1, text }`. Every caller keeps its meaning of `ticked`.
+- `task_boxes($doc)`: §3's checkboxes, each with `closed`: ticked, or dropped with a trailing `(DEV-<k>)` naming a deviation in force (not withdrawn) in the plan's `### Amendments` (`AAPP::Amend::deviations`).
+- `task_counts` counts closed boxes; `open_tasks($doc)` lists the texts of the others; `next_task` skips closed ones. One reader for `done`, `implemented_ready`, `plan status` and `aapp status`.
+
+### `done` refuses open tasks (`AAPP::Runner::Plan::Done`)
+- `tasks_gate`, after `tdd_gate` (its Required Tests message stays the first answer for a TDD plan) and before `commits_gate`: a plan in no group or a member (not a group plan; a mini plan never reaches `done`) with `open_tasks` → exit 1, `Plan has open §3 tasks:` and each, then `Tick each finished task (aapp plan commit), or close a dropped one with 'aapp amend deviation <id> task <n.m> "<reason>"'.` Before any lock or landing.
+
+### Closing a dropped task (`aapp amend deviation … task <n.m>`)
+- `aapp amend deviation <pid> [ file <path> ] [ task <n.m> ] "<reason>"`: `task` names an open §3 line `Task <n.m>:`; the deviation line is written as today, and that task line becomes `- [-] Task <n.m>: … (DEV-<k>)`, in the same `amend(deviation):` commit. An unknown or closed task is refused, nothing written.
+- `aapp amend withdraw <pid> DEV-<k>` puts a task it closed back to `- [ ] Task <n.m>: …` (the `(DEV-<k>)` dropped) in its commit.
+- Both run the implemented switch (`AAPP::Implemented`, triggers `amend deviation`, `amend withdraw`) in their commit: closing the last open task can make a plan ready; a withdraw reopens it.
+- A hand edit to `[-]` stays refused by the design lock (`ticks()` accepts ` `, `x`, `X` only): a task is dropped only through a deviation.
+
+### Tests
+- Test plans reach `done` with their tasks ticked: `AAPP::Tests::tick_tasks($doc)` ticks every `- [ ] Task` line; `tasks_ticked($id)` does it for a plan in `current/` and commits that file alone in `.plans`, unsigned and without hooks (no implemented switch). A plan with nothing to tick is left alone; one with an uncommitted edit dies (tick before the edit). The `done` helpers call it; a test that snapshots `.plans` or sets a trap (a lock, a signing failure) calls it first; a plan whose commits are recorded by hand is ticked at setup.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Closed tasks
+- [ ] Task 1.1: `checkbox_parse` reads `[-]`; `task_boxes`, `open_tasks`; `task_counts` and `next_task` through them (§2 Closed tasks). Tests: `t/core/doc_body.t::test_checkbox_dropped` (new), `t/core/doc_plan.t::test_task_boxes_closed_by_deviation` (new: ticked closed; dropped with a deviation in force closed; dropped with a withdrawn or missing one open; counts and next task follow).
+- [ ] Task 1.2: `plan status` lists a dropped task as `[-]`. Test: `t/verb/plan/status.t::test_tasks_show_dropped` (new).
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: done refuses open tasks
+- [ ] Task 2.1: the refusal in `done` (§2). Test: `t/verb/plan/done.t::test_done_refuses_open_tasks` (new: open tasks listed, nothing changed; a deviation-closed task passes).
+- [ ] Task 2.2: `AAPP::Tests::tick_tasks` and `tasks_ticked`; their calls in the `done` helpers of `t/core/integrate.t`, `t/actions/E0.pm` (`verb_ok`), `t/actions/E6.pm` (`started_plan` ticks at setup; `done_case`, `done_call`), `t/core/event_telemetry.t` (`posted`), and before the `done` calls of `t/verb/plan/done.t` (`done_ready`), `t/verb/issue.t` and `t/core/hooks.t` (A582).
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: deviation closes a task
+- [ ] Task 3.1: `amend deviation … task <n.m>` and the withdraw undo, with the implemented switch (§2). Tests: `t/verb/amend.t::test_deviation_closes_task` (new: the task line `[-] … (DEV-k)` and the deviation in one commit; unknown or closed task refused; the last task closed turns the plan Implemented), `t/verb/amend.t::test_withdraw_reopens_task` (new).
 
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+### Phase 4: Documentation
+- [ ] Task 4.1: contracts `lib/docs/core/doc_body.md`, `lib/docs/core/doc_plan.md`, `lib/docs/verbs/plan.md` (`done` refusal; `status` `[-]`), `lib/docs/verbs/amend.md` (`task`, withdraw), `lib/docs/core/implemented.md` (closed tasks, triggers).
+- [ ] Task 4.2: `MANUAL.md`, `docs/reference/01-lifecycle-state-machine.md` (done preconditions, Implemented ready), `docs/reference/02-cli-commands-and-verbs.md` (`amend deviation … task`), `docs/reference/16-group-amendments.md` (deviation closes a task), `docs/reference/09-event-telemetry.md` and `docs/reference/04-plugin-and-hook-engine.md` (triggers), `templates/documents/plan-template.md` (§3 note: a dropped task closes by a deviation), `.agents/CODEMAP.md`.
+
+### Phase 5: Verification
+- [ ] Task 5.1: Run the full kit suite (`./aapp test`) and syntax checks.
+- [ ] Task 5.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Doc/Body.pm` -> `checkbox_parse` reads `[-]` (Task 1.1).
+- [ ] `lib/AAPP/Doc/Plan.pm` -> `task_boxes`, `open_tasks`, `task_counts`, `next_task` (Task 1.1).
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> `[-]` in the task list (Task 1.2).
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> the open-task refusal (Task 2.1).
+- [ ] `lib/AAPP/Runner/Amend.pm` -> `deviation … task`, withdraw undo, implemented switch (Task 3.1).
+- [ ] `lib/AAPP/Tests.pm` -> `tasks_ticked` (Task 2.2).
+- [ ] `t/core/doc_body.t` -> new test (Task 1.1).
+- [ ] `t/core/doc_plan.t` -> new test (Task 1.1).
+- [ ] `t/verb/plan/status.t` -> new test (Task 1.2).
+- [ ] `t/verb/plan/done.t` -> new test; ticks before done (Tasks 2.1, 2.2).
+- [ ] `t/verb/amend.t` -> new tests (Task 3.1).
+- [ ] `t/core/integrate.t` -> ticks in its done helpers (Task 2.2).
+- [ ] `t/actions/E0.pm` -> ticks in `verb_ok` for done (Task 2.2).
+- [ ] `t/actions/E6.pm` -> `done_call` (Task 2.2).
+- [ ] `t/core/event_telemetry.t` -> ticks before done (Task 2.2).
+- [ ] `t/verb/issue.t` -> ticks before done (Task 2.2).
+- [ ] `t/core/hooks.t` -> ticks before done (Task 2.2).
+- [ ] `lib/docs/core/doc_body.md` -> contract (Task 4.1).
+- [ ] `lib/docs/core/doc_plan.md` -> contract (Task 4.1).
+- [ ] `lib/docs/verbs/plan.md` -> contract (Task 4.1).
+- [ ] `lib/docs/verbs/amend.md` -> contract (Task 4.1).
+- [ ] `lib/docs/core/implemented.md` -> contract (Task 4.1).
+- [ ] `MANUAL.md` -> invariants (Task 4.2).
+- [ ] `docs/reference/01-lifecycle-state-machine.md` -> done, Implemented (Task 4.2).
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> amend deviation task (Task 4.2).
+- [ ] `docs/reference/16-group-amendments.md` -> deviation closes a task (Task 4.2).
+- [ ] `docs/reference/09-event-telemetry.md` -> triggers (Task 4.2).
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> triggers (Task 4.2).
+- [ ] `templates/documents/plan-template.md` -> §3 note (Task 4.2).
+- [ ] `.agents/CODEMAP.md` -> Doc::Plan readers (Task 4.2).
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> `ticks()` stays as is: `[-]` comes only through a deviation.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. Write `*(None — design is fully specified)*` only when a plan has no open questions at draft time.*
-*Do NOT invent already-decided questions or answer questions yourself.*
-*Once the developer answers a question, do NOT delete it — check it off and record the decision taken (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [x] **Question 1:** Scope: done refusal and deviation-closed tasks only, or phase checkpoints too? — **Decision:** points 1 and 2 only; phase checkpoints later.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-27:** Plan initialized from `pickup.md`.
-* **2026-12-27:** Refined blast radius and locked module boundaries.
-
+* **2026-12-27:** Plan initialized from issue #310.
+* **2026-12-27:** Design, tasks and Target Files written; test fallout measured on a prototype.
