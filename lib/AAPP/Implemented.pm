@@ -29,8 +29,9 @@ our $DONE_ENV = 'AAPP_DONE_COMMIT';
 our $ARCHIVED = qr{^(?:done|release/[^/]+)\z};
 
 # Usage     : if ( implemented_ready($plan_file) ) { ... }
-# Purpose   : Whether a plan's work is finished: no open review item, and every §3 task ticked (a plan or
-#             a member), or every member archived (a group plan); a mini plan never.
+# Purpose   : Whether a plan's work is finished: no open review item, and every §3 task ticked with, in
+#             atomic commit mode, its commit recorded (a plan or a member), or every member archived (a
+#             group plan); a mini plan never.
 # Returns   : 1 or 0.
 sub implemented_ready
 {
@@ -45,7 +46,9 @@ sub implemented_ready
         return @board && !@open ? 1 : 0;
     }
     my ( $done, $total ) = AAPP::Doc::Plan::task_counts($doc);
-    return $total > 0 && $done == $total ? 1 : 0;
+    return 0 if $total == 0 || $done != $total;
+    return 0 if AAPP::Config::commit_mode() eq 'atomic' && !$doc->commits();
+    return 1;
 }
 
 # Usage     : if ( review_open($plan_file) ) { ... }

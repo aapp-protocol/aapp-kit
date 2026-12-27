@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Implemented    ();
 use AAPP::Plan           ();
 use AAPP::Runner::Commit ();
 
@@ -54,12 +55,12 @@ sub run
         return AAPP::Runner::Commit::answer( $c, $w_rc, $w_why );
     }
     my $what = @short ? scalar(@short) . ' commit(s)' : 'none';
-    my ( $p_rc, $p_why ) = AAPP::Runner::Commit::record_plan( $c, "plan(record): record $what for $c->{pid}" );
+    my ( $p_rc, $p_why, $change ) = AAPP::Runner::Commit::record_plan( $c, "plan(record): record $what for $c->{pid}" );
     if ( $p_rc != RETURN_OK ) {
         return AAPP::Runner::Commit::answer( $c, $p_rc, "Failed to commit the plan record in the .plans worktree.\n   $p_why" );
     }
     AAPP::Runner::Commit::observed( 'record', $c, '', '', 0 );
-    return AAPP::Runner::Commit::answer( $c, RETURN_OK, "$c->{pid} records " . ( @short ? join( ', ', @short ) : 'no commit' ) . '.', { plan_id => $c->{pid}, commits => \@short } );
+    return AAPP::Runner::Commit::answer( $c, RETURN_OK, AAPP::Implemented::note( "$c->{pid} records " . ( @short ? join( ', ', @short ) : 'no commit' ) . '.', $change ), { plan_id => $c->{pid}, commits => \@short } );
 }
 
 1;

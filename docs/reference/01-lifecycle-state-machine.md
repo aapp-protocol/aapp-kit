@@ -118,8 +118,8 @@ Settings: [Commits & Changelog](03-configuration-matrix.md#commits--changelog).
 ### 3.4b Implemented (`🏁 Implemented`)
 No verb sets it: the switch runs inside the commit of the change that triggers it, both ways.
 
-- **Ready:** a plan or member with at least one §3 task, every one ticked, and no review item open (no §7 finding `open` or `planned`, no §8 fix unticked); a group plan with at least one member, every member archived. A mini plan never turns implemented.
-- **Triggers:** `aapp plan commit`, `aapp review flag`, `aapp review fix`, a member's `aapp done` (on its group), `aapp group add` and `aapp group remove`. The command's message names the switch: `P-3 is now 🏁 Implemented.` or `P-3 is back ⚡ In Development.`
+- **Ready:** a plan or member with at least one §3 task, every one ticked, in atomic commit mode its commit recorded (`* **Commits:**`), and no review item open (no §7 finding `open` or `planned`, no §8 fix unticked); a group plan with at least one member, every member archived. A mini plan never turns implemented.
+- **Triggers:** `aapp plan commit`, `aapp commit` (its `plan(record):` commit, also for `amend`, `adopt` and `record`), `aapp review flag`, `aapp review fix`, a member's `aapp done` (on its group), `aapp group add` and `aapp group remove`. The command's message names the switch: `P-3 is now 🏁 Implemented.` or `P-3 is back ⚡ In Development.`
 - **Back:** an unticked task or a new finding takes the plan back `⚡ In Development`.
 - **Held, not writable:** the plan keeps its Target Files from other plans (start, conflict checks, claims, the write guard's held scan) but the write guard, the pre-commit gate and `aapp commit` refuse its code, and `aapp amend request` refuses new requests.
 - **Events:** `plan.implemented` and `plan.reopened` (`plan_id`, `trigger`); hooks `post-implemented` and `post-reopened`.

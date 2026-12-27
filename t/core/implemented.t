@@ -31,9 +31,9 @@ sub call
 # Returns   : 1 or 0.
 sub ready { my ( $self, $file ) = @_; return call( $self, 'implemented_ready', $file )->{ret}[0]; }
 
-# Usage     : my $file = plan($self, $name, \@tasks, findings => [...], fixes => [...], status => '…')
-# Purpose   : A plan in current/ with the §3 tasks given ('x' ticked, ' ' not), and §7 findings and §8
-#             fix tasks as written.
+# Usage     : my $file = plan($self, $name, \@tasks, findings => [...], fixes => [...], status => '…', commits => '…')
+# Purpose   : A plan in current/ with the §3 tasks given ('x' ticked, ' ' not), §7 findings and §8 fix
+#             tasks as written, and one recorded commit unless commits says otherwise.
 # Returns   : The file, relative to the project.
 sub plan
 {
@@ -45,7 +45,7 @@ sub plan
         $file,
         AAPP::Tests::plan_fixture(
             "🗺️ Plan $id: Fixture",
-            [ 'Plan ID' => $id, Status => $opt{status} // '⚡ In Development', Commits => 'none' ],
+            [ 'Plan ID' => $id, Status => $opt{status} // '⚡ In Development', Commits => $opt{commits} // '`abc1234`' ],
             [ 'Context & Architectural Goal', 'Fixture plan.' ],
             [ 'Implementation Steps', map { "- [$tasks->[$_]] Task 1." . ( $_ + 1 ) . ': a step.' } 0 .. $#{$tasks} ],
             ( $opt{findings} ? [ 'Implementation Review', @{ $opt{findings} } ] : () ),
@@ -99,6 +99,20 @@ sub test_ready_plans
     $self->eq_or_die( ready( $self, plan( $self, 'P2-one-unticked', [ 'x', ' ' ] ) ), 0, 'a task unticked' );
     $self->eq_or_die( ready( $self, plan( $self, 'P3-no-task', [] ) ),               0, 'no §3 task' );
     $self->eq_or_die( ready( $self, plan( $self, 'fix-9', ['x'] ) ),                 0, 'a mini plan never' );
+    return 1;
+}
+
+sub test_ready_atomic_needs_commit
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'atomic' );
+    my ( undef, $gfile, $m1 ) = group( $self, 1 );
+    archive($m1);
+    $self->eq_or_die( ready( $self, $gfile ), 1, 'a group plan needs no commit of its own' );
+    $self->eq_or_die( ready( $self, plan( $self, 'P11-no-commit', ['x'], commits => 'none' ) ), 0, 'atomic, no commit recorded' );
+    $self->eq_or_die( ready( $self, plan( $self, 'P12-committed', ['x'] ) ),                    1, 'atomic, its commit recorded' );
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'microcommits' );
+    $self->eq_or_die( ready( $self, plan( $self, 'P13-micro', ['x'], commits => 'none' ) ), 1, 'microcommits, no commit recorded' );
     return 1;
 }
 

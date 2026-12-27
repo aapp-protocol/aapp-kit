@@ -153,6 +153,7 @@ sub test_status_switch_events
     posted( $self, 'post-refine', 'plan', 'commit', $id, 'resolve questions and targets' );
     posted( $self, 'post-freeze', 'freeze', $id );
     posted( $self, 'post-start',  'start',  $id );
+    $self->ok_cmd( 'aapp', 'commit', 'record', $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r );
     my $text = AAPP::Tests::read_text($file);
     AAPP::Tests::plan_hand_edit( $file, $text =~ s/^- \[ \] Task/- [x] Task/mgr );
     posted( $self, 'post-implemented', 'plan', 'commit', $id, 'tick every task' );

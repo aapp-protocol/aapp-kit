@@ -47,7 +47,7 @@ sub demo_plan
             Status                     => $opt{status} // '📝 Refining',
             Base                       => 'none',
             Group                      => 'none',
-            Commits                    => 'none',
+            Commits                    => $opt{commits} // 'none',
             @{ $opt{fields} // [] },
         ],
         [ "$AAPP::Doc::Head::PROTOCOL_START v0.9.0 -->", $AAPP::Doc::Head::PROTOCOL_END ],
@@ -299,7 +299,7 @@ sub test_commit_in_development_keeps_scratch
 sub test_commit_switches_implemented
 {
     my ($self) = @_;
-    my $pf = seed_plan( $self, 'P1-dev.md', status => '⚡ In Development' );
+    my $pf = seed_plan( $self, 'P1-dev.md', status => '⚡ In Development', commits => '`abc1234`' );
     my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.' } );
     AAPP::Tests::write_text( "$gd/aapp_active_plan", "P-1\n" );
     my $committed = sub { return AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD:current/P1-dev.md' )->{out}, 'Status' ) // ''; };

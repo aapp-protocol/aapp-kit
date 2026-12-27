@@ -56,6 +56,7 @@
 - plan recording:
     - active plan's `* **Commits:**` header line is updated with the new commit's hash (`` `<sha>` ``; an amend replaces the hash it amended)
     - plan file is committed alone in `.plans/` worktree with subject `plan(record): record <short-sha> for P-NN` (or `plan(record): adopt <n> commit(s) for P-NN`) via `plans_commit`
+    - the implemented switch (`AAPP::Implemented`, trigger `commit`) rides in that commit for the commit form, `amend`, `adopt` and `record`: in atomic mode a plan with every §3 task ticked turns 🏁 Implemented once its commit is recorded; the message names it (`P-NN is now 🏁 Implemented.`), `post-implemented` is dispatched after the commit
 - for `amend`:
     - old recorded SHA is replaced with new SHA in `* **Commits:**` header line
 - for `adopt`:
@@ -105,6 +106,8 @@ Run: `aapp test verb commit`
 - `t/verb/commit.t::test_mini_plan_commit_refuses_changelog_after_first_commit` -> `changelog` on a fix that has a commit: exit 1 pointing at `aapp plan commit`, nothing committed
 - `t/verb/commit.t::test_note_token_attached_in_none_mode` -> `note "<text>"` before the message in `none` mode: no trailer, the text in `refs/notes/commits`
 - `t/verb/commit.t::test_note_token_attached_in_strict_mode` -> `note "<text>"` and the attribution before the message in `strict` mode: trailers kept, the text in `refs/notes/ai`
+- `t/verb/commit.t::test_commit_turns_atomic_plan_implemented` -> atomic, every §3 task ticked and no commit recorded: the plan is still ⚡ In Development and `aapp commit` succeeds; its `plan(record):` commit carries 🏁 Implemented, the message names it, `plan.implemented` is logged with trigger `commit`
+- `t/verb/commit.t::test_adopt_turns_atomic_plan_implemented` -> `adopt` on such a plan turns it 🏁 Implemented in its `plan(record):` commit, the message naming it
 - `t/verb/commit.t::test_implemented_plan_commits_no_code` -> a code commit and a `request <n>` commit of a `🏁 Implemented` plan are refused naming the way back; nothing committed (P-242)
 - `t/verb/commit.t::test_amend_commit_for_itself` -> under `atomic` the `request 1` commit carries `Amendment: R<n>`, holds the file, is not recorded in the plan, and the plan's own first commit still passes; the request is `committed` (P-130)
 - `t/verb/commit.t::test_amend_commit_takes_its_file_once` -> another staged file is refused, naming it; a second commit of the same request is refused, and the write guard no longer lets the file be written (P-130)

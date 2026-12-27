@@ -225,16 +225,20 @@ sub identity
 }
 
 # Usage     : my ($rc, $why) = record_plan(\%c, $subject)
-# Purpose   : Commits the plan file alone, with the commit's AI identity on the plans commit.
-# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message).
+# Purpose   : Commits the plan file alone, with the commit's AI identity on the plans commit; the
+#             implemented switch (AAPP::Implemented) rides in it and is dispatched after it.
+# Returns   : (RETURN_OK, '', $change), or (RETURN_ERROR, $message).
 sub record_plan
 {
     my ( $c, $subject ) = @_;
+    my $change = AAPP::Implemented::implemented_sync( $c->{pf}, 'commit' );
     local $ENV{AAPP_AGENT_NAME}   = $c->{id_agent};
     local $ENV{AAPP_AGENT_VENDOR} = $c->{id_vendor};
     local $ENV{AAPP_AGENT_MODEL}  = $c->{id_model};
     my ( $rc, $why ) = AAPP::CommitEngine::plans_commit( $subject, 'current/' . File::Basename::basename( $c->{pf} ) );
-    return $rc == RETURN_OK ? ( RETURN_OK, '' ) : ( RETURN_ERROR, $why );
+    return ( RETURN_ERROR, $why ) if $rc != RETURN_OK;
+    AAPP::Implemented::dispatch($change);
+    return ( RETURN_OK, '', $change );
 }
 
 # Usage     : my $branch = branch_name()
@@ -330,7 +334,8 @@ sub code_commit
     if ( $s_rc != RETURN_OK ) {
         warned( $c, "Could not record the commit and changelog modes in $c->{pid}." . ( $s_why ne '' ? "\n   $s_why" : '' ) );
     }
-    ( $rc, $why ) = record_plan( $c, "plan(record): record $new for $c->{pid}" );
+    my $change;
+    ( $rc, $why, $change ) = record_plan( $c, "plan(record): record $new for $c->{pid}" );
     if ( $rc != RETURN_OK ) {
         return answer( $c, RETURN_ERROR, "Code commit $new succeeded, but plan recording failed.\n   Repair with: aapp commit adopt $new" . ( $why ne '' ? "\n   $why" : '' ) );
     }
@@ -350,7 +355,7 @@ sub code_commit
     my $branch = branch_name();
     observed( $c->{amend} ? 'amend' : 'commit', $c, $new, $branch, $written );
     my $did = $c->{amend} ? ( $replaced ? "Amended $old into $new" : "Amended into $new" ) : "Committed $new";
-    return answer( $c, RETURN_OK, "$did on $branch; recorded in $c->{pid}.", { plan_id => $c->{pid}, sha => $new, branch => $branch } );
+    return answer( $c, RETURN_OK, AAPP::Implemented::note( "$did on $branch; recorded in $c->{pid}.", $change ), { plan_id => $c->{pid}, sha => $new, branch => $branch } );
 }
 
 # Usage     : my ($rc, $message) = attach_note(\%c, $sha)

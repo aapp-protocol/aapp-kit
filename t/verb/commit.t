@@ -49,6 +49,7 @@ sub seed_plan
         ],
         ( $opt{is_group} || $mini ? () : [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ] ),
         [ 'Technical Blueprint', 'Demo.' ],
+        ( $opt{steps} ? [ 'Implementation Steps', @{ $opt{steps} } ] : () ),
         [ 'Blast Radius', @radius ],
         ( $opt{requests} ? [ '## 📋 Amendments Ledger', '### Scope Requests', map { request($_) } @{ $opt{requests} } ] : () ),
         [ 'Change Log', AAPP::Tests::field_line( '2026-11-15', 'Started.' ) ],
@@ -591,6 +592,39 @@ sub test_amend_commit_for_itself
     $self->eq_or_die( $first->{exit}, 0, 'plan own first commit passes real pre-commit: ' . $first->{out} . $first->{err} );
     return 1;
 } ## end sub test_amend_commit_for_itself
+
+sub test_commit_turns_atomic_plan_implemented
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'atomic' );
+    my $status = sub { return AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:current/$_[0]" )->{out}, 'Status' ) // ''; };
+    seed_plan( $self, 'P1-demo.md', 'P-1', steps => ['- [x] Task 1.1: a step.'] );
+    bind_plan( $self, 'P-1' );
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    my $r = $self->verb_call( 'commit', 'feat: add a.py' );
+    $self->eq_or_die( $r->{exit}, 0, 'every task ticked, no commit yet: the plan is still in development and commits: ' . $r->{err} );
+    $self->eq_or_die( $status->('P1-demo.md'), '🏁 Implemented', 'its plan(record) commit carries Implemented' );
+    $self->match_or_die( $r->{out}, qr/P-1 is now 🏁 Implemented\./, 'the message names it' );
+    my ($ev) = grep { $_->{command} eq 'plan' && $_->{event} eq 'implemented' } @{ $r->{events} };
+    $self->eq_or_die( ( $ev // {} )->{data}{trigger} // '', 'commit', 'plan.implemented with trigger commit' );
+    return 1;
+}
+
+sub test_adopt_turns_atomic_plan_implemented
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'atomic' );
+    seed_plan( $self, 'P1-demo.md', 'P-1', steps => ['- [x] Task 1.1: a step.'] );
+    bind_plan( $self, 'P-1' );
+    File::Path::make_path('src');
+    my $sha = $self->commit_in( '.', 'src/a.py', "a=1\n", 'raw commit' );
+    my $r   = $self->verb_call( 'commit', 'adopt', $sha );
+    $self->eq_or_die( $r->{exit}, 0, 'adopt succeeds: ' . $r->{err} );
+    my $status = AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD:current/P1-demo.md' )->{out}, 'Status' ) // '';
+    $self->eq_or_die( $status, '🏁 Implemented', 'its plan(record) commit carries Implemented' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/P-1 is now 🏁 Implemented\./, 'the message names it' );
+    return 1;
+}
 
 sub test_implemented_plan_commits_no_code
 {

@@ -33,7 +33,7 @@
     - `confirm`: a group plan's abort proceeds without the terminal prompt
 - `restore <id> [ reason "<text>" ]` (P-145, P-153): bring an aborted plan back from `.plans/aborted/` (`P-47`, `47`, slug or filename), in no group; it rejoins one with `aapp group add`
     - `reason "<text>"`: one line (default `Restored from aborted archive`)
-- `commit <id> "<what changed>"` (P-119): commits a hand edit of the plan's text; it runs the implemented switch (`AAPP::Implemented`) in the same commit: the last §3 tick, with no review item open, turns a plan ⚡ In Development 🏁 Implemented, an untick sends it back, the message naming the change
+- `commit <id> "<what changed>"` (P-119): commits a hand edit of the plan's text; it runs the implemented switch (`AAPP::Implemented`) in the same commit: the last §3 tick, with no review item open (and in atomic commit mode its commit recorded), turns a plan ⚡ In Development 🏁 Implemented, an untick sends it back, the message naming the change
 - `rename <id> <new-slug>` (P-119): the plan file becomes `P<n>-<new-slug>.md` (slug normalised as `draft` does)
 - `block <id> <num>` / `unblock <id> <num>` (P-119): the plan waits for active issue `#<num>`, or stops waiting for a closed one
 - `closes <id> ( add | remove ) <num>` (P-119): the plan's `* **Also Closes:**` list

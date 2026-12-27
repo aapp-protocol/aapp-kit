@@ -373,7 +373,7 @@ sub test_review_switches_implemented
         $WIDGET,
         AAPP::Tests::plan_fixture(
             '🗺️ Plan P-5: Widget',
-            [ 'Plan ID' => 'P-5', Changelog => 'Added: Widget', Status => '🏁 Implemented', Commits => 'none' ],
+            [ 'Plan ID' => 'P-5', Changelog => 'Added: Widget', Status => '🏁 Implemented', Commits => '`abc1234`' ],
             [ 'Context & Architectural Goal', 'Fixture plan.' ],
             [ 'Implementation Steps', '- [x] Task 1.1: a step.' ],
             [ 'Blast Radius', '', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'src/widget.py', why => 'the change.' } ) ],

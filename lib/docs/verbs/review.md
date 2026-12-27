@@ -42,7 +42,7 @@
 - `fix <id> F<n> "<task>"`: the §8 heading on first use; the task line; the finding `planned`; one plans commit `plan(review): <id> F<n> planned`
 - `fix done`: the task ticked, the finding `done`; one plans commit `plan(review): <id> F<n> done`
 - `fix decline`: the finding `declined: <reason>`; one plans commit `plan(review): <id> F<n> declined`
-- `flag` and `fix` run the implemented switch (`AAPP::Implemented`) in their commit: a new finding sends a 🏁 Implemented plan back ⚡ In Development; the last open item settled (`fix done` or `fix decline`) on a plan with every §3 task ticked turns it 🏁 Implemented; the message names the change, `plan.implemented` or `plan.reopened` is logged and `post-implemented` or `post-reopened` dispatched after the commit
+- `flag` and `fix` run the implemented switch (`AAPP::Implemented`) in their commit: a new finding sends a 🏁 Implemented plan back ⚡ In Development; the last open item settled (`fix done` or `fix decline`) on a plan with every §3 task ticked (and in atomic commit mode its commit recorded) turns it 🏁 Implemented; the message names the change, `plan.implemented` or `plan.reopened` is logged and `post-implemented` or `post-reopened` dispatched after the commit
 - `check`: stdout lists each open or planned finding and each unticked task; `review check: <id> clear` when there is none
 - the results: `draft` `target`, `rfc`; `flag` `plan_id`, `finding`, `file`, `outside_targets`; `fix` `plan_id`, `finding`, `state`; `check` `plan_id`, `open` (the error document with them when items are open)
 - commits go through `AAPP::CommitEngine::plans_commit`, with the configured attribution; only the plan file is committed
