@@ -129,3 +129,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-27 | `P-245` | [`P245-review-implemented-plans.md`](P245-review-implemented-plans.md) | #334 | `c18dc03a` | Review Implemented Plans |
 | 2026-12-27 | `P-244` | [`P244-withdraw-deviation.md`](P244-withdraw-deviation.md) | none | `8872906d` | Withdraw Deviation |
 | 2026-12-27 | `P-246` | [`P246-one-landed-request-record.md`](P246-one-landed-request-record.md) | #335 | `8556e719` | One Landed Request Record |
+| 2026-12-27 | `P-235` | [`P235-group-clean-up-member.md`](P235-group-clean-up-member.md) | none | `5f21790b` | Group Clean Up Member |
