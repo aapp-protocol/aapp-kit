@@ -14,4 +14,5 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
+- [ ] #336 -> test gate DOCS_PATHS names no exact path (only a folder/ or a top-level glob), so a plan changing templates/seeds/AGENTS.md or PROJECT.MD runs the full suite (queued 2026-12-27)
 ### Low
