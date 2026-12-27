@@ -2514,6 +2514,31 @@ sub hookless
     return 1;
 }
 
+# Usage     : my $path = $self->register_hook($event, $body, $mode)
+# Purpose   : Writes a shell handler (a /bin/sh script of $body) under .git and makes it the project's
+#             only registered hook, for $event in $mode (default gate), unpinned, 30 seconds.
+# Returns   : The handler's path.
+sub register_hook
+{
+    my ( $self, $event, $body, $mode ) = @_;
+    my $common = common_dir_of('.') // die where() . ": register_hook: not in a git repository\n";
+    my $path   = "$common/hook-$event.sh";
+    write_text( $path, "#!/bin/sh\n$body\n" );
+    chmod( 0755, $path ) or die where() . ": cannot chmod $path: $!\n";
+    File::Path::make_path('.agents/skills/aapp-hooks');
+    write_text( '.agents/skills/aapp-hooks/registry.tsv', "$event\t$path\t\t30\t" . ( $mode // 'gate' ) . "\n" );
+    return $path;
+}
+
+# Usage     : my $line = $self->kit_line($perl)
+# Purpose   : A shell line that runs Perl code as a command of the sandbox kit (kit_command), for a handler.
+# Returns   : The line.
+sub kit_line
+{
+    my ( $self, $perl ) = @_;
+    return join( ' ', map { "'" . s/'/'\\''/gr . "'" } $self->kit_command($perl) );
+}
+
 # Usage     : my $r = $self->commit_with_hooks({ msg => $m, paths => [...], amend => 0, env => {...}, config => {...}, dir => $wt })
 # Purpose   : Runs PreCommit, CommitMsg, git commit (hooks off), PostCommit, and (for amend) PostRewrite
 #             in-process through perl_call (hooks compiled once in the parent).

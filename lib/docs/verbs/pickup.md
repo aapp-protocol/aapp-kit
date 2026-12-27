@@ -32,7 +32,8 @@
 - mutates `.plans/pickup.md` and related detail files under `.plans/pickup/`; the commits hold `pickup.md` (and the plan or ledgers a `draft` writes), never a file under `.plans/pickup/`, which stays local
 - commits in the `.plans/` worktree, one commit per command, subjects `pickup(add): <title>` (`pickup(add): <n> ideas` for several), `pickup(edit): <title>`, `pickup(delete): <title>`, `pickup(draft): P-<n> <slug>` or `pickup(draft): #<n> <title>`, `pickup(commit): <msg>`
 - answers through the result renderer; with `json` the fields after the envelope: `list` `total`, `shown`, `fingerprint`, `items`; `categories` `total`, `categories`; `add` `commit`, `ideas`; `edit` and `delete` `commit`, `idea`; `draft` `commit`, `idea`, `plan`, `issue`; `commit` `commit`, `paths` (`docs/reference/08-output-json.md`)
-- emits `pre-pickup` (gate) and `post-pickup` (observer) hook events
+- emits `pre-pickup` (gate), `on-pickup` (action delegate, notify by default) and `post-pickup` (observer) hook events
+- `on-pickup` runs before every command's commit of `pickup.md` and before `list`: the lines its handlers bring in join the command's commit; on `list` they are committed alone as `pickup(pull): <n> ideas`. A failing handler, or lines `pickup commit`'s checks refuse, put `pickup.md` back with one warning; the command goes on
 
 ## Exit
 - 0 on success, 1 on refusal or validation error
@@ -59,3 +60,7 @@ Run: `aapp test verb pickup`
 - `t/verb/pickup.t::test_draft_detail_file_stays_local` -> a plan drafted from an idea with a detail file commits; the copy beside it stays untracked
 - `t/verb/pickup.t::test_delete_detail_file_after_commit` -> a refused delete commit keeps the idea and its detail file; a delete commits `pickup.md` alone, then removes the file
 - `t/verb/pickup.t::test_commit_leaves_pickup_folder` -> `pickup commit` commits `pickup.md` alone, a changed tracked file under `pickup/` left out; that change alone is nothing to commit
+- `t/verb/pickup.t::test_on_pickup_lines_join_the_commit` -> an `on-pickup` handler's lines join the command's own commit (`pickup(add): …`) with the added idea
+- `t/verb/pickup.t::test_on_pickup_on_list_commits_pull` -> `pickup list` runs `on-pickup` first; its lines are committed alone as `pickup(pull): <n> ideas` and listed
+- `t/verb/pickup.t::test_on_pickup_bad_line_restored` -> a line from `on-pickup` that fails pickup commit's checks puts `pickup.md` back with one warning naming the line; the local idea is committed
+- `t/verb/pickup.t::test_on_pickup_failure_never_blocks` -> a failing `on-pickup` handler puts `pickup.md` back with one warning naming it; the command goes on and commits the local idea

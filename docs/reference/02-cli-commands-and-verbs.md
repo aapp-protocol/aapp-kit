@@ -310,6 +310,7 @@ aapp pickup commit "<msg>"
 - `commit "<msg>"`: validates and commits hand edits to `pickup.md`.
 - Each command is one commit in `.plans`, its subject `pickup(<command>): …`; the commit holds `pickup.md` (and the plan or ledgers a `draft` writes), never a file under `.plans/pickup/`.
 - `.plans/pickup/` is the private store beside the idea list: detail files, `sort/` categories, scratch files and review RFCs, and any private material (transcripts, chat dumps, customer data) an idea is drawn from. It is ignored by Git, and the pre-commit hook refuses any file staged there but its `.gitignore` and `.gitkeep`, so it never reaches the remote. What may be published goes into `pickup.md` as an idea; `delete` removes an idea's detail file only after its commit lands, and `draft` keeps the plan's copy of it local.
+- `on-pickup` feeds ideas: before each command commits `pickup.md`, and before `list`, its handlers may add lines (from a web form, a tracker, or private material in `.plans/pickup/`). The lines join the command's commit; on `list` they are committed alone as `pickup(pull): <n> ideas`. A failing handler, or a line `pickup commit`'s checks refuse, puts `pickup.md` back with one warning, and the command goes on ([04](04-plugin-and-hook-engine.md)).
 
 ### `aapp offline`
 ```text

@@ -14,7 +14,8 @@
 #
 # Out-of-Repo Storage Resolution:
 #   1. Environment variable: AAPP_LOG_FILE
-#   2. Repository configuration: git config aapp.logFile
+#   2. Repository configuration: git config aapp.logFile; a relative path is taken from the
+#      common git dir, as the kit takes it, so the lines land in the kit's own log
 #   3. Primary default: $(git rev-parse --git-path aapp_events.jsonl)
 #
 # Dry run (`aapp hooks test`, AAPP_DRY_RUN=1): prints the line it would append and where; writes nothing.
@@ -25,6 +26,10 @@ log_event() {
     local target_log="${AAPP_LOG_FILE:-}"
     if [ -z "$target_log" ]; then
         target_log="$(git config --get aapp.logFile 2>/dev/null || true)"
+        case "$target_log" in
+            "" | /* | "~"/*) ;;
+            *) target_log="$(git rev-parse --git-common-dir 2>/dev/null || echo .)/$target_log" ;;
+        esac
     fi
     if [ -z "$target_log" ]; then
         if git rev-parse --git-dir >/dev/null 2>&1; then

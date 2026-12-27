@@ -77,6 +77,10 @@ sub freeze
     if ( AAPP::Plan::hook( 'pre-freeze', AAPP::Plan::gate_data( $pf, $pid ) ) != RETURN_OK ) {
         return ( RETURN_FAIL, "pre-freeze hook vetoed freezing of plan '$pid'." );
     }
+    my $snap = AAPP::Plan::snapshot($pf);
+    if ( !defined $snap ) {
+        return ( RETURN_ERROR, "Cannot read $pf." );
+    }
     my $was_blocked = AAPP::Config::plan_status_is( $pf, 'blocked' );
     if ($was_blocked) {
         my ( $ids, undef, $perm ) = AAPP::Doc::Head::blocked_on_parse( AAPP::Doc::Head->plan_doc($pf)->header('Blocked On') // '' );
@@ -95,6 +99,11 @@ sub freeze
     my $log_msg = $was_blocked ? 'Plan locked and frozen (was 🔷 Frozen) while 🟥 BLOCKED via freeze.' : 'Plan locked and frozen into 🔷 Frozen via freeze.';
     my ( $log_rc, $log_why ) = AAPP::Plan::change_log_add( $pf, $log_msg );
     AAPP::Logger::print_msg( RETURN_WARN, $log_why, 1 ) if $log_rc != RETURN_OK;
+    if ( AAPP::Plan::hook( 'on-freeze', AAPP::Plan::gate_data( $pf, $pid ) ) != RETURN_OK ) {
+        require AAPP::Runner::Plan::Start;
+        AAPP::Runner::Plan::Start::rollback( $pf, $snap );
+        return ( RETURN_FAIL, "on-freeze action delegate failed for '$pid'." );
+    }
     my $rel = 'current/' . File::Basename::basename($pf);
     my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "plan(freeze): lock blast radius and greenlight $pid", $rel );
     if ( $c_rc != RETURN_OK ) {

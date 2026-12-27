@@ -5,6 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd        ();
+use File::Path ();
 use AAPP::Doc::Plan ();
 use AAPP::Tests     ();
 
@@ -147,6 +149,53 @@ sub test_plan_freeze_start_switches_group
     $self->match_or_die( $s[1] // '', qr/^plan\(freeze\):/, 'the group frozen first' );
     $self->eq_or_die( $s[0], "group(start): $gid on feature/switch-fs", 'then started by group start' );
     $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Status' ), '⚡ In Development', 'in development' );
+    return 1;
+}
+
+# Usage     : my ($id, $file) = ready_plan($self, $name)
+# Purpose   : A fresh project in the scratch folder <name>, hooks off, with a drafted plan whose one
+#             Target File is src/a.py and whose question is ticked, committed: ready to freeze-start.
+# Returns   : The plan id and its file.
+sub ready_plan
+{
+    my ( $self, $name ) = @_;
+    my $dir = "$self->{scratch}/$name";
+    File::Path::make_path($dir);
+    chdir($dir) or die "cannot enter $dir: $!\n";
+    $self->init_project();
+    $self->hookless();
+    my $id = 'P-' . ( $self->ok_cmd( 'git', 'config', 'aapp.planId' )->{out} =~ s/\s+\z//r );
+    $self->true_or_die( $self->verb_call( 'draft', $name )->{exit} == 0, "$name drafted" );
+    my ($file) = glob(".plans/current/P*-$name.md");
+    my $text = AAPP::Tests::read_text($file);
+    $text =~ s/^- \[ \] `src\/path\/to\/file\.ext` -> .*$/- [ ] `src\/a.py` -> the target/m;
+    $text =~ s/^- \[ \] `NEW FILE` -> .*\n//m;
+    $text =~ s/^\* \[ \] \*\*Question 1:\*\*/* [x] **Question 1:**/m;
+    AAPP::Tests::write_text( $file, $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "fixture: $name" );
+    return ( $id, $file );
+}
+
+sub test_on_freeze_refusal_starts_nothing
+{
+    my ($self) = @_;
+    foreach my $mode (qw(off on)) {
+        my ( $id, $file ) = ready_plan( $self, "on-freeze-start-$mode" );
+        $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', $mode );
+        my $marker = Cwd::getcwd() . '/.git/on-start-ran';
+        my $start  = $self->register_hook( 'on-start', "touch '$marker'" );
+        my $freeze = $self->register_hook( 'on-freeze', 'exit 1' );
+        AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-freeze\t$freeze\t\t30\tgate\non-start\t$start\t\t30\tgate\n" );
+        my $head = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out};
+        my $r    = $self->verb_call( 'freeze-start', $id );
+        my $all  = AAPP::Tests::output_text($r);
+        $self->true_or_die( $r->{exit} != 0, "worktrees $mode: a refusing on-freeze refuses the freeze-start", $all );
+        $self->match_or_die( $all, qr/on-freeze/, "worktrees $mode: naming on-freeze" );
+        $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Status' ), '🟣 Under Review', "worktrees $mode: no lock" );
+        $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}, $head, "worktrees $mode: no commit" );
+        $self->true_or_die( !-e $marker, "worktrees $mode: on-start did not run" );
+        $self->true_or_die( !glob('.workspace/*'), "worktrees $mode: no plan worktree" );
+    }
     return 1;
 }
 

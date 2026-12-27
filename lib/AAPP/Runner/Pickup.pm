@@ -6,9 +6,12 @@ use utf8;
 use 5.026;
 
 use AAPP::CommitEngine ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_WARN);
 use AAPP::HookDispatcher ();
 use AAPP::JSON ();
+use AAPP::Lease ();
+use AAPP::Logger ();
+use AAPP::Paths ();
 use AAPP::Pickup ();
 use AAPP::Runner ();
 use AAPP::State ();
@@ -81,11 +84,55 @@ sub commit
     if ( length($subject) > $max ) {
         $subject = substr( $subject, 0, $max - 3 ) . '...';
     }
+    if ( grep { !ref($_) && $_ eq $AAPP::Paths::PICKUP_FILE } @paths ) {
+        pull($event);
+    }
     my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( $subject, @paths );
     if ( $c_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $c_why ne '' ? $c_why : "The plans commit '$subject' failed." );
     }
     return ( RETURN_OK, AAPP::Pickup::last_commit_sha() );
+}
+
+# Usage     : my ($changed, $new) = AAPP::Runner::Pickup::pull('add')
+# Purpose   : The on-pickup action delegate: its handlers may bring ideas into pickup.md before a command
+#             commits. A failing handler, or lines pickup commit's checks refuse, put the file back with one
+#             warning; the command goes on.
+# Returns   : (1, the number of new idea lines) when pickup.md changed and was kept, else (0, 0).
+sub pull
+{
+    my ($event) = @_;
+    my ( $p_rc, $paths ) = paths();
+    return ( 0, 0 ) if $p_rc != RETURN_OK;
+    my $before = AAPP::Lease::snapshot_read( $paths->{file} );
+    my @report;
+    AAPP::HookDispatcher::dispatch_hook( 'on-pickup', '{"command": "pickup", "event": ' . AAPP::JSON::json_str($event) . '}', undef, \@report );
+    my $after = AAPP::Lease::snapshot_read( $paths->{file} );
+    if ( !@report || ( defined $before ? $before : "\0" ) eq ( defined $after ? $after : "\0" ) ) {
+        return ( 0, 0 );
+    }
+    my ($bad) = map {"the on-pickup handler '$_->{handler}' $_->{status}"} grep { $_->{status} ne 'ok' } @report;
+    if ( !defined $bad ) {
+        require AAPP::Runner::Pickup::Commit;
+        my ( $c_rc, $c_why ) = AAPP::Runner::Pickup::Commit::check_lines($paths);
+        $bad = "the on-pickup lines fail the check: $c_why" if $c_rc != RETURN_OK;
+    }
+    if ( defined $bad ) {
+        if ( defined $before ) {
+            AAPP::Lease::snapshot_write( $paths->{file}, $before );
+        }
+        else {
+            unlink( $paths->{file} );
+        }
+        AAPP::Logger::print_msg( RETURN_WARN, "pickup.md is put back: $bad.", 1 );
+    }
+    # The file this process leased is its own again, kept or put back: the stamp follows it.
+    my $entry = AAPP::Lease::lease_of( $paths->{file} );
+    AAPP::Lease::lease_stamp($entry) if $entry;
+    return ( 0, 0 ) if defined $bad;
+    my %old = map { $_ => 1 } split( /\n/, $before // '' );
+    my $new = grep { /^\s*-\s*\[[ xX]\]/ && !$old{$_} } split( /\n/, $after );
+    return ( 1, $new );
 }
 
 # Usage     : my $data = AAPP::Runner::Pickup::idea_data($item)

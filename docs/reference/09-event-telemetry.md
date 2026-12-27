@@ -166,7 +166,10 @@ Unified observer hook dispatched across all issue operations and transitions.
 | Fix | `"fix"` | `issue_id` (string), `worktree` (string), `branch` (string) |
 | Close | `"close"` | `issue_id` (string), `commit_sha` (string), `summary` (string) |
 | Hotfix | `"hotfix"` | `issue_id` (string), `blocked_plan` (string), `files` (list) |
-| Withdraw | `"withdraw"` | `issue_id` (string), `reason` (string) |
+| Abort | `"abort"` | `issue_id` (string), `reason` (string) |
+| Commit | `"commit"` | `issue_ids` (list), `commit_sha` (string) |
+| Branch | `"branch"` | `issue_id` (string), `branch` (string), `commit_sha` (string) |
+| Note | `"note"` | `issue_id` (string), `author` (string), `date` (string) |
 
 ### 10. `post-pause`
 Dispatched after `aapp pause hold` pauses the project.

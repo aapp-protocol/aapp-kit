@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd ();
 use File::Path ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Tests ();
@@ -413,6 +414,72 @@ sub test_commit_leaves_pickup_folder
     AAPP::Tests::write_text( '.plans/pickup.md', AAPP::Tests::read_text('.plans/pickup.md') );
     my $none = $self->verb_call( 'pickup', 'commit', 'nothing new' );
     $self->match_or_die( $none->{err}, qr/Nothing to commit: \.plans\/pickup\.md has no changes\./, 'a pickup/ change alone is nothing to commit' );
+    return 1;
+}
+
+# Usage     : pull_hook($self, $line [, $tail])
+# Purpose   : An on-pickup handler (notify) that appends $line to pickup.md, then runs $tail.
+# Returns   : 1
+sub pull_hook
+{
+    my ( $self, $line, $tail ) = @_;
+    my $file = Cwd::getcwd() . '/.plans/pickup.md';
+    $self->register_hook( 'on-pickup', "printf '%s\\n' '$line' >> '$file'" . ( defined $tail ? "\n$tail" : '' ), 'notify' );
+    return 1;
+}
+
+sub test_on_pickup_lines_join_the_commit
+{
+    my ($self) = @_;
+    fresh_queue($self);
+    pull_hook( $self, '- [ ] ' . AAPP::Pickup::today_utc() . ' : Pulled Idea :  : From the web' );
+    my $r = $self->verb_call( 'pickup', 'add', 'Local Idea', 'Typed here' );
+    $self->eq_or_die( $r->{exit}, 0, 'add exits 0', $r->{out} . $r->{err} );
+    my $head = $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD:pickup.md' )->{out};
+    $self->match_or_die( $head, qr/Local Idea/,  'the added idea is committed' );
+    $self->match_or_die( $head, qr/Pulled Idea/, 'with the pulled idea, in the same commit' );
+    $self->eq_or_die( last_subject($self), 'pickup(add): Local Idea', "the command's own commit" );
+    return 1;
+}
+
+sub test_on_pickup_on_list_commits_pull
+{
+    my ($self) = @_;
+    fresh_queue($self);
+    pull_hook( $self, '- [ ] ' . AAPP::Pickup::today_utc() . ' : Listed Pull :  : From the web' );
+    my $r = $self->verb_call( 'pickup', 'list' );
+    $self->eq_or_die( $r->{exit}, 0, 'list exits 0', $r->{out} . $r->{err} );
+    $self->match_or_die( $r->{out}, qr/Listed Pull/, 'the pulled idea is listed' );
+    $self->eq_or_die( last_subject($self), 'pickup(pull): 1 ideas', 'committed alone as a pull' );
+    $self->eq_or_die( join( ' ', head_files($self) ), 'pickup.md', 'pickup.md alone' );
+    return 1;
+}
+
+sub test_on_pickup_bad_line_restored
+{
+    my ($self) = @_;
+    fresh_queue($self);
+    pull_hook( $self, '- [ ] broken line' );
+    my $r = $self->verb_call( 'pickup', 'add', 'Local Two', 'Typed here' );
+    $self->eq_or_die( $r->{exit}, 0, 'add exits 0', $r->{out} . $r->{err} );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/pickup\.md is put back: the on-pickup lines fail the check: Line \d+ in pickup\.md is malformed/, 'one warning naming the line' );
+    my $head = $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD:pickup.md' )->{out};
+    $self->match_or_die( $head, qr/Local Two/, 'the local idea is committed' );
+    $self->true_or_die( $head !~ /broken line/ && AAPP::Tests::read_text('.plans/pickup.md') !~ /broken line/, 'the bad line is gone' );
+    return 1;
+}
+
+sub test_on_pickup_failure_never_blocks
+{
+    my ($self) = @_;
+    fresh_queue($self);
+    pull_hook( $self, '- [ ] ' . AAPP::Pickup::today_utc() . ' : Half Pull :  : Then it fails', 'exit 1' );
+    my $r = $self->verb_call( 'pickup', 'add', 'Local Three', 'Typed here' );
+    $self->eq_or_die( $r->{exit}, 0, 'a failing handler never blocks the add', $r->{out} . $r->{err} );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/pickup\.md is put back: the on-pickup handler '[^']+' failed/, 'one warning naming the handler' );
+    my $head = $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD:pickup.md' )->{out};
+    $self->match_or_die( $head, qr/Local Three/, 'the local idea is committed' );
+    $self->true_or_die( $head !~ /Half Pull/, "the failed handler's line is not" );
     return 1;
 }
 

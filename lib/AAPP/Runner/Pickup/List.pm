@@ -5,8 +5,11 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_PICKUP_LIST_CAP);
+use AAPP::CommitEngine ();
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_WARN DEFAULT_PICKUP_LIST_CAP);
 use AAPP::HookDispatcher ();
+use AAPP::Logger ();
+use AAPP::Paths ();
 use AAPP::Pickup ();
 use AAPP::Runner ();
 use AAPP::Runner::Pickup ();
@@ -48,6 +51,11 @@ sub run
     ( $rc, $paths ) = AAPP::Runner::Pickup::paths();
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($paths);
+    }
+    my ( $pulled, $new ) = AAPP::Runner::Pickup::pull('list');
+    if ($pulled) {
+        my ( $c_rc, $c_why ) = AAPP::CommitEngine::plans_commit( "pickup(pull): $new ideas", { approved => 1 }, $AAPP::Paths::PICKUP_FILE );
+        AAPP::Logger::print_msg( RETURN_WARN, "The pulled ideas stay uncommitted: $c_why", 1 ) if $c_rc != RETURN_OK;
     }
 
     my ($all) = AAPP::Pickup::read_pickup( $paths->{file}, $paths->{dir} );

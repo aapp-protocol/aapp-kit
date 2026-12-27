@@ -13,7 +13,10 @@ use File::Basename ();
 use POSIX qw(:sys_wait_h);
 use Time::HiRes qw(sleep);
 
-use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_HOOK_TIMEOUT);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_HOOK_TIMEOUT DEFAULT_LOG_FILE LOG_KEY);
+
+# The most of a failing handler's error output its log line keeps: the last characters.
+our $LOG_STDERR_MAX = 500;
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::JSON ();
@@ -226,7 +229,8 @@ sub resolve_plugin_entrypoint
 #                                                         $payload, $root [, { dry_run => 1 }])
 # Purpose   : Dispatches a single lifecycle hook handler with integrity verification; a dry run
 #             ('aapp hooks test') sets AAPP_DRY_RUN=1 in its environment, any other run takes it away.
-# Returns   : ($exit_code, $status) where $exit_code is 0 (pass) or 1 (refusal), and status is ok/veto/timeout/failed.
+# Returns   : ($exit_code, $status, $run) where $exit_code is 0 (pass) or 1 (refusal), status is
+#             ok/veto/timeout/failed, and $run, for a handler that ran, is { exit, stderr }.
 sub dispatch_single_handler
 {
     my ( $event, $handler_rel, $expected_hash, $timeout, $mode, $source_type, $payload, $root, $opt ) = @_;
@@ -282,42 +286,75 @@ sub dispatch_single_handler
         $env{AAPP_LOCK_LEASES} = $locks;
         $payload =~ s/, "extra": \{\}\}\z/, "locks": $locks, "extra": {}}/;
     }
+    _log_default() if !$opt->{dry_run};
     my ( $rc, $out, $err ) = execute_with_watchdog( $timeout, $handler_path, [], $payload, \%env );
     AAPP::Lease::leases_back() if defined $locks;
     # The handler prints UTF-8 bytes: on a handle that encodes UTF-8 itself they are printed decoded,
     # so they are not encoded twice; bytes that are not UTF-8 show as U+FFFD.
     $out = Encode::decode( 'UTF-8', $out ) if grep { $_ eq 'utf8' } PerlIO::get_layers(*STDOUT);
     $err = Encode::decode( 'UTF-8', $err ) if grep { $_ eq 'utf8' } PerlIO::get_layers(*STDERR);
+    my $run = { exit => $rc, stderr => $err // '' };
 
     if ( $rc == 0 ) {
         _relay( $out, $err );
-        return ( 0, 'ok' );
+        return ( 0, 'ok', $run );
     } elsif ( $rc == 2 ) {
         AAPP::Logger::print_msg( RETURN_WARN, "[Hook] Handler '$handler_rel' emitted advisory warning (exit 2):", 1 );
         _relay( $out, $err );
-        return ( 0, 'ok' );
+        return ( 0, 'ok', $run );
     } elsif ( $rc == 124 ) {
         if ( $mode eq 'gate' ) {
             AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Timeout Gate] Handler '$handler_rel' exceeded timeout (${timeout}s) during '$event'.", 1 );
             _relay( '', $err );
-            return ( 1, 'timeout' );
+            return ( 1, 'timeout', $run );
         } else {
             AAPP::Logger::print_msg( RETURN_WARN, "[Hook Timeout] Handler '$handler_rel' exceeded timeout (${timeout}s) during '$event' (notify mode).", 1 );
             _relay( '', $err );
-            return ( 0, 'timeout' );
+            return ( 0, 'timeout', $run );
         }
     } else {
         if ( $mode eq 'gate' ) {
             AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Gate] Handler '$handler_rel' rejected event '$event' (exit $rc):", 1 );
             _relay( '', $err );
             # A pre-* handler refuses the step; an on-* handler did the step and failed.
-            return ( 1, $event =~ /^pre-/ ? 'veto' : 'failed' );
+            return ( 1, $event =~ /^pre-/ ? 'veto' : 'failed', $run );
         } else {
             AAPP::Logger::print_msg( RETURN_WARN, "[Hook] Handler '$handler_rel' failed for event '$event' (exit $rc, notify mode):", 1 );
             _relay( '', $err );
-            return ( 0, 'failed' );
+            return ( 0, 'failed', $run );
         }
     }
+}
+
+# Usage     : _log_default()
+# Purpose   : The first handler run with aapp.logFile unset at every level turns the kit's log on: the
+#             repository's config gets DEFAULT_LOG_FILE (in the common git dir), with one notice. A key
+#             set to empty stays off.
+# Returns   : 1
+sub _log_default
+{
+    return 1 if defined AAPP::Config::get(LOG_KEY);
+    my ($rc) = AAPP::Config::set( LOG_KEY, DEFAULT_LOG_FILE );
+    if ( $rc == RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_OK, 'Hook runs are logged in ' . ( AAPP::Logger::log_file() // DEFAULT_LOG_FILE ) . ' (aapp.logFile; set it empty to turn the log off).', 1 );
+    }
+    return 1;
+}
+
+# Usage     : my %fields = _run_fields($status, $run)
+# Purpose   : What a handler run adds to its log line: its exit code, and on a failure, veto or timeout
+#             its error output as one string, cut to its last $LOG_STDERR_MAX characters.
+# Returns   : A list of key/value pairs; empty for a handler that did not run.
+sub _run_fields
+{
+    my ( $status, $run ) = @_;
+    return () if !$run;
+    my @fields = ( exit => $run->{exit} );
+    if ( $status ne 'ok' ) {
+        my $err = $run->{stderr};
+        push @fields, stderr => length($err) > $LOG_STDERR_MAX ? substr( $err, -$LOG_STDERR_MAX ) : $err;
+    }
+    return @fields;
 }
 
 # Usage     : _relay($out, $err)
@@ -384,7 +421,7 @@ sub dispatch_hook
                         $md = AAPP::Hook::default_mode($ev);
                     }
                     $handlers++;
-                    my ( $h_rc, $status ) = dispatch_single_handler( $event, $hp, $expected_hash, $to, $md, 'registry', $payload, $root, $opt );
+                    my ( $h_rc, $status, $run ) = dispatch_single_handler( $event, $hp, $expected_hash, $to, $md, 'registry', $payload, $root, $opt );
                     push @{$report}, { handler => $hp, source => 'registry', mode => $md, status => $status };
                     AAPP::Logger::log_event( 'hook', 'dispatch', {
                         kind         => 'hook',
@@ -395,6 +432,7 @@ sub dispatch_hook
                         status       => $status,
                         payload_keys => $payload_keys,
                         response     => {},
+                        _run_fields( $status, $run ),
                     } );
                     if ( $h_rc != 0 ) {
                         close($fh);
@@ -418,7 +456,7 @@ sub dispatch_hook
             $hp =~ s/^\s+|\s+$//g;
             next if $hp eq '';
             $handlers++;
-            my ( undef, $status ) = dispatch_single_handler( $event, $hp, '', $timeout, 'notify', 'local_config', $payload, $root, $opt );
+            my ( undef, $status, $run ) = dispatch_single_handler( $event, $hp, '', $timeout, 'notify', 'local_config', $payload, $root, $opt );
             push @{$report}, { handler => $hp, source => 'local_config', mode => 'notify', status => $status };
             AAPP::Logger::log_event( 'hook', 'dispatch', {
                 kind         => 'hook',
@@ -429,6 +467,7 @@ sub dispatch_hook
                 status       => $status,
                 payload_keys => $payload_keys,
                 response     => {},
+                _run_fields( $status, $run ),
             } );
         }
     }

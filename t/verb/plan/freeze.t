@@ -236,6 +236,52 @@ sub test_group_freeze_refuses_block_order
     return 1;
 }
 
+# Usage     : my ($id, $file) = hooked_plan($self, $name)
+# Purpose   : A fresh project in the scratch folder <name>, hooks off, with a plan ready to freeze.
+# Returns   : The plan id and its file.
+sub hooked_plan
+{
+    my ( $self, $name ) = @_;
+    my $dir = "$self->{scratch}/$name";
+    File::Path::make_path($dir);
+    chdir($dir) or die "cannot enter $dir: $!\n";
+    $self->init_project();
+    $self->hookless();
+    return radius_plan( $self, $name, 'src/a.py' );
+}
+
+sub test_on_freeze_refusal_restores_plan
+{
+    my ($self) = @_;
+    my ( $id, $file ) = hooked_plan( $self, 'on-freeze-refuses' );
+    $self->register_hook( 'on-freeze', 'exit 1' );
+    my $head = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out};
+    my $r    = $self->verb_call( 'freeze', $id );
+    my $all  = AAPP::Tests::output_text($r);
+    $self->true_or_die( $r->{exit} != 0, 'a refusing on-freeze refuses the freeze', $all );
+    $self->match_or_die( $all, qr/on-freeze action delegate failed for '\Q$id\E'/, 'naming the delegate' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Status' ), '🟣 Under Review', 'the plan is not frozen' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}, $head, 'nothing committed' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'the plan file restored' );
+    return 1;
+}
+
+sub test_on_freeze_runs_before_commit
+{
+    my ($self) = @_;
+    my ( $id, $file ) = hooked_plan( $self, 'on-freeze-shapes' );
+    my $code = 'my $in = do { local $/; <STDIN> }; my ($f) = $in =~ /"plan_file"\s*:\s*"([^"]+)"/ or exit 2;'
+        . ' ( AAPP::Plan::plan_edit( $f, sub { $_[0]->change_log_add( "2026-12-27", "shaped by on-freeze" ) } ) )[0] == RETURN_OK or exit 3;';
+    $self->register_hook( 'on-freeze', $self->kit_line($code) );
+    my $r = $self->verb_call( 'freeze', $id );
+    $self->true_or_die( $r->{exit} == 0, 'the freeze commits', AAPP::Tests::output_text($r) );
+    my $rel = $file =~ s{^\.plans/}{}r;
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:$rel" )->{out}, qr/shaped by on-freeze/, "the handler's edit is in the freeze commit" );
+    $self->eq_or_die( AAPP::Tests::plan_value( $file, 'Status' ), '🔷 Frozen', 'frozen' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'nothing left uncommitted' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

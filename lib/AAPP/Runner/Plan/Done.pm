@@ -381,6 +381,27 @@ sub archive
         AAPP::Plan::ig_rollback_ref($ig) if $landed;
         return ( RETURN_FAIL, $why );
     };
+    # on-done: after the landing, before every archive write; the handler may do any of the work itself,
+    # and the tracked files it changes in the plans worktree join the done commit.
+    my ( undef, $dirty_before ) = AAPP::Git::Index::status( { dir => $plans, untracked => 0 } );
+    my $ig_word = $ig->{do} ? $ig->{mode} : defined $d->{wt} ? 'manual' : 'direct';
+    my $on_data = AAPP::Plan::pre_done_data(
+        plan_id     => $pid,
+        plan_file   => $pf,
+        type        => ( $d->{group} ? 'group' : 'plan' ),
+        commit_hash => $d->{sha},
+        commits     => $d->{commits},
+        worktree    => $d->{wt} // '',
+        files       => $files,
+        dir         => ( defined $d->{wt} && -d $d->{wt} ? $d->{wt} : undef ),
+        integrate   => $ig_word,
+    );
+    if ( AAPP::Plan::hook( 'on-done', $on_data ) != RETURN_OK ) {
+        return $undo->("on-done action delegate failed for '$pid'; the plan and ledgers are restored.");
+    }
+    my ( undef, $dirty_after ) = AAPP::Git::Index::status( { dir => $plans, untracked => 0 } );
+    my %was_dirty = map { $_->{path} => 1 } @{ $dirty_before // [] };
+    my @handler_paths = grep { !$was_dirty{$_} } map { $_->{path} } @{ $dirty_after // [] };
     my $empty = AAPP::Runner::Plan::Start::protocol_type($pf);
     my ( $m_rc, $m_why ) = AAPP::Plan::plan_move( $pf, $done );
     if ( $m_rc != RETURN_OK ) {
@@ -465,7 +486,7 @@ sub archive
         return $undo->("Could not write the issue links to done/$bname.");
     }
     my @paths = ( "current/$bname", "done/$bname" );
-    push @paths, @amend_rels;
+    push @paths, @amend_rels, @handler_paths;
     push @paths, AAPP::Paths::ledger_rel('archive_ledger') if -f $ledger;
     if ( $where eq 'active' || @closed ) {
         push @paths, AAPP::Issue::ledger_commit_paths(), @unblocked;
@@ -510,7 +531,7 @@ sub archive
         AAPP::Logger::log_event( 'done', 'done', {
             id               => $pid,
             type             => $d->{group} ? 'group' : 'plan',
-            integrate        => $ig->{do} ? $ig->{mode} : defined $d->{wt} ? 'manual' : 'direct',
+            integrate        => $ig_word,
             recorded_sha     => $d->{sha},
             parent_branch    => $ig->{target_br} // $parent,
             worktree_removed => ( defined $d->{wt} && !-d $d->{wt} ) ? '1' : '0',

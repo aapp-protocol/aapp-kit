@@ -5,7 +5,9 @@ use warnings;
 use utf8;
 use 5.026;
 
-use File::Path ();
+use Cwd            ();
+use File::Basename ();
+use File::Path     ();
 use AAPP::Doc::Plan ();
 use AAPP::Tests     ();
 
@@ -178,6 +180,72 @@ sub test_done_records_own_request_once
     $self->match_or_die( $r1[0], qr/· needs extra — closed · landed `[0-9a-f]+`$/, 'its own request line is the record' );
     $self->true_or_die( !( grep { defined AAPP::Doc::Ledger::owner_record_parse($_) } split( /\n/, $text ) ), 'no owner record line', $text );
     $self->true_or_die( has( $text, AAPP::Doc::Targets::target_render( { done => 1, path => 'src/extra.sh', why => "R1 (by $id)" } ) ), 'its Target Files line', $text );
+    return 1;
+}
+
+# Usage     : my ($id, $pf) = done_ready($self, $name)
+# Purpose   : A fresh project with a plan in its own worktree (from develop) and one recorded commit:
+#             ready for done.
+# Returns   : The plan id and its file.
+sub done_ready
+{
+    my ( $self, $name ) = @_;
+    $self->fresh_repo($name);
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'microcommits' );
+    my $id = AAPP::T::Actions::E0::worktree_plan( $self, $name, "$name.sh" );
+    $self->in_dir(
+        '.workspace/P' . ( $id =~ s/^P-//r ),
+        sub {
+            File::Path::make_path('src');
+            AAPP::Tests::write_text( "src/$name.sh", "v=1\n" );
+            $self->ok_cmd( 'git', 'add', "src/$name.sh" );
+            AAPP::T::Actions::E0::verb_ok( $self, 'commit', "feat: $name" );
+        }
+    );
+    return ( $id, AAPP::T::Actions::E0::plan_file($id) );
+}
+
+sub test_on_done_refusal_restores_archive
+{
+    my ($self) = @_;
+    my ( $id, $pf ) = done_ready( $self, 'odrefuse' );
+    $self->register_hook( 'on-done', 'exit 1' );
+    my $plans_head = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out};
+    my $dev_head   = $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out};
+    my $ledger     = AAPP::Tests::read_text('.plans/done/000-archive-ledger.md');
+    my $r          = $self->verb_call( 'done', $id, 'ff' );
+    my $all        = AAPP::Tests::output_text($r);
+    $self->true_or_die( $r->{exit} != 0, 'a refusing on-done refuses the done', $all );
+    $self->match_or_die( $all, qr/on-done action delegate failed for '\Q$id\E'/, 'naming the delegate' );
+    $self->true_or_die( -f $pf, 'the plan is back in current/' );
+    $self->true_or_die( !-e '.plans/done/' . File::Basename::basename($pf), 'nothing in done/' );
+    $self->eq_or_die( AAPP::Tests::read_text('.plans/done/000-archive-ledger.md'), $ledger, 'the archive ledger unchanged' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}, $plans_head, 'no plans commit' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', 'develop' )->{out}, $dev_head, 'the branch not landed' );
+    return 1;
+}
+
+sub test_on_done_runs_before_archive
+{
+    my ($self) = @_;
+    my ( $id, $pf ) = done_ready( $self, 'odshape' );
+    AAPP::Tests::write_text( '.plans/notes.md', "notes\n" );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', 'notes.md' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: notes', '--no-verify' );
+    my $seen = Cwd::getcwd() . '/.git/on-done-seen';
+    my $code = 'my $in = do { local $/; <STDIN> }; my ($f) = $in =~ /"plan_file"\s*:\s*"([^"]+)"/ or exit 2;'
+        . ' my ($c) = $in =~ /"commit_hash"\s*:\s*"([^"]*)"/; my ($i) = $in =~ /"integrate"\s*:\s*"([^"]*)"/;'
+        . " open( my \$o, '>', '$seen' ) or exit 3; print {\$o} ( -f \$f ? 'current' : 'gone' ), \" \$i \$c\\n\"; close(\$o);"
+        . ' my $root = AAPP::State::plans_root(); open( my $n, ">>", "$root/notes.md" ) or exit 4; print {$n} "written by on-done\n"; close($n);';
+    $self->register_hook( 'on-done', $self->kit_line($code) );
+    my $r = $self->verb_call( 'done', $id, 'ff' );
+    $self->true_or_die( $r->{exit} == 0, 'the done lands', AAPP::Tests::output_text($r) );
+    my ( $where, $mode, $sha ) = split( ' ', AAPP::Tests::read_text($seen) );
+    $self->eq_or_die( $where, 'current', 'the handler sees the plan still in current/' );
+    $self->true_or_die( ( $mode // '' ) ne '' && ( $sha // '' ) ne '', 'with the integration mode and the landed commit', AAPP::Tests::read_text($seen) );
+    $self->true_or_die( $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $sha, 'develop' )->{exit} == 0, 'that commit is on develop: landed before on-done' );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD:notes.md' )->{out}, qr/written by on-done/, "the handler's edit is in the done commit" );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out}, qr/^plan\(done\): archive \Q$id\E/, 'that commit is the done commit' );
     return 1;
 }
 

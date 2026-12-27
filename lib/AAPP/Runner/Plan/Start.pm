@@ -346,7 +346,8 @@ sub resume
 
 # Usage     : my ( $rc, $message ) = in_place($plan_file, 'P-12', 'Start', $log_line, $subject, $freeze, $gate_json)
 # Purpose   : The start in this checkout: Base from HEAD, the status, the buffer, on-start (a refusal
-#             puts the plan and the buffer back), the commit, the observers.
+#             puts the plan and the buffer back; a freeze-start runs on-freeze first, the same way), the
+#             commit, the observers.
 # Returns   : (RETURN_OK, message), or (RETURN_FAIL or RETURN_ERROR, message).
 sub in_place
 {
@@ -368,6 +369,11 @@ sub in_place
     AAPP::Logger::print_msg( RETURN_WARN, $log_why, 1 ) if $log_rc != RETURN_OK;
     my $buf = AAPP::State::active_buffer_file();
     AAPP::Plan::write_active_buffer( $pid, $buf );
+    if ( $freeze && AAPP::Plan::hook( 'on-freeze', $data ) != RETURN_OK ) {
+        rollback( $pf, $snap );
+        unlink($buf);
+        return ( RETURN_FAIL, "on-freeze action delegate failed for '$pid'." );
+    }
     if ( AAPP::Plan::hook( 'on-start', $data ) != RETURN_OK ) {
         rollback( $pf, $snap );
         unlink($buf);

@@ -24,8 +24,11 @@ our @GATES = (
     [ 'pre-release', 'Runs in the release pre-flight, before anything changes' ],
 );
 our @DELEGATES = (
+    [ 'on-freeze',    'Action delegate for plan freeze, before its commit (rolls back on failure)' ],
     [ 'on-start',     'Action delegate for plan start (rolls back on failure)' ],
+    [ 'on-done',      'Action delegate for plan done, after the landing and before the archive (rolls back on failure)' ],
     [ 'on-refine',    'In-transaction action of a refine (a failure commits nothing)' ],
+    [ 'on-pickup',    'Brings ideas into pickup.md before a pickup command commits and before pickup list (notify: a failure puts the file back)' ],
     [ 'on-sync',      'Custom transport delegate when aapp.syncStrategy = hook' ],
     [ 'on-integrate', 'Custom integration of a plan on done, in place of squash or fast-forward' ],
     [ 'on-release',   'Changes the project version files during a release (rolls back on failure)' ],
@@ -43,7 +46,7 @@ our @OBSERVERS = (
     [ 'post-amend',  'Runs after an amendment commit lands (request, archived, approve, refuse, withdraw, decision, deviation) and after an amendment lands (land)' ],
     [ 'post-group',  'Runs after a group word without events of its own succeeds (info, next, check, spec, list, add, order, remove)' ],
     [ 'post-commit', 'Runs after a plan-bound code commit lands' ],
-    [ 'post-issue',  'Runs after issue state transitions (log, queue, fix, close, hotfix, withdraw)' ],
+    [ 'post-issue',  'Runs after an issue action lands (log, queue, unqueue, fix, close, hotfix, abort, commit, branch, note)' ],
     [ 'post-sync',   'Runs after worktree sync completes' ],
     [ 'post-pause',  'Runs after emergency pause stashes land' ],
     [ 'post-resume', 'Runs after emergency resume restore completes' ],
@@ -83,13 +86,14 @@ our $SAMPLES_URL = ( DEFAULT_UPSTREAM_URL() =~ s/\.git$//r ) . '/tree/main/examp
 sub events { return map { $_->[0] } @GATES, @DELEGATES, @OBSERVERS; }
 
 # Usage     : my $mode = default_mode('post-done')
-# Purpose   : The mode of a handler registered without one: notify for a post-* event, else gate. The
-#             one rule 'hooks hash', 'hooks list' and the dispatcher apply.
+# Purpose   : The mode of a handler registered without one: notify for a post-* event and on-pickup (a
+#             local idea is never blocked), else gate. The one rule 'hooks hash', 'hooks list' and the
+#             dispatcher apply.
 # Returns   : 'notify' or 'gate'.
 sub default_mode
 {
     my ($event) = @_;
-    return ( $event // '' ) =~ /^post-/ ? 'notify' : 'gate';
+    return ( $event // '' ) =~ /^(?:post-|on-pickup\z)/ ? 'notify' : 'gate';
 }
 
 # Usage     : my @groups = catalog()

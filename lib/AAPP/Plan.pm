@@ -2043,9 +2043,10 @@ sub hook_list
 }
 
 # Usage     : my $data = pre_done_data(plan_id => $id, plan_file => $pf, type => $type,
-#                 commit_hash => $sha, commits => \@shas, worktree => $wt, files => \@files, dir => $dir)
-# Purpose   : Builds the pre-done hook payload with type ('plan'|'group'|'miniplan'|'amendment'|'correction') and
-#             changed files (derived from commits when files is empty).
+#                 commit_hash => $sha, commits => \@shas, worktree => $wt, files => \@files, dir => $dir
+#                 [, integrate => $mode ])
+# Purpose   : Builds the pre-done (and on-done) hook payload with type ('plan'|'group'|'miniplan'|'amendment'|
+#             'correction'), changed files (derived from commits when files is empty) and, given, integrate.
 # Returns   : JSON object string.
 sub pre_done_data
 {
@@ -2069,6 +2070,7 @@ sub pre_done_data
         commits     => hook_list( @{ $o{commits} // [] } ),
         worktree    => AAPP::JSON::json_str( $o{worktree} // '' ),
         files       => hook_list(@files),
+        ( defined $o{integrate} ? ( integrate => AAPP::JSON::json_str( $o{integrate} ) ) : () ),
     );
 }
 
@@ -2448,6 +2450,9 @@ sub start_in_worktree
         return wt_fail( $label, 'the plan worktree could not be set up', $wt, $c_why );
     }
     my $data = gate_data( $pf, $pid, worktree => AAPP::JSON::json_str( $wt->{path} ), branch => AAPP::JSON::json_str( $wt->{branch} ) );
+    if ( $freeze && hook( 'on-freeze', $data ) != RETURN_OK ) {
+        return wt_fail( $label, 'an on-freeze hook refused', $wt );
+    }
     if ( hook( 'on-start', $data ) != RETURN_OK ) {
         return wt_fail( $label, 'an on-start hook refused', $wt );
     }

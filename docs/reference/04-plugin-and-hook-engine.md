@@ -10,8 +10,8 @@ AAPP provides an extensible, zero-dependency lifecycle hook and action plugin en
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
 │                        AAPP LIFECYCLE ENGINE                           │
-│  (pre-freeze, post-freeze, pre-start, on-start, post-start,           │
-│   pre-done, post-done, pre-sync, on-sync, post-sync, ...)              │
+│  (pre-freeze, on-freeze, post-freeze, pre-start, on-start,            │
+│   post-start, pre-done, on-done, post-done, on-sync, on-pickup, ...)   │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
                                    ▼
@@ -137,11 +137,13 @@ AAPP wires symmetric pre-mutation quality gates, in-transaction action delegates
 | Event | Type | Timing | Default Mode | Authority to Stop | Delivered Context (`data`) |
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | `pre-freeze` | Gate | Pre-mutation | `gate` | **YES** | Plan ID, declared Target Files, proposed blueprint path. |
+| `on-freeze` | Action Delegate | In-transaction | `gate` | **YES** | Plan ID, plan file, declared Target Files, as `pre-freeze`; runs after the freeze writes and before the freeze commit (in `freeze-start` before `on-start`). Its plan edits land in the freeze commit; a refusal puts the plan back. |
 | `post-freeze` | Observer | Post-commit | `notify` | No | Plan ID, declared Target Files, locked blueprint path. |
 | `pre-start` | Gate | Pre-mutation | `gate` | **YES** | Plan ID, declared Target Files, blueprint path. |
 | `on-start` | Action Delegate | In-transaction | `gate` | **YES** | Plan ID, declared Target Files, worktree path, branch. Rolls back on non-zero exit (P-54). |
 | `post-start` | Observer | Post-commit | `notify` | No | Plan ID, declared Target Files, active buffer / worktree path. |
 | `pre-done` | Gate | Pre-mutation | `gate` | **YES** | Plan/mini-plan ID, blueprint path, `type` (`plan`, `group`, `miniplan`, `amendment`, `correction`), commit SHA, recorded commits array, `worktree` (worktree path, empty without one), `files` (changed repo-relative paths). Fires for `aapp done`, `aapp issue close` (mini-plan fix), `land-now` amendment landings and the landing of a correction to an archived plan (`type` `correction`). A gate that treats `amendment` specially should treat `correction` the same way. |
+| `on-done` | Action Delegate | In-transaction | `gate` | **YES** | The `pre-done` data plus `integrate` (`squash`, `ff`, `hook`, `manual` or `direct`); runs after the branch lands and before the archive, ledger and issue writes. It may do any of that work itself; tracked plans-worktree files it changes join the done commit. A refusal restores the plan and ledgers and takes the landing back. |
 | `post-done` | Observer | Post-commit | `notify` | No | Plan ID, destination archive path in `.plans/done/`, commit SHA, recorded commits array. |
 | `post-implemented` / `post-reopened` | Observer | Post-commit | `notify` | No | Plan ID and trigger (`plan commit`, `review flag`, `review fix`, `done`, `group add`, `group remove`), after the commit that turned the plan `🏁 Implemented` or took it back `⚡ In Development`. |
 | `post-abort` | Observer | Post-commit | `notify` | No | Plan ID, archive path in `.plans/aborted/`, reason, worktree, branch, recorded commits array (P-69). |
@@ -155,6 +157,7 @@ AAPP wires symmetric pre-mutation quality gates, in-transaction action delegates
 | `on-sync` | Action Delegate | In-transport | `gate` | **YES** | Action, remote, worktrees (transports remote state). |
 | `post-sync` | Observer | Post-transport | `notify` | No | Action, remote, worktrees, transport result. |
 | `pre-pickup`, `post-pickup` | Gate, Observer | Around a pickup command | `gate`, `notify` | `pre-pickup` only | The pickup command and its arguments ([09](09-event-telemetry.md)). |
+| `on-pickup` | Action Delegate | Before a pickup commit and before `pickup list` | `notify` | No | `command`, `event` (the pickup command). Its handlers bring ideas into `pickup.md` (from a web form, a tracker, private material in `.plans/pickup/`); the lines join the command's commit, or on `list` a `pickup(pull): <n> ideas` commit. A failure, or a line `pickup commit`'s checks refuse, puts the file back with one warning; the command goes on. |
 | `pre-release`, `on-release`, `post-release` | Gate, Action Delegate, Observer | Around `aapp release` | `gate`, `gate`, `notify` | `pre-release`, `on-release` | Tag, version, previous version, bump; `on-release` changes the version files and rolls back on failure. |
 | `post-restore` | Observer | Post-commit | `notify` | No | The restored plan ([09](09-event-telemetry.md)). |
 | `post-ai-mode` | Observer | Post-config | `notify` | No | The AI attribution settings as they now are. |

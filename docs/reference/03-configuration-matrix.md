@@ -305,7 +305,7 @@ Read by the samples in `examples/` once you adopt them, not by the kit:
 
 | Setting | Sample | Effect |
 | :--- | :--- | :--- |
-| `aapp.logFile` / `AAPP_LOG_FILE` | `examples/hooks/event-logger.sample` | Where the event log is written (the variable wins). Default `$(git rev-parse --git-path aapp_events.jsonl)`. |
+| `aapp.logFile` / `AAPP_LOG_FILE` | `examples/hooks/event-logger.sample` | Where the event log is written (the variable wins); a relative `aapp.logFile` is taken from the common Git directory, so the lines join the kit's log. Default `$(git rev-parse --git-path aapp_events.jsonl)`. |
 | `AAPP_PLANID_CMD` | `examples/plugins/aapp-planid/run.sample` | The plan-id provider command it calls. Default `~/.local/bin/aapp-planid-provider`. |
 | `AAPP_SAMPLE_TRACKER_FILE` | `examples/plugins/aapp-issue-tracker/run.sample` | Where the sample tracker keeps its issues. |
 | `AAPP_SAMPLE_TRACKER_LISTS=1` | `examples/plugins/aapp-issue-tracker/run.sample` | The sample tracker answers issue listings. |
@@ -405,8 +405,9 @@ Path and enum · read by `aapp companion`, the write guard
 
 ### `aapp.logFile`
 Path · default none · read by the kit · allowed in system and user files
-- Unset: no log file.
-- `<path>`: the kit appends its log lines there; a relative path is taken from the repository's common Git directory. Lines are plain text: the time, then the line as printed, `<YYYY-mm-dd HH:MM:SS> [ TAG ] [ <command>:<word> ] <message>`, without emoji. A line is logged once, as `aapp.verbosity` lets it print.
+- Unset: no log file, until the first hook handler runs: the kit then sets it to `aapp.log` in the repository's config and prints one notice naming the file.
+- Empty (`git config aapp.logFile ""`): no log file; the kit never sets it.
+- `<path>`: the kit appends its log lines there; a relative path is taken from the repository's common Git directory. Lines are plain text: the time, then the line as printed, `<YYYY-mm-dd HH:MM:SS> [ TAG ] [ <command>:<word> ] <message>`, without emoji. A line is logged once, as `aapp.verbosity` lets it print. Each hook handler run adds one `[EVENT]` JSON line, `hook dispatch`, with the handler, its status and `exit`; a failure, veto or timeout adds `stderr`, the handler's error output as one string, cut to its last 500 characters.
 
 ### `aapp.verbosity`
 `0` or `1` · default `1` · read by the kit · allowed in system and user files

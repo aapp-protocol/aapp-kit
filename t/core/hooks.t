@@ -941,8 +941,10 @@ sub test_event_logger_sample
                     $self->match_or_die( $dry->{all}, qr/Dry run: would append to '\Q$log\E': .*"plan_id": ?"P-999"/, 'under hooks test it prints the line it would write' );
                     $self->true_or_die( !-e $log, 'and writes no file' );
                     verb_ok( $self, 'draft', 'logged-one' );
-                    my @lines = split( /\n/, AAPP::Tests::read_text($log) );
-                    $self->eq_or_die( scalar(@lines), 1, 'a real event: one line in the git dir by default' );
+                    my $kit_log = AAPP::Tests::common_dir_of('.') . '/aapp.log';
+                    my @lines   = grep { /^\{/ && /logged-one/ } split( /\n/, AAPP::Tests::read_text($kit_log) );
+                    $self->eq_or_die( scalar(@lines), 1, "a real event: one line in the kit's log (aapp.log, set on the first run)" );
+                    $self->true_or_die( !-e $log, 'none in the old default' );
                     my ( $rc, $event ) = AAPP::JSON::decode( $lines[0] // '' );
                     $self->eq_or_die( ref($event) eq 'HASH' ? $event->{event} // '' : '', 'post-refine', 'a JSON line naming the event' );
                     $self->true_or_die( AAPP::Tests::json_holds( $lines[0], '"kind": "draft"' ), 'and its data', $lines[0] // '' );
@@ -951,6 +953,56 @@ sub test_event_logger_sample
                     $self->match_or_die( AAPP::Tests::read_text($custom), qr/logged-two/, 'aapp.logFile names the destination' );
                 },
                 sub { $self->run_cmd( 'git', 'config', 'aapp.logFile', 'aapp.log' ); unlink( '.agents/hooks/event-logger', $custom ) }
+            );
+        }
+    );
+    return 1;
+}
+
+sub test_hook_run_logged
+{
+    my ($self) = @_;
+    repo($self);
+    my $loud = script( 'hook_loud.sh', "#!/bin/sh\ni=0\nwhile [ \$i -lt 80 ]; do echo \"line \$i of noise\" >&2; i=\$((i+1)); done\necho 'the last word' >&2\nexit 1\n", $self->{scratch} );
+    my $pass = pass_hook($self);
+    registered(
+        [ [ 'post-refine', $loud, 10, 'notify' ], [ 'post-refine', $pass, 10, 'notify' ] ],
+        sub {
+            my $r    = $self->verb_call( 'draft', 'logged-run' );
+            my $fail = dispatched( $self, $r, name => $loud, status => 'failed', exit => '1' );
+            my $err  = $fail->{stderr} // '';
+            $self->true_or_die( length($err) <= 500 && length($err) > 400, 'the error output, cut to its last 500 characters', length($err) );
+            $self->match_or_die( $err, qr/line 79 of noise\nthe last word\n\z/, 'the end of it kept, newlines in the one string' );
+            my $ok = dispatched( $self, $r, name => $pass, status => 'ok', exit => '0' );
+            $self->true_or_die( !exists $ok->{stderr}, 'a run that passed logs no error output' );
+            my @raw = grep { /\[EVENT\].*hook_loud/ } split( /\n/, AAPP::Tests::read_text( AAPP::Tests::common_dir_of('.') . '/aapp.log' ) );
+            $self->true_or_die( ( grep {/the last word/} @raw ) == 1, 'one run, one log line' );
+        }
+    );
+    return 1;
+}
+
+sub test_log_file_set_on_first_run
+{
+    my ($self) = @_;
+    repo($self);
+    my $pass = pass_hook($self);
+    registered(
+        [ [ 'post-refine', $pass, 10, 'notify' ] ],
+        sub {
+            undoing(
+                sub {
+                    $self->run_cmd( 'git', 'config', '--unset', 'aapp.logFile' );
+                    my $dry = hook_test( $self, 'post-refine', 'P-999' );
+                    $self->true_or_die( $self->run_cmd( 'git', 'config', 'aapp.logFile' )->{exit} != 0, 'a dry run sets nothing' );
+                    my $r = verb_ok( $self, 'draft', 'first-run' );
+                    $self->eq_or_die( $self->ok_cmd( 'git', 'config', 'aapp.logFile' )->{out} =~ s/\s+\z//r, 'aapp.log', 'the first handler run sets aapp.logFile' );
+                    $self->match_or_die( $r->{all}, qr/Hook runs are logged in \S*aapp\.log \(aapp\.logFile/, 'with one notice naming the file' );
+                    $self->ok_cmd( 'git', 'config', 'aapp.logFile', '' );
+                    verb_ok( $self, 'draft', 'second-run' );
+                    $self->eq_or_die( $self->ok_cmd( 'git', 'config', 'aapp.logFile' )->{out} =~ s/\s+\z//r, '', 'a key set to empty stays off' );
+                },
+                sub { $self->run_cmd( 'git', 'config', 'aapp.logFile', 'aapp.log' ) }
             );
         }
     );
