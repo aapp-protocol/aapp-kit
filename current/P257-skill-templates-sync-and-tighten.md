@@ -10,7 +10,7 @@
 * **Also Closes:** #344
 * **Base:** `5ee923ff` (develop)
 * **Worktree:** .workspace/P257 (plan/P257-skill-templates-sync-and-tighten)
-* **Commits:** `8aa0f14b`
+* **Commits:** `8aa0f14b`, `171c9b49`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
