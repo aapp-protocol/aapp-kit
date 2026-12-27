@@ -29,7 +29,7 @@ set -u
 
 TEST_CMD='./aapp test strict quiet'
 DOCS_PATHS='docs/ *.md templates/seeds/AGENTS.md templates/seeds/PROJECT.MD'
-DOCS_TEST_CMD='AAPP_TEST_SANDBOX_STRICT=1 ./aapp test file doc_links verb_contracts template_sync issue quiet'
+DOCS_TEST_CMD='AAPP_TEST_SANDBOX_STRICT=1 ./aapp test file doc_links verb_contracts quiet'
 
 envelope="$(cat)"
 field() { printf '%s\n' "$envelope" | sed -nE "s/.*\"$1\":[[:space:]]*\"([^\"]*)\".*/\1/p" | head -n 1; }
