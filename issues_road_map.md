@@ -15,4 +15,5 @@
 - [ ] #333 -> atomic commit mode: ticking the last task makes the plan Implemented before its one code commit, which is then refused (queued 2026-12-27)
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
 ### Normal
+- [ ] #129 -> `aapp init` has no guard for a repository rooted at the home directory: where `$HOME` is itself a git repository, `init` run from any folder under it that is not in another repository mounts `.plans`, `.agents` and `.githooks` in `$HOME`, writes `ARCHITECTURE.md` and `CHANGELOG.md` there and sets `core.hooksPath`. (queued 2026-12-27)
 ### Low
