@@ -6,7 +6,9 @@
 * **Changelog:** Added: .githooks integrity gate with read-only permissions, manifest SHA-256 verification, core.hooksPath check, and retired-file cleanup
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** ❌ Aborted
+* **Aborted:** 2026-12-27
+* **Abort Reason:** Abandoned
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -101,6 +103,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-27:** Plan aborted: Abandoned
 *Tracks how the plan evolved across sessions.*
 * **2026-11-21:** Plan initialized from `pickup.md`.
 * **2026-11-21:** Refined blast radius and locked module boundaries.
