@@ -6,7 +6,7 @@
 * **Changelog:** Changed: sync skill and plan templates and hook registry header with current CLI contracts and tighten ambiguous agent instructions
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Also Closes:** #344
 * **Base:** `5ee923ff` (develop)
 * **Worktree:** .workspace/P257 (plan/P257-skill-templates-sync-and-tighten)
@@ -125,7 +125,7 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 ### Phase 2: Regression Tests & Verification
 - [x] Task 2.1: Add frontmatter and contract assertions in `t/core/install.t`.
 - [x] Task 2.2: Run `aapp test core install` and `aapp test core verb_contracts` and `aapp test core template_sync` and confirm all pass.
-- [ ] Task 2.3: Verify `CHANGELOG.md` entry is populated on commit and log any finding outside Target Files via `aapp issue log`.
+- [x] Task 2.3: Verify `CHANGELOG.md` entry is populated on commit and log any finding outside Target Files via `aapp issue log`.
 
 ---
 
