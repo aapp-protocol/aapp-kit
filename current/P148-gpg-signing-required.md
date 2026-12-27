@@ -1,8 +1,8 @@
 # 🗺️ Plan P-148: Gpg Signing Required
 * **Created:** 2026-11-05
-* **Last Refined:** 2026-11-05
+* **Last Refined:** 2026-12-27
 * **Target Issue:** none
-* **Milestone:** Milestone: after the Perl port (P-111)
+* **Milestone:** none
 * **Plan ID:** P-148
 * **Changelog:** Added: `aapp.requireGpgSigning` refuses commits that would not be signed and reports unsigned ones
 * **Commit Mode:** microcommits
@@ -18,14 +18,13 @@
 ## 1. Context & Architectural Goal
 
 ### Problem
-- A git command run in a copy of the checkout can write the real repository's config: `.plans/.git` and each `.workspace/*` worktree link to the main `.git` through an absolute path.
-- One `git config commit.gpgsign false` written that way turned signing off for every branch and every session. Nothing noticed: 44 commits across three branches were unsigned before anyone saw it, and an earlier run left the whole `plans` history unsigned.
-- Git signs only when `commit.gpgsign` is true where the commit runs; a repo-local value beats the user's global one, so the developer's own `~/.gitconfig` cannot protect them.
+- Git signs a commit only when `commit.gpgsign` is true where the commit runs. A repository-local `false` beats the user's global `true`, and git then commits unsigned without a word.
+- Any process that writes the repository's config (a script, a tool, a git command run in a linked worktree or a copy of the checkout) can set that `false`, and it holds for every branch and worktree of the clone. The developer's own `~/.gitconfig` cannot prevent it.
 
 ### Goal
-- A developer who requires signing says so once, outside the repository, in the user or system `main.conf` (P-132). A higher level always wins, so nothing written into `.git/config` can lift the requirement — the same reason P-131 keeps `aapp.governance*` there.
-- With the requirement on, a commit that would not be signed is refused before it is made, an unsigned commit that slips through (`--no-gpg-sign`) is reported at once, and `aapp status` shows any unsigned local commit at session start.
-- Not part of the P-111 group; delivered after the port, on the Perl hooks only.
+- A developer who requires signing says so once, outside the repository, in the user or system `main.conf` (P-132). A higher level always wins, so nothing written into `.git/config` lifts the requirement, as P-131 keeps `aapp.governance*` there.
+- With the requirement on: a commit that would not be signed is refused before it is made; an unsigned commit that gets through (`--no-verify`, `--no-gpg-sign`) is reported at once; `aapp status` lists unsigned local commits at session start.
+- Scope: accidents. A determined actor who can edit hooks or `main.conf` is the deployment's concern, not the kit's. The kit reports; it never rewrites a commit.
 
 ---
 
@@ -34,61 +33,64 @@
 ### 2.1 Setting
 | Key | Values | Default | Where |
 | :--- | :--- | :--- | :--- |
-| `aapp.requireGpgSigning` | boolean | `false` | User or system `main.conf` (`[aapp] requireGpgSigning = true`, or a `[aapp "repo:<path>"]` block); also honoured from the repository level, where it can add the requirement but never remove one set above it |
+| `aapp.requireGpgSigning` | boolean | `false` | User or system `main.conf` (`[aapp] requireGpgSigning = true`, or a `[aapp "repo:<path>"]` block); also read from the repository level, where it can add the requirement but never remove one set above it |
 
-- Added to `%UPPER_ALLOWLIST` in `AAPP::Config`; the default lives in `AAPP::Constants`.
+- Added to `%UPPER_ALLOWLIST` in `AAPP::Config`; the default `DEFAULT_REQUIRE_GPG_SIGNING` lives in `AAPP::Constants`.
 - Read through `AAPP::Config::get_bool`, so precedence is P-132's (system > user > repository).
 
 ### 2.2 One module: `AAPP::Signing`
-Every check below calls this module; no hook keeps its own copy (one implementation, reused).
-- `required()` — the effective `aapp.requireGpgSigning`.
-- `will_sign($dir)` — whether a commit made in `$dir` would be signed: git's effective `commit.gpgsign` (as `git config --show-scope --show-origin --get` resolves it, so `-c` values in `GIT_CONFIG_PARAMETERS` count) is true and a signing key resolves (`user.signingkey`, or the default key for `gpg.format`). Returns the answer plus the scope and file of the value that decided it.
-- `is_signed($sha)` — the commit object carries a `gpgsig` (or `gpgsig-sha256`) header. Presence only: key trust and validity are the deployment's concern, not the kit's.
-- `unsigned_local($dir)` — commits on local branches not reachable from any remote-tracking ref (`git rev-list --branches --not --remotes`) that are not signed, grouped by branch. One `git cat-file --batch` pass.
+Every check below calls this module; no hook keeps its own copy.
+- `required()`: the effective `aapp.requireGpgSigning`.
+- `will_sign($dir)`: whether a commit made in `$dir` would be signed: git's effective `commit.gpgsign` (as `git config --show-scope --show-origin --get` resolves it, so `-c` values in `GIT_CONFIG_PARAMETERS` count) is true, and a signing key resolves (`user.signingkey`, or the default key for `gpg.format`). Returns the answer with the value, scope and file that decided it.
+- `is_signed($sha)`: the commit object carries a `gpgsig` (or `gpgsig-sha256`) header. Presence only: key trust and validity are the deployment's concern.
+- `unsigned_local($dir)`: unsigned commits on local branches not reachable from any remote-tracking ref (`git rev-list --branches --not --remotes`), grouped by branch; one `git cat-file --batch` pass.
+- All git calls go through the `AAPP::Git` family.
 
-### 2.3 Gates
+### 2.3 Checks
 | Where | When `required()` | Result |
 | :--- | :--- | :--- |
-| `AAPP::Hooks::PreCommit` | `will_sign` is false | Refuse; name the key, its value, its scope and file (e.g. `commit.gpgsign=false in local /…/.git/config`) and the fix (`git config --local --unset commit.gpgsign`) |
-| `AAPP::Hooks::PreCommit` | `HEAD` exists, is local-only and unsigned | Refuse until it is signed (`git commit --amend -S --no-edit`), so one slip cannot become a chain |
-| `AAPP::Hooks::PostCommit` | the new `HEAD` is unsigned (`--no-gpg-sign` passes the pre-commit check) | Error on stderr naming the commit and the fix; the next commit is refused by the row above |
-| `AAPP::Hooks::PostRewrite` | a rewritten commit is unsigned | Same error, listing each new SHA |
-| `aapp status` (`AAPP::Runner::Status`) | `will_sign` false or `unsigned_local` non-empty | A warning line per branch with the count and the oldest unsigned commit |
+| `AAPP::Hooks::PreCommit` | `will_sign` is false | Refuse; name the key, its value, scope and file (e.g. `commit.gpgsign=false in local /…/.git/config`) and the fix (`git config --local --unset commit.gpgsign`); with no key, name `user.signingkey` |
+| `AAPP::Hooks::PostCommit` | the new `HEAD` is unsigned | One error on stderr naming the commit and the fix (`git commit --amend -S --no-edit`); the commit stays as made |
+| `aapp status` (`AAPP::Runner::Status`) | `will_sign` false or `unsigned_local` not empty | One warning line for the setting, and one per branch with the count and the oldest unsigned commit |
 
-- `--no-verify` skips the pre-commit hook but not post-commit, so the slip is still reported and the next normal commit refuses.
+- The pre-commit hook cannot see `git commit -S`: with `commit.gpgsign` false such a commit is refused too; the message names the setting to fix.
+- `--no-verify` skips the pre-commit hook but not post-commit, so the slip is reported, and `aapp status` lists it until it is signed or pushed.
 - With `required()` false nothing runs: no git calls, no output.
 
 ### 2.4 Telemetry
-- `signing.veto` — pre-commit refusal: `reason` (`gpgsign_off`, `no_key`, `head_unsigned`), `scope`, `file`.
-- `signing.unsigned` — post-commit or post-rewrite: `sha`, `hook`.
+- `signing.veto`: the pre-commit refusal: `reason` (`gpgsign_off`, `no_key`), `scope`, `file`.
+- `signing.unsigned`: the post-commit report: `sha`.
 
 ### 2.5 Test sandbox
-- The kit sandbox writes `commit.gpgsign = false` into its own `$HOME/.gitconfig` and points `AAPP_USER_CONF_DIR`/`AAPP_SYS_CONF_DIR` inside the sandbox, so the developer's `requireGpgSigning = true` never reaches kit tests. Tests that need the requirement set it in the sandbox `main.conf`.
-- Signing tests use a fake signer: `gpg.program` pointing at a sandbox script that writes a dummy signature, so no real key is needed.
+- The sandbox already replaces `HOME` and `XDG_CONFIG_HOME` (so the user `main.conf` stays out) and writes `commit.gpgsign = false` into its own global git config.
+- It also sets `AAPP_SYS_CONF_DIR` inside the sandbox, so a system `main.conf` (`/etc/aapp`) with `requireGpgSigning = true` never reaches kit tests. Tests that need the requirement write it into the sandbox `main.conf`.
+- Signing tests use a fake signer: `gpg.program` pointing at a sandbox script that writes a dummy signature; no real key is needed.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
-- **Fallback Inventory**: `None (Clean Break)` — the setting is new and off by default.
+- **Fallback Inventory**: `None (Clean Break)`: the setting is new and off by default.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Phase 1: Setting & Module
-- [ ] Task 1.1: Add `aapp.requireGpgSigning` to `%UPPER_ALLOWLIST` (`AAPP::Config`) and its default to `AAPP::Constants`.
-- [ ] Task 1.2: Author `AAPP::Signing` (`required`, `will_sign`, `is_signed`, `unsigned_local`) and `t/core/signing.t` failure-first: repo-local `false` under a global `true`, `-c commit.gpgsign=false`, missing key, signed and unsigned objects, local-only scan.
+### Phase 1: Tests first
+- [ ] Task 1.1: `t/core/signing.t` (contract `lib/docs/core/signing.md`): `test_required_from_upper_level` (user `main.conf` true; a repository `false` cannot lift it), `test_will_sign_local_false_under_global_true` (names value, scope `local`, file), `test_will_sign_config_parameter` (`-c commit.gpgsign=false`), `test_will_sign_no_key`, `test_is_signed` (fake signer vs plain commit), `test_unsigned_local` (local-only unsigned commits by branch; pushed ones left out), `test_post_commit_reports_unsigned` (`--no-gpg-sign`: one error naming the commit and the fix, `signing.unsigned`, the commit kept).
+- [ ] Task 1.2: `t/core/pre-commit.t`: `test_signing_required_refuses_unsigned_setting` (refused naming key, value, scope, file and fix; `signing.veto`) and `test_signing_not_required_runs_nothing` (unsigned commit passes, no output).
+- [ ] Task 1.3: `t/verb/status.t`: `test_status_warns_unsigned_local` (one line for the setting, one per branch with count and oldest commit; none when not required).
 
-### Phase 2: Gates
-- [ ] Task 2.1: Pre-commit refusals (`gpgsign_off`, `no_key`, `head_unsigned`) with `signing.veto`.
-- [ ] Task 2.2: Post-commit and post-rewrite reports with `signing.unsigned`.
-- [ ] Task 2.3: `aapp status` warning lines from `will_sign` and `unsigned_local`.
-- [ ] Task 2.4: Sandbox keeps the developer's `requireGpgSigning` out (§2.5); fake `gpg.program` helper for the signing tests.
+### Phase 2: Core Implementation
+- [ ] Task 2.1: Setting: `%UPPER_ALLOWLIST` in `lib/AAPP/Config.pm`, `DEFAULT_REQUIRE_GPG_SIGNING` in `lib/AAPP/Constants.pm`.
+- [ ] Task 2.2: `lib/AAPP/Signing.pm` (§2.2).
+- [ ] Task 2.3: Pre-commit refusal and post-commit report (§2.3, §2.4).
+- [ ] Task 2.4: `aapp status` warning lines.
+- [ ] Task 2.5: Sandbox: `AAPP_SYS_CONF_DIR` inside it; fake `gpg.program` helper in `lib/AAPP/Tests.pm`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
+- [ ] Task 3.1: Contracts: `lib/docs/core/signing.md`, `lib/docs/core/pre-commit.md`, `lib/docs/verbs/status.md`, `lib/docs/core/config.md`.
+- [ ] Task 3.2: `docs/reference/03-configuration-matrix.md`: the key, where it may be set, what it refuses and reports.
+- [ ] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: `AAPP::Signing` and the checks.
+- [ ] Task 3.4: Run `./aapp test strict quiet`; verify the `CHANGELOG.md` entry.
 - [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
@@ -101,34 +103,39 @@ Every check below calls this module; no hook keeps its own copy (one implementat
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
 - [ ] `NEW FILE` -> `lib/AAPP/Signing.pm` -> Signing requirement, effective git setting, signed check, local unsigned scan.
-- [ ] `NEW FILE` -> `t/core/signing.t` -> Signing module and gate tests.
+- [ ] `NEW FILE` -> `t/core/signing.t` -> Module and post-commit tests.
 - [ ] `NEW FILE` -> `lib/docs/core/signing.md` -> Contract for the signing checks.
 - [ ] `lib/AAPP/Config.pm` -> `aapp.requireGpgSigning` on the upper-level allow-list.
-- [ ] `lib/AAPP/Constants.pm` -> `aapp.requireGpgSigning` default.
-- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Refusals when the commit would not be signed or HEAD is unsigned.
+- [ ] `lib/AAPP/Constants.pm` -> `DEFAULT_REQUIRE_GPG_SIGNING`.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Refusal when the commit would not be signed.
 - [ ] `lib/AAPP/Hooks/PostCommit.pm` -> Report an unsigned new commit.
-- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Report unsigned rewritten commits.
 - [ ] `lib/AAPP/Runner/Status.pm` -> Status warning lines.
-- [ ] `lib/AAPP/Tests.pm` -> Sandbox keeps the developer's `main.conf` out; fake `gpg.program`.
+- [ ] `lib/AAPP/Tests.pm` -> Sandbox system conf dir; fake `gpg.program`.
+- [ ] `t/core/pre-commit.t` -> Refusal cases.
+- [ ] `t/verb/status.t` -> Status warning case.
+- [ ] `lib/docs/core/pre-commit.md` -> The refusal.
+- [ ] `lib/docs/verbs/status.md` -> The warning lines.
 - [ ] `lib/docs/core/config.md` -> The new key.
-- [ ] `lib/docs/core/pre-commit.md` -> The new refusals.
-- [ ] `MANUAL.md` -> How to require signing.
+- [ ] `docs/reference/03-configuration-matrix.md` -> How to require signing.
 - [ ] `ARCHITECTURE.md` -> The signing checks.
 - [ ] `.agents/CODEMAP.md` -> `AAPP::Signing`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
+- [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Rewrites are reported by `aapp status`, not by the hook.
 - [ ] `.githooks/blast-radius-guard` -> The write guard is unrelated.
-- [ ] `.plans/current/P111-perl-port-of-the-kit.md` -> This plan is not a group member.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** Should the sandbox also refuse to run when `git rev-parse --git-common-dir` resolves outside it (the copy-of-the-checkout trap that caused this), here or in its own plan?
-* [ ] **Question 2:** Should the post-commit report also undo the slip (`git reset --soft HEAD~1`, keeping the changes staged), or only report and let the next pre-commit refuse?
+* [x] **Question 1 (sandbox refusing a git dir outside it):** not in this plan; it guards a different trap and gets its own plan. Decided 2026-12-27.
+* [x] **Question 2 (post-commit undo):** report only; the kit never resets or rewrites a commit. `aapp status` lists the slip until it is signed or pushed. Decided 2026-12-27.
+* [x] **Question 3 (HEAD-unsigned refusal and post-rewrite report):** left out: the pre-commit setting check, the post-commit report and the status line cover the accident; refusing every later commit adds friction for no further catch. Decided 2026-12-27.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
+*Tracks how the plan evolved across sessions.*
+* **2026-12-27:** Refined: scope to accidents; no HEAD-unsigned refusal, no post-rewrite report; report only; sandbox system conf; tests named.
 * **2026-11-05:** Drafted: `aapp.requireGpgSigning` in `main.conf`, pre-commit refusal, post-commit and post-rewrite reports, status warning.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
      `## 🧩 8. Review Fixes` (the implementer's answers, `aapp review fix`) here, written on first use.
