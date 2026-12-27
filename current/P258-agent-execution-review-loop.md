@@ -21,7 +21,7 @@ Automate the repetitive handoff between an **implementer** agent (running on a l
 1. **Small vendor/model config file** defining supported vendors (`antigravity`, `claude`), their CLI invocation templates, and two role tiers: `implementer` (lower model) and `reviewer` (higher model), allowing same-vendor or cross-vendor pairing.
 2. **Single loop driver** that accepts either a frozen/in-development plan (`P-<num>`) or a queued/open issue (`#<num>`), prompts the implementer to start and implement it, then prompts the reviewer to audit the implementation.
 3. **Hard 2-round cap per agent**: at most 2 review passes by the reviewer and at most 2 fix passes by the implementer. If findings remain after round 2, the loop stops fail-closed and reports remaining findings to the human.
-4. **Protocol fidelity**: respects `aapp pause`, Blast Radius enforcement, worktree isolation (`.workspace/P<num>` and `.workspace/fix-<num>`), and HITL archival boundaries (never auto-freezes, auto-dones, or auto-closes without explicit human action).
+4. **Protocol fidelity**: respects `aapp pause`, Blast Radius enforcement, worktree isolation (`.workspace/P<num>` and `.workspace/fix-<num>`), and `aapp.*` completion governance (`aapp.governance`, `aapp.integrate`, and a dedicated `aapp.issueAutoClose` key for issue fixes).
 
 ---
 
@@ -76,7 +76,11 @@ The same bounded state machine governs both lanes:
      │      Issue: record findings via chosen issue-review store (see §5 Question 2)
      │
      ├── [Check Gate]
-     │      0 open findings? ──► EXIT 0: "Clean after round r; ready for human done/close."
+     │      0 open findings? ──► Completion handoff (§2.4):
+     │                           • Plan : run `aapp done <id>` only if `aapp.governance` and
+     │                             `aapp.integrate` permit unattended landing; else stop cleanly.
+     │                           • Issue: run `aapp issue close <num>` only if `aapp.issueAutoClose`
+     │                             is true (and governance permits); else stop cleanly.
      │
      ├── if round == max_rounds:
      │      EXIT 2 (fail-closed): "Cap reached (2 rounds); open findings remain for human review."
@@ -97,13 +101,16 @@ The same bounded state machine governs both lanes:
     - Round 2: Implementer fixes (`Fix 1`) → Reviewer audits (`Review 2`). If 0 findings → done; if findings remain → stop fail-closed and hand off to human.
   - Every agent invocation is capped by `turn_timeout` (default 600s) and non-zero exit aborts the loop immediately without retrying.
 
-### 2.4 Prompt Contracts & Safety Boundaries
+### 2.4 Prompt Contracts, Completion Governance & Safety Boundaries
 - **Implementer prompt** (lower model):
   - Names the exact target (`P-<num>` or `#<num>`), worktree path, and open findings (on Round 2).
-  - Explicitly forbids calling `aapp freeze`, `aapp done`, or `aapp issue close`.
+  - Explicitly forbids calling `aapp freeze`, `aapp done`, or `aapp issue close` (completion belongs to the loop's final gate, never the agent).
 - **Reviewer prompt** (higher model):
   - Names the exact target, worktree path, diff/commits to inspect, and how to record findings.
   - Explicitly forbids editing repository code or committing fixes.
+- **Config-driven completion handoff (no separate CLI auto-close flag):**
+  - **Plans:** governed entirely by existing kit config (`aapp.governance` + `aapp.integrate`). When `aapp.governance` is `hitl` (default) or `aapp.integrate` is `manual` (default), the loop stops cleanly and hands off `aapp done <id>` to the human. When `aapp.governance` is `autonomous` (or `strict` with a configured `aapp.governanceHandler`) and `aapp.integrate` is non-manual (`squash`, `ff`, `hook`), the loop invokes `aapp done <id>` and lets the kit's own gates decide.
+  - **Issues:** governed by a dedicated config key `aapp.issueAutoClose` (boolean, default `false`), independent of `aapp.fixMaxFiles` / `aapp.fixMaxLines` (so adopters who raise fix size limits do not accidentally enable unattended issue closure). When `aapp.issueAutoClose = false`, the loop stops cleanly after review and leaves `aapp issue close <num>` to the human; when `true` (and `aapp.governance` permits), the loop invokes `aapp issue close <num>`.
 - **Audit trail:**
   - Each turn logs timestamp, target, role, vendor, model, round number, exit code, and duration to `aapp.logFile` (when configured) and prints a concise summary table on exit.
 
@@ -145,6 +152,8 @@ The same bounded state machine governs both lanes:
 - [ ] `NEW FILE` -> `t/core/loop.t` -> Unit and mock-CLI integration tests for config parsing, round caps, and plan/issue loops.
 - [ ] `lib/AAPP/Review.pm` -> Optional mini-plan (`fix-<num>`) support if §5 Question 2 chooses unified `aapp review` for issues.
 - [ ] `lib/verbs.tsv` -> Register `loop` verb (if §5 Question 1 chooses a kit verb).
+- [ ] `lib/AAPP/Config.pm` -> Register `aapp.issueAutoClose` (boolean, default `false`) in allowed config keys.
+- [ ] `docs/reference/03-configuration-matrix.md` -> Document `aapp.issueAutoClose`.
 - [ ] `ARCHITECTURE.md` -> Document the loop module and vendor config boundary.
 - [ ] `.agents/CODEMAP.md` -> Register canonical owner for loop orchestration and vendor config.
 
@@ -161,10 +170,11 @@ The same bounded state machine governs both lanes:
 * [ ] **Question 1 (Packaging):** Should the loop be a kit CLI verb (`aapp loop plan <id>` / `aapp loop issue <num>`) or a standalone script under `examples/` (keeping external vendor CLI invocation out of the zero-dependency core kit)?
 * [ ] **Question 2 (Issue review findings):** For plans, `aapp review flag`/`fix`/`check` records findings in §7/§8 of the plan file. For issues (`current/fix-<num>.md`), should we extend `AAPP::Review` to support mini-plans so issues use the exact same `aapp review` verbs, OR keep issue review findings in a local scratch file (`.plans/pickup/scratch/review/fix-<num>.md`)?
 * [ ] **Question 3 (Vendor CLI flags & default model IDs):** What exact non-interactive CLI flags and default `model_low` / `model_high` IDs should `templates/seeds/agents.conf` ship with for `antigravity` (`agy`) and `claude` (`claude -p`)?
-* [ ] **Question 4 (Completion handoff):** When the reviewer returns 0 findings, should the loop always stop and leave `aapp done` / `aapp issue close` to the human (strict HITL), or also support an opt-in flag for unattended completion?
+* [x] **Question 4 (Completion handoff):** When the reviewer returns 0 findings, should the loop always stop and leave `aapp done` / `aapp issue close` to the human (strict HITL), or also support an opt-in flag for unattended completion? — **Decision:** No separate CLI flag. Drive plan completion strictly from existing `aapp.*` config (`aapp.governance` and `aapp.integrate`), and add a dedicated config key (`aapp.issueAutoClose`, default `false`) for `aapp issue close` so users who raise `aapp.fixMaxFiles`/`aapp.fixMaxLines` keep independent control over unattended issue closure.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 * **2026-12-27:** Plan initialized via `aapp draft agent-execution-review-loop`.
 * **2026-12-27:** Authored initial blueprint for bounded 2-round implementer/reviewer loop (plans & issues) with Antigravity/Claude vendor-tier config and four open design questions.
+* **2026-12-27:** Resolved Question 4: completion handoff driven by existing `aapp.governance`/`aapp.integrate` for plans and a new `aapp.issueAutoClose` config key (default `false`) for issues; no separate CLI flag.
