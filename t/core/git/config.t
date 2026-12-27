@@ -70,6 +70,24 @@ sub test_scope_reads_one_file
     return 1;
 }
 
+sub test_config_origin
+{
+    my ($self) = @_;
+    require AAPP::Git::Config;
+    my ( $rc, $o ) = AAPP::Git::Config::config_origin('aapp.originKey');
+    $self->eq_or_die( "$rc '$o->{value}' '$o->{scope}' '$o->{file}'", RETURN_OK . " '' '' ''", 'a key not set: empty answers, no failure' );
+    $self->ok_cmd( 'git', 'config', 'aapp.originKey', 'false' );
+    ( $rc, $o ) = AAPP::Git::Config::config_origin('aapp.originKey');
+    $self->eq_or_die( "$rc $o->{value} $o->{scope}", RETURN_OK . ' false local', 'the value and its level' );
+    $self->match_or_die( $o->{file}, qr{\.git/config\z}, 'and the file that set it' );
+    {
+        local $ENV{GIT_CONFIG_PARAMETERS} = "'aapp.originkey'='true'";
+        ( $rc, $o ) = AAPP::Git::Config::config_origin('aapp.originKey');
+        $self->eq_or_die( "$o->{value} $o->{scope}", 'true command', 'a -c value of the process wins, scope command' );
+    }
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

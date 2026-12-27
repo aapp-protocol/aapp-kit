@@ -142,6 +142,23 @@ sub test_log_reads
     return 1;
 }
 
+sub test_local_only
+{
+    my ($self) = @_;
+    require AAPP::Git::History;
+    require AAPP::Git::Refs;
+    my ( undef, $branch ) = AAPP::Git::Refs::current_branch();
+    my ( $rc, $shas ) = AAPP::Git::History::local_only($branch);
+    $self->eq_or_die( "$rc " . scalar( @{$shas} ), RETURN_OK . ' 1', 'without a remote every commit is local only' );
+    $self->ok_cmd( 'git', 'update-ref', "refs/remotes/origin/$branch", 'HEAD' );
+    my $second = $self->commit_in( '.', 'b.txt', "b\n", 'second' );
+    ( $rc, $shas ) = AAPP::Git::History::local_only($branch);
+    $self->eq_or_die( join( ' ', @{$shas} ), $second, 'only the commit no remote-tracking ref holds' );
+    ( $rc, $shas ) = AAPP::Git::History::local_only('no-such-branch');
+    $self->eq_or_die( "$rc " . scalar( @{$shas} ), RETURN_FAIL . ' 0', 'a missing branch is a failure' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

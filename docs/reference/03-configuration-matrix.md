@@ -90,6 +90,13 @@ Characters · default `100` · read by the `commit-msg` hook · allowed in syste
 Characters · default `1200` · read by the `commit-msg` hook · allowed in system and user files
 - The most characters a commit body may have, trailers excluded.
 
+### `aapp.requireGpgSigning`
+Boolean · default `false` (`DEFAULT_REQUIRE_GPG_SIGNING`) · read by the `pre-commit` and `post-commit` hooks, `aapp status` · allowed in system and user files
+- Set it once where nothing in the repository can lift it: `[aapp] requireGpgSigning = true` in the user or system `main.conf` (a `[aapp "repo:<path>"]` block for one repository). A higher level wins; the repository's own `true` adds the requirement but its `false` cannot remove one set above.
+- `true`: a commit git would not sign (its effective `commit.gpgsign` off, as a repository-local `false` or a `-c commit.gpgsign=false` makes it) is refused, naming the setting, its level and file, and the fix; `SKIP_BLAST_RADIUS=1` does not skip this. An unsigned commit that gets through (`--no-verify`, `--no-gpg-sign`) is reported by the `post-commit` hook with the fix (`git commit --amend -S --no-edit`) and left as made; `aapp status` lists each branch holding unsigned commits no remote has (the `offline` branch left out).
+- The signing key is git's: with `commit.gpgsign` true, git aborts a commit no key can sign. A signature counts by its presence; key trust is the deployment's concern.
+- `false`: nothing is checked. A value that is not a boolean refuses the commit and `aapp status`, naming the setting.
+
 ### `aapp.maxBodyLines`
 Lines · default `20` · read by the `commit-msg` hook
 - The most lines a commit body may have, trailers excluded.

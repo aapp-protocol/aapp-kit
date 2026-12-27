@@ -17,6 +17,24 @@ use AAPP::Signals ();
 use AAPP::Git::Refs ();
 use AAPP::Git::History ();
 
+# Usage     : _report_unsigned()
+# Purpose   : With aapp.requireGpgSigning on, an unsigned new HEAD (--no-verify, --no-gpg-sign) is reported
+#             at once, with the fix (signing.unsigned); the commit stays as made.
+# Returns   : 1
+sub _report_unsigned
+{
+    require AAPP::Signing;
+    my ( $r_rc, $on ) = AAPP::Signing::required();
+    return 1 if $r_rc != RETURN_OK || !$on;
+    my ( $h_rc, $head ) = AAPP::Git::Refs::rev('HEAD');
+    return 1 if $h_rc != RETURN_OK || $head eq '';
+    my ( $s_rc, $signed ) = AAPP::Signing::is_signed( [$head] );
+    return 1 if $s_rc != RETURN_OK || $signed->{$head} // 1;
+    AAPP::Logger::log_event( 'signing', 'unsigned', { sha => $head } );
+    AAPP::Logger::print_msg( RETURN_FAIL, AAPP::Signing::unsigned_text($head), 1 );
+    return 1;
+}
+
 # Usage     : my $rc = AAPP::Hooks::PostCommit->run()
 # Purpose   : Master entrypoint for post-commit hook; attaches pending git notes to HEAD.
 # Returns   : 0 on success, non-zero on failure.
@@ -27,6 +45,9 @@ sub run
     AAPP::Signals::install();
     my $git_dir = AAPP::Paths::resolve()->{git_dir};
     return 0 unless defined $git_dir && -d $git_dir;
+
+    # P-148: first, before the return taken when no note is pending.
+    _report_unsigned();
 
     my @pending = glob("$git_dir/aapp_pending_note.*");
     my $pending_count = scalar(@pending);

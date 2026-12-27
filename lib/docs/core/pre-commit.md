@@ -49,5 +49,8 @@ Run: `aapp test pre-commit`
 - `t/core/pre-commit.t::test_pickup_file_refused` -> a file staged under `.plans/pickup/` is refused, naming it, in a single checkout and in the `.plans` worktree, with `SKIP_BLAST_RADIUS=1` too
 - `t/core/pre-commit.t::test_pickup_keep_files_pass` -> the pickup folder's `.gitignore` and `.gitkeep` commit
 - `t/core/pre-commit.t::test_pickup_deletion_passes` -> a staged deletion of a file once committed under `.plans/pickup/` commits
+- `t/core/pre-commit.t::test_signing_required_refuses_unsigned_setting` -> with `aapp.requireGpgSigning` on, a commit git would not sign is refused naming `commit.gpgsign`, its value, level, file and the fix (`signing.veto`, reason `gpgsign_off`); with `commit.gpgsign` true it is not refused for signing
+- `t/core/pre-commit.t::test_signing_not_required_runs_nothing` -> with `aapp.requireGpgSigning` off an unsigned commit is not checked: nothing said, no `signing.veto`
+- `t/core/pre-commit.t::test_signing_refused_under_skip_blast_radius` -> `SKIP_BLAST_RADIUS=1` does not skip the signing refusal
 - `t/core/pre-commit.t::test_atomic_commit_mode` -> in `atomic` mode a raw commit is refused once the plan has a commit, the helper's passes, and nothing changes without a plan; `microcommits` allows more
 - `t/core/pre-commit.t::test_member_leaves_architecture_to_group` -> a group member's commit touching `ARCHITECTURE.md` is refused naming the group; a plan without a group commits it

@@ -100,6 +100,26 @@ sub config_all
     return ( RETURN_OK, [ @{ $list->{values}{ norm_key($key) } // [] } ] );
 }
 
+# Usage     : my ($rc, $origin) = config_origin('commit.gpgsign', \%opt)
+# Purpose   : A setting's effective value with the level and file that set it (git config --show-scope
+#             --show-origin --get), a -c value of the running process included.
+# Returns   : ($rc, { value, scope, file }); empty strings for a key not set, with RETURN_OK.
+sub config_origin
+{
+    AAPP::Git::list_only();
+    my ( $key, $opt ) = @_;
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => AAPP::Git::dir_key($opt) }, 'config', '--show-scope', '--show-origin', '--get', $key );
+    # Exit 1: the key is not set.
+    if ( $code == 1 ) {
+        return ( RETURN_OK, { value => '', scope => '', file => '' } );
+    }
+    if ( $code != 0 ) {
+        return ( RETURN_FAIL, { value => '', scope => '', file => '' } );
+    }
+    my ( $scope, $origin, $value ) = split( /\t/, $out =~ s/\n\z//r, 3 );
+    return ( RETURN_OK, { value => $value // '', scope => $scope // '', file => ( $origin // '' ) =~ s/\Afile://r } );
+}
+
 # Usage     : my ($rc) = config_set('aapp.devBranch', 'develop', { add => 1, dir => $wt })
 # Purpose   : Writes a setting to the repository's configuration ('add' adds one more value); a list
 #             the cached lists are dropped, so the next read sees the write.

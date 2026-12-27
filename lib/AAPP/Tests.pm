@@ -1290,6 +1290,8 @@ sub make_sandbox
     $ENV{XDG_CONFIG_HOME}     = "$home/.config";
     $ENV{XDG_STATE_HOME}      = "$home/.local/state";
     $ENV{GIT_CONFIG_NOSYSTEM} = 1;
+    # The system main.conf too stays the developer's: a sandbox reads its own (empty) folder.
+    $ENV{AAPP_SYS_CONF_DIR} = "$root/etc/aapp";
     $ENV{PATH}                = join( ':', $bin, @path );
     my $found = which('aapp') // '';
 
@@ -2528,6 +2530,23 @@ sub register_hook
     File::Path::make_path('.agents/skills/aapp-hooks');
     write_text( '.agents/skills/aapp-hooks/registry.tsv', "$event\t$path\t\t30\t" . ( $mode // 'gate' ) . "\n" );
     return $path;
+}
+
+# Usage     : $self->fake_signer([$dir])
+# Purpose   : Signs the repository's commits with a stand-in for gpg (gpg.program: a script that writes a
+#             dummy signature) and turns commit.gpgsign on, so signing tests need no key.
+# Returns   : 1; dies when git config fails.
+sub fake_signer
+{
+    my ( $self, $dir ) = @_;
+    my $path = "$self->{scratch}/fake-gpg.sh";
+    write_text( $path, "#!/bin/sh\ncat >/dev/null\necho '[GNUPG:] SIG_CREATED D 1 8 00 0 FAKE' >&2\n"
+        . "printf '%s\\n' '-----BEGIN PGP SIGNATURE-----' '' 'ZmFrZQ==' '-----END PGP SIGNATURE-----'\n" );
+    chmod( 0755, $path ) or die where() . ": cannot chmod $path: $!\n";
+    foreach my $pair ( [ 'gpg.program', $path ], [ 'user.signingkey', 'FAKE' ], [ 'commit.gpgsign', 'true' ] ) {
+        $self->git_or_die( "fake_signer $pair->[0]", AAPP::Git::Config::config_set( @{$pair}, { dir => $dir } ) );
+    }
+    return 1;
 }
 
 # Usage     : my $line = $self->kit_line($perl)

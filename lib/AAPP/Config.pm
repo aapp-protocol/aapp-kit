@@ -39,6 +39,7 @@ our %UPPER_ALLOWLIST = map { canonical_key($_) => 1 } (
     'aapp.quarantineIgnored',
     'aapp.logFile',
     'aapp.allowPath',
+    'aapp.requireGpgSigning',
 );
 
 # Usage     : my $ok = is_allowed_upper_key('aapp.governance')

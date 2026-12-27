@@ -43,6 +43,7 @@ our %NEEDS = (
     test_status_briefing_shows_progress_rules       => ['A219'],
     test_status_json_progress_record                => ['A219'],
     test_plan_progress_empty_when_no_tasks          => ['A219'],
+    test_status_warns_unsigned_local                => ['A220'],
 );
 
 # Usage     : my $r = result($self, 'A208', 'thirty')
@@ -669,6 +670,21 @@ sub test_unknown_token_refused
     $self->eq_or_die( $r->{exit}, 1,  'exit' );
     $self->eq_or_die( $r->{out},  '', 'no output' );
     $self->match_or_die( $r->{err}, qr/'sideways'.*see 'aapp help status'/, 'pointing to aapp help status' );
+    return 1;
+}
+
+sub test_status_warns_unsigned_local
+{
+    my ($self) = @_;
+    my $full = flat( output( $self, 'A220', 'full' ) );
+    $self->eq_or_die( result( $self, 'A220', 'full' )->{exit}, 0, 'the briefing still runs' );
+    $self->match_or_die( $full, qr/Commits here would not be signed, and aapp\.requireGpgSigning requires it: commit\.gpgsign=false in local \S+\. Fix: git config --local --unset commit\.gpgsign\./,
+        'one line for the setting' );
+    $self->match_or_die( $full, qr/Branch '[^']+' holds \d+ unsigned commits? no remote has, the oldest [0-9a-f]{12}; sign them before they are pushed\./, 'one per branch, with the count and the oldest' );
+    $self->true_or_die( index( $full, 'Commits here would not be signed' ) < index( $full, '[3/4] PLANS' ), 'above Plans', $full );
+    foreach my $name (qw(short plans off)) {
+        $self->true_or_die( output( $self, 'A220', $name ) !~ /unsigned|would not be signed/, "none in '$name'", output( $self, 'A220', $name ) );
+    }
     return 1;
 }
 

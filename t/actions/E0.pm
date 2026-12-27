@@ -923,4 +923,27 @@ AAPP::Tests::register_action(
     }
 );
 
+# Signing required while commits here would not be signed, with an unsigned local commit (P-148).
+AAPP::Tests::register_action(
+    'A220',
+    epoch   => 'E0',
+    depends => ['A200'],
+    code    => sub {
+        my ($self) = @_;
+        return scenario(
+            $self,
+            'signing',
+            sub {
+                $self->ok_cmd( 'git', 'config', 'commit.gpgsign', 'false' );
+                $self->commit_in( '.', 'unsigned.txt', "u\n", 'unsigned work' );
+                $self->ok_cmd( 'git', 'config', 'aapp.requireGpgSigning', 'true' );
+                my %r = ( full => status($self), short => status( $self, 'short' ), plans => status( $self, 'plans' ) );
+                $self->ok_cmd( 'git', 'config', 'aapp.requireGpgSigning', 'false' );
+                $r{off} = status($self);
+                return { results => \%r };
+            }
+        );
+    }
+);
+
 1;

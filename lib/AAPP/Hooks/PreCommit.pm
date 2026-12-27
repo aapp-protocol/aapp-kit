@@ -31,6 +31,7 @@ use AAPP::Git ();
 use AAPP::Git::Refs ();
 use AAPP::Git::History ();
 use AAPP::Git::Index ();
+use AAPP::Signing ();
 
 our $ALWAYS_ALLOWED_REGEX = qr{^(?:README\.md|MANUAL\.md|CHEATSHEET\.md|COOKBOOK\.md|CODEMAP\.md|ARCHITECTURE\.md|CHANGELOG\.md|ISSUES\.md|\.plans/.*|\.agents/.*|\.offline/.*|docs/.*|\.gitignore|\.gitattributes|package\.json|package-lock\.json|composer\.json|composer\.lock|go\.mod|go\.sum|Cargo\.toml|Cargo\.lock|pyproject\.toml|requirements\.txt)$};
 our $CORE_CODE_REGEX     = qr{\.(?:pm|pl|t|php|js|jsx|ts|tsx|py|go|rs|c|cpp|h|hpp|java|rb|css|scss|sql|html|sh|bash|zsh)$|^schema/.*\.json$|^aapp$};
@@ -47,6 +48,28 @@ sub protected_branches
 {
     my $names = AAPP::Config::get('aapp.protectedBranches') // '';
     return split( ' ', $names ne '' ? $names : DEFAULT_PROTECTED_BRANCHES );
+}
+
+# Usage     : my $rc = _signing_refusal($dir); return $rc if defined $rc;
+# Purpose   : With aapp.requireGpgSigning on, refuses a commit git would not sign, naming the setting and
+#             the fix (signing.veto); a value that is not a boolean refuses too. Off: no git call.
+# Returns   : The hook's exit code (1) for a refusal, or undef.
+sub _signing_refusal
+{
+    my ($dir) = @_;
+    my ( $r_rc, $on ) = AAPP::Signing::required();
+    if ( $r_rc != RETURN_OK ) {
+        AAPP::Logger::log_event( 'signing', 'veto', { reason => 'invalid_setting', scope => '', file => '' } );
+        return AAPP::Logger::hook_refuse( $on, "Set $AAPP::Signing::KEY to true or false." );
+    }
+    return if !$on;
+    my ( $w_rc, $will ) = AAPP::Signing::will_sign($dir);
+    if ( $w_rc != RETURN_OK ) {
+        return AAPP::Logger::hook_refuse($will);
+    }
+    return if $will->{sign};
+    AAPP::Logger::log_event( 'signing', 'veto', { reason => 'gpgsign_off', scope => $will->{scope}, file => $will->{file} } );
+    return AAPP::Logger::hook_refuse( AAPP::Signing::refusal_text($will) );
 }
 
 # Usage     : my @paths = _pickup_private(\@staged, $in_plans)
@@ -336,6 +359,10 @@ sub run
             'Keep it there untracked; copy into pickup.md only what may be published.',
             "Unstage it with: git restore --staged -- '$private'" );
     }
+
+    # P-148: a commit that would not be signed while signing is required; also before any switch.
+    my $unsigned = _signing_refusal($repo_root);
+    return $unsigned if defined $unsigned;
 
     if ( ( $ENV{SKIP_BLAST_RADIUS} // '0' ) eq '1' ) {
         AAPP::Logger::print_msg( RETURN_OK, 'Blast Radius and CHANGELOG verification skipped via SKIP_BLAST_RADIUS=1.', 0 );

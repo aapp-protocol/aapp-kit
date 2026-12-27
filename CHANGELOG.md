@@ -93,6 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- `aapp.requireGpgSigning` refuses commits that would not be signed and reports unsigned ones (`P-148`)
 - on-freeze, on-done and on-pickup action delegates; every hook run, its exit code and a failure's output in aapp.logFile, set on the first run (`P-247`)
 - the pre-commit hook refuses any file staged under .plans/pickup/ but its .gitignore and .gitkeep; pickup draft, delete and commit commit pickup.md only (`P-248`)
 - `aapp amend withdraw <pid> DEV-<n> "<reason>"` withdraws a deviation; its line stays, marked withdrawn (`P-244`)

@@ -22,6 +22,7 @@ use AAPP::State ();
 use AAPP::Adoption ();
 use AAPP::JSON ();
 use AAPP::Runner ();
+use AAPP::Signing ();
 use AAPP::Util ();
 
 our $COMMAND = 'status';
@@ -158,6 +159,13 @@ sub run
         };
     }
 
+    # P-148: unsigned commits while signing is required (the full briefing and json; short and plans
+    # stay as they are).
+    if ( !$is_short && !$is_plans ) {
+        my ( $s_rc, $s_why ) = _collect_signing( $ctx, \@notices );
+        return AAPP::Runner::refusal($s_why) if $s_rc != RETURN_OK;
+    }
+
     # Collect pillar data
     my $pause     = _collect_pause($ctx);
     my $templates = _collect_templates($ctx);
@@ -220,6 +228,30 @@ sub run
     }
     AAPP::Logger::log_event( $COMMAND, $event_name, $telemetry_data );
     return { rc => RETURN_OK, message => '', data => $data, ( $view ? ( view => $view ) : () ) };
+}
+
+# Usage     : my ($rc, $why) = _collect_signing($ctx, \@notices)
+# Purpose   : With aapp.requireGpgSigning on, a warning when commits here would not be signed and one per
+#             branch holding unsigned commits no remote has (issues section, after: above Plans).
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) for a value that is not a boolean.
+sub _collect_signing
+{
+    my ( $ctx, $notices ) = @_;
+    my ( $r_rc, $on ) = AAPP::Signing::required();
+    return ( RETURN_FAIL, $on ) if $r_rc != RETURN_OK;
+    return ( RETURN_OK, '' ) if !$on;
+    my @lines;
+    my ( $w_rc, $will ) = AAPP::Signing::will_sign( $ctx->{root} );
+    if ( $w_rc == RETURN_OK && !$will->{sign} ) {
+        push @lines, "Commits here would not be signed, and $AAPP::Signing::KEY requires it: " . AAPP::Signing::setting_text($will) . '. Fix: ' . AAPP::Signing::fix_text($will) . '.';
+    }
+    my ( $u_rc, $report ) = AAPP::Signing::unsigned_local( $ctx->{root} );
+    foreach my $branch ( $u_rc == RETURN_OK ? @{$report} : () ) {
+        my $what = $branch->{count} == 1 ? '1 unsigned commit' : "$branch->{count} unsigned commits";
+        push @lines, "Branch '$branch->{branch}' holds $what no remote has, the oldest " . substr( $branch->{oldest}, 0, 12 ) . '; sign them before they are pushed.';
+    }
+    push @{$notices}, map { { section => 'issues', place => 'after', level => 'warning', icon => '⚠️', text => $_ } } @lines;
+    return ( RETURN_OK, '' );
 }
 
 sub _render_overview_line

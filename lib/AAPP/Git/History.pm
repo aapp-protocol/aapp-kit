@@ -112,6 +112,17 @@ sub revs
     return $code == 0 ? ( RETURN_OK, [ grep { $_ ne '' } split( /\n/, $out ) ] ) : ( RETURN_FAIL, [] );
 }
 
+# Usage     : my ($rc, $shas) = local_only('develop', \%opt)
+# Purpose   : A branch's commits that no remote-tracking ref holds (git rev-list <branch> --not --remotes).
+# Returns   : ($rc, array ref of full commit ids, newest first); RETURN_FAIL and [] for a missing branch.
+sub local_only
+{
+    AAPP::Git::list_only();
+    my ( $branch, $opt ) = @_;
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'rev-list', "refs/heads/$branch", '--not', '--remotes', '--' );
+    return $code == 0 ? ( RETURN_OK, [ grep { $_ ne '' } split( /\n/, $out ) ] ) : ( RETURN_FAIL, [] );
+}
+
 # Usage     : my ($rc, $same) = same_tree('develop', 'plan/P160-git', { paths => [...], dir => $wt })
 # Purpose   : Whether two commits hold the same files ('paths': those paths only).
 # Returns   : ($rc, 1 or 0); RETURN_FAIL for a missing commit.

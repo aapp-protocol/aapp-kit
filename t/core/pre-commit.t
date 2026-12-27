@@ -1410,6 +1410,52 @@ sub test_pickup_deletion_passes
     return 1;
 }
 
+# Usage     : my $r = signing_call($self, \%config)
+# Purpose   : Sets the git settings given, stages a change and runs the hook; the settings are unset after.
+# Returns   : The call result.
+sub signing_call
+{
+    my ( $self, $config ) = @_;
+    $self->ok_cmd( 'git', 'config', $_, $config->{$_} ) foreach sort keys %{$config};
+    stage( $self, 'src/a.py' );
+    my $r = hook_call($self);
+    clean($self);
+    $self->run_cmd( 'git', 'config', '--unset', $_ ) foreach sort keys %{$config};
+    return $r;
+}
+
+sub test_signing_required_refuses_unsigned_setting
+{
+    my ($self) = @_;
+    my $r = signing_call( $self, { 'aapp.requireGpgSigning' => 'true', 'commit.gpgsign' => 'false' } );
+    $self->true_or_die( $r->{exit} != 0, 'a commit git would not sign is refused', $r->{out} . $r->{err} );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/would not be signed, and aapp\.requireGpgSigning requires it: commit\.gpgsign=false in local \S*\.git\/config\. Fix: git config --local --unset commit\.gpgsign\./,
+        'naming the key, its value, level, file and the fix' );
+    $self->event_or_die( $r, 'signing', 'veto', reason => 'gpgsign_off', scope => 'local' );
+    $r = signing_call( $self, { 'aapp.requireGpgSigning' => 'true', 'commit.gpgsign' => 'true' } );
+    $self->true_or_die( ( $r->{out} . $r->{err} ) !~ /would not be signed/, 'with commit.gpgsign true it is not refused for signing' );
+    return 1;
+}
+
+sub test_signing_not_required_runs_nothing
+{
+    my ($self) = @_;
+    my $r = signing_call( $self, { 'commit.gpgsign' => 'false' } );
+    $self->true_or_die( ( $r->{out} . $r->{err} ) !~ /sign/i, 'not required: nothing said about signing', $r->{out} . $r->{err} );
+    $self->no_event_or_die( $r, 'signing', 'veto' );
+    return 1;
+}
+
+sub test_signing_refused_under_skip_blast_radius
+{
+    my ($self) = @_;
+    local $ENV{SKIP_BLAST_RADIUS} = 1;
+    my $r = signing_call( $self, { 'aapp.requireGpgSigning' => 'true', 'commit.gpgsign' => 'false' } );
+    $self->true_or_die( $r->{exit} != 0, 'SKIP_BLAST_RADIUS=1 still refuses an unsigned commit', $r->{out} . $r->{err} );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/would not be signed/, 'for signing' );
+    return 1;
+}
+
 sub test_atomic_commit_mode
 {
     my ($self) = @_;

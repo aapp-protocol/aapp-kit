@@ -87,6 +87,7 @@ Run: `aapp test git`
 - `t/core/git/config.t::test_config_round_trip` -> set, get, get all and unset of a key read back what was written; an unset key is no answer, not an error; a value moved by another process is read again with `fresh`
 - `t/core/git/refs.t::test_refs_and_branches` -> current branch, ref exists, refs present, merge base and ancestry answer as git does
 - `t/core/git/config.t::test_scope_reads_one_file` -> with a `scope`, only that file's settings answer; without it, every level
+- `t/core/git/config.t::test_config_origin` -> a setting's effective value with its level and file; a `-c` value of the process answers with scope `command`; a key not set answers empty, no failure
 - `t/core/git/refs.t::test_tags_and_unmerged_branches` -> no tag, then an annotated one made, found, not made twice and deleted; a branch not merged yet listed
 - `t/core/git/refs.t::test_short_ids` -> the short id at the length asked, or git's default; a missing ref fails
 - `t/core/git/history.t::test_notes_append` -> `append` adds a note where there is none and adds to one already there; another notes ref merged in by union
@@ -98,6 +99,7 @@ Run: `aapp test git`
 - `t/core/git/tree.t::test_resets_and_conflicts` -> soft and hard resets; checkout of a commit, and a forced one putting the work tree back; conflicted paths none, then those a conflicting stash apply leaves
 - `t/core/git/refs.t::test_branch_create_and_delete` -> a branch name checked; a branch is created at the given base and deleted
 - `t/core/git/history.t::test_notes_add` -> a note is written to the given ref and read back
+- `t/core/git/history.t::test_local_only` -> a branch's commits no remote-tracking ref holds, newest first; a missing branch is a failure
 - `t/core/git/index.t::test_commit_lands_paths_and_message` -> a commit holds exactly the given paths and message, and returns its SHA
 - `t/core/git/index.t::test_commit_without_hooks` -> a commit with hooks off runs no hook; with hooks on, the hook sees `env` and its refusal on stdout reaches `last_error`; `short` returns the short id; `sign => 0` commits where signing is on but cannot work; nothing to commit fails, or is done with `nothing_ok`; `nothing_ok` with `show` dies; `id => 0` returns no id
 - `t/core/git/index.t::test_staged_and_changed_paths` -> staged and changed paths are listed in one call each, renames and deletions included

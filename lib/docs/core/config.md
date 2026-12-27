@@ -6,6 +6,10 @@
   `(RETURN_OK, \@types)`, or `(RETURN_FAIL, "aapp.issueTypes is '<value>'; …")` for an empty list or a word
   that is not one.
 
+- **Upper-level keys** (`%UPPER_ALLOWLIST`): the keys a system or user `main.conf` may set, among them
+  `aapp.requireGpgSigning` (P-148, read through `AAPP::Signing::required`: a higher level wins, and the
+  repository's own true adds the requirement but cannot lift one set above).
+
 ## Tests
 Run: `aapp test config`
 

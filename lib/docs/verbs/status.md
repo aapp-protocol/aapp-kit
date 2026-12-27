@@ -18,6 +18,7 @@
 - a missing pillar file -> no failure: the pillar reports it as absent
 - `aapp.statusOutputWidth` not a whole number of at least 40 -> exit 1, stderr names the key; `short` is not affected (P-92)
 - `aapp.statusItemsMax` or `aapp.statusTextMax` not a whole number of at least 1 -> exit 1, stderr names the key; `short` is not affected (P-88)
+- `aapp.requireGpgSigning` not a boolean -> exit 1, stderr names the key; `short` and `plans` are not affected (P-148)
 - an unknown argument -> exit 1, nothing on stdout, stderr names it and `aapp help status`
 - `short json`, `short plans`, or `plans json` -> exit 1, and on stdout the error document with `error.code` `usage`, nothing on stderr (P-94, P-100, P-236)
 - `json`: any failure -> exit non-zero; stdout holds the error document (`error.code`: `usage`, `invalid-setting` with `aapp_config`, `confirm-needed`, `sync-failed`, `failed`), with no copy of the message on stderr (P-100, P-236); `aapp.jsonLocalPath` other than `true` or `false` -> `invalid-setting`, `repository` `null`. `aapp.statusOutputWidth` and `aapp.statusTextMax` are the terminal's and are not read (P-94)
@@ -46,6 +47,7 @@
 - records first (P-92): every section is collected into records (tab-separated lines, raw values) before anything is printed, and the board built from them is the result's view, which the renderer prints; side effects (sync, unblock) run first, and what they said is printed as notices of their section
 - width (P-92): the `=` frame is `aapp.statusOutputWidth` characters wide; the header lines, the Plans pillar, the notices, the state lines, the adoption and offline lines and `➡️  Next Action:` keep to it, wrapped at spaces with the continuation indented under the text (counted in characters, not bytes; a word longer than the width stands on a line of its own). The issues keep to it in the issue layout (P-93)
 - `json` (P-94): stdout holds one JSON object, indented by 2 spaces: the envelope (`version` `2.0`, `command` `status`, `generated_at`, `repository` with the remote, credentials removed, the branch and, unless `aapp.jsonLocalPath false`, the checkout's path; `state`, how the run ended), then `overview`, `templates`, `pause`, `shipped`, `issues`, `plans` (a group's members nested), `pickup`, `adoption`, `offline`, `next_action`. The same side effects as the briefing, the tracker's sync without input; the same items (`aapp.statusItemsMax`), text whole; every remark of the run is a line on stderr. Fields: `docs/reference/08-output-json.md`
+- signing (P-148): with `aapp.requireGpgSigning` on, the briefing warns after Issues, above Plans: `Commits here would not be signed, and aapp.requireGpgSigning requires it: <setting>. Fix: <command>.` when git's effective `commit.gpgsign` is off, and `Branch '<name>' holds <n> unsigned commit(s) no remote has, the oldest <sha>; sign them before they are pushed.` per branch (the `offline` branch left out), through `AAPP::Signing`; under `json` they are warning step lines; `short` and `plans` run no signing check
 - the template advisory names the action first: `📑 Templates:  1 template drifted -> run 'aapp init' (<file> <reason>)`
 - no other file changes
 
@@ -93,4 +95,5 @@ Run: `aapp test verb status`
 - `t/verb/status.t::test_status_briefing_shows_progress_rules` -> progress display rules in terminal briefing (P-98)
 - `t/verb/status.t::test_status_json_progress_record` -> JSON progress object format and values (P-98)
 - `t/verb/status.t::test_plan_progress_empty_when_no_tasks` -> empty progress when a plan has no tasks section (P-98)
+- `t/verb/status.t::test_status_warns_unsigned_local` -> with `aapp.requireGpgSigning` on, the full briefing warns above Plans: one line when commits here would not be signed (the setting and the fix), one per branch holding unsigned commits no remote has (count, oldest); none in `short`, `plans`, or when not required
 
