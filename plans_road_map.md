@@ -11,5 +11,6 @@
 ## 📋 Queued
 ### 🔺 Top
 - `P-251` Guard And Blast Radius Hardening (queued 2026-12-27)
+- `P-252` Rebase Conflict Recovery (queued 2026-12-27)
 ### Normal
 ### Low
