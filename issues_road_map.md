@@ -12,6 +12,7 @@
 
 ## 📋 Queued
 ### 🔺 Urgent
+- [ ] #333 -> atomic commit mode: ticking the last task makes the plan Implemented before its one code commit, which is then refused (queued 2026-12-27)
 ### Normal
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
 ### Low
