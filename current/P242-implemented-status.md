@@ -180,6 +180,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - **R7** 2026-12-27 · P-242 · `t/verb/issue.t` · issue close names an implemented plan listing a fixed file — pending
 - **R8** 2026-12-27 · P-242 · `lib/docs/verbs/issue.md` · contract line for the implemented listing test — pending
 - **R9** 2026-12-27 · P-242 · `t/core/group_docs.t` · an implemented group's stale section names group refresh — pending
+- **R10** 2026-12-27 · P-242 · `lib/docs/core/group_docs.md` · contract line for the implemented refresh hint — pending
 
 ---
 
