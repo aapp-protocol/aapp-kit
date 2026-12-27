@@ -1,10 +1,10 @@
-# 🗺️ Plan P-258: Agent Execution Review Loop
+# 🗺️ Plan P-258: Agent Execution And Review Loop
 * **Created:** 2026-12-27
 * **Last Refined:** 2026-12-27
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-258
-* **Changelog:** Changed: Agent Execution Review Loop
-* **Commit Mode:** microcommits
+* **Changelog:** Added: bounded implementer-reviewer execution loop for plans and issues with vendor/model tier config for Antigravity and Claude
+* **Commit Mode:** atomic
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
 * **Base:** none
@@ -15,67 +15,156 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Automate the repetitive handoff between an **implementer** agent (running on a lower, faster model) and a **reviewer** agent (running on a higher, stronger model) for both **plans** (`P-<num>`) and **issues** (`#<num>`), without turning the loop into an unbounded autonomous cycle.
+
+**Goals:**
+1. **Small vendor/model config file** defining supported vendors (`antigravity`, `claude`), their CLI invocation templates, and two role tiers: `implementer` (lower model) and `reviewer` (higher model), allowing same-vendor or cross-vendor pairing.
+2. **Single loop driver** that accepts either a frozen/in-development plan (`P-<num>`) or a queued/open issue (`#<num>`), prompts the implementer to start and implement it, then prompts the reviewer to audit the implementation.
+3. **Hard 2-round cap per agent**: at most 2 review passes by the reviewer and at most 2 fix passes by the implementer. If findings remain after round 2, the loop stops fail-closed and reports remaining findings to the human.
+4. **Protocol fidelity**: respects `aapp pause`, Blast Radius enforcement, worktree isolation (`.workspace/P<num>` and `.workspace/fix-<num>`), and HITL archival boundaries (never auto-freezes, auto-dones, or auto-closes without explicit human action).
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Agent Vendor & Model Configuration (`templates/seeds/agents.conf` → `.agents/agents.conf`)
+A minimal, zero-dependency key/value (INI-style) config file so teams can pick vendors and model tiers without editing code:
+
+```ini
+# Default role assignments (vendor:tier or vendor:model)
+[roles]
+implementer = claude:low
+reviewer    = antigravity:high
+
+[limits]
+max_rounds   = 2        # max review/fix rounds per agent (hard ceiling: 2)
+turn_timeout = 600      # seconds per agent invocation
+
+[vendor.antigravity]
+cmd        = agy
+model_low  = <default-low-model-id>
+model_high = <default-high-model-id>
+
+[vendor.claude]
+cmd        = claude
+model_low  = <default-low-model-id>
+model_high = <default-high-model-id>
+```
+
+- **Resolution rules:**
+  - Role values accept `<vendor>:low` or `<vendor>:high` (or an explicit `<vendor>:<model-id>` override).
+  - Enforces tier discipline by default: warns or refuses if `reviewer` is configured to a lower tier than `implementer` unless explicitly overridden.
+  - Validates that the selected vendor binary exists on `PATH` before starting any worktree or prompt (fail-fast).
+  - Config path resolution: `.agents/agents.conf` (repo-local), with optional CLI override `config <path>`.
+
+### 2.2 Loop State Machine (Plans & Issues)
+The same bounded state machine governs both lanes:
+
+```text
+  [Pre-flight]
+     │  check not paused, target valid (plan frozen/in-dev OR issue queued/open),
+     │  config valid, vendor binaries on PATH
+     ▼
+  [Implementer Turn 0 — Initial Implementation (lower model)]
+     │  Plan : prompt implementer to run /aapp-start <id>, complete §3, test, aapp commit
+     │  Issue: prompt implementer to run /aapp-fix #<num>, fix, test, aapp commit changelog
+     ▼
+  for round in 1..max_rounds (max 2):
+     ├── [Reviewer Turn r (higher model)]
+     │      Read-only audit against plan §2/§4 (or mini-plan + git diff in .workspace/fix-<num>)
+     │      Plan : flag findings via `aapp review flag <id> [file <path>] "<finding>"`
+     │      Issue: record findings via chosen issue-review store (see §5 Question 2)
+     │
+     ├── [Check Gate]
+     │      0 open findings? ──► EXIT 0: "Clean after round r; ready for human done/close."
+     │
+     ├── if round == max_rounds:
+     │      EXIT 2 (fail-closed): "Cap reached (2 rounds); open findings remain for human review."
+     │
+     └── [Implementer Fix Turn r (lower model)]
+            Address open findings (`aapp review fix` / `fix done` / `fix decline` + code fix
+            + tests + `aapp commit amend` or `aapp commit`).
+            (Note: bounded to at most 2 implementer fix passes if a final verification pass
+            is not needed, or 1 initial + 1 fix pass within the 2-round review cap; exact
+            round-counting semantics confirmed in §2.3.)
+```
+
+### 2.3 Round Counting & Termination Guarantees
+- **Per-agent cap (<= 2 rounds each):**
+  - Reviewer runs at most **2** times (`Review 1`, `Review 2`).
+  - Implementer runs at most **2** times (`Implement 1` [initial], `Fix 1` [after Review 1]) — or `Implement 1` + up to 2 fix turns if a final post-Fix-2 check is manual. To strictly guarantee **no more than 2 rounds per agent** *and* never leave an unreviewed fix silently marked clean:
+    - Round 1: Implementer builds → Reviewer audits (`Review 1`). If 0 findings → done.
+    - Round 2: Implementer fixes (`Fix 1`) → Reviewer audits (`Review 2`). If 0 findings → done; if findings remain → stop fail-closed and hand off to human.
+  - Every agent invocation is capped by `turn_timeout` (default 600s) and non-zero exit aborts the loop immediately without retrying.
+
+### 2.4 Prompt Contracts & Safety Boundaries
+- **Implementer prompt** (lower model):
+  - Names the exact target (`P-<num>` or `#<num>`), worktree path, and open findings (on Round 2).
+  - Explicitly forbids calling `aapp freeze`, `aapp done`, or `aapp issue close`.
+- **Reviewer prompt** (higher model):
+  - Names the exact target, worktree path, diff/commits to inspect, and how to record findings.
+  - Explicitly forbids editing repository code or committing fixes.
+- **Audit trail:**
+  - Each turn logs timestamp, target, role, vendor, model, round number, exit code, and duration to `aapp.logFile` (when configured) and prints a concise summary table on exit.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Configuration & Vendor Adapter
+- [ ] Task 1.1: Add `templates/seeds/agents.conf` with `[roles]`, `[limits]`, `[vendor.antigravity]`, and `[vendor.claude]` sections.
+- [ ] Task 1.2: Implement config parser, role/tier resolver, and vendor CLI command builder (`lib/AAPP/Loop.pm` or standalone module per §5 Question 1).
+- [ ] Task 1.3: Add unit tests for config parsing, tier validation, vendor resolution, and missing-binary refusal.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Bounded Loop Engine (Plans & Issues)
+- [ ] Task 2.1: Implement pre-flight checks (pause check, plan/issue state validation, worktree resolution).
+- [ ] Task 2.2: Implement the bounded Implementer → Reviewer loop with hard 2-round cap, per-turn timeout, and structured summary output.
+- [ ] Task 2.3: Wire issue-review findings support per the decision in §5 Question 2.
+- [ ] Task 2.4: Add end-to-end tests using mock vendor CLIs covering: clean on round 1, fixed on round 2, cap reached after round 2 (fail-closed), paused repo refusal, and both plan + issue flows.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
-
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+- [ ] Task 3.1: Run automated test suites and verify all edge cases.
+- [ ] Task 3.2: Document the config file and loop usage in `docs/` (and `lib/docs/verbs/` + `lib/verbs.tsv` if packaged as a CLI verb).
+- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` with the new module/entry point.
+- [ ] Task 3.4: Verify `CHANGELOG.md` entry and log any out-of-scope findings via `aapp issue log`.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
+*(Exact file paths will be finalized once §5 Open Questions 1 and 2 are decided before freeze.)*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `templates/seeds/agents.conf` -> Default vendor/model tier config template (Antigravity and Claude).
+- [ ] `NEW FILE` -> `lib/AAPP/Loop.pm` -> Config parser, vendor adapter, and bounded 2-round implementer/reviewer loop engine.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Loop.pm` -> CLI entry point for running the loop on a plan or issue (subject to §5 Question 1).
+- [ ] `NEW FILE` -> `t/core/loop.t` -> Unit and mock-CLI integration tests for config parsing, round caps, and plan/issue loops.
+- [ ] `lib/AAPP/Review.pm` -> Optional mini-plan (`fix-<num>`) support if §5 Question 2 chooses unified `aapp review` for issues.
+- [ ] `lib/verbs.tsv` -> Register `loop` verb (if §5 Question 1 chooses a kit verb).
+- [ ] `ARCHITECTURE.md` -> Document the loop module and vendor config boundary.
+- [ ] `.agents/CODEMAP.md` -> Register canonical owner for loop orchestration and vendor config.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `.githooks/` -> Blast Radius and pre-commit enforcement hooks remain untouched.
+- [ ] `.agents/skills/aapp-*` -> Guard Section 2 self-protected.
+- [ ] `lib/AAPP/Hooks/` -> Existing hook execution and write-guard behavior remain unchanged.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*List ONLY genuine, unresolved decisions requiring human input when drafting — do not invent already-decided questions or answer them yourself.*
+*Once the developer answers a question, **do NOT delete it**: mark it resolved (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
+* [ ] **Question 1 (Packaging):** Should the loop be a kit CLI verb (`aapp loop plan <id>` / `aapp loop issue <num>`) or a standalone script under `examples/` (keeping external vendor CLI invocation out of the zero-dependency core kit)?
+* [ ] **Question 2 (Issue review findings):** For plans, `aapp review flag`/`fix`/`check` records findings in §7/§8 of the plan file. For issues (`current/fix-<num>.md`), should we extend `AAPP::Review` to support mini-plans so issues use the exact same `aapp review` verbs, OR keep issue review findings in a local scratch file (`.plans/pickup/scratch/review/fix-<num>.md`)?
+* [ ] **Question 3 (Vendor CLI flags & default model IDs):** What exact non-interactive CLI flags and default `model_low` / `model_high` IDs should `templates/seeds/agents.conf` ship with for `antigravity` (`agy`) and `claude` (`claude -p`)?
+* [ ] **Question 4 (Completion handoff):** When the reviewer returns 0 findings, should the loop always stop and leave `aapp done` / `aapp issue close` to the human (strict HITL), or also support an opt-in flag for unattended completion?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-12-27:** Plan initialized from `pickup.md`.
-* **2026-12-27:** Refined blast radius and locked module boundaries.
-
+* **2026-12-27:** Plan initialized via `aapp draft agent-execution-review-loop`.
+* **2026-12-27:** Authored initial blueprint for bounded 2-round implementer/reviewer loop (plans & issues) with Antigravity/Claude vendor-tier config and four open design questions.
