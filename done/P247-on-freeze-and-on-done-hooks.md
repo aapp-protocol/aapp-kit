@@ -6,26 +6,11 @@
 * **Changelog:** Added: on-freeze, on-done and on-pickup action delegates; every hook run, its exit code and a failure's output in aapp.logFile, set on the first run
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🏁 Implemented
+* **Status:** ✅ Done
 * **Base:** `61c6b923` (develop)
 * **Worktree:** .workspace/P247 (plan/P247-on-freeze-and-on-done-hooks)
-* **Commits:** `b1243c01`, `186ef2d4`, `05d8ef5a`, `31495ce6`, `399a49bf`, `b0d5d324`, `5747016c`, `1ecfc925`
+* **Commits:** `a9641267`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-INVARIANTS v0.9.0 -->
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit [ note "<text>" ] [ agent <Agent> vendor <Vendor> model <Model> ] "<msg>"` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking* (a bug, gap or stale text, including outside your Target Files): do not fix it; log it as an issue (`aapp issue log <sev> <type> file <path> [ file <path> ]... "<symptom>"`) and continue your plan.
->    - *Blocking and unrelated to this plan's change* (even in one of your own Target Files): run `aapp issue hotfix file <path> [ file <path> ]... "<symptom>"` (`plan` after `hotfix` when it clearly needs its own plan) and stop; it logs the issue, queues it and blocks this plan (in a single checkout it also stashes your uncommitted work in those files). The fix runs in the main checkout (`aapp issue fix next-blocker`).
->    - *Caused by this plan's change, or in code it must rewrite anyway*: that is plan work; fix it here.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants. A group member (`* **Group:**`) leaves both to its group plan's `## Architecture & Codemap` section, which the group's `done` applies.
-> 8. **Fail-Closed Invariant**: Silent fallbacks (`|| true`, `|| pwd`, unchecked defaults, empty catch blocks) are strictly prohibited. Every operation must fail closed with a clear diagnostic unless a fallback is explicitly justified in code comments and registered under §2's Fallback Inventory.
-> 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/pickup/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty, and update its `Handoff State` before yielding. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file; never cite the scratch file in a plan, a commit or the changelog.
-> 10. **Project Rules**: Apply every rule in `.agents/PROJECT.MD` while implementing: its conventions, checks and documentation targets bind this plan as much as the invariants above.
 <!-- AAPP-PROTOCOL:END -->
 
 ---
@@ -140,15 +125,17 @@ Goal:
 - [ ] `templates/skills/aapp-hooks/registry.tsv` -> event comment.
 - [ ] `CHEATSHEET.md` -> hook tiers.
 - [ ] `ARCHITECTURE.md` -> lifecycle hooks.
+- [x] `lib/AAPP/Tests.pm` -> R1 (by P-247)
+- [x] `lib/AAPP/Constants.pm` -> R2 (by P-247)
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> its line check is called as it is (P-248 and #340 own its staging).
 - [ ] `.agents/skills/aapp-hooks/registry.tsv` -> the project's own registry; the template is the source.
 
 ### Amendments
-- **R1** 2026-12-27 · P-247 · `lib/AAPP/Tests.pm` · one test helper registers a shell hook handler, for the on-freeze, on-done and on-pickup tests — committed
+- **R1** 2026-12-27 · P-247 · `lib/AAPP/Tests.pm` · one test helper registers a shell hook handler, for the on-freeze, on-done and on-pickup tests — closed · landed `a9641267`
 - **DEV-1** 2026-12-27 · on-done data carries the existing commit_hash key (not commit_sha) plus integrate, reusing pre_done_data's shape
-- **R2** 2026-12-27 · P-247 · `lib/AAPP/Constants.pm` · DEFAULT_LOG_FILE: the aapp.logFile value set on the first handler run — committed
+- **R2** 2026-12-27 · P-247 · `lib/AAPP/Constants.pm` · DEFAULT_LOG_FILE: the aapp.logFile value set on the first handler run — closed · landed `a9641267`
 
 ---
 
@@ -162,6 +149,7 @@ Goal:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-27:** Plan implementation completed and archived to done/.
 * **2026-12-27:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
 * **2026-12-27:** Drafted: `on-freeze`, `on-done`, #339.
