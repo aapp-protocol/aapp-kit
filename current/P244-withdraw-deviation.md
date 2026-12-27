@@ -87,6 +87,9 @@ A deviation (`aapp amend deviation`) cannot be taken back. Requests and correcti
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> `done` archives the ledger as it is.
 
+### Amendments
+- **R1** 2026-12-27 · P-244 · `t/actions/E0.pm` · the deviating status fixture gets a withdrawn DEV-2, so status.t checks plan status counts deviations in force only — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
