@@ -15,3 +15,4 @@ Append-only ledger of plans abandoned with `aapp plan abort`.
 | 2026-11-19 | `P-178` | [`P178-plans-write-lock.md`](P178-plans-write-lock.md) | #251 | Lock first for plan documents only; #251 waits for the ledger plans (P-166) | none |
 | 2026-12-27 | `P-183` | [`P183-githooks-integrity-gate.md`](P183-githooks-integrity-gate.md) | none | Abandoned | none |
 | 2026-12-27 | `P-128` | [`P128-bash-commits-record-bare-hashes.md`](P128-bash-commits-record-bare-hashes.md) | none | Obsolete: written for the bash line, which the Perl port replaced | none |
+| 2026-12-27 | `P-109` | [`P109-lifecycle-event-coverage.md`](P109-lifecycle-event-coverage.md) | none | Obsolete: written for the bash line; its open gates move to a new Perl plan | none |

@@ -6,7 +6,9 @@
 * **Changelog:** Added: a hook event per action for issue, note and companion; post events on every writing verb; pre/on gates for abort, commit, freeze, done, land
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** ❌ Aborted
+* **Aborted:** 2026-12-27
+* **Abort Reason:** Obsolete: written for the bash line; its open gates move to a new Perl plan
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v1.0.0 -->
@@ -198,6 +200,7 @@ Goal:
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-27:** Plan aborted: Obsolete: written for the bash line; its open gates move to a new Perl plan
 * **2026-10-19:** File renamed from P109-issue-note-companion-lifecycle-events.md to P109-lifecycle-event-coverage.md.
 *Tracks how the plan evolved across sessions.*
 * **2026-10-19:** Drafted.
