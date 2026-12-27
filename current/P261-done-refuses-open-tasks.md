@@ -6,7 +6,7 @@
 * **Changelog:** Changed: `done` refuses a plan with open §3 tasks; a dropped task is closed by `aapp amend deviation <id> task <n.m>`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `49b3b14f` (develop)
 * **Worktree:** .workspace/P261 (plan/P261-done-refuses-open-tasks)
 * **Commits:** `edc61848`
@@ -65,23 +65,23 @@ Scope: the first two points of pickup `task-gates-phase-checkpoints.md` (done re
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Closed tasks
-- [ ] Task 1.1: `checkbox_parse` reads `[-]`; `task_boxes`, `open_tasks`; `task_counts` and `next_task` through them (§2 Closed tasks). Tests: `t/core/doc_body.t::test_checkbox_dropped` (new), `t/core/doc_plan.t::test_task_boxes_closed_by_deviation` (new: ticked closed; dropped with a deviation in force closed; dropped with a withdrawn or missing one open; counts and next task follow).
-- [ ] Task 1.2: `plan status` lists a dropped task as `[-]`. Test: `t/verb/plan/status.t::test_tasks_show_dropped` (new).
+- [x] Task 1.1: `checkbox_parse` reads `[-]`; `task_boxes`, `open_tasks`; `task_counts` and `next_task` through them (§2 Closed tasks). Tests: `t/core/doc_body.t::test_checkbox_dropped` (new), `t/core/doc_plan.t::test_task_boxes_closed_by_deviation` (new: ticked closed; dropped with a deviation in force closed; dropped with a withdrawn or missing one open; counts and next task follow).
+- [x] Task 1.2: `plan status` lists a dropped task as `[-]`. Test: `t/verb/plan/status.t::test_tasks_show_dropped` (new).
 
 ### Phase 2: done refuses open tasks
-- [ ] Task 2.1: the refusal in `done` (§2). Test: `t/verb/plan/done.t::test_done_refuses_open_tasks` (new: open tasks listed, nothing changed; a deviation-closed task passes).
-- [ ] Task 2.2: `AAPP::Tests::tick_tasks` and `tasks_ticked`; their calls in the `done` helpers of `t/core/integrate.t`, `t/actions/E0.pm` (`verb_ok`), `t/actions/E6.pm` (`started_plan` ticks at setup; `done_case`, `done_call`), `t/core/event_telemetry.t` (`posted`), and before the `done` calls of `t/verb/plan/done.t` (`done_ready`), `t/verb/issue.t` and `t/core/hooks.t` (A582).
+- [x] Task 2.1: the refusal in `done` (§2). Test: `t/verb/plan/done.t::test_done_refuses_open_tasks` (new: open tasks listed, nothing changed; a deviation-closed task passes).
+- [x] Task 2.2: `AAPP::Tests::tick_tasks` and `tasks_ticked`; their calls in the `done` helpers of `t/core/integrate.t`, `t/actions/E0.pm` (`verb_ok`), `t/actions/E6.pm` (`started_plan` ticks at setup; `done_case`, `done_call`), `t/core/event_telemetry.t` (`posted`), and before the `done` calls of `t/verb/plan/done.t` (`done_ready`), `t/verb/issue.t` and `t/core/hooks.t` (A582).
 
 ### Phase 3: deviation closes a task
-- [ ] Task 3.1: `amend deviation … task <n.m>` and the withdraw undo, with the implemented switch (§2). Tests: `t/verb/amend.t::test_deviation_closes_task` (new: the task line `[-] … (DEV-k)` and the deviation in one commit; unknown or closed task refused; the last task closed turns the plan Implemented), `t/verb/amend.t::test_withdraw_reopens_task` (new).
+- [x] Task 3.1: `amend deviation … task <n.m>` and the withdraw undo, with the implemented switch (§2). Tests: `t/verb/amend.t::test_deviation_closes_task` (new: the task line `[-] … (DEV-k)` and the deviation in one commit; unknown or closed task refused; the last task closed turns the plan Implemented), `t/verb/amend.t::test_withdraw_reopens_task` (new).
 
 ### Phase 4: Documentation
-- [ ] Task 4.1: contracts `lib/docs/core/doc_body.md`, `lib/docs/core/doc_plan.md`, `lib/docs/verbs/plan.md` (`done` refusal; `status` `[-]`), `lib/docs/verbs/amend.md` (`task`, withdraw), `lib/docs/core/implemented.md` (closed tasks, triggers).
-- [ ] Task 4.2: `MANUAL.md`, `docs/reference/01-lifecycle-state-machine.md` (done preconditions, Implemented ready), `docs/reference/02-cli-commands-and-verbs.md` (`amend deviation … task`), `docs/reference/16-group-amendments.md` (deviation closes a task), `docs/reference/09-event-telemetry.md` and `docs/reference/04-plugin-and-hook-engine.md` (triggers), `templates/documents/plan-template.md` (§3 note: a dropped task closes by a deviation), `.agents/CODEMAP.md`.
+- [x] Task 4.1: contracts `lib/docs/core/doc_body.md`, `lib/docs/core/doc_plan.md`, `lib/docs/verbs/plan.md` (`done` refusal; `status` `[-]`), `lib/docs/verbs/amend.md` (`task`, withdraw), `lib/docs/core/implemented.md` (closed tasks, triggers).
+- [x] Task 4.2: `MANUAL.md`, `docs/reference/01-lifecycle-state-machine.md` (done preconditions, Implemented ready), `docs/reference/02-cli-commands-and-verbs.md` (`amend deviation … task`), `docs/reference/16-group-amendments.md` (deviation closes a task), `docs/reference/09-event-telemetry.md` and `docs/reference/04-plugin-and-hook-engine.md` (triggers), `templates/documents/plan-template.md` (§3 note: a dropped task closes by a deviation), `.agents/CODEMAP.md`.
 
 ### Phase 5: Verification
-- [ ] Task 5.1: Run the full kit suite (`./aapp test`) and syntax checks.
-- [ ] Task 5.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 5.1: Run the full kit suite (`./aapp test`) and syntax checks.
+- [x] Task 5.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
