@@ -134,3 +134,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-27 | `P-249` | [`P249-retire-doc-write-check.md`](P249-retire-doc-write-check.md) | #341 | `61c6b923` | Retire Doc Write Check |
 | 2026-12-27 | `P-247` | [`P247-on-freeze-and-on-done-hooks.md`](P247-on-freeze-and-on-done-hooks.md) | #339 | `a9641267` | On Freeze And On Done Hooks |
 | 2026-12-27 | `P-148` | [`P148-gpg-signing-required.md`](P148-gpg-signing-required.md) | none | `122faee9` | Gpg Signing Required |
+| 2026-12-27 | `P-250` | [`P250-partly-fixed-leftovers.md`](P250-partly-fixed-leftovers.md) | #127 | `5ee923ff` | Partly Fixed Leftovers |
