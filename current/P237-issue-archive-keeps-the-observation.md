@@ -9,7 +9,7 @@
 * **Status:** ⚡ In Development
 * **Base:** `7575ec41` (develop)
 * **Worktree:** .workspace/P237 (plan/P237-issue-archive-keeps-the-observation)
-* **Commits:** none
+* **Commits:** `8dbeb6ce`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
