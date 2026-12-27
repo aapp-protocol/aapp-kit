@@ -7,7 +7,7 @@
 - `required()` -> `(RETURN_OK, 1|0)`, or `(RETURN_FAIL, $message)` for a value that is not a boolean
 - `will_sign($dir)` -> `(RETURN_OK, { sign, value, scope, file })`: git's effective `commit.gpgsign`, a `-c` value included; the key is git's concern
 - `is_signed(\@shas, $dir)` -> `(RETURN_OK, { sha => 1|0 })`: a `gpgsig` or `gpgsig-sha256` header (presence only)
-- `unsigned_local($dir)` -> `(RETURN_OK, [ { branch, count, oldest } ])`: unsigned commits no remote-tracking ref holds, by branch; the `offline` branch left out
+- `unsigned_local($dir)` -> `(RETURN_OK, [ { branch, count, oldest } ])`: unsigned commits no remote-tracking ref holds, by branch; the `offline` branch left out; branches up to three name levels deep (`refs/heads/a/b/c`), a deeper one not scanned
 - `setting_text`, `fix_text`, `refusal_text`, `unsigned_text`: the one wording the hooks and `aapp status` print
 
 ## Events

@@ -128,6 +128,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- Signing docs state the unsigned-commit scan reaches branch names three levels deep (`#345`)
 - the onboarding guide and the threat model say how file ownership keeps agents off the hooks and the hook registry (`#338`)
 - the cheat sheet lists all six plan statuses, 🏁 Implemented included (`#337`)
 - the test gate's DOCS_PATHS takes a path with / inside as that one file (`#336`)
