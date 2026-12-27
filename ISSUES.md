@@ -76,3 +76,4 @@
 | #332 | `Medium` | `CORE` | 2026-12-27 | `lib/AAPP/Hooks/PreCommit.pm` | a plain aapp commit accepts an approved request's file with other files; the request stays approved, not committed |  | 🟡 `Incubated` |  |
 | #333 | `Medium` | `CORE` | 2026-12-27 | `lib/AAPP/Implemented.pm` | atomic commit mode: ticking the last task makes the plan Implemented before its one code commit, which is then refused |  | 🟡 `Incubated` |  |
 | #343 | `Low` | `CORE` | 2026-12-27 | `lib/AAPP/Runner/Note.pm` | ensure_setup adds refs/notes/ai to notes.displayRef before the ref exists, so git log and git show warn 'notes ref refs/notes/ai is invalid' until the first AI note |  | 🟡 `Incubated` |  |
+| #345 | `Low` | `CORE` | 2026-12-27 | `lib/docs/core/signing.md`, `docs/reference/03-configuration-matrix.md`, `lib/docs/verbs/status.md` | Signing docs omit that the unsigned-commit scan reaches branch names three levels deep only |  | 🟡 `Incubated` |  |
