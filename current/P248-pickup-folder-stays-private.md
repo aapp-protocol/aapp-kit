@@ -10,7 +10,7 @@
 * **Also Closes:** #340
 * **Base:** `fb3e60d3` (develop)
 * **Worktree:** .workspace/P248 (plan/P248-pickup-folder-stays-private)
-* **Commits:** `6c2f6699`, `056ed33b`
+* **Commits:** `6c2f6699`, `056ed33b`, `5178d255`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
