@@ -15,7 +15,8 @@
 # shorter DOCS_TEST_CMD instead (link and path checks, say). Patterns, space
 # separated: one ending in `/` matches every file below that folder from the
 # repository root (`docs/` matches docs/a.md, not lib/docs/a.md); one without
-# `/` matches top-level files only, as a glob (`*.md`). Empty: always TEST_CMD.
+# `/` matches top-level files only, as a glob (`*.md`); one with `/` inside
+# names that one file (`templates/seeds/AGENTS.md`). Empty: always TEST_CMD.
 # The changed files come from the plan's recorded commits; when they cannot be
 # listed, TEST_CMD runs. DOCS_PATHS set with DOCS_TEST_CMD empty refuses.
 #
@@ -27,8 +28,8 @@
 set -u
 
 TEST_CMD='./aapp test strict quiet'
-DOCS_PATHS='docs/ *.md'
-DOCS_TEST_CMD='AAPP_TEST_SANDBOX_STRICT=1 ./aapp test file doc_links quiet'
+DOCS_PATHS='docs/ *.md templates/seeds/AGENTS.md templates/seeds/PROJECT.MD'
+DOCS_TEST_CMD='AAPP_TEST_SANDBOX_STRICT=1 ./aapp test file doc_links verb_contracts template_sync issue quiet'
 
 envelope="$(cat)"
 field() { printf '%s\n' "$envelope" | sed -nE "s/.*\"$1\":[[:space:]]*\"([^\"]*)\".*/\1/p" | head -n 1; }
@@ -80,6 +81,7 @@ if [ -n "$DOCS_PATHS" ]; then
         for p in "${docs_patterns[@]}"; do
             case "$p" in
             */) case "$1" in "$p"*) return 0 ;; esac ;;
+            */*) [ "$1" = "$p" ] && return 0 ;;
             *) case "$1" in */*) ;; $p) return 0 ;; esac ;;
             esac
         done
