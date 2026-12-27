@@ -127,6 +127,8 @@ aapp amend withdraw <pid> DEV-<n> "<reason>"
 ```
 The line stays, ending ` — withdrawn: <reason>`, so the ledger keeps the record; `plan status` counts only the deviations in force. A done plan's deviations are never changed: after `done` squashes its commits, nothing else would show the deviation held.
 
+**Leftovers of a group (best practice).** A member sometimes cannot finish what the group set out to do, because the rest lies in a file outside its bounds (for example a forwarder kept in a module another member owns). It logs that leftover as a deviation naming it, and it becomes a task of the group's clean-up member: the group's last member, whose `### Clean-up` lists one task per leftover (`P-<n>` DEV-<k>), with room for those files in its Target Files. A large group ends with a dedicated clean-up member instead. A leftover is never left as an issue for the group's own work. Work that can run only after the group lands (a one-off rewrite of the project's own files once the new code is live) goes to a plan outside the group, run right after the group's `done`; a member's task is never left unticked for it. This is advice: no verb, gate or health check enforces it.
+
 ---
 
 ## 5. Request states

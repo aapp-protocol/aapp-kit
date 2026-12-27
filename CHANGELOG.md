@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- a group's last member carries its clean-up, the leftovers members could not finish; a large group ends with a clean-up member (best practice, no gate) (`P-235`)
 - the review skill and docs cover reviewing an implemented plan (`P-245`)
 - the issue archive keeps an issue's Location and Symptom / Problem (`P-237`)
 - `aapp plan status <id>` shows the plan's amendments, tasks, review, branch and issues; `aapp plan list` lists the plans in lanes from the status registry, in queue order, and `aapp plan list queue` the plans queue; the switchboard hints name working commands only (`P-165`)
