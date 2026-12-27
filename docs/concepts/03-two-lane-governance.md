@@ -94,20 +94,20 @@ AAPP enforces a strict conceptual separation between **fixing what exists** and 
 
 ## The Relocation Invariant & Archival Protocol
 
-Active tables hold **ONLY** active items. Resolution is a **physical row relocation** out of `ISSUES.md` and into `.plans/done/000-issues-archive.md`.
+Active tables hold **ONLY** active items. Resolution is a **physical row relocation** out of `ISSUES.md` and into `.plans/done/000-issues-archive.md`. The archive row keeps what was observed, the `Location` and `Symptom / Problem` cells verbatim from the active row, followed by how the issue was resolved.
 
 ### Archive Schema (`000-issues-archive.md`):
 ```markdown
 # 🏛️ Master Issue Archive Ledger
 
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #1 | `Critical` | `SEC` | 2026-09-09 | 2026-09-09 | `b9e0daf` (`v1.0.1`) | Added hookSpecificOutput.permissionDecision output. |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #1 | `Critical` | `SEC` | 2026-09-09 | `hooks/pre-tool-use` | The hook's decision is ignored by the agent. | 2026-09-09 | `b9e0daf` (`v1.0.1`) | Added hookSpecificOutput.permissionDecision output. |
 ```
 
 ### Archival Workflows:
 1. **With a Blueprint**: When an issue was promoted to a blueprint, completing the plan via `/aapp-done <plan>` automatically relocates the issue row to `.plans/done/000-issues-archive.md`, records the landing commit hash, and archives the plan.
-2. **Direct (Non-Promoted) Fixes**: For small, in-place fixes without a blueprint, the developer or agent runs `aapp issue close <num>`, or manually cuts the row from `ISSUES.md`, appends it to `000-issues-archive.md`, and commits both files.
+2. **Direct (Non-Promoted) Fixes**: For small, in-place fixes without a blueprint, the developer or agent runs `aapp issue close <num>`. Rows move only through the verbs, never by hand.
 3. **Commit-Time Enforcement**: `.githooks/aapp-pre-commit` detects any resolved rows (`grep -E '^[[:space:]]*\|[[:space:]]*`?(#|ISSUE-)?[0-9]+`?.*(✅|[Rr]esolved)'`) left in `ISSUES.md` and blocks the commit.
 
 ---

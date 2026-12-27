@@ -7,7 +7,7 @@ Run: `aapp test issue_ledger`
 - `t/core/issue_ledger.t::test_locate_active_archive_unknown` -> `AAPP::Issue::issue_locate` names the ledger holding an id: `active`, `archive`, or nothing
 - `t/core/issue_ledger.t::test_locate_finds_release_bundles` -> an id archived in a release bundle is located as `archive`
 - `t/core/issue_ledger.t::test_set_cell_changes_lifecycle_only` -> `ledger_set_cell` rewrites the link and status cells of one row; observation cells and unknown ids are refused, the file unchanged
-- `t/core/issue_ledger.t::test_archive_row_moves_and_prunes` -> `ledger_archive_row` moves a row to the end of the archive with today's date, commit and summary, and prunes its road map line; an unknown id is refused
+- `t/core/issue_ledger.t::test_archive_row_moves_and_prunes` -> `ledger_archive_row` moves a row to the end of the archive with its location and symptom, today's date, commit and summary, and prunes its road map line; an unknown id is refused
 - `t/core/issue_ledger.t::test_archive_row_aborted` -> an aborted issue is archived with `aborted` as its commit
 - `t/core/issue_ledger.t::test_archive_commit_corrected` -> the issue ledger module's `set_cell` rewrites an archived row's commit; the other rows keep theirs
 - `t/core/issue_ledger.t::test_archive_overflow_bound` -> past `aapp.issueArchiveMax` rows the oldest move to the overflow archive, still located and listed as archived

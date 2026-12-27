@@ -2,5 +2,5 @@
 
 Append-only historical ledger of verified and resolved issues.
 
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

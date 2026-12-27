@@ -34,29 +34,29 @@ END
 our $ARCHIVE = <<'END';
 # 🏛️ Master Issue Archive Ledger
 
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #302 | `Medium` | `CORE` | 2026-12-13 | 2026-12-13 | `06743aa9` | aapp amend request: a committed request no longer holds its file against its own requester's next request | `feature/cli-grammar-standardization` |
-| #292 | `High` | `CORE` | 2026-11-25 | 2026-12-18 | `080c1150` | [P-228](P228-fence-items-in-the-document.md) - Fence Items In The Document |  |
-| #313 | `Medium` | `CORE` | 2026-12-20 | 2026-12-20 | `7b798d74` | the write guard reads its payload as bytes and decodes UTF-8 itself |  |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #302 | `Medium` | `CORE` | 2026-12-13 | `lib/AAPP/Runner/Amend.pm` | a committed request holds its file against its requester's next request \| a second request | 2026-12-13 | `06743aa9` | aapp amend request: a committed request no longer holds its file against its own requester's next request | `feature/cli-grammar-standardization` |
+| #292 | `High` | `CORE` | 2026-11-25 | `lib/AAPP/Doc.pm` | fence items are read from the plan's text | 2026-12-18 | `080c1150` | [P-228](P228-fence-items-in-the-document.md) - Fence Items In The Document |  |
+| #313 | `Medium` | `CORE` | 2026-12-20 | `lib/AAPP/Guard.pm` | the write guard mangles a UTF-8 payload | 2026-12-20 | `7b798d74` | the write guard reads its payload as bytes and decodes UTF-8 itself |  |
 END
 
 our $SEED_ARCHIVE = <<'END';
 # 🏛️ Master Issue Archive Ledger
 
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #196 | `Medium` | `CORE` | 2026-10-27 | 2026-12-20 |  | Duplicate of #310 |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #196 | `Medium` | `CORE` | 2026-10-27 | `lib/AAPP/Runner/Plan/Done.pm` | done archives an unticked plan | 2026-12-20 |  | Duplicate of #310 |
 END
 
 our $RELEASE_ARCHIVE = <<'END';
 # 🏛️ Master Issue Archive Ledger
 
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #36 | `High` | `HOOK` | 2026-09-09 | 2026-09-09 | `9a4f92c` (`v1.0.1`) | Added `sh\|bash\|zsh` and extensionless binaries to `CORE_CODE_REGEX` in `templates/aapp-pre-commit`. |  |
-| #140 | `High` | `CORE` | 2026-10-12 | 2026-10-12 | `1ec09ee` | the issue and provider suites set aapp.offlineEnabled false; unblocks P-75 | `feature/issue-tracker` |
-| #142 | `Medium` | `CORE` | 2026-10-13 | 2026-10-13 | `8024e43` | an issue closed on the tracker is closed here at once |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #36 | `High` | `HOOK` | 2026-09-09 | `templates/aapp-pre-commit` | shell scripts skip the code check | 2026-09-09 | `9a4f92c` (`v1.0.1`) | Added `sh\|bash\|zsh` and extensionless binaries to `CORE_CODE_REGEX` in `templates/aapp-pre-commit`. |  |
+| #140 | `High` | `CORE` | 2026-10-12 | `t/verb/issue.t` | the issue suite reaches the offline ledgers | 2026-10-12 | `1ec09ee` | the issue and provider suites set aapp.offlineEnabled false; unblocks P-75 | `feature/issue-tracker` |
+| #142 | `Medium` | `CORE` | 2026-10-13 | `lib/AAPP/Issue.pm` | a closure on the tracker waits for the code | 2026-10-13 | `8024e43` | an issue closed on the tracker is closed here at once |
 END
 
 our $QUEUE = <<'END';
@@ -161,7 +161,7 @@ sub test_rows
     $self->eq_or_die( line_of( AAPP::Ledger::Issues::active_render($i303), @act ), line_of( $rows[2], @act ), 'a row naming a branch renders back' );
     my ($a302) = AAPP::Ledger::rows( scratch_ledger( $self, 'archive', $ARCHIVE ), undef );
     my $p302 = AAPP::Ledger::Issues::archive_parse($a302);
-    $self->eq_or_die( fields($p302), "branch=feature/cli-grammar-standardization ; commit=06743aa9 ; id=302 ; opened=2026-12-13 ; resolved=2026-12-13 ; sev=Medium ; summary=aapp amend request: a committed request no longer holds its file against its own requester's next request ; type=CORE", 'an archive row parsed' );
+    $self->eq_or_die( fields($p302), "branch=feature/cli-grammar-standardization ; commit=06743aa9 ; id=302 ; location=`lib/AAPP/Runner/Amend.pm` ; opened=2026-12-13 ; resolved=2026-12-13 ; sev=Medium ; summary=aapp amend request: a committed request no longer holds its file against its own requester's next request ; symptom=a committed request holds its file against its requester's next request | a second request ; type=CORE", 'an archive row parsed, its observation as the active row gives it' );
     my @arc = ( @AAPP::Ledger::Issues::ARCHIVE_COLUMNS, 'Branch' );
     $self->eq_or_die( line_of( AAPP::Ledger::Issues::archive_render($p302), @arc ), line_of( $a302, @arc ), 'render gives back its cells' );
     my ($a196) = AAPP::Ledger::rows( scratch_ledger( $self, 'seed', $SEED_ARCHIVE ), undef );
@@ -172,7 +172,10 @@ sub test_rows
     delete $short{Location};
     $self->match_or_die( died( sub { AAPP::Ledger::Issues::active_parse( \%short ) } ), qr/^AAPP: the table has no column 'Location'/, 'a row missing a column of its kind: refused' );
     $self->eq_or_die( join( "\n", AAPP::Ledger::Issues::active_table() ), "| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |", 'the lines of a new active table' );
-    $self->eq_or_die( join( "\n", AAPP::Ledger::Issues::archive_table() ), "| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- |", 'the lines of a new archive table, no Branch' );
+    $self->eq_or_die( join( "\n", AAPP::Ledger::Issues::archive_table() ), "| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |", 'the lines of a new archive table: the observation, then the resolution, no Branch' );
+    my %old = %{$a302};
+    delete $old{'Symptom / Problem'};
+    $self->match_or_die( died( sub { AAPP::Ledger::Issues::archive_parse( \%old ) } ), qr/^AAPP: the table has no column 'Symptom \/ Problem'/, 'an archive row without the observation: refused' );
     return 1;
 }
 
@@ -203,12 +206,12 @@ sub test_writes
     my $new = { id => '314', sev => 'Low', type => 'CORE', date => '2026-12-21', location => '`lib/x.pm`', symptom => 'a | b', link => '', status => '🟡 `Incubated`', branch => '' };
     $self->eq_or_die( $self->lib_call( 'ledger_issues', 'add', $ISSUES, AAPP::Ledger::Issues::active_render($new) )->{ret}[0], RETURN_OK, 'add' );
     $self->eq_or_die( ( split( /\n/, AAPP::Tests::read_text($ISSUES) ) )[-1], '| #314 | `Low` | `CORE` | 2026-12-21 | `lib/x.pm` | a \| b |  | 🟡 `Incubated` |  |', 'add: at the end, the pipe escaped' );
-    my $a1 = { id => '200', sev => 'Low', type => 'CLI', opened => '2026-12-01', resolved => '2026-12-02', commit => 'abc1234', summary => 'fixed', branch => '' };
+    my $a1 = { id => '200', sev => 'Low', type => 'CLI', opened => '2026-12-01', location => '`lib/y.pm`', symptom => 'c | d', resolved => '2026-12-02', commit => 'abc1234', summary => 'fixed', branch => '' };
     $self->lib_call( 'ledger_issues', 'add', $ARCHIVED, AAPP::Ledger::Issues::archive_render($a1) );
-    $self->eq_or_die( AAPP::Tests::read_text($ARCHIVED), $SEED_ARCHIVE . "| #200 | `Low` | `CLI` | 2026-12-01 | 2026-12-02 | `abc1234` | fixed |\n", 'an empty branch adds no column' );
+    $self->eq_or_die( AAPP::Tests::read_text($ARCHIVED), $SEED_ARCHIVE . "| #200 | `Low` | `CLI` | 2026-12-01 | `lib/y.pm` | c \\| d | 2026-12-02 | `abc1234` | fixed |\n", 'an empty branch adds no column; the symptom\'s pipe escaped, as in the active row' );
     $self->lib_call( 'ledger_issues', 'add', $ARCHIVED, AAPP::Ledger::Issues::archive_render( { %{$a1}, id => '201', branch => 'release/1' } ) );
     my $text = AAPP::Tests::read_text($ARCHIVED);
-    $self->true_or_die( index( $text, "| Plan / Resolution Summary | Branch |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n| #196 | `Medium` | `CORE` | 2026-10-27 | 2026-12-20 |  | Duplicate of #310 |  |\n" ) >= 0, 'a branch adds the column, last', $text );
+    $self->true_or_die( index( $text, "| Plan / Resolution Summary | Branch |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n| #196 | `Medium` | `CORE` | 2026-10-27 | `lib/AAPP/Runner/Plan/Done.pm` | done archives an unticked plan | 2026-12-20 |  | Duplicate of #310 |  |\n" ) >= 0, 'a branch adds the column, last', $text );
     $self->true_or_die( $text =~ /\| #201 \|.*\| fixed \| `release\/1` \|\n\z/, 'and the row names it', $text );
     $self->lib_call( 'ledger_issues', 'set_cell', $ISSUES, '312', 'Status', '🔵 `Planned`' );
     $self->eq_or_die( AAPP::Ledger::Issues::find( $ISSUES, '312' )->{status}, '🔵 `Planned`', 'set_cell of Status' );
@@ -236,18 +239,20 @@ sub test_archive_and_overflow
     reset_ledgers( $ACTIVE, $SEED_ARCHIVE );
     $self->eq_or_die( $self->lib_call( 'ledger_issues', 'archive', $ISSUES, $ARCHIVED, '303', { date => '2026-12-21', commit => 'abc1234' } )->{ret}[0], RETURN_OK, 'archive' );
     my $text = AAPP::Tests::read_text($ARCHIVED);
-    $self->eq_or_die( ( split( /\n/, $text ) )[-1], '| #303 | `Medium` | `CORE` | 2026-12-13 | 2026-12-21 | `abc1234` | Direct fix (no plan) | `feature/cli-grammar-standardization` |', 'at the end of the archive, with its branch and the default summary of a fix' );
+    $self->eq_or_die( ( split( /\n/, $text ) )[-1], '| #303 | `Medium` | `CORE` | 2026-12-13 | `lib/AAPP/CommitEngine.pm` | A failed plans commit rolls the file back but leaves it staged in .plans | 2026-12-21 | `abc1234` | Direct fix (no plan) | `feature/cli-grammar-standardization` |', 'at the end of the archive, with its observation, its branch and the default summary of a fix' );
     $self->true_or_die( index( $text, "| Duplicate of #310 |  |\n" ) >= 0, 'the Branch column added', $text );
     $self->eq_or_die( AAPP::Ledger::Issues::find( $ISSUES, '303' ) // 'gone', 'gone', 'taken out of the active table' );
     $self->eq_or_die( AAPP::Tests::read_text($ROADMAP), $QUEUE, 'the work queue untouched' );
     $self->lib_call( 'ledger_issues', 'archive', $ISSUES, $ARCHIVED, '312', { date => '2026-12-21', commit => '' } );
-    $self->eq_or_die( ( split( /\n/, AAPP::Tests::read_text($ARCHIVED) ) )[-1], '| #312 | `Low` | `CORE` | 2026-12-19 | 2026-12-21 |  | Closed (no commit) |  |', 'without a commit' );
+    $self->eq_or_die( ( split( /\n/, AAPP::Tests::read_text($ARCHIVED) ) )[-1], '| #312 | `Low` | `CORE` | 2026-12-19 | `lib/AAPP/Plan.pm` | ig_decide reports "has no plan worktree" whenever a plan has no worktree | 2026-12-21 |  | Closed (no commit) |  |', 'without a commit' );
+    $self->eq_or_die( AAPP::Ledger::Issues::find( $ARCHIVED, '176' ) // 'none', 'none', 'not archived yet' );
     $self->lib_call( 'ledger_issues', 'archive', $ISSUES, $ARCHIVED, '301', { date => '2026-12-21', commit => 'def5678', summary => 'a | b' } );
     $self->eq_or_die( AAPP::Ledger::Issues::find( $ARCHIVED, '301' )->{summary}, 'a | b', 'a summary given, its pipe escaped and read back' );
     my $head = join( "\n", ( split( /\n/, AAPP::Tests::read_text($ARCHIVED) ) )[ 0 .. 3 ] ) . "\n";
     $self->lib_call( { config => { 'aapp.issueArchiveMax' => 3 } }, 'ledger_issues', 'archive', $ISSUES, $ARCHIVED, '176', { date => '2026-12-21', commit => '' } );
     $self->eq_or_die( join( ' ', AAPP::Ledger::Issues::ids($ARCHIVED) ), '312 301 176', 'past aapp.issueArchiveMax the archive keeps the newest' );
-    $self->eq_or_die( AAPP::Tests::read_text($OVERFLOW), $head . "| #196 | `Medium` | `CORE` | 2026-10-27 | 2026-12-20 |  | Duplicate of #310 |  |\n| #303 | `Medium` | `CORE` | 2026-12-13 | 2026-12-21 | `abc1234` | Direct fix (no plan) | `feature/cli-grammar-standardization` |\n", 'the oldest move to a new overflow with the archive head' );
+    $self->eq_or_die( AAPP::Ledger::Issues::find( $ARCHIVED, '176' )->{symptom}, 'aapp note pull reports success: its failure is hidden by || true.', 'an escaped pipe of the symptom read back' );
+    $self->eq_or_die( AAPP::Tests::read_text($OVERFLOW), $head . "| #196 | `Medium` | `CORE` | 2026-10-27 | `lib/AAPP/Runner/Plan/Done.pm` | done archives an unticked plan | 2026-12-20 |  | Duplicate of #310 |  |\n| #303 | `Medium` | `CORE` | 2026-12-13 | `lib/AAPP/CommitEngine.pm` | A failed plans commit rolls the file back but leaves it staged in .plans | 2026-12-21 | `abc1234` | Direct fix (no plan) | `feature/cli-grammar-standardization` |\n", 'the oldest move to a new overflow with the archive head, observation included' );
     $self->lib_call( { config => { 'aapp.issueArchiveMax' => 3 } }, 'ledger_issues', 'archive', $ISSUES, $ARCHIVED, '310', { date => '2026-12-21', commit => '' } );
     $self->eq_or_die( join( ' ', AAPP::Ledger::Issues::ids($OVERFLOW) ), '196 303 312', 'then to the end of the existing one' );
     $self->eq_or_die( scalar( AAPP::Tests::lock_lines('ledgers') ), 0, 'every lease released' );

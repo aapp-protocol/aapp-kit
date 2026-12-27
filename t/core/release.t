@@ -30,7 +30,7 @@ sub fixture
     File::Path::make_path( '.plans/current', '.plans/done' );
     archive_rows();
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
-        "# 🏛️ Master Issue Archive Ledger\n\n| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n" );
+        "# 🏛️ Master Issue Archive Ledger\n\n| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n" );
     return 1;
 }
 
@@ -144,7 +144,7 @@ sub test_reachability_and_bundling
     done_plan( 'P-10', 'P10-feature.md' );
     archive_rows( \%row );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
-        AAPP::Tests::read_text('.plans/done/000-issues-archive.md') . "| #42 | `Low` | `CORE` | 2026-10-01 | 2026-10-05 | `0000000` | [`P10-feature.md`](done/P10-feature.md) |\n" );
+        AAPP::Tests::read_text('.plans/done/000-issues-archive.md') . "| #42 | `Low` | `CORE` | 2026-10-01 | `src/a.sh` | Defect 42. | 2026-10-05 | `0000000` | [`P10-feature.md`](done/P10-feature.md) |\n" );
     $self->eq_or_die( release( $self, '1.0.0', 'check' )->{exit}, 0, 'an ancestor commit passes' );
     archive_rows( { %row, commit => 'deadbeef' } );
     $self->eq_or_die( release( $self, '1.0.0', 'check' )->{exit},               1, 'a foreign recorded commit refuses' );
@@ -155,6 +155,8 @@ sub test_reachability_and_bundling
     $self->eq_or_die( tag_of( $self, 'v1.0.0' ), 'v1.0.0', 'the tag' );
     $self->file_exists_or_die(".plans/release/v1.0.0/$_") for qw(plans/P10-feature.md 000-archive-ledger.md manifest.md manifest.json 000-issues-archive.md);
     $self->true_or_die( !-e $plan, 'the plan left done/' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/release/v1.0.0/000-issues-archive.md'), qr/^\| #42 \| `Low` \| `CORE` \| 2026-10-01 \| `src\/a\.sh` \| Defect 42\. \|/m, 'the release\'s issues archive keeps the observation' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/^\| # \| Sev \| Type \| Date Opened \| Location \| Symptom \/ Problem \| Date Resolved \|/m, 'the fresh live archive has the observation columns' );
     my $ledger = AAPP::Tests::read_text('.plans/done/000-archive-ledger.md');
     $self->match_or_die( $ledger, qr/^## 🏷️ Shipped Releases/m,                        'the master ledger has Shipped Releases' );
     $self->match_or_die( $ledger, qr{\.\./release/v1\.0\.0/000-archive-ledger\.md},      'linking the tag ledger' );

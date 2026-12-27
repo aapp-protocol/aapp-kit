@@ -1110,7 +1110,7 @@ sub offline_commit
 
 # Usage     : my $rc = offline_keep_closed_row('1001')
 # Purpose   : Keeps an offline issue's active row in .offline/closed.rows before it leaves for the
-#             offline archive, which holds no symptom: the tracker gets the whole issue at the sync.
+#             offline archive: the tracker gets the whole active row at the sync.
 # Returns   : RETURN_OK, or RETURN_ERROR when the file cannot be written.
 sub offline_keep_closed_row
 {
@@ -1129,7 +1129,7 @@ sub offline_keep_closed_row
     return $rc == RETURN_OK ? RETURN_OK : RETURN_ERROR;
 }
 
-# Usage     : my ( $rc, $message ) = archive_add_row({ id, sev, type, opened, resolved, commit, summary })
+# Usage     : my ( $rc, $message ) = archive_add_row({ id, sev, type, opened, location, symptom, resolved, commit, summary })
 # Purpose   : Adds a row at the end of the main archive (an offline issue closed before the sync,
 #             published under its real id).
 # Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).

@@ -62,6 +62,7 @@ Run: `aapp test verb offline`
 - `t/verb/offline.t::test_unmount_refuses_when_dirty` -> `unmount` refuses while something is staged; `force` unmounts, and the branch keeps it
 - `t/verb/offline.t::test_offline_sync_promotes_and_relinks` -> `sync` moves a row to `.plans` under its real id and rewrites the plan's `Blocked On`
 - `t/verb/offline.t::test_sync_preserves_offline_commit_messages` -> an issue closed offline is archived under its real id with `logged offline as #<temp>`; the commit subject is unchanged
+- `t/verb/offline.t::test_sync_closed_issue_keeps_observation` -> an issue closed offline keeps its location and symptom in the offline archive and, under its real id, in the main archive; without its closed row, `issue.log` sends the archive row's location and symptom
 - `t/verb/offline.t::test_former_id_lookup_resolves_to_canonical` -> `AAPP::Issue::issue_locate` and `issue_row` resolve a former offline id
 - `t/verb/offline.t::test_sync_sends_description_and_notes` -> the `log` payload carries description and notes; the store's entries move to the real id
 - `t/verb/offline.t::test_sync_keeps_failed_row_staged` -> an issue the provider fails on stays staged and is reported; the others are published

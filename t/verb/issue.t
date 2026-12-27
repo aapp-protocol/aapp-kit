@@ -21,8 +21,8 @@ our $BLOCKED = '🟥 BLOCKED';
 
 my $HDR  = '| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |';
 my $SEP  = '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |';
-my $AHDR = '| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |';
-my $ASEP = '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |';
+my $AHDR = '| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |';
+my $ASEP = '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |';
 
 sub _row
 {
@@ -60,7 +60,7 @@ sub sandbox
     );
     AAPP::Tests::write_text( '.plans/ISSUES.md', "# Issues\n\n$HDR\n$SEP\n" . ( $rows ne '' ? "$rows\n" : '' ) );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
-        "# Archive\n\n$AHDR\n$ASEP\n| #5 | `Low` | `CLI` | 2026-08-01 | 2026-08-02 | `0000000` | Old. |\n" );
+        "# Archive\n\n$AHDR\n$ASEP\n| #5 | `Low` | `CLI` | 2026-08-01 | `d.sh` | Old defect. | 2026-08-02 | `0000000` | Old. |\n" );
     AAPP::Tests::write_text( '.plans/issues_road_map.md',
         $opt{roadmap} // "# Board\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n- [ ] #11 -> Second defect.\n- [ ] #10 -> Pipe breaks.\n- [ ] #12 -> Third defect.\n### Low\n" );
     $self->git_or_die( 'stage plans',  AAPP::Git::Index::stage( [ 'ISSUES.md', 'done/000-issues-archive.md', 'issues_road_map.md' ], { dir => '.plans' } ) );
@@ -508,6 +508,17 @@ sub test_close_summary_escapes_pipes
     return 1;
 }
 
+sub test_close_keeps_the_observation
+{
+    my ($self) = @_;
+    sandbox($self);
+    my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
+    $self->eq_or_die( $self->verb_call( 'issue', 'close', '10', 'sha', $sha, 'summary', 'Fixed.' )->{exit}, 0, 'close' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/^\| #10 \| `Low` \| `CLI` \| 2026-09-01 \| `a\.sh` \| Pipe `a\\\|b` breaks\. \| [0-9-]+ \| `\Q$sha\E` \| Fixed\. \|/m, 'the archive row keeps the location and symptom, verbatim' );
+    $self->eq_or_die( ( $self->lib_call( 'issue', 'issue_archived', '10' )->{ret}[0] // {} )->{symptom} // '', 'Pipe `a|b` breaks.', 'and reads the symptom back' );
+    return 1;
+}
+
 sub test_close_sends_envelope_and_reports_status
 {
     my ($self) = @_;
@@ -738,6 +749,7 @@ sub test_done_closes_target_issue
     my $r  = $self->verb_call( { config => { 'aapp.commitMode' => 'microcommits' } }, 'plan', 'done', 'P-1' );
     $self->eq_or_die( $r->{exit}, 0, 'done closes target issue: ' . $r->{err} );
     $self->true_or_die( !has_row(10) && has_archived(10), '#10 archived by done' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/^\| #10 \| `Low` \| `CLI` \| 2026-09-01 \| `a\.sh` \| Pipe `a\\\|b` breaks\. \|/m, 'with its location and symptom' );
     return 1;
 }
 

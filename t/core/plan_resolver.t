@@ -66,10 +66,10 @@ sub issue_ledgers
 | #76 | `Low` | `CLI` | 2026-09-21 | `b` | bottom row, lower id |  | 🟡 `Incubated` |
 EOF
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', <<'EOF' );
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #91 | `Low` | `CORE` | 2026-09-28 | 2026-09-28 | `0000000` | archived |
-| #97 | `Low` | `CORE` | 2026-09-28 | 2026-09-28 | `0000000` | highest id is archived |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #91 | `Low` | `CORE` | 2026-09-28 | `c` | an old defect | 2026-09-28 | `0000000` | archived |
+| #97 | `Low` | `CORE` | 2026-09-28 | `d` | the newest defect | 2026-09-28 | `0000000` | highest id is archived |
 EOF
     return 1;
 }
@@ -432,12 +432,12 @@ sub test_planning_health_overall
         '| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |', '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
         '| #1 | `Critical` | `CORE` | 2026-09-10 | `src/a.py:1` | Issue symptom. |  | 🟡 `Incubated` |' ) . "\n" );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', join( "\n", '# 🏛️ Master Issue Archive Ledger',
-        '| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |', '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
-        "| #2 | `High` | `CLI` | 2026-09-09 | 2026-09-09 | `$sha` | Resolved description. |" ) . "\n" );
+        '| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |', '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+        "| #2 | `High` | `CLI` | 2026-09-09 | `src/b.py:2` | Old symptom. | 2026-09-09 | `$sha` | Resolved description. |" ) . "\n" );
     AAPP::Tests::write_text( '.plans/issues_road_map.md', "# 🗺️ Issue Work Queue\n1. #1 -> Active issue\n" );
     $self->eq_or_die( violations( $self, 'check_planning_health', $self->{dir} ), 0, 'consistent ledgers pass' );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
-        AAPP::Tests::read_text('.plans/done/000-issues-archive.md') . "| #1 | `High` | `CLI` | 2026-09-09 | 2026-09-09 | `$sha` | Collision summary. |\n" );
+        AAPP::Tests::read_text('.plans/done/000-issues-archive.md') . "| #1 | `High` | `CLI` | 2026-09-09 | `src/a.py:1` | Issue symptom. | 2026-09-09 | `$sha` | Collision summary. |\n" );
     $self->true_or_die( violations( $self, 'check_planning_health', $self->{dir} ) > 0, 'an id in both ledgers is refused' );
     return 1;
 }
@@ -448,9 +448,9 @@ sub test_release_bundles_resolved_and_seeded
     File::Path::make_path('.plans/release/v1.0.0/plans');
     AAPP::Tests::write_text( '.plans/release/v1.0.0/plans/P99-release-test.md', loose_plan( '🗺️ Plan P-99: Release Test', [ 'Plan ID', 'P-99' ], [ 'Status', '✅ Done' ] ) );
     AAPP::Tests::write_text( '.plans/release/v1.0.0/000-issues-archive.md', <<'EOF' );
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit | Summary |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #150 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Released fix. |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #150 | `Low` | `CLI` | 2026-09-01 | `a.sh` | Released defect. | 2026-09-02 | `abc1234` | Released fix. |
 EOF
     release_ledger( 'v1.0.0', plan_row( 'P-99', 'plans/P99-release-test.md' ) );
     my $rel = '.plans/release/v1.0.0/plans/P99-release-test.md';

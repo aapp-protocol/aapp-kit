@@ -724,7 +724,7 @@ sub test_init_issue_ledgers
     my ($self) = @_;
     my $p = initialized();
     my $archive = text("$p/.plans/done/000-issues-archive.md");
-    $self->true_or_die( $archive =~ /Master Issue Archive Ledger/ && index( $archive, '| Date Opened | Date Resolved |' ) >= 0, 'init provides the issue archive' );
+    $self->true_or_die( $archive =~ /Master Issue Archive Ledger/ && index( $archive, '| Date Opened | Location | Symptom / Problem | Date Resolved |' ) >= 0, 'init provides the issue archive, with the observation columns' );
     my $p44 = project( $self, 't44_proj' );
     AAPP::Tests::write_text( "$p44/ISSUES.md", "# Custom Jira Export\n- ISSUE-1234: Custom issue description in prose format\n" );
     run_in( $self, $p44, {}, 'git', 'add', 'ISSUES.md' );

@@ -38,9 +38,9 @@ sub sandbox
     AAPP::Tests::write_text( '.plans/issues_road_map.md',
         "# 🗺️ Issue Work Queue\n\n## 🧱 Plan Blockers\n\n## 📋 Queued\n### 🔺 Urgent\n### Normal\n- [ ] #1 -> Defect 1.\n- [ ] #2 -> Defect 2.\n- [ ] #3 -> Defect 3.\n### Low\n" );
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md',
-              "# Archive\n\n| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n"
-            . "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n"
-            . "| #7 | `Low` | `CLI` | 2026-08-01 | 2026-08-02 | `0000000` | Closed long ago. |\n" );
+              "# Archive\n\n| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |\n"
+            . "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n"
+            . "| #7 | `Low` | `CLI` | 2026-08-01 | `src/d.sh` | Defect 7. | 2026-08-02 | `0000000` | Closed long ago. |\n" );
     $self->git_or_die( 'stage plans',  AAPP::Git::Index::stage( [ 'ISSUES.md', 'issues_road_map.md', 'done/000-issues-archive.md' ], { dir => '.plans' } ) );
     $self->git_or_die( 'commit plans', AAPP::Git::Index::commit( 'chore: fixture ledgers', { dir => '.plans', hooks => 0 } ) );
 
@@ -343,6 +343,27 @@ sub test_sync_preserves_offline_commit_messages
     $self->eq_or_die( $msg =~ s/\s+$//r, "fix(#$tmp): local fix", 'commit message untouched' );
     return 1;
 } ## end sub test_sync_preserves_offline_commit_messages
+
+sub test_sync_closed_issue_keeps_observation
+{
+    my ($self) = @_;
+    my $ctl = sandbox($self);
+    set_ctl( $ctl, 'fail.log' );
+    $self->verb_call( 'issue', 'log', 'Low', 'CLI', 'file', 'src/a.sh', 'Observed a|b offline' );
+    my ($tmp) = off_ids();
+    my ( undef, $sha ) = AAPP::Git::Refs::short('HEAD');
+    $self->verb_call( 'issue', 'close', $tmp, 'sha', $sha, 'summary', 'Fixed offline.' );
+    $self->match_or_die( AAPP::Tests::read_text('.offline/done/000-issues-archive.md'), qr/^\| #\Q$tmp\E \| `Low` \| `CLI` \| [0-9-]+ \| `src\/a\.sh` \| Observed a\\\|b offline \|/m, 'the offline archive row keeps the observation' );
+    unlink('.offline/closed.rows');
+    rm_ctl( $ctl, 'fail.log' );
+    set_ctl( $ctl, 'ids', "#404\n" );
+    my $sy = $self->verb_call( 'offline', 'sync' );
+    $self->eq_or_die( $sy->{exit}, 0, 'sync succeeds: ' . $sy->{err} );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/done/000-issues-archive.md'), qr/^\| #404 \| `Low` \| `CLI` \| [0-9-]+ \| `src\/a\.sh` \| Observed a\\\|b offline \| .*logged offline as #\Q$tmp\E/m, 'the main archive row keeps it under the real id' );
+    my ($logged) = grep {/"event": "issue\.log"/} split( /\n/, AAPP::Tests::read_text("$ctl/log") );
+    $self->match_or_die( $logged // '', qr/"location": "`src\/a\.sh`", "symptom": "Observed a\|b offline"/, 'issue.log without the closed row sends the archive row\'s observation' );
+    return 1;
+}
 
 sub test_former_id_lookup_resolves_to_canonical
 {

@@ -49,9 +49,9 @@ EOF
     AAPP::Tests::write_text( $ARCHIVE, <<'EOF' );
 # Issues Archive
 
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #9 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Fixed. |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #9 | `Low` | `CLI` | 2026-09-01 | `lib/c.sh` | Old problem. | 2026-09-02 | `abc1234` | Fixed. |
 EOF
     AAPP::Tests::write_text( $ROADMAP, <<'EOF' );
 # Issues Road Map
@@ -162,9 +162,9 @@ sub test_locate_finds_release_bundles
     my ($self) = @_;
     File::Path::make_path('.plans/release/v1.0.0');
     AAPP::Tests::write_text( '.plans/release/v1.0.0/000-issues-archive.md', <<'EOF' );
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #42 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Bundled. |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #42 | `Low` | `CLI` | 2026-09-01 | `lib/d.sh` | Bundled problem. | 2026-09-02 | `abc1234` | Bundled. |
 EOF
     $self->eq_or_die( issue_call( $self, 'issue_locate', '42' )->{ret}[0] // '', 'archive', 'an id in a release bundle' );
     return 1;
@@ -191,8 +191,8 @@ sub test_archive_row_moves_and_prunes
 {
     my ($self) = @_;
     $self->eq_or_die( writer_call( $self,'ledger_archive_row', '12', 'def5678', 'Offers by `a|b` name' )->{exit}, 0, 'the row is archived' );
-    $self->eq_or_die( archive_last(), '| #12 | `Low` | `CLI` | 2026-10-01 | ' . today() . ' | `def5678` | Offers by `a\|b` name |',
-        'it is the archive\'s last row' );
+    $self->eq_or_die( archive_last(), "| #12 | `Low` | `CLI` | 2026-10-01 | `lib/a.sh` | $SYMPTOM12 | " . today() . ' | `def5678` | Offers by `a\|b` name |',
+        'it is the archive\'s last row, with the location and symptom of its active row' );
     $self->true_or_die( !rows_of( $ISSUES, '#12' ),          'it left the active ledger' );
     $self->true_or_die( roadmap_text() !~ /#12 /,              'its road map line is pruned' );
     $self->true_or_die( roadmap_text() =~ /#11 /,              'the other road map lines stay' );
@@ -204,7 +204,7 @@ sub test_archive_row_aborted
 {
     my ($self) = @_;
     $self->eq_or_die( writer_call( $self,'ledger_archive_row', '10', 'aborted', 'Aborted: not a bug' )->{exit}, 0, 'the row is archived' );
-    $self->eq_or_die( archive_last(), '| #10 | `Medium` | `DOCS` | 2026-09-29 | ' . today() . ' | `aborted` | Aborted: not a bug |',
+    $self->eq_or_die( archive_last(), '| #10 | `Medium` | `DOCS` | 2026-09-29 | `MANUAL.md` | Third problem. | ' . today() . ' | `aborted` | Aborted: not a bug |',
         'aborted is its commit' );
     $self->true_or_die( roadmap_text() !~ /#10 /, 'its road map line is pruned' );
     return 1;
@@ -218,7 +218,7 @@ sub test_archive_commit_corrected
     my $r = $self->perl_call( {}, 'AAPP::Ledger::Issues', 'set_cell', $ARCHIVE, '12', 'Target Commit / Release', '`abc1234`' );
     $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'the commit is corrected' );
     my ($row) = rows_of( $ARCHIVE, '#12' );
-    $self->eq_or_die( $row, '| #12 | `Low` | `CLI` | 2026-10-01 | ' . today() . ' | `abc1234` | Offers by `a\|b` name |', 'the row names the new commit' );
+    $self->eq_or_die( $row, "| #12 | `Low` | `CLI` | 2026-10-01 | `lib/a.sh` | $SYMPTOM12 | " . today() . ' | `abc1234` | Offers by `a\|b` name |', 'the row names the new commit' );
     my ($other) = rows_of( $ARCHIVE, '#10' );
     $self->true_or_die( index( $other, '| `aborted` |' ) >= 0, 'the other row keeps its commit' );
     return 1;

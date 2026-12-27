@@ -26,9 +26,9 @@ our @ACTIVE_COLUMNS = ( '#', 'Sev', 'Type', 'Date', 'Location', 'Symptom / Probl
 our $ACTIVE_SEPARATOR = '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |';
 
 # An archive row's columns, in the order a new table has them (no Branch until a write names one), and
-# their separator line.
-our @ARCHIVE_COLUMNS = ( '#', 'Sev', 'Type', 'Date Opened', 'Date Resolved', 'Target Commit / Release', 'Plan / Resolution Summary' );
-our $ARCHIVE_SEPARATOR = '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |';
+# their separator line: the observation (as the active row had it), then the resolution.
+our @ARCHIVE_COLUMNS = ( '#', 'Sev', 'Type', 'Date Opened', 'Location', 'Symptom / Problem', 'Date Resolved', 'Target Commit / Release', 'Plan / Resolution Summary' );
+our $ARCHIVE_SEPARATOR = '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |';
 
 # The optional last column.
 our $BRANCH = 'Branch';
@@ -57,8 +57,7 @@ sub active_parse
         sev      => AAPP::Ledger::cell_text( $row->{Sev} ),
         type     => AAPP::Ledger::cell_text( $row->{Type} ),
         date     => $row->{Date},
-        location => $row->{Location},
-        symptom  => AAPP::Ledger::Archive::cell_plain( $row->{'Symptom / Problem'} ),
+        _observation_parse($row),
         link     => $row->{'Target Plan / Fix'},
         status   => $row->{Status},
         branch   => AAPP::Ledger::cell_text( $row->{$BRANCH} ),
@@ -76,8 +75,7 @@ sub active_render
         Sev                 => "`$issue->{sev}`",
         Type                => "`$issue->{type}`",
         Date                => $issue->{date},
-        Location            => $issue->{location} // '',
-        'Symptom / Problem' => $issue->{symptom},
+        _observation_render($issue),
         'Target Plan / Fix' => $issue->{link} // '',
         Status              => $issue->{status},
         $BRANCH             => _branch_cell( $issue->{branch} ),
@@ -86,8 +84,8 @@ sub active_render
 
 # Usage     : my $issue = archive_parse($row)
 # Purpose   : An archive row (a hash by header name) as its fields.
-# Returns   : { id, sev, type, opened, resolved, commit, summary, branch }; dies when the row lacks a
-#             column of an archive row.
+# Returns   : { id, sev, type, opened, location, symptom, resolved, commit, summary, branch }; dies when
+#             the row lacks a column of an archive row.
 sub archive_parse
 {
     my ($row) = @_;
@@ -97,6 +95,7 @@ sub archive_parse
         sev      => AAPP::Ledger::cell_text( $row->{Sev} ),
         type     => AAPP::Ledger::cell_text( $row->{Type} ),
         opened   => $row->{'Date Opened'},
+        _observation_parse($row),
         resolved => $row->{'Date Resolved'},
         commit   => AAPP::Ledger::cell_text( $row->{'Target Commit / Release'} ),
         summary  => AAPP::Ledger::Archive::cell_plain( $row->{'Plan / Resolution Summary'} ),
@@ -104,7 +103,7 @@ sub archive_parse
     };
 }
 
-# Usage     : my $cells = archive_render({ id, sev, type, opened, resolved, commit, summary, branch })
+# Usage     : my $cells = archive_render({ id, sev, type, opened, location, symptom, resolved, commit, summary, branch })
 # Purpose   : An archive row's cells by header name.
 # Returns   : The hash of cells (the commit backticked, '' when none; Branch '' when none).
 sub archive_render
@@ -116,6 +115,7 @@ sub archive_render
         Sev                         => "`$issue->{sev}`",
         Type                        => "`$issue->{type}`",
         'Date Opened'               => $issue->{opened},
+        _observation_render($issue),
         'Date Resolved'             => $issue->{resolved},
         'Target Commit / Release'   => $commit ne '' ? "`$commit`" : '',
         'Plan / Resolution Summary' => $issue->{summary},
@@ -272,10 +272,10 @@ sub drop
 }
 
 # Usage     : my ( $rc, $message ) = archive($active, $archive, '#312', { date, commit, summary })
-# Purpose   : Moves an issue from the active table to the end of the archive, with the branch its row
-#             names; the summary defaults to $DIRECT_FIX with a commit, $NO_COMMIT without. Past
-#             aapp.issueArchiveMax rows, the oldest move to the end of the overflow (created with the
-#             archive's head). The row is added before it is taken out. The work queue is not touched.
+# Purpose   : Moves an issue from the active table to the end of the archive, with its observation and
+#             the branch its row names; the summary defaults to $DIRECT_FIX with a commit, $NO_COMMIT
+#             without. Past aapp.issueArchiveMax rows, the oldest move to the end of the overflow (created
+#             with the archive's head). The row is added first. The work queue is not touched.
 # Returns   : (RETURN_OK, ''), or the first failed write's (rc, message); dies when the id has no active row.
 sub archive
 {
@@ -302,6 +302,30 @@ sub archive
 # ------------------------------------------------------------------------------
 # Internals
 # ------------------------------------------------------------------------------
+
+# Usage     : my %fields = _observation_parse($row)
+# Purpose   : The observation cells of an active or archive row as fields (one cell form for both).
+# Returns   : ( location => as written, symptom => its text, pipes unescaped ).
+sub _observation_parse
+{
+    my ($row) = @_;
+    return (
+        location => $row->{Location},
+        symptom  => AAPP::Ledger::Archive::cell_plain( $row->{'Symptom / Problem'} ),
+    );
+}
+
+# Usage     : my %cells = _observation_render($issue)
+# Purpose   : The observation cells of an active or archive row (AAPP::Ledger escapes pipes on write).
+# Returns   : ( Location => the location or '', 'Symptom / Problem' => the symptom ).
+sub _observation_render
+{
+    my ($issue) = @_;
+    return (
+        Location            => $issue->{location} // '',
+        'Symptom / Problem' => $issue->{symptom},
+    );
+}
 
 # Usage     : my ( $rc, $why ) = _roll_overflow($archive)
 # Purpose   : Keeps the newest aapp.issueArchiveMax rows in the archive: each older row is added to the

@@ -83,7 +83,7 @@
 - a closure made on the tracker reaches the ledger at once: the tracker is the record (#142). It comes in the listing (`status` `closed`, with the `commit` that fixed it, or none) or as `issue close <n> [sha <sha>] summary "…"` in the `do` list; either way the row moves to the archive, also when its commit is not here yet. A plan waiting on the issue is a separate matter and follows the code: it resumes once that commit is in its parent branch (at once when it already is; otherwise at a later `list` or `aapp status`, after the pull), and at once for a closure with no commit (won't fix, a duplicate). A fix open here for the issue is named, to be dropped with `abort <num>`
 - `list` shows, under an issue's facts line, what the provider called it (`tracker`, `url`, `release`)
 - `close`:
-    - the row leaves `.plans/ISSUES.md` and is appended at the end of `.plans/done/000-issues-archive.md` as `| #<n> | Sev | Type | Date Opened | <today> | \`<sha>\` | <summary> |`; a row that names a branch keeps it in the archive's `Branch` column (added when missing, P-78)
+    - the row leaves `.plans/ISSUES.md` and is appended at the end of `.plans/done/000-issues-archive.md` as `| #<n> | Sev | Type | Date Opened | Location | Symptom / Problem | <today> | \`<sha>\` | <summary> |`, the location and symptom verbatim from the active row; a row that names a branch keeps it in the archive's `Branch` column (added when missing, P-78)
     - the `#<n>` entry leaves `.plans/issues_road_map.md`
     - the three files land in one `plans` commit `issue(close): archive #<n>`; nothing else is staged
     - then the provider, if installed, receives `issue.close` once; stdout reports `handed to aapp-issue-tracker: <status>`
@@ -148,6 +148,7 @@ Run: `aapp test verb issue`
 - `t/verb/issue.t::test_close_relocates_prunes_and_commits` -> row archived at the end, road map pruned, one clean commit
 - `t/verb/issue.t::test_close_plugin_failure_only_warns` -> a failing provider on `close` warns, exit 0
 - `t/verb/issue.t::test_close_summary_escapes_pipes` -> `|` in the summary is escaped in the archive row
+- `t/verb/issue.t::test_close_keeps_the_observation` -> the archive row keeps the active row's location and symptom verbatim, its escaped pipe read back
 - `t/verb/issue.t::test_close_sends_envelope_and_reports_status` -> `issue.close` envelope carries data, the credential-free remote and `extra`; the returned status is printed
 - `t/verb/issue.t::test_close_archived_is_idempotent` -> closing an archived issue changes nothing, exit 0
 - `t/verb/issue.t::test_close_refuses_unknown_id_and_tokens` -> unknown id, unknown token and missing id exit non-zero
@@ -163,7 +164,7 @@ Run: `aapp test verb issue`
 - `t/verb/issue.t::test_list_queue` -> `list queue`: the Plan Blockers first, an issue once per plan it blocks with `[blocks <plan>]`, then the levels in order, each level's issues in queue order, `(none)` for an empty section (P-240)
 - `t/verb/issue.t::test_list_queue_json` -> `list queue json`: `blockers` (`{plan, issue}`) and `levels` (`{level, issues}`) in queue order, each issue the object `issue list json` gives (P-240)
 - `t/verb/issue.t::test_list_queue_with_cap_refused` -> `queue` with `<n>` or `all` -> exit 1 naming the three (P-240)
-- `t/verb/issue.t::test_done_closes_target_issue` -> `aapp done` archives its Target Issue in the same commit
+- `t/verb/issue.t::test_done_closes_target_issue` -> `aapp done` archives its Target Issue in the same commit, with its location and symptom
 - `t/verb/issue.t::test_done_refuses_dangling_target_issue` -> a Target Issue in neither ledger refuses `done`
 - `t/verb/issue.t::test_new_project_first_issue_is_1` -> template ledgers only: the first issue is `#1`
 - `t/verb/issue.t::test_clone_first_allocate_continues_ledgers` -> an unset counter continues from the ledgers at the first `log`

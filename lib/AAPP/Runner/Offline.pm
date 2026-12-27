@@ -235,7 +235,7 @@ sub _sync_issue
         if ( defined $orig ) {
             $members = AAPP::Issue::issue_members( '', @{$orig}{qw(sev type date location symptom)}, '', 'closed offline' );
         } else {
-            $members = AAPP::Issue::issue_members( '', @{$issue}{qw(sev type opened)}, '—', $summary, '', 'closed offline' );
+            $members = AAPP::Issue::issue_members( '', @{$issue}{qw(sev type opened location symptom)}, '', 'closed offline' );
         }
     }
     $members .= _text_members($n);

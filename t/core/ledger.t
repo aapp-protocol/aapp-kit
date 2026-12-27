@@ -57,9 +57,9 @@ END
     issues_archive => <<'END',
 # 🏛️ Master Issue Archive Ledger
 
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #313 | `Medium` | `CORE` | 2026-12-20 | 2026-12-20 | `7b798d74` | the guard reads bytes |  |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary | Branch |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #313 | `Medium` | `CORE` | 2026-12-20 | `lib/AAPP/Guard.pm` | the guard mangles UTF-8 | 2026-12-20 | `7b798d74` | the guard reads bytes |  |
 END
     plans_queue => <<'END',
 # 🗺️ Plans Queue

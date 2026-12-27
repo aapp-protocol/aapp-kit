@@ -116,10 +116,10 @@ sub test_counter_ignores_key_ids
 | #12 | `Low` | `CLI` | 2026-10-01 | `a.sh` | Local issue. |  | 🟡 `Incubated` |
 EOF
     AAPP::Tests::write_text( '.plans/done/000-issues-archive.md', <<'EOF' );
-| # | Sev | Type | Date Opened | Date Resolved | Target Commit | Summary |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #CORE-4000 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Fixed. |
-| #7 | `Low` | `CLI` | 2026-09-01 | 2026-09-02 | `abc1234` | Fixed. |
+| # | Sev | Type | Date Opened | Location | Symptom / Problem | Date Resolved | Target Commit / Release | Plan / Resolution Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| #CORE-4000 | `Low` | `CLI` | 2026-09-01 | `a.sh` | Tracker defect. | 2026-09-02 | `abc1234` | Fixed. |
+| #7 | `Low` | `CLI` | 2026-09-01 | `a.sh` | Local defect. | 2026-09-02 | `abc1234` | Fixed. |
 EOF
     my $seed = $self->lib_call( 'issue', 'seed_issue_id', "$self->{dir}/.plans" )->{ret};
     $self->eq_or_die( $seed->[0], RETURN_OK, 'the counter seeds' );
