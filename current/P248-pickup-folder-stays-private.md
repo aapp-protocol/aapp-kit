@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-27
 * **Target Issue:** none
 * **Plan ID:** P-248
-* **Changelog:** Added: the pre-commit hook refuses any file staged under .plans/pickup/ but its .gitignore and .gitkeep, so private material there stays local
+* **Changelog:** Added: the pre-commit hook refuses any file staged under .plans/pickup/ but its .gitignore and .gitkeep; pickup draft, delete and commit commit pickup.md only
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -20,7 +20,8 @@
 
 Goal:
 1. **A gate:** the pre-commit hook refuses a commit that stages any file under `pickup/` except `pickup/.gitignore` and `pickup/.gitkeep`, in the `.plans` worktree and in a single checkout (`.plans/pickup/`), on every branch.
-2. **The docs say what the folder is for:** private material that feeds ideas (and hooks) and stays local; what may be copied out of it, and that nothing publishes it.
+2. **The pickup commands never stage the folder (#340):** `pickup draft`, `pickup delete` and `pickup commit` commit `pickup.md` (and the plan or ledgers they write), never a file under `pickup/`.
+3. **The docs say what the folder is for:** private material that feeds ideas (and hooks) and stays local; what may be copied out of it, and that nothing publishes it.
 
 `pickup.md`, the idea list, stays tracked and published: it holds the ideas, not the material behind them.
 
@@ -36,7 +37,12 @@ Goal:
 - A staged deletion passes: removing a file that was once committed by mistake must stay possible.
 - The allow-list (`pickup/.gitignore`, `pickup/.gitkeep`) is a constant at the top of `AAPP::Hooks::PreCommit`.
 
-### 2.2 Documentation
+### 2.2 The pickup commands (#340)
+- `AAPP::Runner::Pickup::Draft` (plan): the idea's detail file is still copied to `pickup/P<n>-<slug>-rfc<ext>` and named in the plan's context, but it is not in the commit's paths: it stays local.
+- `AAPP::Runner::Pickup::Delete`: the commit names `pickup.md` only; the idea's detail file is removed after that commit lands, so a refused commit loses nothing.
+- `AAPP::Runner::Pickup::Commit`: reads and commits `pickup.md` only; with no change there it refuses `Nothing to commit: .plans/pickup.md has no changes.`
+
+### 2.3 Documentation
 - `docs/concepts/04-security-and-threat-model.md`: a short section *Private material stays local*: what `.plans/pickup/` holds, the gate, and that `--no-verify` and the deployment (Layer 0) are outside it.
 - `docs/reference/02-cli-commands-and-verbs.md` (pickup): the folder's role beside `pickup.md`: detail files, `sort/` categories, scratch and RFCs, private material; never committed.
 - `CHEATSHEET.md` pillars table: the Pickup row names `.plans/pickup/` as local and private.
@@ -54,12 +60,14 @@ Goal:
 
 ### Phase 1: Tests first
 - [ ] Task 1.1: `t/core/pre-commit.t`: `test_pickup_file_refused` (a force-added `pickup/notes.md` in the `.plans` worktree, and `.plans/pickup/notes.md` in a single checkout, are refused, naming the path), `test_pickup_keep_files_pass` (`pickup/.gitignore` and `pickup/.gitkeep` commit), `test_pickup_deletion_passes` (a staged deletion of a committed `pickup/` file commits).
+- [ ] Task 1.2: `t/verb/pickup.t`: `test_draft_detail_file_stays_local` (with `pickup/.gitignore` in place, `draft … plan` commits, and the copied file is untracked), `test_delete_detail_file_after_commit` (the commit holds `pickup.md` alone; the file is gone after it; a refused commit keeps file and line), `test_commit_leaves_pickup_folder` (a changed tracked `pickup/` file is not in the `pickup(commit)` commit).
 
 ### Phase 2: Core Implementation
 - [ ] Task 2.1: §2.1 in `lib/AAPP/Hooks/PreCommit.pm`; contract lines in `lib/docs/core/pre-commit.md`.
+- [ ] Task 2.2: §2.2 in `lib/AAPP/Runner/Pickup/Draft.pm`, `lib/AAPP/Runner/Pickup/Delete.pm` and `lib/AAPP/Runner/Pickup/Commit.pm`; contract lines in `lib/docs/verbs/pickup.md`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: §2.2 in `docs/concepts/04-security-and-threat-model.md`, `docs/reference/02-cli-commands-and-verbs.md`, `CHEATSHEET.md`, `templates/seeds/AGENTS.md`.
+- [ ] Task 3.1: §2.3 in `docs/concepts/04-security-and-threat-model.md`, `docs/reference/02-cli-commands-and-verbs.md`, `CHEATSHEET.md`, `templates/seeds/AGENTS.md`.
 - [ ] Task 3.2: `ARCHITECTURE.md`: the pre-commit checks name the pickup gate.
 - [ ] Task 3.3: Run `./aapp test strict quiet`; verify the `CHANGELOG.md` entry.
 - [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
@@ -76,6 +84,11 @@ Goal:
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> the pickup gate.
 - [ ] `t/core/pre-commit.t` -> the gate's cases.
 - [ ] `lib/docs/core/pre-commit.md` -> test lines.
+- [ ] `lib/AAPP/Runner/Pickup/Draft.pm` -> the detail copy stays out of the commit.
+- [ ] `lib/AAPP/Runner/Pickup/Delete.pm` -> commit `pickup.md`, then remove the file.
+- [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> `pickup.md` only.
+- [ ] `t/verb/pickup.t` -> the #340 cases.
+- [ ] `lib/docs/verbs/pickup.md` -> effects, refusal, test lines.
 - [ ] `docs/concepts/04-security-and-threat-model.md` -> private material stays local.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> the folder's role.
 - [ ] `CHEATSHEET.md` -> Pickup pillar row.
