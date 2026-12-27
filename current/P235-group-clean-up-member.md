@@ -7,7 +7,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🏁 Implemented
-* **Base:** `8556e719` (develop)
+* **Base:** `1e60ed76` (develop)
 * **Worktree:** .workspace/P235 (plan/P235-group-clean-up-member)
 * **Commits:** `4f2c0e2f`, `3102fd99`, `79a3d3e9`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
