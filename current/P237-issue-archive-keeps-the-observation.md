@@ -144,5 +144,8 @@ Test inventory: `t/core/ledger_issues.t`, `t/core/issue_ledger.t`, `t/verb/issue
 * **2026-12-25:** Drafted: the archive row keeps the active row's Location and Symptom / Problem.
 
 ## 🔍 7. Implementation Review
-- **F1** 2026-12-27 · Lorand Veres · `lib/AAPP/Issue.pm` · offline_keep_closed_row's Purpose still says the offline archive holds no symptom; since P-237 every archive row keeps Location and Symptom / Problem, so the comment is false — open
+- **F1** 2026-12-27 · Lorand Veres · `lib/AAPP/Issue.pm` · offline_keep_closed_row's Purpose still says the offline archive holds no symptom; since P-237 every archive row keeps Location and Symptom / Problem, so the comment is false — planned
+
+## 🧩 8. Review Fixes
+- [ ] F1: Correct offline_keep_closed_row's Purpose: the offline archive keeps the observation
 
