@@ -6,7 +6,7 @@
 * **Changelog:** Changed: plan writes no longer leave hash files in `.plans/pickup/`; the doc write check and its hook sample are gone
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -85,4 +85,5 @@ Goal: remove the hashing, the write check, its log path and the sample, and the 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-27:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-12-27:** Promoted from #341; callers, tests and contract lines inventoried. The docs mention of `state_matrix.md` added; the plans-branch files themselves go by #342.
