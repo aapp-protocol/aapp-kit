@@ -339,6 +339,83 @@ sub test_pickup_commit_validation
     return 1;
 }
 
+# Usage     : my @paths = head_files($self)
+# Purpose   : The files the last commit in the .plans worktree changed.
+# Returns   : The paths.
+sub head_files
+{
+    my ($self) = @_;
+    return grep { $_ ne '' } split( /\n/, $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=', 'HEAD' )->{out} );
+}
+
+# Usage     : fresh_queue($self)
+# Purpose   : An empty pickup.md, committed, whatever an earlier test left in it.
+# Returns   : 1
+sub fresh_queue
+{
+    my ($self) = @_;
+    AAPP::Tests::write_text( '.plans/pickup.md', "# 💡 Pickup Queue (Unprocessed Ideas)\n\n" );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', 'pickup.md' );
+    $self->run_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fresh pickup.md', '--no-verify' );
+    return 1;
+}
+
+sub test_draft_detail_file_stays_local
+{
+    my ($self) = @_;
+    fresh_queue($self);
+    AAPP::Tests::write_text( '.plans/pickup/detail.md', "private detail\n" );
+    $self->verb_call( 'pickup', 'add', 'file', 'detail.md', 'Detailed Idea', 'With a detail file' );
+    my $r = $self->verb_call( 'pickup', 'draft', 'Detailed Idea', 'plan', 'detailed-idea' );
+    $self->eq_or_die( $r->{exit}, 0, 'draft of an idea with a detail file exits 0', $r->{out} . $r->{err} );
+    my ($copy) = glob('.plans/pickup/P*-detailed-idea-rfc.md');
+    $self->true_or_die( defined $copy, 'the detail file is copied beside it' );
+    $self->true_or_die( !grep( {m{^pickup/}} head_files($self) ), 'the draft commit holds no pickup/ file', join( ' ', head_files($self) ) );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'ls-files', 'pickup/' )->{out} =~ s/\s+\z//r, '', 'nothing under pickup/ is tracked' );
+    return 1;
+}
+
+sub test_delete_detail_file_after_commit
+{
+    my ($self) = @_;
+    fresh_queue($self);
+    AAPP::Tests::write_text( '.plans/pickup/kept.md', "private detail\n" );
+    $self->verb_call( 'pickup', 'add', 'file', 'kept.md', 'Kept Idea', 'Its commit fails first' );
+    $self->ok_cmd( 'git', 'config', 'aapp.aiAttribution', 'strict' );
+    {
+        local @ENV{qw(AAPP_AGENT_NAME AAPP_AGENT_VENDOR AAPP_AGENT_MODEL)};
+        my $r = $self->verb_call( 'pickup', 'delete', 'Kept Idea' );
+        $self->true_or_die( $r->{exit} != 0, 'the delete commit is refused (strict, no identity)', $r->{out} . $r->{err} );
+    }
+    $self->true_or_die( -f '.plans/pickup/kept.md', 'a refused delete keeps the detail file' );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/pickup.md'), qr/Kept Idea/, 'and the idea' );
+    $self->ok_cmd( 'git', 'config', 'aapp.aiAttribution', 'none' );
+    my $r = $self->verb_call( 'pickup', 'delete', 'Kept Idea' );
+    $self->eq_or_die( $r->{exit}, 0, 'delete exits 0', $r->{out} . $r->{err} );
+    $self->eq_or_die( join( ' ', head_files($self) ), 'pickup.md', 'the delete commit holds pickup.md alone' );
+    $self->true_or_die( !-e '.plans/pickup/kept.md', 'the detail file is gone after the commit' );
+    return 1;
+}
+
+sub test_commit_leaves_pickup_folder
+{
+    my ($self) = @_;
+    fresh_queue($self);
+    AAPP::Tests::write_text( '.plans/pickup/tracked.md', "once\n" );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-f', 'pickup/tracked.md' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'a pickup file tracked by mistake', '--no-verify' );
+    AAPP::Tests::write_text( '.plans/pickup/tracked.md', "changed\n" );
+    my $date = AAPP::Pickup::today_utc();
+    AAPP::Tests::write_text( '.plans/pickup.md', "# 💡 Pickup Queue\n\n- [ ] $date : Hand Title :  : Hand Description\n" );
+    my $r = $self->verb_call( 'pickup', 'commit', 'hand additions' );
+    $self->eq_or_die( $r->{exit}, 0, 'pickup commit exits 0', $r->{out} . $r->{err} );
+    $self->eq_or_die( join( ' ', head_files($self) ), 'pickup.md', 'the commit holds pickup.md alone' );
+    AAPP::Tests::write_text( '.plans/pickup.md', AAPP::Tests::read_text('.plans/pickup.md') );
+    my $none = $self->verb_call( 'pickup', 'commit', 'nothing new' );
+    $self->match_or_die( $none->{err}, qr/Nothing to commit: \.plans\/pickup\.md has no changes\./, 'a pickup/ change alone is nothing to commit' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

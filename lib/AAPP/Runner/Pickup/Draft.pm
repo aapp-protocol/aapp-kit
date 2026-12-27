@@ -161,8 +161,8 @@ sub to_plan
     if ( $item->{file} ne '' && -f "$paths->{dir}/$item->{file}" ) {
         my $ext      = $item->{file} =~ /(\.[^.]+)$/ ? $1 : '.md';
         my $dest_rel = "pickup/P${num}-${slug}-rfc$ext";
+        # The copy stays local, as everything under .plans/pickup/: the commit never holds it.
         File::Copy::copy( "$paths->{dir}/$item->{file}", "$plans/$dest_rel" );
-        push @commit_paths, $dest_rel;
         $context .= "\n\nDetail RFC file copied to:\n- `.plans/$dest_rel`";
     }
     $text =~ s/(\*Provide a concise summary of WHAT is being built[^\n]*)/$context/;

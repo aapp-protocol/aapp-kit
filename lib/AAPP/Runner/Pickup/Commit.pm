@@ -22,7 +22,7 @@ our %SPEC = (
 
 # Usage     : AAPP::Runner::Pickup::Commit->run($msg)
 # Purpose   : Checks hand edits of .plans/pickup.md (every line's 4 fields, title length, no duplicate)
-#             and commits them with the changed files under .plans/pickup/.
+#             and commits pickup.md alone: files under .plans/pickup/ stay local.
 # Returns   : The result: the commit and its paths; a refusal on error.
 sub run
 {
@@ -51,14 +51,11 @@ sub run
     }
 
     require AAPP::Git::Index;
-    my ( $st_ok, $records ) = AAPP::Git::Index::status( { dir => $paths->{plans}, paths => [ 'pickup.md', 'pickup/' ] } );
+    my ( $st_ok, $records ) = AAPP::Git::Index::status( { dir => $paths->{plans}, paths => ['pickup.md'] } );
     if ( $st_ok != RETURN_OK || !@{$records} ) {
-        return AAPP::Runner::refusal("Nothing to commit: .plans/pickup.md and .plans/pickup/ have no changes.");
+        return AAPP::Runner::refusal("Nothing to commit: .plans/pickup.md has no changes.");
     }
     my @commit_paths = ('pickup.md');
-    foreach my $p ( map { $_->{path} } @{$records} ) {
-        push @commit_paths, $p unless grep { $_ eq $p } @commit_paths;
-    }
 
     my ( $m_rc, $max ) = AAPP::Config::subject_max_len();
     my $subject = "pickup(commit): $msg";

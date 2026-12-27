@@ -7,9 +7,9 @@
 - `add [ file <path> ] "<title>" "<description>"`: append a new idea with today's date; `file` names its detail file under `.plans/pickup/`
 - `add stdin`: add one idea or several from strict JSON on stdin (an object or a list of objects: `title`, `description`, optional `file`, `category`, `date`, `content`; `content` is written to the file)
 - `edit <key> [ file <path> ] "<title>" "<description>"`: replace an idea's title and description; `file` replaces its file (`file none` removes it and its detail file); without `file` the file stays
-- `delete <key>`: remove the idea and its detail file
-- `draft <key> [ plan <slug> | issue <sev> <type> ]`: promote the idea to a plan (the slug from its title by default) or an issue, removing its line, in one commit
-- `commit "<msg>"`: check hand edits of `pickup.md` and commit them
+- `delete <key>`: remove the idea, then its detail file once the commit lands (a refused commit keeps both)
+- `draft <key> [ plan <slug> | issue <sev> <type> ]`: promote the idea to a plan (the slug from its title by default) or an issue, removing its line, in one commit; a plan's idea with a detail file gets a local copy, `pickup/P<n>-<slug>-rfc<ext>`, named in the plan
+- `commit "<msg>"`: check hand edits of `pickup.md` and commit them; files under `.plans/pickup/` are never part of it
 - `<key>`: the idea's exact title, or its 1-based index from the last `list` (refused when `pickup.md` changed since)
 - `<sev>`: one of `ISSUE_SEVERITIES` (`Critical`, `High`, `Medium`, `Low`), exactly as written; `<type>`: one of the project's `aapp.issueTypes` (default `CORE`), exactly as written (`AAPP::Util::allow_list`)
 
@@ -20,6 +20,7 @@
 - an argument the command does not take, a missing or extra text -> exit 1, ending `see 'aapp help pickup'`
 - unknown subcommand -> exit 1, error naming known words
 - malformed line in pickup.md during commit -> exit 1, error naming line number
+- `commit` with `pickup.md` unchanged -> exit 1, `Nothing to commit: .plans/pickup.md has no changes.`
 - title exceeding `aapp.pickupTitleMax` -> exit 1
 - duplicate title on add or edit -> exit 1
 - index addressing with modified pickup.md (fingerprint mismatch) -> exit 1
@@ -28,7 +29,7 @@
 - a severity or type not on its list, in other letters included -> exit 1 before any write, naming the list
 
 ## Effects (happy path)
-- mutates `.plans/pickup.md` and related detail files under `.plans/pickup/`
+- mutates `.plans/pickup.md` and related detail files under `.plans/pickup/`; the commits hold `pickup.md` (and the plan or ledgers a `draft` writes), never a file under `.plans/pickup/`, which stays local
 - commits in the `.plans/` worktree, one commit per command, subjects `pickup(add): <title>` (`pickup(add): <n> ideas` for several), `pickup(edit): <title>`, `pickup(delete): <title>`, `pickup(draft): P-<n> <slug>` or `pickup(draft): #<n> <title>`, `pickup(commit): <msg>`
 - answers through the result renderer; with `json` the fields after the envelope: `list` `total`, `shown`, `fingerprint`, `items`; `categories` `total`, `categories`; `add` `commit`, `ideas`; `edit` and `delete` `commit`, `idea`; `draft` `commit`, `idea`, `plan`, `issue`; `commit` `commit`, `paths` (`docs/reference/08-output-json.md`)
 - emits `pre-pickup` (gate) and `post-pickup` (observer) hook events
@@ -55,3 +56,6 @@ Run: `aapp test verb pickup`
 - `t/verb/pickup.t::test_delete_subject` -> the subject is `pickup(delete): …`
 - `t/verb/pickup.t::test_commit_subject` -> the subject is `pickup(commit): …`
 - `t/verb/pickup.t::test_pickup_commit_validation` -> pickup commit validates all 4 fields before committing manual edits
+- `t/verb/pickup.t::test_draft_detail_file_stays_local` -> a plan drafted from an idea with a detail file commits; the copy beside it stays untracked
+- `t/verb/pickup.t::test_delete_detail_file_after_commit` -> a refused delete commit keeps the idea and its detail file; a delete commits `pickup.md` alone, then removes the file
+- `t/verb/pickup.t::test_commit_leaves_pickup_folder` -> `pickup commit` commits `pickup.md` alone, a changed tracked file under `pickup/` left out; that change alone is nothing to commit

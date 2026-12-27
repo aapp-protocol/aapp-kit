@@ -34,6 +34,8 @@ use AAPP::Git::Index ();
 
 our $ALWAYS_ALLOWED_REGEX = qr{^(?:README\.md|MANUAL\.md|CHEATSHEET\.md|COOKBOOK\.md|CODEMAP\.md|ARCHITECTURE\.md|CHANGELOG\.md|ISSUES\.md|\.plans/.*|\.agents/.*|\.offline/.*|docs/.*|\.gitignore|\.gitattributes|package\.json|package-lock\.json|composer\.json|composer\.lock|go\.mod|go\.sum|Cargo\.toml|Cargo\.lock|pyproject\.toml|requirements\.txt)$};
 our $CORE_CODE_REGEX     = qr{\.(?:pm|pl|t|php|js|jsx|ts|tsx|py|go|rs|c|cpp|h|hpp|java|rb|css|scss|sql|html|sh|bash|zsh)$|^schema/.*\.json$|^aapp$};
+# The only files under .plans/pickup/ a commit may stage; everything else there is private.
+our @PICKUP_KEEP_FILES = qw(.gitignore .gitkeep);
 my $_f_uri = "file:" . "///";
 our $PORTABILITY_PATTERN  = qr{(\]\($_f_uri|<$_f_uri|$_f_uri(?:home|Users|root|tmp|var|etc|opt|usr|srv|[a-zA-Z]:)|\]\((?:/home/|/Users/|/root/|[a-zA-Z]:[/\\\\]))};
 
@@ -45,6 +47,23 @@ sub protected_branches
 {
     my $names = AAPP::Config::get('aapp.protectedBranches') // '';
     return split( ' ', $names ne '' ? $names : DEFAULT_PROTECTED_BRANCHES );
+}
+
+# Usage     : my @paths = _pickup_private(\@staged, $in_plans)
+# Purpose   : The staged files under .plans/pickup/ (pickup/ inside the .plans worktree) that are neither
+#             a keep file nor a deletion: the private files a commit would publish.
+# Returns   : The paths, as staged.
+sub _pickup_private
+{
+    my ( $staged, $in_plans ) = @_;
+    my $prefix = $in_plans ? 'pickup/' : '.plans/pickup/';
+    my %keep   = map { ( "$prefix$_" => 1 ) } @PICKUP_KEEP_FILES;
+    my @found;
+    foreach my $f ( grep { index( $_, $prefix ) == 0 && !$keep{$_} } @{$staged} ) {
+        my ( undef, $tracked ) = AAPP::Git::Index::is_tracked($f);
+        push @found, $f if $tracked;
+    }
+    return @found;
 }
 
 # Usage     : my $text = _read_text($filepath)
@@ -300,11 +319,6 @@ sub run
             '  git clone https://github.com/aapp-protocol/aapp-kit.git && ./aapp-kit/aapp install' );
     }
 
-    if ( ( $ENV{SKIP_BLAST_RADIUS} // '0' ) eq '1' ) {
-        AAPP::Logger::print_msg( RETURN_OK, 'Blast Radius and CHANGELOG verification skipped via SKIP_BLAST_RADIUS=1.', 0 );
-        return 0;
-    }
-
     # The checkout root from the one cached rev-parse
     my $repo_root = AAPP::Paths::resolve()->{root};
     return 0 unless defined $repo_root && -d $repo_root;
@@ -314,6 +328,19 @@ sub run
     my ( undef, $staged ) = AAPP::Git::Index::staged_paths();
     my @staged_files = @{$staged};
     return 0 unless @staged_files;
+
+    # P-248: .plans/pickup/ is private; checked before any switch can skip the hook.
+    my ($private) = _pickup_private( \@staged_files, $current_wt_name eq '.plans' );
+    if ( defined $private ) {
+        return AAPP::Logger::hook_refuse( "'$private' is private: files under .plans/pickup/ are never committed.",
+            'Keep it there untracked; copy into pickup.md only what may be published.',
+            "Unstage it with: git restore --staged -- '$private'" );
+    }
+
+    if ( ( $ENV{SKIP_BLAST_RADIUS} // '0' ) eq '1' ) {
+        AAPP::Logger::print_msg( RETURN_OK, 'Blast Radius and CHANGELOG verification skipped via SKIP_BLAST_RADIUS=1.', 0 );
+        return 0;
+    }
 
     my ( undef, $cur_branch ) = AAPP::Git::Refs::current_branch();
 

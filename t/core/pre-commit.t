@@ -1047,7 +1047,7 @@ sub test_pause_inside_plans_worktree
         return 1;
     };
     verb_ok( $self, 'pause', 'hold', 'reason', 'drafting while paused' );
-    $commit_in_plans->( 'while paused', @{$_} ) foreach ( [ 'current/draft.md', 'PASS' ], [ 'pickup.md', 'PASS' ], [ 'pickup/idea.md', 'PASS' ],
+    $commit_in_plans->( 'while paused', @{$_} ) foreach ( [ 'current/draft.md', 'PASS' ], [ 'pickup.md', 'PASS' ],
         [ 'ISSUES.md', 'PASS' ], [ 'issues/x.md', 'PASS' ], [ 'done/P01.md', 'BLOCK' ] );
     verb_ok( $self, 'pause', 'resume' );
     $commit_in_plans->( 'after resume', 'done/P01.md', 'PASS' );
@@ -1367,6 +1367,46 @@ sub test_gitattributes_always_allowed
     my ($self) = @_;
     dev_plan( 'p97.md', 'P-97', 'src/other.py' );
     check( $self, '.gitattributes while a plan is in development', 'PASS', '.gitattributes' );
+    return 1;
+}
+
+sub test_pickup_file_refused
+{
+    my ($self) = @_;
+    my $r = check( $self, 'a file under .plans/pickup/', 'BLOCK', '.plans/pickup/notes.md' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr{'\.plans/pickup/notes\.md' is private}, 'the refusal names the file' );
+    {
+        local $ENV{SKIP_BLAST_RADIUS} = 1;
+        check( $self, 'a pickup file with SKIP_BLAST_RADIUS=1', 'BLOCK', '.plans/pickup/notes.md' );
+    }
+    plans_worktree($self);
+    append( '.plans/pickup/notes.md', "private\n" );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-f', 'pickup/notes.md' );
+    $r = $self->in_dir( '.plans', sub { hook_call($self) } );
+    $self->ok_cmd( 'git', '-C', '.plans', 'reset', '-q' );
+    $self->true_or_die( $r->{exit} != 0, 'a pickup file in the .plans worktree is refused', $r->{out} . $r->{err} );
+    $self->match_or_die( $r->{out} . $r->{err}, qr{'pickup/notes\.md' is private}, 'the refusal names the worktree path' );
+    return 1;
+}
+
+sub test_pickup_keep_files_pass
+{
+    my ($self) = @_;
+    check( $self, "the pickup folder's .gitignore and .gitkeep", 'PASS', '.plans/pickup/.gitignore', '.plans/pickup/.gitkeep' );
+    return 1;
+}
+
+sub test_pickup_deletion_passes
+{
+    my ($self) = @_;
+    append( '.plans/pickup/old.md', "once committed\n" );
+    $self->ok_cmd( 'git', 'add', '.plans/pickup/old.md' );
+    $self->ok_cmd( 'git', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'a pickup file committed by mistake' );
+    $self->ok_cmd( 'git', 'rm', '-q', '--cached', '.plans/pickup/old.md' );
+    stage($self);
+    my $r = hook_call($self);
+    clean($self);
+    $self->true_or_die( $r->{exit} == 0, 'a staged deletion under .plans/pickup/ commits', $r->{out} . $r->{err} );
     return 1;
 }
 

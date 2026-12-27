@@ -21,8 +21,8 @@ our %SPEC = (
 );
 
 # Usage     : AAPP::Runner::Pickup::Delete->run($key)
-# Purpose   : Removes an idea, found by exact title or fingerprint-guarded 1-based index, with its detail
-#             file, and commits.
+# Purpose   : Removes an idea, found by exact title or fingerprint-guarded 1-based index, and commits
+#             pickup.md; its detail file goes once the commit lands, and a refused commit puts the line back.
 # Returns   : The result: the commit and the idea removed; a refusal on error.
 sub run
 {
@@ -46,22 +46,20 @@ sub run
         return AAPP::Runner::refusal("The pre-pickup hook refused 'pickup delete'.");
     }
 
-    my @commit_paths = ('pickup.md');
-    if ( $item->{file} ne '' && -f "$paths->{dir}/$item->{file}" ) {
-        unlink("$paths->{dir}/$item->{file}");
-        push @commit_paths, "pickup/$item->{file}";
-    }
-
-    my ( $w_rc, $why ) = AAPP::Runner::Pickup::remove_line( $item, $paths );
+    # The commit holds pickup.md alone; the detail file is private and goes only once it has landed.
+    my @before;
+    my ( $w_rc, $why ) = AAPP::Runner::Pickup::write_lines( $paths, sub { @before = @{ $_[0] }; return [ grep { $_ ne $item->{raw_line} } @before ] } );
     if ( $w_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($why);
     }
 
     my $sha;
-    ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'delete', $item->{title}, @commit_paths );
+    ( $rc, $sha ) = AAPP::Runner::Pickup::commit( 'delete', $item->{title}, 'pickup.md' );
     if ( $rc != RETURN_OK ) {
-        return AAPP::Runner::refusal($sha);
+        my ( $b_rc, $b_why ) = AAPP::Runner::Pickup::write_lines( $paths, sub { return [@before] } );
+        return AAPP::Runner::refusal( $b_rc == RETURN_OK ? $sha : "$sha\n   $b_why" );
     }
+    unlink("$paths->{dir}/$item->{file}") if $item->{file} ne '' && -f "$paths->{dir}/$item->{file}";
 
     my $idea = AAPP::Runner::Pickup::idea_data($item);
     AAPP::HookDispatcher::dispatch_hook( 'post-pickup',

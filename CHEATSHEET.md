@@ -202,7 +202,7 @@ Four pillars — what `aapp status` reads:
 | Shipped | `CHANGELOG.md` | what already landed |
 | Issues | `.plans/ISSUES.md` | open defects (resolved ones move to the archive) |
 | Plans | `.plans/plans_road_map.md` & `.plans/current/` | queued plans and active blueprints |
-| Pickup | `.plans/pickup.md` | raw ideas, unprocessed |
+| Pickup | `.plans/pickup.md` | raw ideas, unprocessed; `.plans/pickup/` beside it holds private material and never leaves the machine |
 
 ---
 

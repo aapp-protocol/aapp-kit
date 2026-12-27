@@ -46,5 +46,8 @@ Run: `aapp test pre-commit`
 - `t/core/pre-commit.t::test_plan_declared_changelog_entry` -> in `plan` mode code commits pass once the plan's entry is in the changelog, naming `aapp commit` otherwise; `commit` mode and a commit with no plan need a changelog change
 - `t/core/pre-commit.t::test_plans_held_by_another_worktree` -> an unbound checkout cannot commit a plan held elsewhere and commits other files freely
 - `t/core/pre-commit.t::test_gitattributes_always_allowed` -> `.gitattributes` commits while a plan is in development
+- `t/core/pre-commit.t::test_pickup_file_refused` -> a file staged under `.plans/pickup/` is refused, naming it, in a single checkout and in the `.plans` worktree, with `SKIP_BLAST_RADIUS=1` too
+- `t/core/pre-commit.t::test_pickup_keep_files_pass` -> the pickup folder's `.gitignore` and `.gitkeep` commit
+- `t/core/pre-commit.t::test_pickup_deletion_passes` -> a staged deletion of a file once committed under `.plans/pickup/` commits
 - `t/core/pre-commit.t::test_atomic_commit_mode` -> in `atomic` mode a raw commit is refused once the plan has a commit, the helper's passes, and nothing changes without a plan; `microcommits` allows more
 - `t/core/pre-commit.t::test_member_leaves_architecture_to_group` -> a group member's commit touching `ARCHITECTURE.md` is refused naming the group; a plan without a group commits it

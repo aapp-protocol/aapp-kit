@@ -48,6 +48,18 @@ Attempting to treat Git hooks as a sandboxing hypervisor for untrusted or malici
 
 ---
 
+## Private Material Stays Local
+
+`.plans/pickup/` is the project's private store: transcripts, chat dumps, customer data, private notes, review RFCs and scratch files. Ideas are drawn from it, and a hook may read it to feed ideas in, but it is never published:
+- It is ignored by Git (`aapp init` writes the rules).
+- The pre-commit hook refuses any file staged under it but its `.gitignore` and `.gitkeep`, whether added with `git add -f`, after a `.gitignore` was changed, or by a tool. `SKIP_BLAST_RADIUS=1` does not lift this check. A staged deletion passes, so a file committed by mistake can be taken out.
+- The pickup commands commit `pickup.md` only: what may be published goes there as an idea.
+- Agents keep its contents out of every tracked file (plans, ledgers, commit messages) unless the person says otherwise.
+
+`git commit --no-verify` skips every hook; keeping it out of reach is the deployment's work (Layer 0).
+
+---
+
 ## Structural Gates vs. Brittle Client Flags
 
 A critical architectural lesson in AAPP's design is the distinction between **structural verification gates** and **client-specific configuration flags**:

@@ -141,7 +141,7 @@ Autonomous agent execution of lifecycle hooks is governed by a strict 5-layer de
 
 - **Layer 0 (OS Permissions & Binary Separation):** Hook scripts may reside outside the workspace or be owned by a separate user (`root` or CI service account) with read-only permissions (`chmod 555`) to prevent in-process tampering.
 - **Layer 1 (PreToolUse Write Interception):** `.githooks/blast-radius-guard` blocks agent edits to hook engine components and `.agents/skills/*` out-of-bounds.
-- **Layer 2 (Authoritative Pre-Commit Boundary):** `.githooks/aapp-pre-commit` rejects unauthorized changes staged outside active plan blast radius.
+- **Layer 2 (Authoritative Pre-Commit Boundary):** `.githooks/aapp-pre-commit` rejects unauthorized changes staged outside active plan blast radius, and any file staged under `.plans/pickup/` but its `.gitignore` and `.gitkeep` (private material stays local; checked before `SKIP_BLAST_RADIUS=1`).
 - **Layer 3 (Cryptographic SHA-256 Pinning):** `.agents/skills/aapp-hooks/registry.tsv` pins handler SHAs. In `mode=gate`, any unpinned, missing, or altered handler causes immediate execution refusal with exit code 1.
 - **Layer 4 (Watchdog Timeout & Sandboxed Execution):** All hooks run under a deterministic process watchdog timeout (`aapp.hookTimeout`, default 10s, terminating with exit code 124) with isolated environments (`stdin` JSON envelope + exported `AAPP_*` metadata).
 

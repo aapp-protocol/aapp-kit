@@ -308,7 +308,8 @@ aapp pickup commit "<msg>"
 - `<key>`: an idea's exact title, or its index from the last `list`.
 - `draft`: promotes an idea to a draft plan, or to an issue: `<sev>` one of `Critical`, `High`, `Medium`, `Low` and `<type>` one of the project's `aapp.issueTypes` (default `CORE`), each exactly as its list writes it.
 - `commit "<msg>"`: validates and commits hand edits to `pickup.md`.
-- Each command is one commit in `.plans`, its subject `pickup(<command>): …`.
+- Each command is one commit in `.plans`, its subject `pickup(<command>): …`; the commit holds `pickup.md` (and the plan or ledgers a `draft` writes), never a file under `.plans/pickup/`.
+- `.plans/pickup/` is the private store beside the idea list: detail files, `sort/` categories, scratch files and review RFCs, and any private material (transcripts, chat dumps, customer data) an idea is drawn from. It is ignored by Git, and the pre-commit hook refuses any file staged there but its `.gitignore` and `.gitkeep`, so it never reaches the remote. What may be published goes into `pickup.md` as an idea; `delete` removes an idea's detail file only after its commit lands, and `draft` keeps the plan's copy of it local.
 
 ### `aapp offline`
 ```text
