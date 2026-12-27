@@ -28,7 +28,7 @@ Show the user the output of `aapp status` as it was printed, in a code block: ev
 3. **Plan Lane**: Active blueprints in development, frozen specifications, or incubator drafts, as `aapp status` builds the board from the plan files in the plans queue's order.
 4. **Pickup Queue**: Unprocessed ideas and raw notes from `pickup.md`. List ideas with a count; never omit this pillar.
 
-Where the Pickup queue is non-empty, recommend `/aapp-digest <idea>` as the immediate Next Action.
+After the verbatim briefing, state the actual next action in a few lines (prioritising any active or implemented plan or queued blocker over `/aapp-digest <idea>`) and wait for user direction.
 
 ---
 *Canonical Specification: Refer to `.agents/AGENTS.md` for full protocol governance.*

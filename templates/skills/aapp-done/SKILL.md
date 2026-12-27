@@ -2,7 +2,7 @@
 name: aapp-done
 description: Complete lifecycle and archive an implemented blueprint. Moves plan to done/, appends to archive ledger, and takes it off the plans queue.
 disable-model-invocation: false
-argument-hint: "[plan-id or plan-name]"
+argument-hint: "<plan-id or plan-name>"
 ---
 
 # AAPP Done (Plan Completion & Archival)
@@ -47,7 +47,7 @@ If `aapp done` exits non-zero, **STOP immediately**.
 
 Parse and explain the exact CLI diagnostic:
 - **Missing Recorded Commits**: If the plan has unrecorded commits, run `aapp commit adopt <sha>...` to associate the implementation commits with the plan.
-- **Unticked TDD Assertions**: If TDD assertions remain unchecked, verify that all declared failure tests pass and check them off.
+- **Unticked TDD Assertions**: If TDD assertions remain unchecked, run the declared tests first; only if they pass, tick the boxes and commit with `aapp plan commit <id> "tick verified TDD assertions"` before retrying `aapp done`.
 - **Worktree Collision**: If another worktree holds the plan, resolve the conflict before archiving.
 - **Hook Veto**: If a `pre-done` hook vetoed completion, address the specific condition reported by the hook.
 - **Test Gate Refusal** (`[Test Gate]`): the project's tests are red. Fix the failing tests within the plan's files; a failure outside them is an issue to log, then stop. Never edit the handler, its `TEST_CMD` or the hook registry to pass.

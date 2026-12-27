@@ -104,7 +104,7 @@ Enforcement runs at **two moments**, and neither is optional:
 If a write is refused, **do not work around it** — not with a shell heredoc, not with `sed`, not by disabling the hook. A refusal means the file is outside the plan you were given. Either stay inside the Target Files, or stop and ask the human to add the file to `### 📂 Target Files` first. Both layers also refuse any work on a plan marked `🟥 BLOCKED`.
 
 ### 🔒 Frozen Plan Immutability & Design-Lock Contract
-Once a blueprint is frozen (`🔷 Ready for Execution`), its **design** is locked while its **execution progress** remains writable:
+Once a blueprint is frozen (`🔷 Frozen`), its **design** is locked while its **execution progress** remains writable:
 - **Locked Regions**: Everything outside the permitted regions below (`Header`, `## 1.`, `## 2.`, `## 3.` task prose, `## 4.`, `## 5.`). Attempting to modify these while frozen or in development is blocked by `aapp plan commit` and `pre-commit`.
 - **Permitted Regions**: Checkbox ticks (`- [ ]` → `- [x]`) and lines appended to `## 6. Change Log` remain freely editable to record execution progress and verification history.
 - **Unfreezing**: To modify a frozen blueprint or blast radius, the plan must be explicitly unfrozen first by reverting status to `📝 Refining` (with §2 and §4 untouched in that unfreeze commit).

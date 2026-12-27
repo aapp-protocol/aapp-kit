@@ -711,6 +711,17 @@ sub test_skill_frontmatter
     }
     $self->true_or_die( !-e "$dir/$_/SKILL.md", "the retired $_ is gone" ) for qw(aapp-freeze-start aapp-active aapp-hooks);
     $self->match_or_die( text("$dir/aapp-release/SKILL.md"), qr/^context: fork$/m, 'aapp-release runs in a fork' );
+    my $release = text("$dir/aapp-release/SKILL.md");
+    $self->true_or_die( index( $release, '.agents/AGENTS.md' ) >= 0 && index( $release, '.plans/current/P38-' ) < 0,
+        'aapp-release references .agents/AGENTS.md instead of P38' );
+    $self->true_or_die( index( $release, 'aapp release <version-or-bump> check' ) >= 0 && index( $release, 'HITL & Fail-Closed Guard' ) >= 0,
+        'aapp-release includes check-default HITL guard' );
+    $self->match_or_die( text("$dir/aapp-pause/SKILL.md"), qr/^argument-hint:.*\bhold\b/m, 'aapp-pause argument-hint uses hold' );
+    for my $req (qw(aapp-freeze aapp-start)) {
+        my $t = text("$dir/$req/SKILL.md");
+        $self->true_or_die( $t =~ /^argument-hint: "<plan-id or plan-name>"$/m && index( $t, '[target]' ) < 0,
+            "$req requires <id> without optional [target]" );
+    }
     $self->true_or_die( text("$dir/$_/SKILL.md") !~ /context: fork/, "$_ runs inline" ) for qw(aapp-digest aapp-status);
     $self->match_or_die( text("$dir/plan/SKILL.md"), qr/aapp-plan/, 'plan delegates to aapp-plan' );
     my $fix = text("$dir/aapp-fix/SKILL.md");
@@ -755,6 +766,11 @@ sub test_template_shapes
         $self->match_or_die( $body, qr/\| :--- [^\n]*\|\n\z/, "$seed ends with its table" );
     }
     $self->eq_or_die( ( AAPP::Doc::Head->from_text( text("$t/documents/plan-template.md"), undef ) )[1]->header('Plan ID'), 'P-XX', 'the plan template has its Plan ID' );
+    my $plan_tpl = text("$t/documents/plan-template.md");
+    $self->true_or_die( index( $plan_tpl, 'do NOT delete it' ) >= 0 && index( $plan_tpl, '[x]' ) >= 0 && index( $plan_tpl, '**Decision:**' ) >= 0,
+        'plan-template §5 instructs marking answered questions [x] with decision and forbids deleting them' );
+    $self->true_or_die( $plan_tpl !~ /^\* \[x\] /m && text("$t/documents/group-template.md") !~ /^\* \[x\] /m,
+        'plan and group templates hold no real [x] list line in §5' );
     $self->match_or_die( text("$t/seeds/000-archive-ledger.md"), qr/\| Plan ID \|/,           'the archive ledger its Plan ID column' );
     $self->match_or_die( text("$t/seeds/pickup.md"),
         qr/- \[ \] \d{4}-\d{2}-\d{2} : Onboarding :  : Inspect repository codebase to populate \.agents\/CODEMAP\.md, ARCHITECTURE\.md, and \.agents\/PROJECT\.MD/, 'the pickup template its onboarding item' );

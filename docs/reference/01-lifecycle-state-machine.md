@@ -14,8 +14,8 @@ AAPP blueprints progress through a deterministic, version-controlled state machi
 ```text
   ┌────────────┐        ┌─────────────┐        ┌──────────────┐        ┌───────────┐
   │  Idea /    │ /digest│  Incubator  │ /freeze│  Greenlight  │ /done  │  Archive  │
-  │  pickup.md ├───────►│ 🟣 Under    ├───────►│  🔷 Ready    ├───────►│  .plans/  │
-  │            │        │    Review   │        │  (Execution) │        │  done/    │
+  │  pickup.md ├───────►│ 🟣 Under    ├───────►│  🔷 Frozen   ├───────►│  .plans/  │
+  │            │        │    Review   │        │  (Locked)    │        │  done/    │
   └────────────┘        └─────────────┘        └──────────────┘        └───────────┘
                                │                      │
                         /pause │               /abort │
@@ -35,8 +35,7 @@ Every blueprint in `.plans/current/` records its exact lifecycle state in its he
 | :--- | :--- | :--- | :--- |
 | `🟣 Under Review` | Incubator (Draft) | Collaborative refinement, open questions, schema authoring | Unlocked (`OPEN`) |
 | `📝 Refining` | Incubator (Active) | Iterative drafting, section additions, TDD declarations | Unlocked (`OPEN`) |
-| `🔷 Ready for Execution` | Backlog (Frozen) | Task checkbox updates (`[ ]` → `[x]`), status transitions | **LOCKED** (Design & files immutable) |
-| `🔷 Frozen` | Backlog (Frozen) | Alias for Ready for Execution | **LOCKED** |
+| `🔷 Frozen` | Backlog (Frozen) | Task checkbox updates (`[ ]` → `[x]`), status transitions | **LOCKED** (Design & files immutable) |
 | `⚡ In Development` | Active Implementation | Task checklist ticks, git commits within target files | **LOCKED** (Pre-commit enforced) |
 | `🏁 Implemented` | Ready for Review or Done | Task unticks, review findings, `aapp done`; no code writes or commits | **LOCKED** (Target Files held, nothing written) |
 | `⏸️ Paused` | Emergency Brake / Pause | `aapp pause hold`, `aapp pause status`, `aapp pause resume` | **LOCKED** |
@@ -59,7 +58,7 @@ Every blueprint in `.plans/current/` records its exact lifecycle state in its he
 
 ### 3.2 Freezing (`/aapp-freeze` or `aapp freeze`)
 - **Source**: `🟣 Under Review` or `📝 Refining`.
-- **Target**: `🔷 Ready for Execution`.
+- **Target**: `🔷 Frozen`.
 - **Preconditions**:
   - All items under `## 5. Open Questions` must be answered or marked resolved.
   - Section `## 2. Technical Blueprint` must be populated.
@@ -70,7 +69,7 @@ Every blueprint in `.plans/current/` records its exact lifecycle state in its he
 - **Design Lock**: Once frozen, `Header`, `§1`, `§2`, `§3` task prose, `§4`, and `§5` become immutable (`aapp plan commit` allows only checkbox ticks and appended `## 6. Change Log` lines unless explicitly unfrozen back to `📝 Refining`).
 
 ### 3.3 Activation (`/aapp-start` or `aapp start`)
-- **Source**: `🔷 Ready for Execution`. A `🟥 BLOCKED` plan whose `Blocked On` names only closed issues is unblocked first.
+- **Source**: `🔷 Frozen`. A `🟥 BLOCKED` plan whose `Blocked On` names only closed issues is unblocked first.
 - **Target**: `⚡ In Development`. On a plan already there, `aapp start` is a restart: the buffer bound, a missing scratch file written; the plan untouched, no commit, no hooks.
 - **Preconditions**:
   - Blueprint must be frozen.

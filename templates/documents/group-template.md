@@ -54,6 +54,9 @@ No changes.
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
+*Use this section ONLY for genuine, unresolved decisions requiring human input. Write `*(None — design is fully specified)*` only when the group has no open questions at draft time.*
+*Do NOT invent already-decided questions or answer questions yourself.*
+*Once the developer answers a question, do NOT delete it — check it off and record the decision taken (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
 * [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
 
 ---
