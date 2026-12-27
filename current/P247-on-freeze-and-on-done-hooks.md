@@ -147,6 +147,7 @@ Goal:
 
 ### Amendments
 - **R1** 2026-12-27 · P-247 · `lib/AAPP/Tests.pm` · one test helper registers a shell hook handler, for the on-freeze, on-done and on-pickup tests — committed
+- **DEV-1** 2026-12-27 · on-done data carries the existing commit_hash key (not commit_sha) plus integrate, reusing pre_done_data's shape
 
 ---
 
