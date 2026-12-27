@@ -91,6 +91,7 @@ aapp init             # brings this project to the new protocol
 - **Machine paths:** never commit absolute paths (home directories, `file://` links) into `.plans/` or `.agents/`; the pre-commit hook refuses them.
 - **`.workspace/` and build tools:** plan worktrees live in `.workspace/` (or your `aapp.planWorktreePath`); keep build tools from walking into them. Nx (`nx.json`): add `/.workspace` to `.nxignore`. Bazel (`WORKSPACE` or `MODULE.bazel`): add `.workspace` to `.bazelignore`. The adoption checklist names these two when it finds them; Turborepo, pnpm and TypeScript are listed in [Platform Verification](../../reference/19-platform-verification.md#build-tools-that-may-not-see-workspace).
 - **One test gate:** to require green tests before `aapp done`, register a `pre-done` gate hook ([Requiring Green Tests](../../reference/04-plugin-and-hook-engine.md#7-requiring-green-tests-on-done-test-gate)).
+- **A little security:** the agent runs as your OS user, so it can edit your hooks and re-pin them in the registry. To stop that, make `.githooks/`, `.agents/hooks/` and `.agents/skills/aapp-hooks/` belong to another user, read-only for the agent's user, and run `aapp init` and `aapp upgrade` as that user ([Security & Threat Model](../../concepts/04-security-and-threat-model.md)).
 
 ## 🔗 Related
 - 🍳 [Solo Developer Workflow](solo-developer-workflow.md)

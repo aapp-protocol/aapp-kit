@@ -33,6 +33,7 @@ AAPP implements four concentric layers of governance:
 > **Adopter Responsibility (Layer 0 vs. AAPP Protocol Scope):**
 > AAPP provides and automates **Layers 1 through 3** natively within the Git repository. 
 > **Layer 0 (Host / OS Boundary)** is external infrastructure that the adopter or organization provisions according to their own threat model (e.g., using Docker, Dev Containers, or sandbox runners). AAPP assumes it is running within an execution environment the adopter has deemed appropriate for agent operation.
+> The smallest Layer 0 step is file ownership: the registry's SHA-256 pin shows a hook that changed, but an agent running as your user can rewrite both. Owned by another user and read-only for the agent's user, `.githooks/`, `.agents/hooks/` and `.agents/skills/aapp-hooks/` stay out of the agent's reach.
 
 ---
 
