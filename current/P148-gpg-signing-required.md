@@ -146,6 +146,9 @@ Every check below calls this module; no hook keeps its own copy.
 - [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> Rewrites are reported by `aapp status`, not by the hook.
 - [ ] `.githooks/blast-radius-guard` -> The write guard is unrelated.
 
+### Amendments
+- **R1** 2026-12-27 · P-148 · `t/actions/E0.pm` · status scenario A220: signing required, unsigned local commits, for test_status_warns_unsigned_local — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
