@@ -153,8 +153,8 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 - [ ] `lib/AAPP/` -> No CLI runtime changes; skills are being brought into parity with existing runners.
 
 ### Amendments
-- **R1** 2026-12-27 · P-257 · `templates/seeds/AGENTS.md` · #344: the seed names the status '🔷 Ready for Execution'; the code knows only '🔷 Frozen' — pending
-- **R2** 2026-12-27 · P-257 · `docs/reference/01-lifecycle-state-machine.md` · #344: the lifecycle reference names '🔷 Ready for Execution' and calls Frozen its alias; the code knows only '🔷 Frozen' — pending
+- **R1** 2026-12-27 · P-257 · `templates/seeds/AGENTS.md` · #344: the seed names the status '🔷 Ready for Execution'; the code knows only '🔷 Frozen' — approved (Lorand Veres)
+- **R2** 2026-12-27 · P-257 · `docs/reference/01-lifecycle-state-machine.md` · #344: the lifecycle reference names '🔷 Ready for Execution' and calls Frozen its alias; the code knows only '🔷 Frozen' — approved (Lorand Veres)
 
 ---
 
