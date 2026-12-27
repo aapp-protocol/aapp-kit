@@ -10,7 +10,7 @@
 * **Also Closes:** #130, #176
 * **Base:** `a9641267` (develop)
 * **Worktree:** .workspace/P250 (plan/P250-partly-fixed-leftovers)
-* **Commits:** none
+* **Commits:** `89d7990f`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
