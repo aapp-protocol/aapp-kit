@@ -7,7 +7,7 @@
     - `text "<text>"` (optional): the note's text; without it the note is the identity alone, or the text read from a piped STDIN
     - `agent <A> vendor <V> model <M>` (together or not at all): the AI identity; the note goes to `refs/notes/ai`, else to `refs/notes/commits`
 - `note push [ <remote> ]`: pushes the local notes refs (`refs/notes/commits`, `refs/notes/ai`) to the remote, never forced
-- `note pull [ <remote> ]`: fetches the remote's notes into `refs/notes/remote/<remote>/*` and merges them into the local refs (union by default)
+- `note pull [ <remote> ]`: fetches the remote's notes into `refs/notes/remote/<remote>/*` and merges them into the local refs (union by default); only the notes refs the remote holds are fetched, and a remote with none says so
 - `<remote>` (target, optional): one of the repository's remotes, refused when unknown before any fetch or push; without it, `aapp.notesRemote`
 - `aapp note` alone answers `aapp note <word>: <its words>; see 'aapp help note'` and changes nothing; an unknown word is refused, naming the words
 - `json` and `quiet` are read from the end; any other argument refuses the command before any write
@@ -39,7 +39,7 @@
 - `status`: the status block as text. Result: `remote`, `guard`, `merge_strategies` (`commits`, `ai`), `rewrite_refs`, `rewrite_mode`, `findings`, `pending` (each `hash`, `kind`)
 - `stage`: writes `.git/aapp_pending_note.<hash>`, the identity as `AI-Agent:`, `AI-Vendor:`, `AI-Model:` lines before the text. Result: `msg_sha`, `ref`, `buffer`
 - `push`: a non-forced push of the local notes refs. Result: `remote`, `refs` (the refs pushed)
-- `pull`: the remote's notes merged into the local refs without data loss. Result: `remote`, `refs` (the refs merged)
+- `pull`: the notes refs the remote holds, asked first, fetched and merged into the local refs without data loss; a remote with none ends `'<remote>' holds no notes.`. Result: `remote`, `refs` (the refs merged)
 - `post-note-<word>` hooks (observers) after the change; events `note.<word>`
 
 ## Exit
@@ -59,3 +59,4 @@ Run: `aapp test verb note`
 - `t/verb/note.t::test_note_pull_refuses_without_remote` -> pull without remote exits 1
 - `t/verb/note.t::test_note_push_remote` -> `note push origin` pushes the notes refs there; an unknown remote is refused before any push
 - `t/verb/note.t::test_note_pull_unknown_remote_refused` -> `note pull nosuch` is refused before any fetch
+- `t/verb/note.t::test_note_pull_remote_with_one_ref` -> a remote holding only `refs/notes/commits` is pulled without a warning and the note comes back; a remote with no notes exits 0, saying `'<remote>' holds no notes.`, not that notes were pulled

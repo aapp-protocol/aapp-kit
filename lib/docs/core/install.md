@@ -31,14 +31,14 @@ Run: `aapp test install`
 - `t/core/install.t::test_init_commits_only_its_files` -> `aapp init` commits in a kit worktree only the paths it wrote or removed (#275): an uncommitted plan edit, a staged plan edit and a `pickup/` file stay out of its commit; a file it removes is committed as removed
 - `t/core/install.t::test_skills_installed_and_bridged` -> the kit's skills are installed in `.agents/skills/` and linked from `.claude/skills/`; a user's own skills and local settings are kept; stale files go on resync
 - `t/core/install.t::test_skill_frontmatter` -> every kit skill has its name, description and invocation flag; retired skills are gone; fork and inline contexts are as specified; `aapp-fix` names its verbs
-- `t/core/install.t::test_init_issue_ledgers` -> `init` provides the issue archive and keeps a custom `ISSUES.md`, a step line saying so; in a fresh project the first `issue log` writes the only row, `#1` (#193)
+- `t/core/install.t::test_init_issue_ledgers` -> `init` provides the issue archive and keeps a custom `ISSUES.md`, a step line saying so; a fresh project's `init` says nothing about a custom ledger; in a fresh project the first `issue log` writes the only row, `#1` (#193)
 - `t/core/install.t::test_template_shapes` -> the issue table has its eight columns and no subheadings; each ledger seed holds no example row and ends with its table; the plan template, archive ledger and pickup template carry their seeded fields
 - `t/core/install.t::test_seed_plan_id_reads_ledgers` -> the next free plan id passes the plan files and the ids the archive and release ledgers keep; a project with none starts at the default
 - `t/core/install.t::test_init_banner` -> `init` prints the first-loop guidance
 - `t/core/install.t::test_skill_sync_and_pruning` -> `init` installs `aapp-pause`, whose skill has its frontmatter, and removes retired skills and their links while keeping `registry.tsv`
 - `t/core/install.t::test_manifest_and_help_tiers` -> `lib/verbs.tsv` holds the five tiers, `aapp help` groups by them, and never shows the contract column
 - `t/core/install.t::test_cheatsheet_lists_every_verb` -> every verb in `lib/verbs.tsv` appears in `CHEATSHEET.md`
-- `t/core/install.t::test_install_copies_examples_and_docs` -> `install` copies `examples/`, `docs/`, `COOKBOOK.md` and `MANUAL.md`, and drops stale examples
+- `t/core/install.t::test_install_copies_examples_and_docs` -> `install` copies `examples/`, `docs/`, `CHEATSHEET.md`, `COOKBOOK.md` and `MANUAL.md`, and drops stale examples
 - `t/core/install.t::test_init_installs_no_samples` -> `init` puts no sample plugin into `.agents/skills/`
 - `t/core/install.t::test_test_verb_runs_a_named_suite` -> `aapp test <suite> quiet` runs that suite alone and reports its summary
 - `t/core/install.t::test_front_door_repository_check` -> operational verbs outside a repository exit 1 with the diagnostic; `version`, `help` and `install` work there

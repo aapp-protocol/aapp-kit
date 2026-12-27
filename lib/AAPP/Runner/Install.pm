@@ -22,7 +22,7 @@ our %SPEC = ( verb => 'install', texts => 0 );
 
 # What an install copies from the kit into the share folder: folders, then files. No tests (P-126).
 our @KIT_FOLDERS = qw(lib templates examples docs);
-our @KIT_FILES   = qw(COOKBOOK.md MANUAL.md);
+our @KIT_FILES   = qw(CHEATSHEET.md COOKBOOK.md MANUAL.md);
 
 # Folders an installer clone may hold and still be consumed: the kit's own and its tools'.
 our @CONSUMABLE_NAMES = qw(aapp lib templates tests t examples scripts docs .agents .plans .githooks

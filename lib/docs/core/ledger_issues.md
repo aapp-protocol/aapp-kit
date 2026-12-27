@@ -21,7 +21,8 @@ oldest first; a new row goes at the end.
 - **New tables:** `active_table` and `archive_table` give the header and separator lines.
 - **Lookups:** `issues` (parsed, in file order), `find($file, $id)` (the id as written, `312`, `#312`,
   `` `#312` ``, normalised through `AAPP::IssueId::issue_id_normalize`; undef when there is no row), `ids`
-  (bodies, in file order), `resolved` (active rows whose `Status` names no active status), `branch_of`
+  (bodies, in file order), `has_schema` (1 when the table has every active column but the optional
+  `Branch`, else 0, a file without a table included), `resolved` (active rows whose `Status` names no active status), `branch_of`
   (undef when the row names none), `branch_map` (`[id, branch]` of the rows that name one). Each reads
   one file; a caller that looks in several (the archive, its overflow, the releases') asks each.
 - **Writes, one row each, leased by the base:** `add($file, $cells)` (at the end); `set_cell($file, $id,
@@ -39,5 +40,6 @@ Run: `aapp test ledger_issues`
 
 - `t/core/ledger_issues.t::test_rows` -> an active row with an escaped pipe and an archive row (its observation with an escaped pipe) parse into their fields and render back; a table without `Branch`; `parse` picks the kind; a row missing a column refused, an archive row without the observation too; the new-table lines
 - `t/core/ledger_issues.t::test_lookups` -> `issues` in file order; `find` by each written form and undef for none; `ids` of the active ledger and a release archive; `resolved`; `branch_of` and `branch_map`; a malformed id refused
+- `t/core/ledger_issues.t::test_has_schema` -> `has_schema`: a ledger with every active column, and one without `Branch`, give 1; a table missing `Location`, and a file without a table, give 0
 - `t/core/ledger_issues.t::test_writes` -> `add` at the end, an archive row's symptom pipe escaped; a branch added to a table without `Branch` adds the column, an empty one does not; `set_cell` of `Status`, of `Branch` on a table without it, empty `Branch` there writing nothing; `replace`; `drop`; an observation cell and an id with no row refused; no lease is left
 - `t/core/ledger_issues.t::test_archive_and_overflow` -> `archive` adds the row at the end of the archive with its observation and branch (the column added) and the default summaries, takes it out of the active table and leaves the work queue; past `aapp.issueArchiveMax` the oldest rows move to the end of a new overflow with the archive's head, observation kept, then of the existing one

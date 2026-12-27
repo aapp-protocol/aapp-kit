@@ -14,7 +14,6 @@ use File::Basename ();
 use File::Copy ();
 use File::Spec ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_PROTECTED_BRANCHES DEFAULT_SYNC_WORKTREES);
-use AAPP::Ledger ();
 use AAPP::Ledger::Issues ();
 use AAPP::Logger ();
 use AAPP::Paths ();
@@ -303,8 +302,7 @@ sub _issues_schema
     my ($root) = @_;
     my $file = AAPP::Paths::issues_ledger("$root/.plans");
     return if !defined $file || !-f $file;
-    my @need = grep { $_ ne $AAPP::Ledger::Issues::BRANCH } @AAPP::Ledger::Issues::ACTIVE_COLUMNS;
-    return eval { AAPP::Ledger::find( $file, undef, $_, '' ) foreach @need; 1 } ? 1 : 0;
+    return AAPP::Ledger::Issues::has_schema($file);
 }
 
 sub _trig_issues_schema

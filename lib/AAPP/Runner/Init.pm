@@ -550,7 +550,8 @@ sub _plans_phase
         _ensure_ignore_lines( '.plans/.gitignore', [ 'Local worktree hook dispatcher symlink', '.githooks' ],
             [ 'Adoption checklist (local setup guide)', 'adoption.md' ] );
     }
-    if ( -f $issues && ( read_file($issues) // '' ) !~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/ ) {
+    require AAPP::Ledger::Issues;
+    if ( -f $issues && !AAPP::Ledger::Issues::has_schema($issues) ) {
         _say("Found existing custom .plans/ISSUES.md. Leaving untouched.\n   To adapt to the AAPP Flat Issue Ledger schema, see MANUAL.md and templates/seeds/issues.md.");
     }
     _commit_worktree( '.plans', 'chore: initialize planning state machine structures' );

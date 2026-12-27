@@ -133,4 +133,26 @@ sub test_note_pull_unknown_remote_refused
     return 1;
 }
 
+sub test_note_pull_remote_with_one_ref
+{
+    my ($self) = @_;
+    my $one  = Cwd::getcwd() . '/.git/notes-one.git';
+    my $none = Cwd::getcwd() . '/.git/notes-none.git';
+    $self->ok_cmd( 'git', 'init', '--bare', '-q', $_ ) foreach ( $one, $none );
+    $self->ok_cmd( 'git', 'remote', 'add', 'notesone',  $one );
+    $self->ok_cmd( 'git', 'remote', 'add', 'notesnone', $none );
+    $self->ok_cmd( 'git', 'notes', '--ref=refs/notes/commits', 'add', '-m', 'a review', 'HEAD' );
+    $self->ok_cmd( 'git', 'push', '-q', $one, 'refs/notes/commits' );
+    $self->ok_cmd( 'git', 'update-ref', '-d', 'refs/notes/commits' );
+    my $r = $self->verb_call( 'note', 'pull', 'notesone' );
+    $self->eq_or_die( $r->{exit}, 0, 'a remote holding only refs/notes/commits: pulled', "$r->{out}$r->{err}" );
+    $self->true_or_die( "$r->{out}$r->{err}" !~ /WARN/, 'without a warning', "$r->{out}$r->{err}" );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'notes', '--ref=refs/notes/commits', 'show', 'HEAD' )->{out} =~ s/\s+\z//r, 'a review', 'the note is back in the local ref' );
+    $r = $self->verb_call( 'note', 'pull', 'notesnone' );
+    $self->eq_or_die( $r->{exit}, 0, 'a remote with no notes: no failure', "$r->{out}$r->{err}" );
+    $self->match_or_die( "$r->{out}$r->{err}", qr/'notesnone' holds no notes\./, 'it says so' );
+    $self->true_or_die( "$r->{out}$r->{err}" !~ /Notes pulled and merged successfully/, 'and claims no pull', "$r->{out}$r->{err}" );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;

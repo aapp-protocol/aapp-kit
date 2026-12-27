@@ -182,6 +182,17 @@ sub ids
     return @ids;
 }
 
+# Usage     : if ( has_schema($file) ) { ... }
+# Purpose   : Whether an active issue ledger has one table with every active column but the optional
+#             Branch.
+# Returns   : 1 or 0; 0 also for a file without a table.
+sub has_schema
+{
+    my ($file) = @_;
+    my @need = grep { $_ ne $BRANCH } @ACTIVE_COLUMNS;
+    return eval { AAPP::Ledger::find( $file, undef, $_, '' ) foreach @need; 1 } ? 1 : 0;
+}
+
 # Usage     : my @issues = resolved($file)
 # Purpose   : The active rows whose Status cell names no active issue status (they belong in the archive).
 # Returns   : The list of active_parse hashes, in file order; dies when the table has no Status column.

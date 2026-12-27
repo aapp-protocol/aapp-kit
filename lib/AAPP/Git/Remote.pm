@@ -9,9 +9,9 @@ use Exporter qw(import);
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Git ();
 
-# Remotes: fetch, pull, push, clone. git never prompts for credentials here. Contract: lib/docs/core/git.md.
+# Remotes: fetch, pull, push, clone, the refs a remote holds. git never prompts for credentials here. Contract: lib/docs/core/git.md.
 
-our @EXPORT_OK = qw(fetch pull push_refs clone remote_add);
+our @EXPORT_OK = qw(fetch pull push_refs clone remote_add remote_refs);
 
 # Usage     : AAPP::Git::run_git( _run($opt), ... )
 # Purpose   : The runner options every remote call takes: 'dir', and 'show' (git writes to the terminal).
@@ -81,6 +81,21 @@ sub remote_add
     my ($code) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'remote', 'add', $name, $url );
     AAPP::Git::Config::forget() if defined &AAPP::Git::Config::forget;
     return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
+}
+
+# Usage     : my ( $rc, $present ) = remote_refs('origin', ['refs/notes/commits', 'refs/notes/ai'], \%opt)
+# Purpose   : Which of the given full refs the remote holds, asked in one ls-remote; its output is read,
+#             so it takes no 'show'.
+# Returns   : ($rc, array ref of the refs found, in the order given); RETURN_FAIL and none when ls-remote
+#             fails.
+sub remote_refs
+{
+    AAPP::Git::list_only();
+    my ( $remote, $refs, $opt ) = @_;
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'ls-remote', $remote, @{$refs} );
+    return ( RETURN_FAIL, [] ) if $code != 0;
+    my %held = map { ( ( split /\t/ )[1] // '' ) => 1 } split( /\n/, $out // '' );
+    return ( RETURN_OK, [ grep { $held{$_} } @{$refs} ] );
 }
 
 # Usage     : my ($rc) = clone($url, $dir, { depth => 1 })

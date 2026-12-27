@@ -198,6 +198,16 @@ sub test_lookups
     return 1;
 }
 
+sub test_has_schema
+{
+    my ($self) = @_;
+    $self->eq_or_die( AAPP::Ledger::Issues::has_schema( scratch_ledger( $self, 'full', $ACTIVE ) ), 1, 'a ledger with every active column' );
+    $self->eq_or_die( AAPP::Ledger::Issues::has_schema( scratch_ledger( $self, 'no-branch', "| # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n" ) ), 1, 'Branch is optional' );
+    $self->eq_or_die( AAPP::Ledger::Issues::has_schema( scratch_ledger( $self, 'no-location', "| # | Sev | Type | Date | Symptom / Problem | Target Plan / Fix | Status | Branch |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n" ) ), 0, 'a table missing Location' );
+    $self->eq_or_die( AAPP::Ledger::Issues::has_schema( scratch_ledger( $self, 'prose', "# Custom Jira Export\n- ISSUE-1234: Custom issue description in prose format\n" ) ), 0, 'a file without a table' );
+    return 1;
+}
+
 sub test_writes
 {
     my ($self) = @_;

@@ -85,7 +85,7 @@ AAPP provides a general-purpose Git Notes infrastructure decoupled from AI attri
 - **`aapp note status`**: Inspects configured notes remote, active merge strategies, rewrite settings, audit guard status, and pending note buffers.
 - **`aapp note stage ( msg "<msg>" | msg-file <path> ) [ text "<text>" ] [ agent <A> vendor <V> model <M> ]`**: Pre-stages a hash-keyed note buffer for the planned commit message. `text` is the note's text; without it the note is the identity alone, or the text piped on standard input. The identity (all three keywords) routes the note to `refs/notes/ai`; omitting it routes to `refs/notes/commits`.
 - **`aapp note push [ <remote> ]`**: Pushes local notes refs (`refs/notes/commits`, `refs/notes/ai`) to the remote, or `aapp.notesRemote`, without force.
-- **`aapp note pull [ <remote> ]`**: Fetches remote notes into tracking namespace and merges into local refs (defaulting to `union` merge).
+- **`aapp note pull [ <remote> ]`**: Fetches remote notes into tracking namespace and merges into local refs (defaulting to `union` merge). Only the notes refs the remote holds are fetched; a remote without notes is reported (`'<remote>' holds no notes.`), not a failure.
 - Each notes ref joins `notes.rewriteRef` once it exists, from its first note on, so notes follow amends and rebases and git never warns about a ref that is not there yet.
 
 ---

@@ -17,7 +17,7 @@ use AAPP::Tests     ();
 our @SKILLS = qw(aapp-status aapp-digest aapp-freeze aapp-start aapp-done aapp-pause aapp-release aapp-plan aapp-tdd aapp-fix plan);
 
 # What a kit clone holds, when the kit has it.
-our @CLONE_PARTS = qw(lib templates tests examples docs COOKBOOK.md MANUAL.md);
+our @CLONE_PARTS = qw(lib templates tests examples docs CHEATSHEET.md COOKBOOK.md MANUAL.md);
 
 # A path with only the system's binaries: no aapp, and the bin directory not on it.
 our $SYSTEM_PATH = '/usr/bin:/bin';
@@ -733,7 +733,8 @@ sub test_init_issue_ledgers
     $self->match_or_die( text("$p44/.plans/ISSUES.md"), qr/Custom Jira Export/, 'a custom ISSUES.md is kept' );
     $self->match_or_die( $out, qr{Found existing custom \.plans/ISSUES\.md}, 'with a notice' );
     my $fresh = project( $self, 't193_proj' );
-    init_in( $self, $fresh );
+    my $fresh_out = init_in( $self, $fresh )->{all};
+    $self->true_or_die( $fresh_out !~ /Found existing custom/, 'a fresh project says nothing about a custom ledger', $fresh_out );
     $self->in_dir( $fresh, sub { $self->verb_call( 'issue', 'log', 'Low', 'CORE', 'First issue of a fresh project' ) } );
     my @rows = grep {/^\|\s*#\S/} split( /\n/, text("$fresh/.plans/ISSUES.md") );
     $self->eq_or_die( scalar(@rows), 1, 'the first issue log writes the only row' );
@@ -852,7 +853,7 @@ sub test_install_copies_examples_and_docs
     my $kit = kit_clone( $self, 't61_installer' );
     run_in( $self, $kit, { home_env($home) }, './aapp', 'install' );
     $self->file_exists_or_die("$share/$_")
-        for qw(examples/plugins/hello-tool/run.sample examples/hooks/registry.tsv.sample COOKBOOK.md MANUAL.md
+        for qw(examples/plugins/hello-tool/run.sample examples/hooks/registry.tsv.sample CHEATSHEET.md COOKBOOK.md MANUAL.md
         docs/recipes/getting-started/adopt-existing-repo.md docs/concepts/01-worktree-architecture.md docs/reference/12-git-plumbing.md);
     $self->true_or_die( !-d "$share/examples/stale", 'stale examples are dropped' );
     return 1;

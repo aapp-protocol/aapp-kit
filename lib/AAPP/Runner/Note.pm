@@ -204,9 +204,9 @@ sub push_notes
 }
 
 # Usage     : my ($rc, $message, $data) = pull_notes([remote])
-# Purpose   : Fetches the remote's notes into refs/notes/remote/<remote>/ and merges each into its
-#             local ref by its merge strategy; a missing local ref starts from the remote one. Prints
-#             its progress as steps.
+# Purpose   : Fetches the notes refs the remote holds into refs/notes/remote/<remote>/ and merges each
+#             into its local ref by its merge strategy; a missing local ref starts from the remote one.
+#             Prints its progress as steps.
 # Returns   : RETURN_OK (RETURN_WARN after a failed fetch or hook), RETURN_FAIL without a remote or on a
 #             manual merge conflict, or RETURN_ERROR when a merge fails; the message; the data: remote,
 #             refs merged.
@@ -222,9 +222,13 @@ sub pull_notes
     require AAPP::Git::Refs;
     require AAPP::Git::History;
     require AAPP::Git::Remote;
-    # A remote without one of the notes refs is no failure: what it has is merged below.
+    # Only the notes refs the remote holds are fetched: git fails a whole fetch for one missing ref.
     my $answer = RETURN_OK;
-    my ($fetched) = AAPP::Git::Remote::fetch( $remote, [ "+refs/notes/commits:refs/notes/remote/$remote/commits", "+refs/notes/ai:refs/notes/remote/$remote/ai" ] );
+    my ( $l_rc, $present ) = AAPP::Git::Remote::remote_refs( $remote, [@REFS] );
+    my $fetched = $l_rc;
+    if ( $l_rc == RETURN_OK && @{$present} ) {
+        ($fetched) = AAPP::Git::Remote::fetch( $remote, [ map { "+$_:refs/notes/remote/$remote/" . ( $_ =~ s{.*/}{}r ) } @{$present} ] );
+    }
     if ( $fetched != RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_WARN, "Fetching notes from '$remote': " . AAPP::Git::last_error(), 1 );
         $answer = RETURN_WARN;
@@ -256,7 +260,8 @@ sub pull_notes
     }
     ensure_setup();
     $answer = RETURN_WARN if observed( 'pull', ref => join( ' ', @merged ), remote => $remote ) != RETURN_OK;
-    return ( $answer, 'Notes pulled and merged successfully.', { remote => $remote, refs => \@merged } );
+    my $message = ( $answer == RETURN_OK && !@{$present} && !@merged ) ? "'$remote' holds no notes." : 'Notes pulled and merged successfully.';
+    return ( $answer, $message, { remote => $remote, refs => \@merged } );
 }
 
 # Usage     : my $message = no_remote()

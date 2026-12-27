@@ -77,6 +77,28 @@ sub test_push_and_fetch
     return 1;
 }
 
+sub test_remote_refs
+{
+    my ($self) = @_;
+    require AAPP::Git::Remote;
+    my @notes = ( 'refs/notes/commits', 'refs/notes/ai' );
+    my $bare  = "$self->{scratch}/notes-$$.git";
+    my $empty = "$self->{scratch}/empty-$$.git";
+    foreach my $dir ( $bare, $empty ) {
+        my ($made) = AAPP::Git::init_repo( $dir, { bare => 1 } );
+        $self->eq_or_die( $made, RETURN_OK, "bare repository $dir made" );
+    }
+    $self->ok_cmd( 'git', 'notes', '--ref=refs/notes/commits', 'add', '-m', 'a review', 'HEAD' );
+    $self->ok_cmd( 'git', 'push', '-q', $bare, 'refs/notes/commits' );
+    my ( $rc, $present ) = AAPP::Git::Remote::remote_refs( $bare, \@notes );
+    $self->eq_or_die( "$rc @{$present}", RETURN_OK . ' refs/notes/commits', 'a remote with one of the refs gives that one' );
+    ( $rc, $present ) = AAPP::Git::Remote::remote_refs( $empty, \@notes );
+    $self->eq_or_die( "$rc " . scalar( @{$present} ), RETURN_OK . ' 0', 'a remote with none gives none' );
+    ( $rc, $present ) = AAPP::Git::Remote::remote_refs( "$self->{scratch}/no-repo-$$", \@notes );
+    $self->eq_or_die( "$rc " . scalar( @{$present} ), RETURN_FAIL . ' 0', 'a path that is no repository fails' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

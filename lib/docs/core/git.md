@@ -75,6 +75,7 @@ Two kinds of worktree, never mixed:
 ## AAPP::Git::Remote
 - `remote_add($name, $url, \%opt)` -> `''`: a remote with git's default fetch refspec; one that exists fails.
 - `fetch($remote, \@specs, \%opt)`, `pull($remote, $branch, \%opt)` (both undef: the upstream; `mode`: `ff-only`, `rebase`, `no-rebase`), `push_refs($remote, \@refs, \%opt)` (`upstream` sets it; remote undef: the branch to its upstream) -> `''`; `clone($url, $dir, \%opt)` (`depth`) -> `''`. Each takes `show`: git writes its progress and summary to the terminal; with `quiet` too, only its errors.
+- `remote_refs($remote, \@refs, \%opt)` -> array ref: the given full refs the remote holds, in the order given, asked in one `ls-remote`; it takes no `show` (its output is read). An unreachable remote fails.
 
 ## Tests
 Run: `aapp test git`
@@ -109,3 +110,4 @@ Run: `aapp test git`
 - `t/core/git/worktree.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
 - `t/core/git/worktree.t::test_kit_mounts_apart` -> `mount_orphan` creates and mounts an orphan branch on both git paths; `worktree_remove` refuses a kit mount, named relative to `dir` from another folder or through a link too; `mount_orphan` refuses a code branch; `worktree_list` tells the two kinds apart; a mount says how it was made (new orphan, already mounted, local branch)
 - `t/core/git/remote.t::test_push_and_fetch` -> a bare repository made and added as a remote (not twice); a commit pushed to it is fetched back into a clone and pulled there; the upstream none, then the one the push set; a refused push returns failure
+- `t/core/git/remote.t::test_remote_refs` -> `remote_refs` gives the one notes ref a remote holds, none for an empty remote, and fails for a path that is no repository
