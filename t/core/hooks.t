@@ -803,7 +803,7 @@ sub test_pre_done_test_gate_docs_only
 {
     my ($self) = @_;
     my $dir = "$self->{scratch}/docs-gate";
-    File::Path::make_path( map {"$dir/$_"} qw(docs lib/docs src) );
+    File::Path::make_path( map {"$dir/$_"} qw(docs lib/docs src seeds) );
     chdir($dir) or die "cannot enter $dir: $!\n";
     $self->init_repo();
     my %sha = (
@@ -811,10 +811,12 @@ sub test_pre_done_test_gate_docs_only
         top  => $self->commit_in( '.', 'README.md',     "r\n", 'readme' ),
         lib  => $self->commit_in( '.', 'lib/docs/x.md', "x\n", 'contract' ),
         code => $self->commit_in( '.', 'src/s.py',      "s\n", 'code' ),
+        seed => $self->commit_in( '.', 'seeds/A.md',    "s\n", 'named seed' ),
+        twin => $self->commit_in( '.', 'seeds/B.md',    "t\n", 'other seed' ),
     );
     my $sample = AAPP::Tests::read_text("$self->{kit}/examples/hooks/test-gate.sh.sample");
     $sample =~ s/^TEST_CMD=.*$/TEST_CMD='echo FULL-SUITE'/m;
-    $sample =~ s/^DOCS_PATHS=.*$/DOCS_PATHS='docs\/ *.md'/m;
+    $sample =~ s/^DOCS_PATHS=.*$/DOCS_PATHS='docs\/ *.md seeds\/A.md'/m;
     my $gate = script( 'docs-gate.sh', $sample =~ s/^DOCS_TEST_CMD=.*$/DOCS_TEST_CMD='echo DOCS-ONLY'/mr, $self->{scratch} );
     my $run  = sub {
         my ( $script, @commits ) = @_;
@@ -827,6 +829,10 @@ sub test_pre_done_test_gate_docs_only
     $r = $run->( $gate, qw(docs lib) );
     $self->true_or_die( $r->{all} =~ /FULL-SUITE/ && $r->{all} !~ /DOCS-ONLY/, 'lib/docs/ does not match docs/', $r->{all} );
     $self->match_or_die( $r->{all}, qr/lib\/docs\/x\.md is not documentation/, 'naming the file' );
+    $r = $run->( $gate, qw(docs seed) );
+    $self->true_or_die( $r->{all} =~ /DOCS-ONLY/ && $r->{all} !~ /FULL-SUITE/, 'a path with / inside names its file', $r->{all} );
+    $r = $run->( $gate, qw(seed twin) );
+    $self->match_or_die( $r->{all}, qr/seeds\/B\.md is not documentation/, 'and that file only' );
     $r = $run->( $gate, qw(top code) );
     $self->true_or_die( $r->{all} =~ /FULL-SUITE/, 'a code change runs TEST_CMD', $r->{all} );
     $r = $run->($gate);
