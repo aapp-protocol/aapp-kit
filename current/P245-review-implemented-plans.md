@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-27
 * **Target Issue:** #334
 * **Plan ID:** P-245
-* **Changelog:** Changed: Review Implemented Plans
+* **Changelog:** Changed: the review skill and docs cover reviewing an implemented plan
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,65 +15,61 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Since P-242 an implementation review takes a plan that is ⚡ In Development or 🏁 Implemented: a finding on an implemented plan sends it back ⚡ In Development in the same commit, and the last finding settled turns it 🏁 Implemented again. The verb, its contract and the reference pages 01 and 21 §2 say so. The review skill and the user-facing overviews still name ⚡ In Development only, and the skill's Status list has no branch for 🏁 Implemented (#334). This plan brings the skill, the reference overviews and the cookbook in line. Docs only; no code changes.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+- **Skill** (`templates/skills/aapp-review/SKILL.md`): Step 1 sends ⚡ In Development **or 🏁 Implemented** to the implementation review (Step 3); Step 3 adds one line: a finding on a 🏁 Implemented plan takes it back ⚡ In Development, and the last finding settled (`fix done` or `fix decline`) on a plan whose tasks are all ticked turns it 🏁 Implemented again; the message names the switch.
+- **Reference 21** (`docs/reference/21-review-process.md`): the intro (line 8) names both Statuses for the implementation review, as its own status table already does.
+- **Reference 14** (`docs/reference/14-agent-skills-and-slash-commands.md`): the `aapp-review` rows (skills table and slash-command table) say "in development or implemented".
+- **Cookbook** (`docs/recipes/workflows/plan-and-code-review.md`): the Goal line names both Statuses; Part 3 gets one step, *Reviewing an implemented plan before done*: flag → the plan is back ⚡ In Development → the implementer fixes, `fix done` → 🏁 Implemented again → `aapp done`. One short example with the messages the commands print.
+- **Compatibility:** none needed; the behaviour shipped in P-242.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Skill
+- [ ] Task 1.1: `templates/skills/aapp-review/SKILL.md`: Step 1 and Step 3 name 🏁 Implemented and the reopen/return switch.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: User documentation
+- [ ] Task 2.1: `docs/reference/21-review-process.md`: the intro names both Statuses.
+- [ ] Task 2.2: `docs/reference/14-agent-skills-and-slash-commands.md`: both `aapp-review` rows.
+- [ ] Task 2.3: `docs/recipes/workflows/plan-and-code-review.md`: the Goal line and the Part 3 step for an implemented plan.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Verification
+- [ ] Task 3.1: Check every command and message the docs quote against `aapp help review full` and `lib/docs/verbs/review.md`; run `./aapp test file skills docs` (whichever suites cover skills and docs links).
+- [ ] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `templates/skills/aapp-review/SKILL.md` -> Step 1 and Step 3 name 🏁 Implemented and the switch (Task 1.1).
+- [ ] `docs/reference/21-review-process.md` -> intro names both Statuses (Task 2.1).
+- [ ] `docs/reference/14-agent-skills-and-slash-commands.md` -> the `aapp-review` rows (Task 2.2).
+- [ ] `docs/recipes/workflows/plan-and-code-review.md` -> Goal line and the Part 3 step (Task 2.3).
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/` -> the behaviour shipped in P-242; no code changes.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-27:** Plan initialized from `pickup.md`.
-* **2026-12-27:** Refined blast radius and locked module boundaries.
+* **2026-12-27:** Promoted from #334; blueprint, tasks and targets written.
 
