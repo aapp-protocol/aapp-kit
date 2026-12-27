@@ -6,7 +6,7 @@
 * **Changelog:** Changed: a group's last member carries its clean-up, the leftovers members could not finish; a large group ends with a clean-up member (best practice, no gate)
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `8872906d` (develop)
 * **Worktree:** .workspace/P235 (plan/P235-group-clean-up-member)
 * **Commits:** `5b16d547`, `ebf7468c`, `e86cf8ea`
@@ -67,15 +67,15 @@ The *A deviation* sub-bullet of **Plan groups** gains one sentence: *A leftover 
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Text
-- [ ] Task 1.1: The group template's clean-up sentence (§2.1).
-- [ ] Task 1.2: The plan template's `### Clean-up` hint (§2.2).
-- [ ] Task 1.3: The agent rules' leftover sentence (§2.3).
-- [ ] Task 1.4: The reference paragraph (§2.4).
+- [x] Task 1.1: The group template's clean-up sentence (§2.1).
+- [x] Task 1.2: The plan template's `### Clean-up` hint (§2.2).
+- [x] Task 1.3: The agent rules' leftover sentence (§2.3).
+- [x] Task 1.4: The reference paragraph (§2.4).
 
 ### Phase 2: Verification
-- [ ] Task 2.1: Run the template and document tests (`template_sync.t`, `install.t`, `doc_group.t`), then the full suite.
-- [ ] Task 2.2: Verify `CHANGELOG.md` updates.
-- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 2.1: Run the template and document tests (`template_sync.t`, `install.t`, `doc_group.t`), then the full suite.
+- [x] Task 2.2: Verify `CHANGELOG.md` updates.
+- [x] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
