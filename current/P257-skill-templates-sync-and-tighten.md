@@ -6,7 +6,7 @@
 * **Changelog:** Changed: sync skill and plan templates and hook registry header with current CLI contracts and tighten ambiguous agent instructions
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `5ee923ff` (develop)
 * **Worktree:** .workspace/P257 (plan/P257-skill-templates-sync-and-tighten)
 * **Commits:** `8aa0f14b`
@@ -113,18 +113,18 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Update Skill Templates & Hook Registry Header
-- [ ] Task 1.1: Update `templates/skills/aapp-pause/SKILL.md` (`argument-hint`, typo fix, Fail Closed rule).
-- [ ] Task 1.2: Update `templates/skills/aapp-freeze/SKILL.md` and `templates/skills/aapp-start/SKILL.md` (mandatory `<id>`, missing-ID prompt rule, Step 0 tightening, remove legacy status text).
-- [ ] Task 1.3: Update `templates/skills/aapp-release/SKILL.md` (remove `_release_rollback()` and stale `P38` footer, add HITL/fail-closed guard, preserve `context: fork`).
-- [ ] Task 1.4: Update `templates/skills/aapp-plan/SKILL.md` and `templates/skills/aapp-digest/SKILL.md` (all live statuses, forbid amending in-development/implemented plans, replace `ISSUE-004` with `#<num>`, stop after logging small issues).
-- [ ] Task 1.5: Update `templates/skills/aapp-done/SKILL.md`, `templates/skills/aapp-fix/SKILL.md`, `templates/skills/aapp-status/SKILL.md`, and `templates/skills/aapp-tdd/SKILL.md` (argument hints, test-before-tick/commit rules, next-action clarity, TDD HITL yield).
-- [ ] Task 1.6: Update `templates/skills/aapp-hooks/registry.tsv` (add `on-pickup`, `pre-release`, `post-release` and pointer to `aapp hooks events`).
-- [ ] Task 1.7: Update `## ❓ 5. Open Questions` guidance in `templates/documents/plan-template.md` and `templates/documents/group-template.md` to forbid deleting answered questions and require `[x]` + recorded decision.
+- [x] Task 1.1: Update `templates/skills/aapp-pause/SKILL.md` (`argument-hint`, typo fix, Fail Closed rule).
+- [x] Task 1.2: Update `templates/skills/aapp-freeze/SKILL.md` and `templates/skills/aapp-start/SKILL.md` (mandatory `<id>`, missing-ID prompt rule, Step 0 tightening, remove legacy status text).
+- [x] Task 1.3: Update `templates/skills/aapp-release/SKILL.md` (remove `_release_rollback()` and stale `P38` footer, add HITL/fail-closed guard, preserve `context: fork`).
+- [x] Task 1.4: Update `templates/skills/aapp-plan/SKILL.md` and `templates/skills/aapp-digest/SKILL.md` (all live statuses, forbid amending in-development/implemented plans, replace `ISSUE-004` with `#<num>`, stop after logging small issues).
+- [x] Task 1.5: Update `templates/skills/aapp-done/SKILL.md`, `templates/skills/aapp-fix/SKILL.md`, `templates/skills/aapp-status/SKILL.md`, and `templates/skills/aapp-tdd/SKILL.md` (argument hints, test-before-tick/commit rules, next-action clarity, TDD HITL yield).
+- [x] Task 1.6: Update `templates/skills/aapp-hooks/registry.tsv` (add `on-pickup`, `pre-release`, `post-release` and pointer to `aapp hooks events`).
+- [x] Task 1.7: Update `## ❓ 5. Open Questions` guidance in `templates/documents/plan-template.md` and `templates/documents/group-template.md` to forbid deleting answered questions and require `[x]` + recorded decision.
 
 ### Phase 2: Regression Tests & Verification
-- [ ] Task 2.1: Add frontmatter and contract assertions in `t/core/install.t`.
-- [ ] Task 2.2: Run `aapp test core install` and `aapp test core verb_contracts` and `aapp test core template_sync` and confirm all pass.
-- [ ] Task 2.3: Verify `CHANGELOG.md` entry is populated on commit and log any finding outside Target Files via `aapp issue log`.
+- [x] Task 2.1: Add frontmatter and contract assertions in `t/core/install.t`.
+- [x] Task 2.2: Run `aapp test core install` and `aapp test core verb_contracts` and `aapp test core template_sync` and confirm all pass.
+- [x] Task 2.3: Verify `CHANGELOG.md` entry is populated on commit and log any finding outside Target Files via `aapp issue log`.
 
 ---
 
@@ -163,3 +163,4 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 * **2026-12-27:** Plan initialized via `aapp draft skill-templates-sync-and-tighten`.
 * **2026-12-27:** Authored blueprint covering all 10 drifted/ambiguous skill templates, `registry.tsv`, and `t/core/install.t` regression checks.
 * **2026-12-27:** Added `templates/documents/plan-template.md` and `templates/documents/group-template.md` §5 Open Questions preservation wording (mark answered `[x]` with decision; never delete).
+* **2026-12-27:** Implemented all §3 tasks in `.workspace/P257` (`8aa0f14b`); all 796 tests in 63 `core` files passed (including `core/install` 43/43, `core/template_sync` 15/15, `core/verb_contracts` 13/13).
