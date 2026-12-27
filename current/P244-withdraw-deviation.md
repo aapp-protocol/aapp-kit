@@ -35,7 +35,7 @@ A deviation (`aapp amend deviation`) cannot be taken back. Requests and correcti
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Ledger line
-- [ ] Task 1.1: `deviation_parse` / `deviation_render` read and write the `— withdrawn: <reason>` state (`t/core/doc_ledger.t` or the ledger's own test file); `AAPP::Amend::deviations` returns it.
+- [ ] Task 1.1: `deviation_parse` / `deviation_render` read and write the `— withdrawn: <reason>` state (`t/core/doc_ledger.t`); `AAPP::Amend::deviations` returns it.
 
 ### Phase 2: The command
 - [ ] Task 2.1: `aapp amend withdraw <pid> DEV-<n> "<reason>"` (§2.1, §2.3, §2.4); `amend.t`: withdrawn, the line kept with its state, the commit subject and event; every refusal of §2.3, nothing committed.
@@ -56,6 +56,8 @@ A deviation (`aapp amend deviation`) cannot be taken back. Requests and correcti
 - [ ] `lib/AAPP/Amend.pm` -> `deviations` returns the state.
 - [ ] `lib/AAPP/Runner/Amend.pm` -> `withdraw` of `DEV-<n>`.
 - [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Withdrawn deviations shown, not counted.
+- [ ] `t/core/doc_ledger.t` -> The deviation state parsed and rendered.
+- [ ] `lib/docs/core/doc_ledger.md` -> Its test line.
 - [ ] `t/verb/amend.t` -> The command and its refusals.
 - [ ] `t/verb/plan/status.t` -> The reader.
 - [ ] `lib/docs/verbs/amend.md` -> Form, refusals, effects, test lines.
