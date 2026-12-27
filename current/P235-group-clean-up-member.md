@@ -9,7 +9,7 @@
 * **Status:** 🏁 Implemented
 * **Base:** `8556e719` (develop)
 * **Worktree:** .workspace/P235 (plan/P235-group-clean-up-member)
-* **Commits:** `96805f9b`, `274f65aa`, `bd42a795`
+* **Commits:** `4f2c0e2f`, `3102fd99`, `79a3d3e9`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
