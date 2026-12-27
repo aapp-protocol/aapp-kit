@@ -130,3 +130,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-27 | `P-244` | [`P244-withdraw-deviation.md`](P244-withdraw-deviation.md) | none | `8872906d` | Withdraw Deviation |
 | 2026-12-27 | `P-246` | [`P246-one-landed-request-record.md`](P246-one-landed-request-record.md) | #335 | `8556e719` | One Landed Request Record |
 | 2026-12-27 | `P-235` | [`P235-group-clean-up-member.md`](P235-group-clean-up-member.md) | none | `5f21790b` | Group Clean Up Member |
+| 2026-12-27 | `P-248` | [`P248-pickup-folder-stays-private.md`](P248-pickup-folder-stays-private.md) | none | `25aa28ef` | Pickup Folder Stays Private |
