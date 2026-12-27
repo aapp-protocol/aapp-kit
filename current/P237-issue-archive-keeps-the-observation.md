@@ -129,6 +129,7 @@ Test inventory: `t/core/ledger_issues.t`, `t/core/issue_ledger.t`, `t/verb/issue
 - **R1** 2026-12-27 · P-237 · `lib/docs/verbs/issue.md` · close's archive row form names the observation; contract line for test_close_keeps_the_observation — pending
 - **R2** 2026-12-27 · P-237 · `lib/docs/core/issue_ledger.md` · ledger_archive_row contract names the observation the archived row keeps — pending
 - **R3** 2026-12-27 · P-237 · `lib/docs/verbs/offline.md` · contract line for the offline sync test of a closed issue's observation — pending
+- **DEV-1** 2026-12-27 · `.agents/CODEMAP.md` · Issue Records names no archive row; the observation note sits on the Relocation Invariant line, which names the archive
 
 ---
 
