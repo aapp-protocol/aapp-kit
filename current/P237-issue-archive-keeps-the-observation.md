@@ -6,7 +6,7 @@
 * **Changelog:** Changed: the issue archive keeps an issue's Location and Symptom / Problem
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `7575ec41` (develop)
 * **Worktree:** .workspace/P237 (plan/P237-issue-archive-keeps-the-observation)
 * **Commits:** `8dbeb6ce`, `0fe55b1b`, `acc3548d`
@@ -85,8 +85,8 @@ A repository's archives in the old form (the live archive, its overflow files, e
 
 ### Phase 2: Docs and verification
 - [x] Task 2.1: The docs of §2.5.
-- [ ] Task 2.2: The full suite, `./aapp test strict`.
-- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 2.2: The full suite, `./aapp test strict`.
+- [x] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 Sequencing: after `P-236`, which shares `lib/AAPP/Runner/Offline.pm` and `t/verb/offline.t`.
 
