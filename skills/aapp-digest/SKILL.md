@@ -23,7 +23,7 @@ The argument `<idea>` may be raw text typed inline, a reference to an entry in `
 
 ### Step 2: Route to a Lane
 Determine whether the item describes a defect or a new capability:
-* **Issue Lane:** If it describes wrong behavior or a bug in code that already ships, log it first — always — with `aapp issue log <sev> <type> "<symptom>" [file <path>]… [note "<text>"]`: it takes the id, writes the row in `ISSUES.md`, and commits (never write a row or pick an ID yourself; a person queues it for work with `aapp issue queue`; real data from a live system goes in the note, never in the symptom). Then judge the size of the fix:
+* **Issue Lane:** If it describes wrong behavior or a bug in code that already ships, log it first — always — with `aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] [ note "<text>" ] "<symptom>"`: it takes the id, writes the row in `ISSUES.md`, and commits (never write a row or pick an ID yourself; a person queues it for work with `aapp issue queue`; real data from a live system goes in the note, never in the symptom). Then judge the size of the fix:
   - *Small / obvious fix* → stop there. The issue record is sufficient; do not scaffold a blueprint. Make the fix with `/aapp-fix #<num>` (`aapp issue fix <num>`: a temporary mini plan that confines and records it; its files come from the issue's Location, and `file <path>` only adds one the log does not name; one fix at a time, so run it with a tool timeout longer than `aapp.issueFixWait`), commit with `aapp commit`, then close with `aapp issue close <num>` (bare number); never move table rows by hand.
   - *Large fix* (spans several modules, requires locked Blast Radius, has design trade-offs) → promote to a plan and proceed to Step 3.
 * **`<idea>` is an ISSUE ID (e.g. `ISSUE-004`):** The user has chosen promotion. Proceed to Step 3 and scaffold with `aapp draft <slug> issue <num>` (Step 4a), which links the plan and the issue.
@@ -46,7 +46,7 @@ Scan `.plans/current/*.md` before drafting:
 3. Open and author `.plans/current/P<num>-<slug>.md`:
    - Detail *Context & Architectural Goal* and *Technical Blueprint*.
    - Detail *Implementation Steps & Execution Checklist*.
-   - Propose a Blast Radius (`### 📂 Target Files` and `### 🛑 Out of Bounds`). Mark it **PROPOSED** — it is not locked and confers no code execution rights. Never place files matching Guard Section 2 self-protection in Target Files (enforced by Pair 5).
+   - Propose a Blast Radius (`### 📂 Target Files` and `### 🛑 Out of Bounds`). Never place files matching Guard Section 2 self-protection in Target Files (enforced by Pair 5).
    - Record every unresolved technical decision in `## ❓ 5. Open Questions`.
    - Reword the header's `* **Changelog:**` line (pre-filled from the title) into the plan's single release note and pick its section: `Added:`, `Changed:` or `Fixed:`. `aapp commit` writes it into `CHANGELOG.md`; never edit `CHANGELOG.md` by hand for a plan.
 4. Read through `.plans/pickup/scratch/<plan-id>.md`, the refine checklist the kit wrote at draft; write what it turns up into the plan.

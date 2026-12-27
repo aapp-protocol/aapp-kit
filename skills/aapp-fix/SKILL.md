@@ -23,7 +23,7 @@ Fix one logged issue via the authoritative CLI engine. Every fix is made in its 
 
 **Only a queued issue.** `fix` opens an issue only when it is on the work queue: a plan blocker, or queued by a person with `aapp issue queue <num>`. When it says the issue is not queued, **STOP** and report it; never queue an issue yourself.
 
-**The files come from the issue log** (the row's Location). Add `file <path> "<why>"` only for a file the log does not name; the reason is required for any file outside the row's Location. Protected files (Guard Section 2: `.githooks/*`, `.agents/skills/aapp-*`, etc.) cannot be added to a fix.
+**The files come from the issue log** (the row's Location). Add `file <path>` with `reason "<why>"` only for a file the log does not name; the reason is required for any file outside the row's Location. Protected files (Guard Section 2: `.githooks/*`, `.agents/skills/aapp-*`, etc.) cannot be added to a fix.
 
 Run it from the main checkout, with a tool timeout longer than `aapp.issueFixWait` (default 5 minutes): it waits, printing each step, while another fix is open.
 
@@ -34,7 +34,7 @@ On exit 0, the mini plan `current/fix-<num>.md` is open and bound in `.workspace
 ### Step 2: Fix
 In `.workspace/fix-<num>`, edit only the mini plan's files; the write guard enforces this. Then commit there, saying what the fix changed:
 ```bash
-aapp commit "fix: <what> (#<num>)" changelog "<what the fix changed>"
+aapp commit changelog "<what the fix changed>" "fix: <what> (#<num>)"
 ```
 The first commit of a fix needs `changelog`: it becomes the fix's `CHANGELOG.md` line, the issue's archive resolution, and the subject of the one commit the fix lands as (`fix: <entry> (#<num>)`). Describe the change, not the symptom, in one line. Later commits of the same fix need no `changelog`; never squash them yourself, `close` does.
 
@@ -47,10 +47,10 @@ aapp issue close <num>
 ```
 It squashes a fix of several commits into one, lands it on the issue's branch and removes `.workspace/fix-<num>`.
 `close` enforces safeguards before landing:
-- **Undeclared files**: changing any file neither in the issue's Location nor declared via `file <path> "<why>"` is refused.
+- **Undeclared files**: changing any file neither in the issue's Location nor declared via `file <path>` and `reason "<why>"` is refused.
 - **Size limits**: held to at most 3 files (`aapp.fixMaxFiles`, default 3) and at most 25 changed lines (`aapp.fixMaxLines`, default 25; added + deleted lines across fix files, excluding CHANGELOG.md). If limits are exceeded, `close` refuses and directs to abort and promote:
   ```bash
-  aapp issue fix <num> abort
+  aapp issue abort <num>
   aapp draft <slug> issue <num>
   ```
 When it refuses because the issue's branch is checked out somewhere with uncommitted changes in the fixed files, **STOP** and report the files: that work is someone else's to commit. Read its output and report it:
@@ -63,7 +63,7 @@ When it refuses because the issue's branch is checked out somewhere with uncommi
 - After a timeout (another fix is open), retry later.
 - If the fix meets a promotion criterion (several modules, a locked Blast Radius, real design decisions, more than one session, a refactor: AGENTS.md *Promotion*, or exceeding file/line limits), drop it and promote the issue to a plan; never split a large fix across multiple issues:
   ```bash
-  aapp issue fix <num> abort
+  aapp issue abort <num>
   aapp draft <slug> issue <num>
   ```
 
