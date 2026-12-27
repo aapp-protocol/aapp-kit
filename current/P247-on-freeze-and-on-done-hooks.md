@@ -145,6 +145,9 @@ Goal:
 - [ ] `lib/AAPP/Runner/Pickup/Commit.pm` -> its line check is called as it is (P-248 and #340 own its staging).
 - [ ] `.agents/skills/aapp-hooks/registry.tsv` -> the project's own registry; the template is the source.
 
+### Amendments
+- **R1** 2026-12-27 · P-247 · `lib/AAPP/Tests.pm` · one test helper registers a shell hook handler, for the on-freeze, on-done and on-pickup tests — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
