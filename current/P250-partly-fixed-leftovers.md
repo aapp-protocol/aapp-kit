@@ -40,7 +40,7 @@ Goal: close the three leftovers with the smallest natural change each, one imple
   - Purpose: whether the active issue ledger has one table with every `@ACTIVE_COLUMNS` column but `$BRANCH`, which is optional.
   - Returns: 1 or 0; 0 also for a file without a table.
   - Body: the check moved from `Adoption::_issues_schema`: `my @need = grep { $_ ne $BRANCH } @ACTIVE_COLUMNS; return eval { AAPP::Ledger::find( $file, undef, $_, '' ) foreach @need; 1 } ? 1 : 0;`
-- `lib/AAPP/Adoption.pm` `_issues_schema($root)`: keeps its contract (undef when there is no ledger file) and calls `AAPP::Ledger::Issues::has_schema($file)` instead of its own loop. Add `require AAPP::Ledger::Issues;` if the module doesn't load it yet.
+- `lib/AAPP/Adoption.pm` `_issues_schema($root)`: keeps its contract (undef when there is no ledger file) and calls `AAPP::Ledger::Issues::has_schema($file)` instead of its own loop. The module already loads `AAPP::Ledger::Issues` (line 18); `use AAPP::Ledger ();` (line 17), used only by the moved loop, is removed.
 - `lib/AAPP/Runner/Init.pm` (line ~552): the condition `( read_file($issues) // '' ) !~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/` becomes `!AAPP::Ledger::Issues::has_schema($issues)`, with `require AAPP::Ledger::Issues;` beside it. The notice text stays: "Found existing custom .plans/ISSUES.md. Leaving untouched. …".
 - Behaviour change, intended: a table that has a `#` column but lacks other columns now gets the notice. Today it passes silently and the issue verbs then refuse it.
 
@@ -49,13 +49,15 @@ Goal: close the three leftovers with the smallest natural change each, one imple
   - Usage: `my ( $rc, $present ) = remote_refs( 'origin', [ 'refs/notes/commits', 'refs/notes/ai' ] );`
   - Purpose: which of the given full ref names the remote holds, asked in one `git ls-remote <remote> <refs>…`.
   - Returns: `( RETURN_OK, \@present )`, the refs found in the order given (exact name match on the ls-remote lines `<sha>\t<ref>`: ls-remote patterns also match suffixes); `( RETURN_FAIL, [] )` when ls-remote fails (unreachable or unknown remote).
-  - Called in list context, `AAPP::Git::list_only()` first, like `fetch`; `_run($opt)` for `dir`.
+  - Called in list context, `AAPP::Git::list_only()` first, like `fetch`. It runs git with `{ dir => $opt->{dir} }` only, as `remote_add` does, never `_run($opt)`: with `show`, git would write to the terminal and the output to parse would be empty.
+  - `remote_refs` joins `our @EXPORT_OK` (line 13).
 - `lib/AAPP/Runner/Note.pm` `pull_notes`, the fetch block (lines ~224–231) becomes:
-  1. `my ( $l_rc, $present ) = AAPP::Git::Remote::remote_refs( $remote, [ map {"refs/notes/$_"} qw(commits ai) ] );`
+  1. `my ( $l_rc, $present ) = AAPP::Git::Remote::remote_refs( $remote, [@REFS] );` (`@REFS`, line 19, is the module's list of notes refs).
   2. `$l_rc` failed: warn `"Fetching notes from '$remote': " . AAPP::Git::last_error()` and set `$answer = RETURN_WARN`, as a failed fetch does today. Nothing is fetched.
-  3. `@$present` empty: `step("   • '$remote' holds no notes")`; nothing is fetched, and the answer stays OK.
-  4. Otherwise one `fetch` with only the present refs' specs, `"+$ref:refs/notes/remote/$remote/$name"`. A failure warns as today.
+  3. `@$present` empty: nothing is fetched; the answer stays OK.
+  4. Otherwise one `fetch` with only the present refs' specs, `"+$ref:refs/notes/remote/$remote/<name>"` (`<name>` the ref's last part). A failure warns as today.
   - The merge loop below is unchanged: it already skips a ref with no `refs/notes/remote/<remote>/<name>`. The comment "A remote without one of the notes refs is no failure: what it has is merged below." is reworded to describe the new steps.
+  - The closing message: `ensure_setup()` and `observed('pull', …)` run as today. When `@$present` and `@merged` are both empty and the answer is OK, the message is `"'$remote' holds no notes."` instead of `'Notes pulled and merged successfully.'`. There is no separate step line for it.
   - Note that a stale `refs/notes/remote/<remote>/<name>` from an earlier pull would still be merged; that is today's behaviour as well and stays out of scope.
 - The Purpose comment of `pull_notes` adds: only the notes refs the remote holds are fetched.
 
@@ -63,7 +65,7 @@ Goal: close the three leftovers with the smallest natural change each, one imple
 - **New:**
   - `t/core/ledger_issues.t::test_has_schema` (Task 1.1): a full ledger gives 1; one without `Branch` gives 1; a table missing `Location` gives 0; a prose file without a table gives 0.
   - `t/core/git/remote.t::test_remote_refs` (Task 2.1): a bare remote holding `refs/notes/commits` only gives `[refs/notes/commits]` for `[refs/notes/commits, refs/notes/ai]`; an empty bare remote gives `[]`; a path that isn't a repository returns failure.
-  - `t/verb/note.t::test_note_pull_remote_with_one_ref` (Task 2.2): a bare remote with `refs/notes/commits` only (pushed with `git push <bare> refs/notes/commits`, then the local ref deleted with `git update-ref -d refs/notes/commits`). `note pull origin` exits 0, prints no `WARN`, and restores `refs/notes/commits` locally with the note's text. A second bare remote with no notes: exit 0, output names `holds no notes`. Model it on `test_note_push_remote`.
+  - `t/verb/note.t::test_note_pull_remote_with_one_ref` (Task 2.2): a bare remote with `refs/notes/commits` only (pushed with `git push <bare> refs/notes/commits`, then the local ref deleted with `git update-ref -d refs/notes/commits`). `note pull origin` exits 0, prints no `WARN`, and restores `refs/notes/commits` locally with the note's text. A second bare remote with no notes: exit 0, output names `holds no notes` and not `Notes pulled and merged successfully`. Model it on `test_note_push_remote`.
 - **Altered:**
   - `t/core/install.t::test_install_copies_examples_and_docs` (Task 3.1): `CHEATSHEET.md` joins the files checked in the share folder.
   - `t/core/install.t` `@CLONE_PARTS` (line 20, Task 3.1): `CHEATSHEET.md` added, so `kit_clone` copies it.
@@ -129,4 +131,5 @@ Goal: close the three leftovers with the smallest natural change each, one imple
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-27:** Design review taken in: `remote_refs` captures its output (`dir` only) and is exported; `pull_notes` reuses `@REFS` and ends with "holds no notes" when the remote has none; `Adoption.pm` drops `use AAPP::Ledger`.
 * **2026-12-27:** Promoted from #127 with #130 and #176; each leftover located in the code, with its callers, tests and contract lines.
