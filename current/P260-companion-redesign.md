@@ -52,6 +52,7 @@ This plan redesigns companion repositories so that working on a companion from a
   - Name, folder (`.workspace/companion/<name>`), working branch, dirty count, ahead/behind.
   - Companion's active plans in development (Plan ID, title, status, worktree folder), read offline from the companion's `.plans/current/`.
   - Include the structured companion summary in `aapp status json` as well.
+- **Companion `aapp status`:** When a parent is registered (in `.agents/PROJECT.MD` or `aapp.companionParent.<name>.path`), print a one-line `Parent: <name> (<path>)` line in the briefing (and include `parent` in `aapp status json`) plus any mismatch warnings below.
 - **Mismatch warnings (both sides, exit 0):**
   - `PROJECT.MD` names a companion/parent with no local git config path → warn and print both fixes (`aapp companion add <name> <path>` or `aapp companion remove <name>`).
   - Local git config has a path with no `PROJECT.MD` line → warn and print both fixes.
@@ -120,7 +121,7 @@ This plan redesigns companion repositories so that working on a companion from a
 *Once the developer answers a question, **do NOT delete it**: mark it resolved (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
 * [x] **Question 1 (Companion parent config key):** What git config key in the companion repository should hold the parent repository's local path (e.g. `aapp.companionParent.<name>.path` or `aapp.companion.parent.<name>.path`)? — **Decision:** `aapp.companionParent.<name>.path`.
 * [x] **Question 2 (Hosted worktree branch rule):** Git forbids checking out the same branch in two worktrees of the same repo. When `aapp companion add <name> <path>` mounts an AAPP companion at `.workspace/companion/<name>`, should it cut a dedicated branch (e.g. `companion/<parent-name>`) from the companion's working branch, or require that the companion's working branch is not currently checked out in its primary checkout? — **Decision:** Cut `companion/<parent-name>`, always from the companion's developing branch (resolved from the companion's `aapp.devBranch`, falling back to its default working branch when none exists).
-* [ ] **Question 3 (Companion's own `aapp status`):** What should the companion's own `aapp status` show about its parent — a one-line `Parent: <name> (<path>)` header plus mismatch warnings, or mismatch warnings only?
+* [x] **Question 3 (Companion's own `aapp status`):** What should the companion's own `aapp status` show about its parent — a one-line `Parent: <name> (<path>)` header plus mismatch warnings, or mismatch warnings only? — **Decision:** Show a one-line `Parent: <name> (<path>)` header plus mismatch warnings (exit 0).
 * [x] **Question 4 (Non-AAPP companions):** Should non-AAPP companions keep today's `checkout`, `worktree`, and `clone` modes unchanged (and optionally still record `* **Companion:** <name>` in the parent's `.agents/PROJECT.MD`)? — **Decision:** Keep today's `checkout`, `worktree`, and `clone` modes unchanged for non-AAPP companions, recording `* **Companion:** <name>` in the parent's `.agents/PROJECT.MD`.
 
 ---
@@ -131,3 +132,4 @@ This plan redesigns companion repositories so that working on a companion from a
 * **2026-12-27:** Resolved Question 1: companion stores parent path under `aapp.companionParent.<name>.path`.
 * **2026-12-27:** Resolved Question 2: hosted AAPP companion worktree uses branch `companion/<parent-name>`, always cut from the companion's developing branch.
 * **2026-12-27:** Resolved Question 4: non-AAPP companions keep `checkout`, `worktree`, and `clone` modes unchanged, with parent-side `PROJECT.MD` entry.
+* **2026-12-27:** Resolved Question 3: companion's own `aapp status` prints a one-line `Parent: <name> (<path>)` header plus mismatch warnings. All §5 open questions are now resolved.
