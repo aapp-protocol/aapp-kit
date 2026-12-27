@@ -175,6 +175,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - **R2** 2026-12-27 · P-242 · `t/verb/status.t` · briefing shows an implemented plan's progress — pending
 - **R3** 2026-12-27 · P-242 · `lib/docs/verbs/status.md` · contract line for the implemented progress test — pending
 - **R4** 2026-12-27 · P-242 · `t/verb/plan/active.t` · auto-discovery finds an implemented plan — pending
+- **R5** 2026-12-27 · P-242 · `t/core/plan_resolver.t` · health pair7 counts implemented plans — pending
 
 ---
 
