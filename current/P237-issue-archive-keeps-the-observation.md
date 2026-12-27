@@ -125,6 +125,9 @@ Test inventory: `t/core/ledger_issues.t`, `t/core/issue_ledger.t`, `t/verb/issue
 - [ ] `lib/AAPP/Runner/Release.pm` -> It takes the archive's head; no change needed (§2.2).
 - [ ] `.plans/done/000-issues-archive.md` -> And every other ledger of this repository: brought over by aapp-adm after `done` (§2.4), never by hand.
 
+### Amendments
+- **R1** 2026-12-27 · P-237 · `lib/docs/verbs/issue.md` · close's archive row form names the observation; contract line for test_close_keeps_the_observation — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
