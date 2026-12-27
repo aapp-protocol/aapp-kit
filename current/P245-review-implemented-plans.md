@@ -6,11 +6,8 @@
 * **Changelog:** Changed: the review skill and docs cover reviewing an implemented plan
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ❌ Aborted
-* **Aborted:** 2026-12-27
-* **Abort Reason:** Back to refining: two more targets before development
-* **Base:** `3dad5b79` (develop)
-* **Worktree:** .workspace/P245 (plan/P245-review-implemented-plans)
+* **Status:** 🟣 Under Review
+* **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-PROTOCOL:END -->
@@ -73,6 +70,7 @@ Since P-242 an implementation review takes a plan that is ⚡ In Development or 
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-27:** Plan restored: Refining: CHEATSHEET.md and ARCHITECTURE.md join the targets
 * **2026-12-27:** Plan aborted: Back to refining: two more targets before development
 * **2026-12-27:** Plan frozen and activated into ⚡ In Development via freeze-start.
 *Tracks how the plan evolved across sessions.*
