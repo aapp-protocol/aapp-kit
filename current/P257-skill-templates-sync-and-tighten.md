@@ -151,6 +151,9 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 - [ ] `.agents/skills/` -> Guard Section 2 self-protected; synced via `aapp init` after template changes land.
 - [ ] `lib/AAPP/` -> No CLI runtime changes; skills are being brought into parity with existing runners.
 
+### Amendments
+- **R1** 2026-12-27 · P-257 · `templates/seeds/AGENTS.md` · #344: the seed names the status '🔷 Ready for Execution'; the code knows only '🔷 Frozen' — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
