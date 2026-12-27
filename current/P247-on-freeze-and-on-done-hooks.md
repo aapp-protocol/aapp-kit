@@ -30,7 +30,7 @@ Goal:
 
 ### 2.1 `on-freeze`
 - `AAPP::Runner::Plan::Freeze`: after `set_status` (or the Blocked On rewrite) and `change_log_add`, before `plans_commit`, `hook('on-freeze', gate_data($pf, $pid))`. Non-zero: the plan file is restored from a snapshot taken before the writes, nothing is committed, and the refusal is `on-freeze action delegate failed for '<pid>'.` (as `on-start`'s).
-- `freeze-start`: the lock and the start are one commit (`plan(start): freeze and activate …`). `on-freeze` runs there before `on-start`, in `AAPP::Runner::Plan::Start::activate` (single checkout) and `AAPP::Plan::start_in_worktree` (worktree), only when `$freeze` is set; its refusal takes the same way back as `on-start`'s (`rollback` / `wt_fail`).
+- `freeze-start`: the lock and the start are one commit (`plan(start): freeze and activate …`). `on-freeze` runs there before `on-start`, in `AAPP::Runner::Plan::Start::in_place` (single checkout) and `AAPP::Plan::start_in_worktree` (worktree), only when `$freeze` is set; its refusal takes the same way back as `on-start`'s (`rollback` / `wt_fail`).
 - `data`: `gate_data` (plan id, plan file, Target Files), as `pre-freeze`.
 
 ### 2.2 `on-done`
