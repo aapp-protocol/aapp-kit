@@ -6,7 +6,9 @@
 * **Changelog:** Changed: a plan's `Commits:` line records bare commit hashes, without the branch
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** ❌ Aborted
+* **Aborted:** 2026-12-27
+* **Abort Reason:** Obsolete: written for the bash line, which the Perl port replaced
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -72,4 +74,5 @@ Since P-39 the header records each commit as `` `sha` (branch) ``. Nothing reads
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-27:** Plan aborted: Obsolete: written for the bash line, which the Perl port replaced
 * **2026-10-21:** Drafted for the bash line: `Commits:` records bare hashes; the P-39 branch record was never read.
