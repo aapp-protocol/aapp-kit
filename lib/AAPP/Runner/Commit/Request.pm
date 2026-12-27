@@ -314,7 +314,7 @@ sub land_request
     push @rels, File::Spec->abs2rel( $of, $plans ) if defined $of && !AAPP::Plan::same_file( $of, $lf );
     unlink($mp);
     my ( $p_rc, $p_why ) = AAPP::Plan::request_set_state( $lf, $r->{n}, "closed · landed `$sha`" );
-    ( $p_rc, $p_why ) = defined $of ? AAPP::Plan::record_in_owner( $of, $r, $sha ) : ( RETURN_FAIL, "$r->{requester} is in neither current/ nor the archive." )
+    ( $p_rc, $p_why ) = defined $of ? AAPP::Plan::record_in_owner( $of, $r, $sha, $lf ) : ( RETURN_FAIL, "$r->{requester} is in neither current/ nor the archive." )
         if $p_rc == RETURN_OK;
     ( $p_rc, $p_why ) = AAPP::CommitEngine::plans_commit( "plan(record): R$r->{n} landed on $parent", @rels ) if $p_rc == RETURN_OK;
     if ( $p_rc != RETURN_OK ) {

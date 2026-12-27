@@ -120,6 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- a plan in no group records each landed request once, on its own request line (`P-246`)
 - plan list json always gives worktree; group words report an unknown group as not-found (`P-241`)
 - ai credits json keeps its key order; updated is a boolean (`#328`)
 - hooks list json gives timeout as a number (`#331`)

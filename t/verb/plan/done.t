@@ -149,6 +149,38 @@ sub test_done_archives_implemented_plan
     return 1;
 }
 
+sub test_done_records_own_request_once
+{
+    my ($self) = @_;
+    $self->fresh_repo('done-own-request');
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'microcommits' );
+    my $id = AAPP::T::Actions::E0::worktree_plan( $self, 'solo', 'solo.sh' );
+    my $wt = '.workspace/P' . ( $id =~ s/^P-//r );
+    $self->in_dir( $wt, sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'request', $id, 'file', 'src/extra.sh', 'needs extra' ); } );
+    AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'approve', $id, 'R1' );
+    $self->in_dir(
+        $wt,
+        sub {
+            File::Path::make_path('src');
+            AAPP::Tests::write_text( 'src/solo.sh',  "v=1\n" );
+            AAPP::Tests::write_text( 'src/extra.sh', "x=1\n" );
+            $self->ok_cmd( 'git', 'add', 'src/solo.sh' );
+            AAPP::T::Actions::E0::verb_ok( $self, 'commit', 'feat: solo' );
+            $self->ok_cmd( 'git', 'add', 'src/extra.sh' );
+            AAPP::T::Actions::E0::verb_ok( $self, 'commit', 'request', '1', 'feat: extra' );
+        }
+    );
+    my $pf = AAPP::T::Actions::E0::plan_file($id);
+    AAPP::T::Actions::E0::verb_ok( $self, 'done', $id, 'no-integrate' );
+    my $text = $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD:done/' . File::Basename::basename($pf) )->{out};
+    my @r1 = grep { /^- (?:\*\*)?R1\b/ } split( /\n/, $text );
+    $self->eq_or_die( scalar(@r1), 1, 'one ### Amendments line for R1', $text );
+    $self->match_or_die( $r1[0], qr/· needs extra — closed · landed `[0-9a-f]+`$/, 'its own request line is the record' );
+    $self->true_or_die( !( grep { defined AAPP::Doc::Ledger::owner_record_parse($_) } split( /\n/, $text ) ), 'no owner record line', $text );
+    $self->true_or_die( has( $text, AAPP::Doc::Targets::target_render( { done => 1, path => 'src/extra.sh', why => "R1 (by $id)" } ) ), 'its Target Files line', $text );
+    return 1;
+}
+
 sub test_done_empties_protocol_block
 {
     my ($self) = @_;

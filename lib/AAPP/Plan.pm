@@ -1428,17 +1428,21 @@ sub target_line_add
     return $ok ? ( RETURN_OK, '' ) : ( RETURN_ERROR, File::Basename::basename($pf) . ' has no Target Files list.' );
 }
 
-# Usage     : my ( $rc, $message ) = record_in_owner($requester_file, $r, $sha)
+# Usage     : my ( $rc, $message ) = record_in_owner($requester_file, $r, $sha, $ledger_file)
 # Purpose   : The requester's record of a landed amendment (its owner): '- [x] `<path>` -> R<n> (by
-#             <requester>)' in its Target Files, and '- R<n> <date> · `<path>` · <summary> (by <requester>,
-#             landed `<sha>`)' under its '### Amendments'. An archived requester is written the same way.
+#             <requester>)' in its Target Files, and, when its ledger is another plan's, '- R<n> <date> ·
+#             `<path>` · <summary> (by <requester>, landed `<sha>`)' under its '### Amendments' (its own
+#             request line, closed landed, is the record otherwise). An archived requester is written the same way.
 # Returns   : (RETURN_OK, ''), or (RETURN_ERROR, message).
 sub record_in_owner
 {
-    my ( $of, $r, $sha ) = @_;
+    my ( $of, $r, $sha, $lf ) = @_;
     my ( $t_rc, $t_why ) = target_line_add( $of, "- [x] `$r->{path}` -> R$r->{n} (by $r->{requester})" );
     if ( $t_rc != RETURN_OK ) {
         return ( RETURN_ERROR, $t_why );
+    }
+    if ( defined $lf && same_file( $of, $lf ) ) {
+        return ( RETURN_OK, '' );
     }
     return ledger_append( $of, 'amends', "- R$r->{n} " . today() . " · `$r->{path}` · $r->{summary} (by $r->{requester}, landed `$sha`)" );
 }
@@ -1506,7 +1510,7 @@ sub close_requests
             if ( ( $sha // '' ) eq '' ) {
                 return ( RETURN_FAIL, "R$r->{n} is committed, but no commit with 'Amendment: R$r->{n}' is on '$br'." );
             }
-            my ( $o_rc, $o_why ) = record_in_owner( $pf, $r, $sha );
+            my ( $o_rc, $o_why ) = record_in_owner( $pf, $r, $sha, $lf );
             if ( $o_rc != RETURN_OK ) {
                 return ( RETURN_FAIL, "$o_why\nR$r->{n} could not be recorded in its requester $pid." );
             }

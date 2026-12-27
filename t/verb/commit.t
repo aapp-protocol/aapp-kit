@@ -972,6 +972,28 @@ sub test_land_now_reports_post_amend
     return 1;
 }
 
+sub test_land_now_lone_plan_records_once
+{
+    my ($self) = @_;
+    wire_pre_commit($self);
+    my ( undef, $main0 ) = AAPP::Git::Refs::short('main');
+    my $pf = seed_plan( $self, 'P1-solo.md', 'P-1', base => "`$main0` (main)", fields => [ Worktree => '.workspace/P1 (plan/P1)' ], amends => [ [ 1, 'P-1', 'src/land.py', 'land helper', 'pending', 1 ] ] );
+    File::Path::make_path('.workspace');
+    $self->git_or_die( 'wt P1', AAPP::Git::Worktree::worktree_add( '.workspace/P1', 'plan/P1', { base => 'main' } ) );
+    bind_plan( $self, 'P-1', '.workspace/P1' );
+    $self->eq_or_die( $self->verb_call( 'amend', 'approve', 'P-1', 'R1', 'land-now' )->{exit}, 0, 'approve land-now' );
+    stage_code( $self, 'src/land.py', "l=1\n", '.workspace/amend-P1-R1' );
+    my $r = commit_in( $self, '.workspace/amend-P1-R1', 'request', '1', 'feat: land R1' );
+    $self->eq_or_die( $r->{exit}, 0, 'R1 lands and its records commit: ' . $r->{out} . $r->{err} );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'the records are committed' );
+    $self->match_or_die( req_state( $pf, 1 ), qr/^closed · landed `[0-9a-f]+`$/, 'its own request line is the record' );
+    my @r1 = grep { /^- (?:\*\*)?R1\b/ } split( /\n/, AAPP::Tests::plan_text($pf) );
+    $self->eq_or_die( scalar(@r1), 1, 'one ### Amendments line for R1', join( "\n", @r1 ) );
+    $self->eq_or_die( join( ',', owner_records($pf) ), '', 'no owner record line' );
+    $self->true_or_die( index( AAPP::Tests::plan_text($pf), AAPP::Doc::Targets::target_render( { done => 1, path => 'src/land.py', why => 'R1 (by P-1)' } ) ) >= 0, 'its Target Files line', AAPP::Tests::plan_text($pf) );
+    return 1;
+}
+
 sub test_vetoed_landing_retries_with_commit_amend
 {
     my ($self) = @_;

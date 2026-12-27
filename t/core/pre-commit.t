@@ -829,6 +829,13 @@ sub test_group_and_amendments_lock
         [ 'p.md', $oob,    "- [x] `src/x.py` -> R1 (by P-3)\n$OOB" ],
         [ 'p.md', $amends, "### Amendments\n- R1 2026-10-17 · `src/x.py` · reason (by P-3, landed `abc1234`)" ] );
     plans_commit( $self, $base, 'a landed target without its record', 'BLOCK', [ 'p.md', $oob, "- [x] `src/x.py` -> R1 (by P-3)\n$OOB" ] );
+    my $own = sub { return "### Amendments\n- **R1** 2026-10-17 · P-4 · `src/q.py` · reason — $_[0]" };
+    plans_commit( $self, $base, 'a landed target beside its own request line closed landed', 'PASS',
+        [ 'p.md', $oob, "- [x] `src/q.py` -> R1 (by P-4)\n$OOB" ], [ 'p.md', $amends, $own->('closed · landed `abc1234`') ] );
+    plans_commit( $self, $base, 'a landed target beside its own request line not landed', 'BLOCK',
+        [ 'p.md', $oob, "- [x] `src/q.py` -> R1 (by P-4)\n$OOB" ], [ 'p.md', $amends, $own->('committed') ] );
+    plans_commit( $self, $base, 'a landed target whose own request names another file', 'BLOCK',
+        [ 'p.md', $oob, "- [x] `src/r.py` -> R1 (by P-4)\n$OOB" ], [ 'p.md', $amends, $own->('closed · landed `abc1234`') ] );
     plans_commit( $self, $base, 'a plain target added', 'BLOCK', [ 'p.md', $oob, "- [ ] `src/z.py`\n$OOB" ] );
     plans_commit( $self, $base, 'the blueprint changed', 'BLOCK', [ 'p.md', qr/^Solo design\.$/m, 'Solo design, reworded.' ] );
     return 1;

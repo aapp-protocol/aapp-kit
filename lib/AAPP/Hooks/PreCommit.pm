@@ -172,7 +172,8 @@ sub _split_amendments
 # Usage     : my $valid = _lock_amendments_only($head_doc, $idx_doc)
 # Purpose   : §4 changed by amendment records only (P-130): entries under '### Amendments' (deviations,
 #             a plan's own requests and their states, an owner's landed records), and Target Files lines
-#             '- [x] `<path>` -> R<n> (by P-<id>)' whose record is there too. No deviation or record is
+#             '- [x] `<path>` -> R<n> (by P-<id>)' whose record is there too (an owner's record, or the
+#             plan's own request line closed landed, P-246). No deviation or record is
 #             taken away; the rest of §4 is as it was.
 # Returns   : 1 or 0.
 sub _lock_amendments_only
@@ -191,6 +192,9 @@ sub _lock_amendments_only
     }
     return 0 if $hi != @h;
     my %record = map { my $r = AAPP::Doc::Ledger::owner_record_parse($_); $r ? ( "$r->{n}|$r->{path}|$r->{requester}" => 1 ) : () } @i_am;
+    foreach my $r ( grep { defined && $_->{state} =~ /^closed · landed `/ } map { AAPP::Amend::parse_request($_) } @i_am ) {
+        $record{"$r->{n}|$r->{path}|$r->{requester}"} = 1;
+    }
     foreach my $line ( grep { $_ !~ /^\s*$/ } @added ) {
         my $t = AAPP::Doc::Targets::owner_target_parse($line);
         return 0 if !$t || !$record{"$t->{n}|$t->{path}|$t->{requester}"};
