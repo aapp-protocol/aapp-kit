@@ -78,13 +78,13 @@ A repository's archives in the old form (the live archive, its overflow files, e
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: The row, test first
-- [ ] Task 1.1: `@ARCHIVE_COLUMNS`, `archive_parse`, `archive_render` and the shared cell form (§2.1), in `t/core/ledger_issues.t`.
-- [ ] Task 1.2: `archive` keeps the observation (§2.2): `aapp issue close` and a plan's `done` write it, in `t/verb/issue.t` and `t/core/issue_ledger.t`.
-- [ ] Task 1.3: The offline path (`archive_add_row`, and the `issue.log` hand-off without `closed.rows`), in `t/verb/offline.t`; the overflow and a release's issues archive carry the columns, in `t/core/ledger_issues.t` and `t/core/release.t`.
-- [ ] Task 1.4: The fixtures of the other suites that hold archive tables (`t/core/plan_resolver.t`, `t/core/issue_id.t`, `t/core/ledger.t`, `t/core/install.t`) take the new header.
+- [x] Task 1.1: `@ARCHIVE_COLUMNS`, `archive_parse`, `archive_render` and the shared cell form (§2.1), in `t/core/ledger_issues.t`.
+- [x] Task 1.2: `archive` keeps the observation (§2.2): `aapp issue close` and a plan's `done` write it, in `t/verb/issue.t` and `t/core/issue_ledger.t`.
+- [x] Task 1.3: The offline path (`archive_add_row`, and the `issue.log` hand-off without `closed.rows`), in `t/verb/offline.t`; the overflow and a release's issues archive carry the columns, in `t/core/ledger_issues.t` and `t/core/release.t`.
+- [x] Task 1.4: The fixtures of the other suites that hold archive tables (`t/core/plan_resolver.t`, `t/core/issue_id.t`, `t/core/ledger.t`, `t/core/install.t`) take the new header.
 
 ### Phase 2: Docs and verification
-- [ ] Task 2.1: The docs of §2.5.
+- [x] Task 2.1: The docs of §2.5.
 - [ ] Task 2.2: The full suite, `./aapp test strict`.
 - [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
