@@ -6,7 +6,7 @@
 * **Changelog:** Changed: sync skill and plan templates and hook registry header with current CLI contracts and tighten ambiguous agent instructions
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🏁 Implemented
+* **Status:** ⚡ In Development
 * **Base:** `5ee923ff` (develop)
 * **Worktree:** .workspace/P257 (plan/P257-skill-templates-sync-and-tighten)
 * **Commits:** `8aa0f14b`
@@ -164,3 +164,7 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 * **2026-12-27:** Authored blueprint covering all 10 drifted/ambiguous skill templates, `registry.tsv`, and `t/core/install.t` regression checks.
 * **2026-12-27:** Added `templates/documents/plan-template.md` and `templates/documents/group-template.md` §5 Open Questions preservation wording (mark answered `[x]` with decision; never delete).
 * **2026-12-27:** Implemented all §3 tasks in `.workspace/P257` (`8aa0f14b`); all 796 tests in 63 `core` files passed (including `core/install` 43/43, `core/template_sync` 15/15, `core/verb_contracts` 13/13).
+
+## 🔍 7. Implementation Review
+- **F1** 2026-12-27 · Lorand Veres · `templates/documents/plan-template.md` · The §5 example '* [x] **Question 1:** [Original question] — **Decision:** [decision taken]' is a real list line: aapp draft copies it into every new plan as a fake answered question; freeze passes it (it checks only open [ ] lines) and the new 'never delete answered questions' rule tells agents to keep it. Move the [x] form into the italic guidance text; same in group-template.md. — open
+
