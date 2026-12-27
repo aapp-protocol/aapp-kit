@@ -11,11 +11,14 @@ parser and one renderer each, by `index` / `substr`.
   (`- **U<n>** <date> · <file> · § <heading> · changed | removed by P-<id> (<commit>) — <state>`); the
   heading may hold ` · ` and ` — `.
 - `ledger_number($text)`: a request number from `73`, `R73` or `r73`; `%LEDGER_SERIES` the series' letters.
+- A deviation's state (P-244): none while in force, `withdrawn: <reason>` after ` — ` once withdrawn;
+  `deviation_number($text)` reads `DEV-<n>` in any case.
 
 ## Tests
 Run: `aapp test doc_ledger`
 
 - `t/core/doc_ledger.t::test_amendment_lines_round_trip` -> through `AAPP::Doc::Ledger`, request, decision, deviation and correction lines parse and render back unchanged, and an owner record line parses
+- `t/core/doc_ledger.t::test_deviation_state` -> a deviation with no state is in force; `— withdrawn: <reason>` parses as its state, its why kept, and renders back unchanged; another ` — ` stays in the why; `DEV-<n>` in any case names a deviation, a bare number or `R<n>` does not (P-244)
 - `t/core/doc_ledger.t::test_correction_line_round_trip` -> a correction line with `files 3` and three paths parses and renders back byte-identical: date, requester (`P-<n>` or `—`), count, paths, reason, state
 - `t/core/doc_ledger.t::test_correction_count_mismatch_fails` -> `files 3` with two or four paths, `files 0`, no `files` part, no state or no reason: the line does not parse
 - `t/core/doc_ledger.t::test_correction_states` -> `requested`, `approved`, `committed`, `landed `<sha>``, `refused · <reason>`, `withdrawn · <reason>` parse and render back

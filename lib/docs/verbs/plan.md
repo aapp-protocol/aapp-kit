@@ -274,7 +274,7 @@ Run: `aapp test verb plan`
 - `t/verb/plan/status.t::test_targets_by_amendment` -> the files of the plan's approved, committed or landed requests count apart (`N + M by amendment`) and list under `by amendment:` with request and state; a pending request adds none; json `source` `amendment` with `request` and `request_state`, `plan` for a Target Files entry (P-165)
 - `t/verb/plan/status.t::test_refuses_unknown_plan` -> an unresolvable `id`: exit 3, `No plan P-<n>: the last plan drafted is P-<m>.` for an id above the counter, no plan files listed (P-236)
 - `t/verb/plan/status.t::test_status_unreadable_header_refused` -> a stray line before the title: the unreadable header named, exit 1 (#239)
-- `t/verb/plan/status.t::test_plan_status_lists_requests` -> `amendments` lists a group's ledger requests with their states and its decisions, and a plan's deviations (P-130, P-165)
+- `t/verb/plan/status.t::test_plan_status_lists_requests` -> `amendments` lists a group's ledger requests with their states and its decisions, and a plan's deviations, a withdrawn one with its state; the summary counts only the deviations in force (P-130, P-165, P-244)
 - `t/verb/plan/status.t::test_member_summary` -> a member's place in its group, its requests from the group's ledger counted by state, and its deviation (P-165)
 - `t/verb/plan/status.t::test_plan_in_no_group_summary` -> a plan in no group: no group line; its open questions counted and its next task, each line naming its token (P-165)
 - `t/verb/plan/status.t::test_group_summary_and_members` -> a group plan counts its ledger's requests by state, its decisions and its members by status, no task line; `members` lists each member with its status in order (P-165)

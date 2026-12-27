@@ -220,9 +220,20 @@ sub decision_render
     return "- **D$d->{k}** $d->{date} · § $d->{heading} · " . ( $d->{r} ne '' ? "R$d->{r} · " : '' ) . $d->{reason};
 }
 
-# Usage     : my $d = deviation_parse('- **DEV-2** 2026-11-16 · `lib/x.pm` · why')
-# Purpose   : A plan's deviation: number, date, the file it names, why.
-# Returns   : { n, date, path, why }, or undef.
+# Usage     : my $n = deviation_number('DEV-2')
+# Purpose   : The deviation a ledger number names: 'DEV-<n>', any case.
+# Returns   : The number, or undef for anything else.
+sub deviation_number
+{
+    my ($given) = @_;
+    return if !defined $given || $given !~ /^dev-([1-9][0-9]*)$/i;
+    return $1 + 0;
+}
+
+# Usage     : my $d = deviation_parse('- **DEV-2** 2026-11-16 · `lib/x.pm` · why — withdrawn: reason')
+# Purpose   : A plan's deviation: number, date, the file it names, why, and its state after ' — '
+#             ('' while in force, 'withdrawn: <reason>' once withdrawn).
+# Returns   : { n, date, path, why, state }, or undef.
 sub deviation_parse
 {
     my ($line) = @_;
@@ -236,7 +247,13 @@ sub deviation_parse
     return if $n =~ /[^0-9]/;
     my ( $date, $rest ) = split( / · /, substr( $bare, $stars + 3 ), 2 );
     return if !defined $rest;
-    my %d = ( n => $n + 0, date => $date, path => '', why => $rest );
+    my $state = '';
+    my $dash  = rindex( $rest, ' — ' );
+    if ( $dash >= 0 && substr( $rest, $dash + 3 ) =~ /^withdrawn: / ) {
+        $state = substr( $rest, $dash + 3 );
+        $rest  = substr( $rest, 0, $dash );
+    }
+    my %d = ( n => $n + 0, date => $date, path => '', why => $rest, state => $state );
     if ( substr( $rest, 0, 1 ) eq '`' ) {
         my $close = index( $rest, '`', 1 );
         if ( $close > 1 && substr( $rest, $close + 1, 3 ) eq ' · ' ) {
@@ -253,7 +270,8 @@ sub deviation_parse
 sub deviation_render
 {
     my ($d) = @_;
-    return "- **DEV-$d->{n}** $d->{date} · " . ( $d->{path} ne '' ? "`$d->{path}` · " : '' ) . $d->{why};
+    my $state = $d->{state} // '';
+    return "- **DEV-$d->{n}** $d->{date} · " . ( $d->{path} ne '' ? "`$d->{path}` · " : '' ) . $d->{why} . ( $state ne '' ? " — $state" : '' );
 }
 
 # Usage     : my $r = owner_record_parse('- R5 2026-11-01 · `lib/x.pm` · why (by P-12, landed `abc1234`)')

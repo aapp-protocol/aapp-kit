@@ -40,8 +40,11 @@ our @ARCHIVED_ACTIONS = qw(archived approve refuse withdraw status);
 my $PLAN = { name => 'pid', count => 'one', check => sub { return defined AAPP::Util::plan_number( $_[0] ) ? 1 : 0 } };
 
 # A ledger number: a request '73', 'R73', 'r73', a range '73..75' or 'all'; on an archived plan a
-# correction '1', 'C1' or 'c1'. Which series it names follows the plan.
-my $CHECK_NUMBER = sub { return scalar( AAPP::Doc::Ledger::ledger_number( $_[0], 'R' ) ) || scalar( AAPP::Doc::Ledger::ledger_number( $_[0], 'C' ) ) };
+# correction '1', 'C1' or 'c1'; a deviation 'DEV-2', any case (withdraw only). Which series a bare
+# number names follows the plan.
+my $CHECK_NUMBER = sub {
+    return scalar( AAPP::Doc::Ledger::ledger_number( $_[0], 'R' ) ) || scalar( AAPP::Doc::Ledger::ledger_number( $_[0], 'C' ) ) || defined AAPP::Doc::Ledger::deviation_number( $_[0] );
+};
 
 # The allow-list of each action (P-204 §2): its targets, keywords, tokens and texts.
 our %SPECS = (
@@ -96,6 +99,9 @@ sub run
         return _fail($why);
     }
     my %run = ( deviation => \&deviation, request => \&request, approve => \&approve, refuse => \&refuse, withdraw => \&withdraw, decision => \&decision );
+    if ( defined $c->{dev} ) {
+        $run{withdraw} = \&deviation_withdraw;
+    }
     if ( $c->{archived} ) {
         %run = ( archived => \&archived, approve => \&correction_approve, refuse => \&correction_refuse, withdraw => \&correction_withdraw );
     }
@@ -132,6 +138,14 @@ sub _context
     if ( $action eq 'archived' && !defined $af ) {
         return ( undef, "No archived plan P-$num in done/ or release/*/plans/." );
     }
+    my $line = $action eq 'withdraw' ? $parsed->{targets}[1] : undef;
+    if ( defined $line && $line !~ /^(?:[rRcC][1-9]|dev-)/i ) {
+        return ( undef, "'$line' names no line: withdraw takes R<n>, DEV-<n>, or C<n> on an archived plan$SEE" );
+    }
+    my $dev = defined $line ? AAPP::Doc::Ledger::deviation_number($line) : undef;
+    if ( defined $af && defined $dev ) {
+        return ( undef, "P-$num is archived; a done plan's deviations stay as they are." );
+    }
     if ( defined $af ) {
         if ( !grep { $_ eq $action } @ARCHIVED_ACTIONS ) {
             return ( undef, "P-$num is archived; it takes corrections only: aapp amend archived P-$num file <path> \"<reason>\"." );
@@ -149,7 +163,7 @@ sub _context
     }
     my $id  = AAPP::Plan::id_of($pf);
     my $doc = AAPP::Doc::Head->plan_doc($pf);
-    my $lf  = $action eq 'deviation' ? $pf : AAPP::Amend::ledger_file($doc);
+    my $lf  = $action eq 'deviation' || defined $dev ? $pf : AAPP::Amend::ledger_file($doc);
     if ( !defined $lf ) {
         my $gid = $doc->header('Group') // '';
         return ( undef, "$id is a member of group $gid, which is not in current/; its ledger cannot be found." );
@@ -175,6 +189,7 @@ sub _context
         texts     => $parsed->{texts},
         keywords  => $parsed->{keywords},
         tokens    => $parsed->{tokens},
+        dev       => $dev,
     };
     return ( $c, '' );
 }
@@ -320,6 +335,38 @@ sub deviation
     return _done("DEV-$k logged in $c->{id} ($sha).");
 }
 
+# Usage     : deviation_withdraw($c)   # aapp amend withdraw <pid> DEV-<n> "<reason>"
+# Purpose   : Withdraws a deviation in force: its line stays, '— withdrawn: <reason>'. From the plan's own
+#             checkout, while it is in development or implemented; under 'strict' governance it passes
+#             verify_amendment.
+# Returns   : The result.
+sub deviation_withdraw
+{
+    my ($c) = @_;
+    my $n = $c->{dev};
+    my ( $ok, $reason ) = _one_line( $c->{texts}[0], 'reason' );
+    return _fail($reason) if $ok != RETURN_OK;
+    my ($d) = grep { $_->{n} == $n } AAPP::Amend::deviations( AAPP::Doc::Head->plan_doc( $c->{pf} ) );
+    if ( !defined $d ) {
+        return _fail("$c->{id} has no deviation DEV-$n.");
+    }
+    if ( $d->{state} ne '' ) {
+        return _fail("DEV-$n is $d->{state}; only a deviation in force is withdrawn.");
+    }
+    my ( $own, $msg ) = AAPP::Plan::owner_check( $c->{pf}, $c->{id} );
+    return _fail($msg) if $own != RETURN_OK;
+    if ( AAPP::Governance::governance_mode() eq 'strict' ) {
+        my ( $passed, $why ) = _verify( $c, 0, 'withdraw', '', "DEV-$n" );
+        return _fail($why) if $passed != RETURN_OK;
+    }
+    if ( _set_line( $c->{lf}, $d->{line}, AAPP::Doc::Ledger::deviation_render( { %{$d}, state => "withdrawn: $reason" } ) ) != RETURN_OK ) {
+        return _fail("Could not write $c->{rel}.");
+    }
+    my ( $sha, $why ) = _commit( $c, "amend(withdraw): $c->{id} DEV-$n", { record => 'deviation', record_id => "DEV-$n", reason => $reason, file => $d->{path} } );
+    return _fail($why) if !defined $sha;
+    return _done("DEV-$n withdrawn ($sha): $reason");
+}
+
 # ------------------------------------------------------------------------------
 # Requests
 # ------------------------------------------------------------------------------
@@ -377,7 +424,7 @@ sub request
         }
         my ($open) = grep { $_->{requester} eq $requester && $_->{path} eq $file && $_->{state} =~ /^(?:pending|approved\b)/ } AAPP::Amend::requests( AAPP::Doc::Head->plan_doc( $c->{lf} ) );
         if ( defined $open ) {
-            return _fail("R$open->{n} holds `$file`; use it, or withdraw it first: aapp amend withdraw $requester $open->{n} \"<reason>\".");
+            return _fail("R$open->{n} holds `$file`; use it, or withdraw it first: aapp amend withdraw $requester R$open->{n} \"<reason>\".");
         }
         my $outside = _outside_claim( $c, $file );
         return _fail($outside) if $outside ne '';
@@ -638,7 +685,7 @@ sub refuse
     return _done("R$r->{n} refused ($sha): $reason");
 }
 
-# Usage     : withdraw($c)   # aapp amend withdraw <pid> <n> "<reason>"
+# Usage     : withdraw($c)   # aapp amend withdraw <pid> R<n> "<reason>"
 # Purpose   : Closes a pending or approved request not yet committed, 'closed · withdrawn: <reason>', its
 #             'land-now' mini plan removed. By its requester, from its checkout; for an archived
 #             requester, by an approver through the governance gate.
@@ -680,7 +727,7 @@ sub withdraw
     my ( $sha, $why ) = _commit( $c, "amend(withdraw): $c->{ledger} R$n", { record => 'request', record_id => "R$n", by => $r->{requester}, reason => $reason, file => $r->{path} }, @extra );
     if ( !defined $sha ) {
         _restore( AAPP::State::plans_root(), $_ ) foreach @extra;
-        $why .= "\n   R${n}'s amendment worktree is removed; 'aapp amend withdraw $c->{id} $n \"<reason>\"' again closes it." if @extra;
+        $why .= "\n   R${n}'s amendment worktree is removed; 'aapp amend withdraw $c->{id} R$n \"<reason>\"' again closes it." if @extra;
         return _fail($why);
     }
     AAPP::Plan::freed_notice( $r->{path} ) if $r->{path} ne '';
@@ -907,7 +954,7 @@ sub correction_refuse
     return _done("C$cl->{n} refused ($sha): $reason");
 }
 
-# Usage     : correction_withdraw($c)   # aapp amend withdraw <pid> <n> "<reason>", <pid> archived
+# Usage     : correction_withdraw($c)   # aapp amend withdraw <pid> C<n> "<reason>", <pid> archived
 # Purpose   : Withdraws a correction not yet landed: 'withdrawn · <reason>', its queue line and mini plan
 #             gone. A requester in development withdraws it from its own checkout; an ad hoc one, or one
 #             whose requester left development, through the governance gate.
@@ -1004,7 +1051,7 @@ sub decision
     my $plans = AAPP::State::plans_root();
     my ( undef, $changed ) = AAPP::Git::Index::has_changes( { dir => $plans, paths => [ $c->{rel} ] } );
     if ( !$changed ) {
-        my $closed = $n ne '' ? " If an earlier decision already made this change, $r->{requester} closes R$n: aapp amend withdraw $r->{requester} $n \"<reason>\"." : '';
+        my $closed = $n ne '' ? " If an earlier decision already made this change, $r->{requester} closes R$n: aapp amend withdraw $r->{requester} R$n \"<reason>\"." : '';
         return _fail("Write the corrected section into $c->{rel} first; it has no changes.$closed");
     }
     my ( $passed, $why ) = _verify( $c, $n, 'decision', $r->{heading} );
@@ -1115,7 +1162,9 @@ sub status
             waits_for => [ $r->{state} eq 'pending' ? AAPP::Amend::request_holders($r) : () ] )
     } @reqs;
     my @dj = map { my $d = $_; _ordered( k => $d->{k} + 0, map { $_ => $d->{$_} } qw(date heading r reason) ) } @decs;
-    my $data = _ordered( id => $c->{ledger}, requests => \@rj, decisions => \@dj );
+    my @devs = AAPP::Amend::deviations( AAPP::Doc::Head->plan_doc( $c->{pf} ) );
+    my @vj   = map { my $v = $_; _ordered( n => $v->{n} + 0, map { $_ => $v->{$_} } qw(date path why state) ) } @devs;
+    my $data = _ordered( id => $c->{ledger}, requests => \@rj, decisions => \@dj, deviations => \@vj );
     my @lines = ( "🧩 Amendments of $c->{ledger}", '--------------------------------------------------', 'Requests:' );
     push @lines, '  none' if !@reqs;
     foreach my $r (@reqs) {
@@ -1128,6 +1177,10 @@ sub status
         push @lines, 'Decisions:';
         push @lines, '  none' if !@decs;
         push @lines, map { "  D$_->{k} $_->{date} · § $_->{heading} · " . ( $_->{r} ne '' ? "R$_->{r} · " : '' ) . $_->{reason} } @decs;
+    }
+    if (@devs) {
+        push @lines, "Deviations of $c->{id}:";
+        push @lines, map { '  ' . ( AAPP::Doc::Ledger::deviation_render($_) =~ s/^- \*\*(DEV-[0-9]+)\*\* /$1 /r ) } @devs;
     }
     return { %{ _done( '', $data ) }, view => \@lines };
 }

@@ -58,9 +58,9 @@ Before freeze, `aapp group landing <gid> ( feature | parent )` sets the group's 
 
 A later change to the same file is a new request. A requester has one open request per file (`pending`, `approved`, or `committed`): a second one is refused until the first is closed. A request for a file the requester's own Out of Bounds covers is refused, naming the entry: the write guard would refuse that file even when granted. A request no longer needed (`pending` or `approved`, not yet committed) is withdrawn:
 ```bash
-aapp amend withdraw <pid> <n> "<reason>"
+aapp amend withdraw <pid> R<n> "<reason>"
 ```
-The requester withdraws its own from its checkout; an approver withdraws one whose requester is archived. A `land-now` request's mini plan goes with it.
+The request is named with its `R` (`R7` or `r7`): `withdraw` refuses a bare number, so a request and a deviation of one number cannot be confused. The requester withdraws its own from its checkout; an approver withdraws one whose requester is archived. A `land-now` request's mini plan goes with it.
 
 ---
 
@@ -120,6 +120,12 @@ aapp amend deviation <pid> [ file <path> ] "<reason>"
 ```
 The line `DEV-<n>` goes to the plan's own `### Amendments`, a member's too; a file named is one of its Target Files.
 
+A deviation logged by mistake, or made obsolete by later work, is withdrawn from the plan's own checkout while the plan is `⚡ In Development` or `🏁 Implemented`:
+```bash
+aapp amend withdraw <pid> DEV-<n> "<reason>"
+```
+The line stays, ending ` — withdrawn: <reason>`, so the ledger keeps the record; `plan status` counts only the deviations in force. A done plan's deviations are never changed: after `done` squashes its commits, nothing else would show the deviation held.
+
 ---
 
 ## 5. Request states
@@ -161,7 +167,7 @@ A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. A small
 3. **Make it.** In the mini plan, `aapp commit request <k> "<msg>"`: one commit of the paths, with its own changelog line, `- <reason>, correction C<k> (`P-<n>`)` under `### Fixed`; the archived plan's own entry is left alone.
 4. **Land.** The commit lands on the development branch through the `pre-done` gate (`type` `correction`). The C line becomes `landed `<sha>``; the queue line and the mini plan go. If the gate refuses, the line is `committed` and the mini plan stays: fix what it names, stage it, and `aapp commit amend` there folds the fix in and lands again.
 
-`aapp amend withdraw <pid> <k> "<reason>"` closes a correction not yet landed (its requester, from its own checkout while it is in development; otherwise through the governance gate), its mini plan with it. `aapp amend status <pid>` lists an archived plan's corrections.
+`aapp amend withdraw <pid> C<k> "<reason>"` closes a correction not yet landed (its requester, from its own checkout while it is in development; otherwise through the governance gate), its mini plan with it. `aapp amend status <pid>` lists an archived plan's corrections.
 
 | State | Meaning |
 | :--- | :--- |
@@ -177,8 +183,8 @@ A plan in `done/` or `release/*/plans/` is finished: nothing reopens it. A small
 
 - `aapp status`: under the plan, `<k> request(s) wait for approval: aapp amend status <id>`; waiting approvals come first in Next Action. JSON: `requests`, `must_rebase` ([08. JSON Output Schemas](08-output-json.md)).
 - `aapp status`: under a group, `<k> section(s) to refresh (U<n>, …): aapp group refresh <id>`. JSON: `refreshes`.
-- `aapp amend status <pid> [ json ]` (any plan, in any status): every `R<n>` with its state, and a group's `Decisions`; for an archived plan, its corrections.
-- `aapp plan status <id>`: the plan's requests counted by state (a member's, from its group's ledger), with its deviations; `aapp plan status <id> amendments` lists them.
+- `aapp amend status <pid> [ json ]` (any plan, in any status): every `R<n>` with its state, a group's `Decisions`, and the plan's own deviations, a withdrawn one with its state; for an archived plan, its corrections.
+- `aapp plan status <id>`: the plan's requests counted by state (a member's, from its group's ledger), with its deviations in force; `aapp plan status <id> amendments` lists them, a withdrawn one with its state.
 - `aapp status`: under the board, `🔧 Corrections to archived plans:`, each one waiting for approval (`aapp amend approve <pid> <k>`, also a Next Action) or in work in its mini plan. JSON: `corrections`.
 
 ---

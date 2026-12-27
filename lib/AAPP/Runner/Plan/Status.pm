@@ -363,7 +363,8 @@ sub section_amendments
     my @parts;
     push @parts, scalar(@r) . ' request' . ( @r == 1 ? '' : 's' ) . ' (' . join( ', ', map {"$by{$_} $_"} @states ) . ')' if @r;
     push @parts, scalar(@d) . ' decision' .  ( @d == 1 ? '' : 's' ) if @d;
-    push @parts, scalar(@v) . ' deviation' . ( @v == 1 ? '' : 's' ) if @v;
+    my $in_force = grep { $_->{state} eq '' } @v;
+    push @parts, $in_force . ' deviation' . ( $in_force == 1 ? '' : 's' ) if $in_force;
     my @list = (
         ( map { $_->{line} =~ s/^- \*\*(R[0-9]+)\*\* /$1 /r } @r ),
         ( map { $_->{line} =~ s/^- \*\*(D[0-9]+)\*\* /$1 /r } @d ),

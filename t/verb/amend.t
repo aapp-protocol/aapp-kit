@@ -158,6 +158,71 @@ sub test_amend_deviation_and_solo_requests
     return 1;
 }
 
+sub test_withdraw_deviation
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'file', 'src/a.py', 'adjusted helper' ), 'DEV-1 logged' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'kept the old name' ), 'DEV-2 logged' );
+    my $r = ok_call( $self, amend_in( $self, '.workspace/P1', 'withdraw', 'P-1', 'DEV-1', 'obsolete' ), 'DEV-1 withdrawn' );
+    my %dev = map { $_->{n} => $_ } AAPP::Tests::plan_entries( $SOLO, 'deviation' );
+    $self->eq_or_die( "$dev{1}{path} · $dev{1}{why} — $dev{1}{state}", 'src/a.py · adjusted helper — withdrawn: obsolete', 'the line stays, its state written' );
+    $self->eq_or_die( $dev{2}{state}, '', 'DEV-2 stays in force' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out} =~ s/\s+\z//r, 'amend(withdraw): P-1 DEV-1', 'the commit subject' );
+    $self->event_or_die( $r, 'amend', 'withdraw', plan_id => 'P-1', ledger => 'P-1', record => 'deviation', record_id => 'DEV-1', reason => 'obsolete', file => 'src/a.py' );
+    my $st = ok_call( $self, amend_in( $self, '.', 'status', 'P-1' ), 'status' );
+    $self->true_or_die( index( $st->{out}, '  DEV-1 ' ) >= 0 && index( $st->{out}, 'adjusted helper — withdrawn: obsolete' ) >= 0, 'status shows the withdrawn deviation with its state', $st->{out} );
+    my ( undef, $doc ) = AAPP::JSON::decode( ok_call( $self, amend_in( $self, '.', 'status', 'P-1', 'json' ), 'status json' )->{out} );
+    $self->eq_or_die( join( ';', map {"$_->{n}|$_->{path}|$_->{state}"} @{ $doc->{deviations} // [] } ), '1|src/a.py|withdrawn: obsolete;2||', 'status json lists each deviation with its state' );
+
+    AAPP::Tests::plan_set( $SOLO, Status => '🏁 Implemented' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'P-1 implemented' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'withdraw', '1', 'dev-2', 'rejected' ), 'an implemented plan withdraws one, by its bare plan number, any case' );
+    my ($d2) = grep { $_->{n} == 2 } AAPP::Tests::plan_entries( $SOLO, 'deviation' );
+    $self->eq_or_die( $d2->{state}, 'withdrawn: rejected', 'DEV-2 withdrawn' );
+
+    ok_call( $self, amend_in( $self, '.workspace/P2', 'deviation', 'P-2', 'member departs' ), 'a member logs DEV-1' );
+    ok_call( $self, amend_in( $self, '.workspace/P2', 'withdraw', 'P-2', 'DEV-1', 'undone' ), 'a member withdraws it' );
+    my ($m1) = AAPP::Tests::plan_entries( $M1, 'deviation' );
+    $self->eq_or_die( $m1->{state}, 'withdrawn: undone', "in the member's own amendments, not the group ledger" );
+    return 1;
+}
+
+sub test_withdraw_deviation_refusals
+{
+    my ($self) = @_;
+    seed_archived($self);
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'adjusted helper' ), 'DEV-1 logged' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'second' ), 'DEV-2 logged' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'withdraw', 'P-1', 'DEV-2', 'gone' ), 'DEV-2 withdrawn' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'request', 'P-1', 'file', 'src/b.py', 'need b' ), 'R1 beside DEV-1' );
+    my $before = plans_head($self);
+    my @cases  = (
+        [ 'a bare number',         '.workspace/P1', [ 'P-1',   '1',     'why' ],  "'1' names no line: withdraw takes R<n>, DEV-<n>" ],
+        [ 'an unknown deviation',  '.workspace/P1', [ 'P-1',   'DEV-9', 'why' ],  'has no deviation DEV-9' ],
+        [ 'one already withdrawn', '.workspace/P1', [ 'P-1',   'DEV-2', 'again' ], 'only a deviation in force' ],
+        [ 'another checkout',      '.',             [ 'P-1',   'DEV-1', 'why' ],  'the checkout whose active plan is P-1' ],
+        [ 'no reason',             '.workspace/P1', [ 'P-1',   'DEV-1' ],         'takes one text' ],
+        [ 'an archived plan',      '.',             [ 'P-152', 'DEV-1', 'why' ],  "a done plan's deviations stay as they are" ],
+    );
+    foreach my $case (@cases) {
+        my ( $what, $dir, $args, $says ) = @{$case};
+        my $r = amend_in( $self, $dir, 'withdraw', @{$args} );
+        $self->true_or_die( $r->{exit} != 0 && index( $r->{all}, $says ) >= 0, "$what is refused", $r->{all} );
+    }
+    $self->eq_or_die( plans_head($self), $before, 'no refusal committed' );
+    $self->eq_or_die( request_state( $SOLO, 1 ), 'pending', 'R1 untouched by the bare number' );
+    AAPP::Tests::plan_set( $SOLO, Status => '🔷 Frozen' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'P-1 frozen' );
+    $before = plans_head($self);
+    my $frozen = amend_in( $self, '.workspace/P1', 'withdraw', 'P-1', 'DEV-1', 'why' );
+    $self->true_or_die( $frozen->{exit} != 0 && index( $frozen->{all}, 'not ⚡ In Development' ) >= 0, 'any other status is refused', $frozen->{all} );
+    $self->eq_or_die( plans_head($self), $before, 'nothing committed' );
+    my ($d1) = grep { $_->{n} == 1 } AAPP::Tests::plan_entries( $SOLO, 'deviation' );
+    $self->eq_or_die( $d1->{state}, '', 'DEV-1 stays in force' );
+    return 1;
+}
+
 sub test_amend_group_requests_decisions_and_waits_for
 {
     my ($self) = @_;
@@ -212,12 +277,12 @@ sub test_amend_withdraw_requests
     my $p2 = sub { my ( $action, @rest ) = @_; return amend_in( $self, '.workspace/P2', $action, 'P-2', @rest ); };
 
     ok_call( $self, $p2->( 'request', 'heading', 'Shared Decisions', 'fix shared' ), 'heading request R1' );
-    ok_call( $self, $p2->( 'withdraw', '1', 'not needed' ), 'the requester withdraws pending R1' );
+    ok_call( $self, $p2->( 'withdraw', 'R1', 'not needed' ), 'the requester withdraws pending R1' );
     $self->eq_or_die( request_state( $GROUP, 1 ), 'closed · withdrawn: not needed', 'R1 withdrawn with its reason' );
 
     ok_call( $self, $p2->( 'request', 'file', 'src/x.py', 'need x' ), 'file request R2' );
     ok_call( $self, amend_in( $self, '.', 'approve', 'P-10', '2' ), 'approve R2' );
-    my $other = amend_in( $self, '.workspace/P3', 'withdraw', 'P-3', '2', 'mine now' );
+    my $other = amend_in( $self, '.workspace/P3', 'withdraw', 'P-3', 'R2', 'mine now' );
     $self->true_or_die( $other->{exit} != 0 && index( $other->{all}, 'P-2 withdraws it' ) >= 0, "another member cannot withdraw P-2's request", $other->{all} );
     ok_call( $self, $p2->( 'withdraw', 'R2', 'done otherwise' ), 'the requester withdraws approved R2' );
     $self->eq_or_die( request_state( $GROUP, 2 ), 'closed · withdrawn: done otherwise', 'R2 withdrawn' );
@@ -225,7 +290,7 @@ sub test_amend_withdraw_requests
     ok_call( $self, $p2->( 'request', 'file', 'src/land.py', 'land-now', 'land it' ), 'land-now request R3' );
     ok_call( $self, amend_in( $self, '.', 'approve', 'P-10', '3', 'land-now' ), 'approve R3 land-now' );
     $self->true_or_die( -f '.plans/current/amend-P10-R3.md' && -d '.workspace/amend-P10-R3', 'R3 mini plan opened' );
-    ok_call( $self, $p2->( 'withdraw', '3', 'not landing' ), 'withdraw R3' );
+    ok_call( $self, $p2->( 'withdraw', 'r3', 'not landing' ), 'withdraw r3' );
     $self->true_or_die( !-e '.plans/current/amend-P10-R3.md' && !-e '.workspace/amend-P10-R3', 'its mini plan and worktree removed' );
     $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'all committed' );
 
@@ -241,7 +306,7 @@ sub test_amend_withdraw_requests
         }
     );
     $self->eq_or_die( $commit->{exit}, 0, 'R4 committed: ' . $commit->{out} . $commit->{err} );
-    my $late = $p2->( 'withdraw', '4', 'too late' );
+    my $late = $p2->( 'withdraw', 'R4', 'too late' );
     $self->true_or_die( $late->{exit} != 0 && index( $late->{all}, 'R4 is committed' ) >= 0, 'a committed request is not withdrawn', $late->{all} );
 
     ok_call( $self, amend_in( $self, '.workspace/P3', 'request', 'P-3', 'heading', 'Shared Decisions', 'fix shared' ), 'P-3 heading request R5' );
@@ -249,7 +314,7 @@ sub test_amend_withdraw_requests
     File::Path::make_path('.plans/done');
     $self->ok_cmd( 'git', '-C', '.plans', 'mv', 'current/P3-m2.md', 'done/P3-m2.md' );
     $self->git_or_die( 'archive P-3', AAPP::Git::Index::commit( 'plan(done): archive P-3', { dir => '.plans', hooks => 0 } ) );
-    ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-10', '5', 'requester archived' ), "an approver withdraws an archived requester's R5" );
+    ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-10', 'R5', 'requester archived' ), "an approver withdraws an archived requester's R5" );
     $self->eq_or_die( request_state( $GROUP, 5 ), 'closed · withdrawn: requester archived', 'R5 withdrawn' );
     return 1;
 }
@@ -261,11 +326,11 @@ sub test_amend_request_refuses_second_open_request
     my $p1 = sub { my ( $action, @rest ) = @_; return amend_in( $self, '.workspace/P1', $action, 'P-1', @rest ); };
     ok_call( $self, $p1->( 'request', 'file', 'src/b.py', 'need b' ), 'R1 recorded' );
     my $dup = $p1->( 'request', 'file', 'src/b.py', 'other intent' );
-    $self->true_or_die( $dup->{exit} != 0 && index( $dup->{all}, 'R1 holds `src/b.py`' ) >= 0 && index( $dup->{all}, 'aapp amend withdraw P-1 1' ) >= 0,
+    $self->true_or_die( $dup->{exit} != 0 && index( $dup->{all}, 'R1 holds `src/b.py`' ) >= 0 && index( $dup->{all}, 'aapp amend withdraw P-1 R1' ) >= 0,
         'a second pending request refused, naming R1 and withdraw', $dup->{all} );
     ok_call( $self, amend_in( $self, '.', 'approve', 'P-1', '1' ), 'R1 approved' );
     $self->true_or_die( $p1->( 'request', 'file', 'src/b.py', 'other intent' )->{exit} != 0, 'a second request while R1 is approved refused' );
-    ok_call( $self, $p1->( 'withdraw', '1', 'other intent' ), 'R1 withdrawn by its requester' );
+    ok_call( $self, $p1->( 'withdraw', 'R1', 'other intent' ), 'R1 withdrawn by its requester' );
     ok_call( $self, $p1->( 'request', 'file', 'src/b.py', 'other intent' ), 'after the withdrawal a new request is recorded' );
     $self->eq_or_die( request_state( $SOLO, 2 ), 'pending', 'R2 pending' );
     ok_call( $self, amend_in( $self, '.', 'approve', 'P-1', '2' ), 'R2 approved' );
@@ -308,7 +373,7 @@ sub test_amend_unchanged_decision_names_withdraw
     ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'heading', 'Shared Decisions', 'fix shared' ), 'heading request R1' );
     ok_call( $self, amend_in( $self, '.', 'approve', 'P-10', '1' ), 'R1 approved' );
     my $dec = amend_in( $self, '.workspace/P2', 'decision', 'P-2', '1', 'already done' );
-    $self->true_or_die( $dec->{exit} != 0 && index( $dec->{all}, 'it has no changes' ) >= 0 && index( $dec->{all}, 'aapp amend withdraw P-2 1 "<reason>"' ) >= 0,
+    $self->true_or_die( $dec->{exit} != 0 && index( $dec->{all}, 'it has no changes' ) >= 0 && index( $dec->{all}, 'aapp amend withdraw P-2 R1 "<reason>"' ) >= 0,
         'the refusal names withdraw', $dec->{all} );
     $self->match_or_die( request_state( $GROUP, 1 ), qr/^approved\b/, 'R1 still approved' );
     return 1;
@@ -506,7 +571,9 @@ sub test_number_forms
     ok_call( $self, amend_in( $self, '.', 'approve', 'P-1', 'R1' ), 'R1 approved as R1' );
     my $again = amend_in( $self, '.', 'approve', 'P-1', 'r1' );
     $self->true_or_die( $again->{exit} != 0 && index( $again->{all}, 'R1 is not pending' ) >= 0, 'r1 names the same request', $again->{all} );
-    ok_call( $self, amend_in( $self, '.workspace/P1', 'withdraw', 'P-1', '1', 'not needed' ), '1 names it too' );
+    my $bare = amend_in( $self, '.workspace/P1', 'withdraw', 'P-1', '1', 'not needed' );
+    $self->true_or_die( $bare->{exit} != 0 && index( $bare->{all}, "'1' names no line: withdraw takes R<n>, DEV-<n>" ) >= 0, 'withdraw refuses a bare number', $bare->{all} );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'withdraw', '1', 'r1', 'not needed' ), 'a bare plan number and r1 name it' );
     $self->eq_or_die( request_state( $SOLO, 1 ), 'closed · withdrawn: not needed', 'R1 withdrawn' );
     my $bad = amend_in( $self, '.', 'approve', 'P-1', 'x1' );
     $self->true_or_die( $bad->{exit} != 0 && index( $bad->{all}, "<n> 'x1' is not accepted" ) >= 0, 'another form is refused', $bad->{all} );
@@ -809,8 +876,8 @@ sub test_withdraw_correction_drops_mini_plan
     seed_archived($self);
     ok_call( $self, amend_in( $self, '.workspace/P1', 'archived', 'P-152', 'file', 'src/a.py', 'a fix' ), 'C1' );
     ok_call( $self, amend_in( $self, '.', 'approve', 'P-152', '1' ), 'approve C1' );
-    $self->eq_or_die( amend_in( $self, '.workspace/P2', 'withdraw', 'P-152', '1', 'not mine' )->{exit}, 1, 'another plan cannot withdraw P-1\'s correction' );
-    ok_call( $self, amend_in( $self, '.workspace/P1', 'withdraw', 'P-152', '1', 'done another way' ), 'P-1 withdraws C1' );
+    $self->eq_or_die( amend_in( $self, '.workspace/P2', 'withdraw', 'P-152', 'C1', 'not mine' )->{exit}, 1, 'another plan cannot withdraw P-1\'s correction' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'withdraw', 'P-152', 'C1', 'done another way' ), 'P-1 withdraws C1' );
     my ($c1) = corrections_of($DONE);
     $self->eq_or_die( $c1->{state}, 'withdrawn · done another way', 'the C line is withdrawn with its reason' );
     $self->eq_or_die( queue_corrections(), '', 'its queue line goes' );
@@ -820,7 +887,7 @@ sub test_withdraw_correction_drops_mini_plan
     my $last = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=%s', 'HEAD' )->{out};
     $self->eq_or_die( $last, "amend(withdraw): P-152 C1\n\ncurrent/amend-P152-C1.md\ndone/P152-old.md\nplans_road_map.md\n", 'one commit' );
     ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'src/b.py', 'ad hoc' ), 'C2, ad hoc' );
-    ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-152', '2', 'not needed' ), 'an ad hoc correction is withdrawn from any checkout' );
+    ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-152', 'c2', 'not needed' ), 'an ad hoc correction is withdrawn from any checkout' );
     return 1;
 }
 
@@ -850,7 +917,7 @@ sub test_correction_subjects
     ok_call( $self, amend_in( $self, '.', 'archived', 'P-152', 'file', 'b.pm', 'two' ), 'C2' );
     ok_call( $self, amend_in( $self, '.', 'approve',  'P-152', '1' ),        'approve C1' );
     ok_call( $self, amend_in( $self, '.', 'refuse',   'P-152', '2', 'no' ),  'refuse C2' );
-    ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-152', '1', 'off' ), 'withdraw C1' );
+    ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-152', 'C1', 'off' ), 'withdraw C1' );
     my @subjects = reverse split( /\n/, $self->ok_cmd( 'git', '-C', '.plans', 'log', '-5', '--format=%s' )->{out} );
     $self->eq_or_die( join( "\n", @subjects ),
         join( "\n", 'amend(archived): P-152 C1', 'amend(archived): P-152 C2', 'amend(approve): P-152 C1', 'amend(refuse): P-152 C2', 'amend(withdraw): P-152 C1' ),
@@ -883,7 +950,7 @@ sub test_payload_record_per_kind
     my %c = (
         approve  => ok_call( $self, amend_in( $self, '.', 'approve',  'P-152', '1' ),        'approve C1' ),
         refuse   => ok_call( $self, amend_in( $self, '.', 'refuse',   'P-152', '2', 'no' ),  'refuse C2' ),
-        withdraw => ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-152', '1', 'off' ), 'withdraw C1' ),
+        withdraw => ok_call( $self, amend_in( $self, '.', 'withdraw', 'P-152', 'C1', 'off' ), 'withdraw C1' ),
     );
     foreach my $action ( sort keys %c ) {
         my $e = $self->event_or_die( $c{$action}, 'amend', $action, plan_id => 'P-152', ledger => 'P-152', record => 'correction', record_id => $action eq 'refuse' ? 'C2' : 'C1' );
@@ -920,7 +987,7 @@ sub test_subjects_and_event
     }
     $self->true_or_die( $post =~ /"by": "[^"]+"/,                                   'post-amend carries by', $post );
     $self->true_or_die( $post !~ /"(?:scope|subaction|target_id|owner|why|r_num)":/, 'post-amend has no old fields', $post );
-    ok_call( $self, amend_in( $self, '.workspace/P2', 'withdraw', 'P-2', '2', 'not needed' ), 'withdraw R2' );
+    ok_call( $self, amend_in( $self, '.workspace/P2', 'withdraw', 'P-2', 'R2', 'not needed' ), 'withdraw R2' );
     ok_call( $self, amend_in( $self, '.workspace/P2', 'deviation', 'P-2', 'kept it' ), 'deviation' );
     my @subjects = split( /\n/, $self->ok_cmd( 'git', '-C', '.plans', 'log', '-7', '--format=%s' )->{out} );
     $self->eq_or_die(

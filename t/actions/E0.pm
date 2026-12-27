@@ -457,8 +457,10 @@ AAPP::Tests::register_action(
                     sub {
                         my ($doc) = @_;
                         $doc->add_sub( 'Blast Radius', '### Amendments' );
-                        return $doc->sub_append( 'Blast Radius', 'Amendments',
+                        $doc->sub_append( 'Blast Radius', 'Amendments',
                             AAPP::Doc::Ledger::deviation_render( { n => 1, date => '2026-10-18', path => 'src/b.sh', why => 'kept the old reader' } ) );
+                        return $doc->sub_append( 'Blast Radius', 'Amendments',
+                            AAPP::Doc::Ledger::deviation_render( { n => 2, date => '2026-10-18', path => '', why => 'logged by mistake', state => 'withdrawn: not a departure' } ) );
                     }
                 );
                 append( plan_file($plan), '', '## 🔍 7. Implementation Review',
@@ -528,6 +530,7 @@ AAPP::Tests::register_action(
                     member_targets  => $call->( 'status', $member, 'targets' ),
                     member_json     => $call->( 'status', $member, 'targets', 'json' ),
                     deviating       => $call->( 'status', $plan, 'amendments' ),
+                    deviating_sum   => $call->( 'status', $plan ),
                     review          => $call->( 'status', $plan, 'review' ),
                     blocked         => $call->( 'status', $stuck ),
                     done            => $call->( 'status', 'P-90' ),

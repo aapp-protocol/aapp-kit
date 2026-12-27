@@ -35,6 +35,23 @@ sub test_amendment_lines_round_trip
     return 1;
 }
 
+sub test_deviation_state
+{
+    my ($self) = @_;
+    my $force = '- **DEV-2** 2026-11-16 · `lib/x.pm` · why it departs';
+    my $gone  = "$force — withdrawn: rejected by the developer";
+    my $d     = AAPP::Doc::Ledger::deviation_parse($force);
+    $self->eq_or_die( "$d->{why}|$d->{state}", 'why it departs|', 'a deviation with no state is in force' );
+    my $w = AAPP::Doc::Ledger::deviation_parse($gone);
+    $self->eq_or_die( "$w->{n}|$w->{path}|$w->{why}|$w->{state}", '2|lib/x.pm|why it departs|withdrawn: rejected by the developer', 'a withdrawn deviation keeps its why' );
+    $self->eq_or_die( AAPP::Doc::Ledger::deviation_render($w), $gone, 'it renders back unchanged' );
+    $self->eq_or_die( AAPP::Doc::Ledger::deviation_render( { %{$d}, state => 'withdrawn: obsolete' } ), "$force — withdrawn: obsolete", 'a state is written after its why' );
+    my $plain = AAPP::Doc::Ledger::deviation_parse('- **DEV-3** 2026-11-16 · why — not a state');
+    $self->eq_or_die( "$plain->{why}|$plain->{state}", 'why — not a state|', 'only withdrawn: is a state' );
+    $self->eq_or_die( join( ',', map { AAPP::Doc::Ledger::deviation_number($_) // 'none' } qw(DEV-2 dev-2 Dev-12 2 R2 DEV-0 DEV-) ), '2,2,12,none,none,none,none', 'DEV-<n> in any case names a deviation' );
+    return 1;
+}
+
 sub test_correction_line_round_trip
 {
     my ($self) = @_;

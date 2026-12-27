@@ -130,8 +130,9 @@ sub refreshes
 }
 
 # Usage     : my @deviations = deviations($plan_doc)
-# Purpose   : A plan's deviations: '- **DEV-<n>** <date> · [`<path>` · ]<why>' under '### Amendments'.
-# Returns   : List of hash refs (n, date, path, why, line).
+# Purpose   : A plan's deviations: '- **DEV-<n>** <date> · [`<path>` · ]<why>[ — withdrawn: <reason>]'
+#             under '### Amendments'.
+# Returns   : List of hash refs (n, date, path, why, state: '' while in force, line).
 sub deviations
 {
     my ($doc) = @_;

@@ -92,6 +92,9 @@ sub test_plan_status_lists_requests
     $self->true_or_die( has( $out, '• D1 2026-10-17 · § Lifecycle' ), 'D1' );
     my $dev = run( $self, 'deviating' )->{all};
     $self->true_or_die( has( $dev, '• DEV-1 2026-10-18 · `src/b.sh` · kept the old reader' ), 'a plan lists its deviations', $dev );
+    $self->true_or_die( has( $dev, '• DEV-2 2026-10-18 · logged by mistake — withdrawn: not a departure' ), 'a withdrawn one with its state', $dev );
+    my $sum = run( $self, 'deviating_sum' )->{all};
+    $self->match_or_die( $sum, qr/Amendments  : 1 deviation(?:  →|$)/m, 'the summary counts the deviations in force only', $sum );
     return 1;
 }
 

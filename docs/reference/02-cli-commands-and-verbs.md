@@ -140,7 +140,8 @@ aapp amend request <pid> heading "<heading>" "<reason>"
 aapp amend archived <pid> file <path> [ file <path> ]... "<reason>"
 aapp amend approve <pid> <n> [ <n> ]... [ land-now ]
 aapp amend refuse <pid> <n> "<reason>"
-aapp amend withdraw <pid> <n> "<reason>"
+aapp amend withdraw <pid> R<n> "<reason>"
+aapp amend withdraw <pid> DEV-<n> "<reason>"
 aapp amend decision <pid> <n> "<reason>"
 aapp amend decision <pid> heading "<heading>" "<reason>"
 aapp amend deviation <pid> [ file <path> ] "<reason>"
@@ -148,12 +149,12 @@ aapp amend status <pid> [ json ]
 ```
 Every plan's amendments ([16. Group Amendments](16-group-amendments.md)). `<pid>` is the plan you work on; the ledger follows it: a member's and a group's own go to the group plan's `## 📋 Amendments Ledger` (a member id and its group id name one ledger), a plan in no group's to its own `### Amendments`. A request belongs to the plan that makes it.
 - `request`: the plan, from its own checkout, asks for a file outside its Target Files, or (in a group) for a correction of a group heading; `land-now` asks for the file to land at once.
-- `archived`: a small correction to an archived plan (in `done/` or `release/*/plans/`): a `C<k>` line in that plan's own `### Amendments` and a line in the plans queue's `## 🔧 Corrections`. Approved, it is made in a mini plan cut from the development branch and lands there as one commit with its own changelog line. On an archived plan, `approve`, `refuse`, `withdraw` and `status` act on its corrections (`1`, `C1` or `c1`). A change that needs new modules, a design change or a refactor is a new plan.
+- `archived`: a small correction to an archived plan (in `done/` or `release/*/plans/`): a `C<k>` line in that plan's own `### Amendments` and a line in the plans queue's `## 🔧 Corrections`. Approved, it is made in a mini plan cut from the development branch and lands there as one commit with its own changelog line. On an archived plan, `approve`, `refuse`, `withdraw` and `status` act on its corrections (`1`, `C1` or `c1`; `withdraw` takes `C1` or `c1` only). A change that needs new modules, a design change or a refactor is a new plan.
 - `approve` / `refuse`: a person or a managing agent decides; `<n>` is `73`, `R73` or `r73`, `approve` also takes ranges (`73..75`) and `all`.
-- `withdraw`: the requester closes its own unused request; an approver, an archived requester's.
+- `withdraw`: the requester closes its own unused request (`R<n>`); an approver, an archived requester's. `withdraw` names its line by its prefix (`R<n>`, `DEV-<n>`, `C<n>`); a bare number is refused, so a request and a deviation of one number cannot be confused. With `DEV-<n>` (any case) the plan's own checkout withdraws a deviation while the plan is in development or implemented: its line stays, ` — withdrawn: <reason>`; never on an archived plan.
 - `decision`: applies an approved heading request after the section is written into the group plan; `heading` without a request only while `aapp.amendmentApprovalRequired` is `false`.
 - `deviation`: logs a departure from the plan's own §2, always in its own `### Amendments`.
-- `status`: the ledger's requests and decisions, for any plan in any status.
+- `status`: the ledger's requests and decisions, and the plan's own deviations, for any plan in any status.
 - The reason is always last. At a group's `done` its file requests return to the plans that made them.
 
 ### `aapp group`
