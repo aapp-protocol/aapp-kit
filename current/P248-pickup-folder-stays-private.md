@@ -1,9 +1,9 @@
 # 🗺️ Plan P-248: Pickup Folder Stays Private
 * **Created:** 2026-12-27
 * **Last Refined:** 2026-12-27
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-248
-* **Changelog:** Changed: Pickup Folder Stays Private
+* **Changelog:** Added: the pre-commit hook refuses any file staged under .plans/pickup/ but its .gitignore and .gitkeep, so private material there stays local
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,39 +15,53 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+`.plans/pickup/` is the project's private store: transcripts, chat dumps, customer data, private notes, review RFCs and scratch files that feed the ideas in `pickup.md` but must never be published. Today only `.gitignore` rules keep it out of Git (`.plans/.gitignore` and `pickup/.gitignore`, both written by `aapp init`). An ignore rule is no gate: `git add -f`, an edited or deleted `.gitignore`, or a tool that stages ignored files publishes the folder with the next `aapp push`.
+
+Goal:
+1. **A gate:** the pre-commit hook refuses a commit that stages any file under `pickup/` except `pickup/.gitignore` and `pickup/.gitkeep`, in the `.plans` worktree and in a single checkout (`.plans/pickup/`), on every branch.
+2. **The docs say what the folder is for:** private material that feeds ideas (and hooks) and stays local; what may be copied out of it, and that nothing publishes it.
+
+`pickup.md`, the idea list, stays tracked and published: it holds the ideas, not the material behind them.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 The gate (`AAPP::Hooks::PreCommit::run`)
+- Beside the `.offline/` protection (P-75), the proven pattern: for each staged path matching `^(?:\.plans/)?pickup/` (the `.plans/` prefix only outside the `.plans` worktree, as `$plans_pre`) other than `pickup/.gitignore` and `pickup/.gitkeep`, refuse with `hook_refuse`:
+  - `'<path>' is private: files under .plans/pickup/ are never committed.`
+  - `Keep it there untracked; copy into pickup.md only what may be published.`
+  - `Unstage it with: git restore --staged -- '<path>'`
+- A staged deletion passes: removing a file that was once committed by mistake must stay possible.
+- The allow-list (`pickup/.gitignore`, `pickup/.gitkeep`) is a constant at the top of `AAPP::Hooks::PreCommit`.
+
+### 2.2 Documentation
+- `docs/concepts/04-security-and-threat-model.md`: a short section *Private material stays local*: what `.plans/pickup/` holds, the gate, and that `--no-verify` and the deployment (Layer 0) are outside it.
+- `docs/reference/02-cli-commands-and-verbs.md` (pickup): the folder's role beside `pickup.md`: detail files, `sort/` categories, scratch and RFCs, private material; never committed.
+- `CHEATSHEET.md` pillars table: the Pickup row names `.plans/pickup/` as local and private.
+- `templates/seeds/AGENTS.md`: the pickup line says files in `.plans/pickup/` stay local; their contents are never copied into a plan, a ledger, a commit message or any tracked file unless the person says so (as issue notes).
+- `lib/docs/core/pre-commit.md`: the test lines.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Tests first
+- [ ] Task 1.1: `t/core/pre-commit.t`: `test_pickup_file_refused` (a force-added `pickup/notes.md` in the `.plans` worktree, and `.plans/pickup/notes.md` in a single checkout, are refused, naming the path), `test_pickup_keep_files_pass` (`pickup/.gitignore` and `pickup/.gitkeep` commit), `test_pickup_deletion_passes` (a staged deletion of a committed `pickup/` file commits).
 
 ### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+- [ ] Task 2.1: §2.1 in `lib/AAPP/Hooks/PreCommit.pm`; contract lines in `lib/docs/core/pre-commit.md`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
-
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+- [ ] Task 3.1: §2.2 in `docs/concepts/04-security-and-threat-model.md`, `docs/reference/02-cli-commands-and-verbs.md`, `CHEATSHEET.md`, `templates/seeds/AGENTS.md`.
+- [ ] Task 3.2: `ARCHITECTURE.md`: the pre-commit checks name the pickup gate.
+- [ ] Task 3.3: Run `./aapp test strict quiet`; verify the `CHANGELOG.md` entry.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -58,24 +72,27 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> the pickup gate.
+- [ ] `t/core/pre-commit.t` -> the gate's cases.
+- [ ] `lib/docs/core/pre-commit.md` -> test lines.
+- [ ] `docs/concepts/04-security-and-threat-model.md` -> private material stays local.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> the folder's role.
+- [ ] `CHEATSHEET.md` -> Pickup pillar row.
+- [ ] `templates/seeds/AGENTS.md` -> pickup line: contents stay local.
+- [ ] `ARCHITECTURE.md` -> pre-commit checks.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Init.pm` -> the ignore rules stay as they are.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (`SKIP_BLAST_RADIUS=1`):** that switch skips the whole hook today. Default: the pickup gate runs before it, so the switch never publishes private files. Alternative: after it, as the `.offline/` check.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-27:** Plan initialized from `pickup.md`.
-* **2026-12-27:** Refined blast radius and locked module boundaries.
-
+* **2026-12-27:** Drafted.
