@@ -14,5 +14,4 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
-- [ ] #338 -> Onboarding docs give no hint that OS ownership of .agents/hooks, the hook registry and .githooks keeps agents from editing them; the threat model names file permissions at Layer 0 only (queued 2026-12-27)
 ### Low
