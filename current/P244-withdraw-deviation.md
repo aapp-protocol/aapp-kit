@@ -73,9 +73,10 @@ A deviation (`aapp amend deviation`) cannot be taken back. Requests and correcti
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-* [ ] **Question 1:** Withdraw a deviation of an archived plan too (an approver's step, as corrections), or only while the plan is in development or implemented?
+* [x] **Question 1:** Withdraw a deviation of an archived plan too (an approver's step, as corrections), or only while the plan is in development or implemented? **Answer (user, 2026-12-27):** only while in development or implemented. A done plan's ledger is never changed: after `done` squashes its commits, nothing else would show the deviation held.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 * **2026-12-27:** Drafted: withdrawing a deviation, the line kept with a state, as requests and corrections.
+* **2026-12-27:** Q1 answered: no withdrawal on an archived plan.
