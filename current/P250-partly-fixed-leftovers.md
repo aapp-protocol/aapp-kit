@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-27
 * **Target Issue:** #127
 * **Plan ID:** P-250
-* **Changelog:** Changed: Partly Fixed Leftovers
+* **Changelog:** Changed: `aapp install` copies `CHEATSHEET.md`; `aapp note pull` fetches only the notes refs the remote holds, so one missing ref no longer stops the other; `aapp init` checks a custom issue ledger through the ledger module
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -16,67 +16,117 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Three issues are half fixed by the Perl port; each has one leftover:
+
+- **#127:** `aapp install` copies `MANUAL.md` and `COOKBOOK.md` into the share folder, but not `CHEATSHEET.md`, which `MANUAL.md`, `README.md` and `COOKBOOK.md` link to.
+- **#130:** `lib/AAPP/Adoption.pm` (`_issues_schema`) checks the issue ledger's columns through `AAPP::Ledger`, but `lib/AAPP/Runner/Init.pm` (line ~552) still matches the raw text with its own regex (`\|[ \t]*(?:#|Issue ID)[ \t]*\|`) to decide whether a project's `ISSUES.md` is "custom". Two judges of one question.
+- **#176:** `AAPP::Runner::Note::pull_notes` (`lib/AAPP/Runner/Note.pm`, line ~227) fetches `refs/notes/commits` and `refs/notes/ai` in **one** `git fetch`. Git fails the whole fetch when the remote lacks either ref, so a remote holding only one of them gives nothing; the command warns ("Fetching notes from …") and merges nothing.
+
+Goal: close the three leftovers with the smallest natural change each, one implementation reused.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### 2.1 Install copies the cheat sheet (#127)
+- `lib/AAPP/Runner/Install.pm` line 25: `our @KIT_FILES = qw(COOKBOOK.md MANUAL.md);` becomes `qw(CHEATSHEET.md COOKBOOK.md MANUAL.md)`. The copy loop (line ~77) is unchanged; a missing source file is still skipped.
+- `run`'s Purpose comment already says "and the manuals": unchanged.
+- `aapp uninstall` removes the whole share folder: no change.
+- `README.md`, `MANUAL.md` and `docs/` don't list the copied files: no docs change.
+
+### 2.2 One issue ledger schema check (#130)
+- `lib/AAPP/Ledger/Issues.pm`, under the lookups (after `ids`): new `has_schema($file)`.
+  - Usage: `if ( has_schema($file) ) { ... }`.
+  - Purpose: whether the active issue ledger has one table with every `@ACTIVE_COLUMNS` column but `$BRANCH`, which is optional.
+  - Returns: 1 or 0; 0 also for a file without a table.
+  - Body: the check moved from `Adoption::_issues_schema`: `my @need = grep { $_ ne $BRANCH } @ACTIVE_COLUMNS; return eval { AAPP::Ledger::find( $file, undef, $_, '' ) foreach @need; 1 } ? 1 : 0;`
+- `lib/AAPP/Adoption.pm` `_issues_schema($root)`: keeps its contract (undef when there is no ledger file) and calls `AAPP::Ledger::Issues::has_schema($file)` instead of its own loop. Add `require AAPP::Ledger::Issues;` if the module doesn't load it yet.
+- `lib/AAPP/Runner/Init.pm` (line ~552): the condition `( read_file($issues) // '' ) !~ /\|[ \t]*(?:#|Issue ID)[ \t]*\|/` becomes `!AAPP::Ledger::Issues::has_schema($issues)`, with `require AAPP::Ledger::Issues;` beside it. The notice text stays: "Found existing custom .plans/ISSUES.md. Leaving untouched. …".
+- Behaviour change, intended: a table that has a `#` column but lacks other columns now gets the notice. Today it passes silently and the issue verbs then refuse it.
+
+### 2.3 Notes pull fetches what the remote holds (#176)
+- `lib/AAPP/Git/Remote.pm`: new `remote_refs($remote, \@refs, \%opt)`.
+  - Usage: `my ( $rc, $present ) = remote_refs( 'origin', [ 'refs/notes/commits', 'refs/notes/ai' ] );`
+  - Purpose: which of the given full ref names the remote holds, asked in one `git ls-remote <remote> <refs>…`.
+  - Returns: `( RETURN_OK, \@present )`, the refs found in the order given (exact name match on the ls-remote lines `<sha>\t<ref>`: ls-remote patterns also match suffixes); `( RETURN_FAIL, [] )` when ls-remote fails (unreachable or unknown remote).
+  - Called in list context, `AAPP::Git::list_only()` first, like `fetch`; `_run($opt)` for `dir`.
+- `lib/AAPP/Runner/Note.pm` `pull_notes`, the fetch block (lines ~224–231) becomes:
+  1. `my ( $l_rc, $present ) = AAPP::Git::Remote::remote_refs( $remote, [ map {"refs/notes/$_"} qw(commits ai) ] );`
+  2. `$l_rc` failed: warn `"Fetching notes from '$remote': " . AAPP::Git::last_error()` and set `$answer = RETURN_WARN`, as a failed fetch does today. Nothing is fetched.
+  3. `@$present` empty: `step("   • '$remote' holds no notes")`; nothing is fetched, and the answer stays OK.
+  4. Otherwise one `fetch` with only the present refs' specs, `"+$ref:refs/notes/remote/$remote/$name"`. A failure warns as today.
+  - The merge loop below is unchanged: it already skips a ref with no `refs/notes/remote/<remote>/<name>`. The comment "A remote without one of the notes refs is no failure: what it has is merged below." is reworded to describe the new steps.
+  - Note that a stale `refs/notes/remote/<remote>/<name>` from an earlier pull would still be merged; that is today's behaviour as well and stays out of scope.
+- The Purpose comment of `pull_notes` adds: only the notes refs the remote holds are fetched.
+
+### 2.4 Test inventory
+- **New:**
+  - `t/core/ledger_issues.t::test_has_schema` (Task 1.1): a full ledger gives 1; one without `Branch` gives 1; a table missing `Location` gives 0; a prose file without a table gives 0.
+  - `t/core/git/remote.t::test_remote_refs` (Task 2.1): a bare remote holding `refs/notes/commits` only gives `[refs/notes/commits]` for `[refs/notes/commits, refs/notes/ai]`; an empty bare remote gives `[]`; a path that isn't a repository returns failure.
+  - `t/verb/note.t::test_note_pull_remote_with_one_ref` (Task 2.2): a bare remote with `refs/notes/commits` only (pushed with `git push <bare> refs/notes/commits`, then the local ref deleted with `git update-ref -d refs/notes/commits`). `note pull origin` exits 0, prints no `WARN`, and restores `refs/notes/commits` locally with the note's text. A second bare remote with no notes: exit 0, output names `holds no notes`. Model it on `test_note_push_remote`.
+- **Altered:**
+  - `t/core/install.t::test_install_copies_examples_and_docs` (Task 3.1): `CHEATSHEET.md` joins the files checked in the share folder.
+  - `t/core/install.t` `@CLONE_PARTS` (line 20, Task 3.1): `CHEATSHEET.md` added, so `kit_clone` copies it.
+  - `t/core/install.t::test_init_issue_ledgers` (Task 1.2): the fresh project's `init` output (`$fresh`) holds no `Found existing custom` notice.
+- **Checked, unchanged:** `t/core/adoption.t::test_project_file_rules` (`[ISSUES-SCHEMA]` triggers and ticks as before); `t/verb/note.t::test_note_pull_refuses_without_remote`, `test_note_pull_unknown_remote_refused` (refused before any fetch: `remote_refs` runs after the remote check).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Issue ledger schema (#130)
+- [ ] Task 1.1: `lib/AAPP/Ledger/Issues.pm`: add `has_schema` (§2.2); `lib/docs/core/ledger_issues.md`: the **Lookups** bullet names `has_schema($file)` (1 when the table has every active column but the optional `Branch`, else 0), and the `test_has_schema` line goes under `## Tests` after `test_lookups`; `t/core/ledger_issues.t`: `test_has_schema` (§2.4), written first and seen failing. `lib/AAPP/Adoption.pm`: `_issues_schema` calls `has_schema`.
+- [ ] Task 1.2: `lib/AAPP/Runner/Init.pm`: the custom-ledger notice uses `has_schema` (§2.2); `t/core/install.t::test_init_issue_ledgers`: the fresh-project assertion (§2.4); `lib/docs/core/install.md` line 34: the test line adds "a fresh project's `init` says nothing about a custom ledger".
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Notes pull (#176)
+- [ ] Task 2.1: `lib/AAPP/Git/Remote.pm`: add `remote_refs` (§2.3); `lib/docs/core/git.md` `## AAPP::Git::Remote`: a bullet `remote_refs($remote, \@refs, \%opt)` -> array ref: the given refs the remote holds, in the order given, one `ls-remote`; and the `test_remote_refs` line under `## Tests` after `test_push_and_fetch`; `t/core/git/remote.t`: `test_remote_refs` (§2.4), failing first.
+- [ ] Task 2.2: `lib/AAPP/Runner/Note.pm`: `pull_notes` fetch block (§2.3); `lib/docs/verbs/note.md`: line 10 (`note pull`) adds "only the notes refs the remote holds; a remote with none says so", the `pull` effect (line ~42) the same, and the `test_note_pull_remote_with_one_ref` line after `test_note_pull_unknown_remote_refused`; `t/verb/note.t`: `test_note_pull_remote_with_one_ref` (§2.4), failing first.
+- [ ] Task 2.3: `docs/reference/05-ai-attribution-and-notes.md` line 88: the `aapp note pull` bullet adds that only the notes refs the remote holds are fetched, and a remote without notes is reported, not a failure. `.agents/CODEMAP.md` line 31: `` `Remote` (fetch, pull, push, clone) `` becomes `` `Remote` (fetch, pull, push, clone, `remote_refs`) ``.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Install (#127)
+- [ ] Task 3.1: `lib/AAPP/Runner/Install.pm`: `@KIT_FILES` adds `CHEATSHEET.md` (§2.1); `t/core/install.t`: `@CLONE_PARTS` and `test_install_copies_examples_and_docs` (§2.4); `lib/docs/core/install.md` line 41: "copies `examples/`, `docs/`, `CHEATSHEET.md`, `COOKBOOK.md` and `MANUAL.md`".
 
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+### Phase 4: Verification
+- [ ] Task 4.1: `grep -rn` `_issues_schema`, `Issue ID`, `KIT_FILES`, `CLONE_PARTS`, `refs/notes/remote` across `lib`, `t`, `docs`, `.agents/CODEMAP.md`: every hit agrees with §2. Run `aapp test` in the plan's checkout: green.
+- [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
-> **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Ledger/Issues.pm` -> `has_schema` (Task 1.1).
+- [ ] `lib/AAPP/Adoption.pm` -> `_issues_schema` reuses `has_schema` (Task 1.1).
+- [ ] `lib/docs/core/ledger_issues.md` -> Lookups bullet and test line (Task 1.1).
+- [ ] `t/core/ledger_issues.t` -> `test_has_schema` (Task 1.1).
+- [ ] `lib/AAPP/Runner/Init.pm` -> custom-ledger notice through `has_schema` (Task 1.2).
+- [ ] `lib/docs/core/install.md` -> `test_init_issue_ledgers` and `test_install_copies_examples_and_docs` lines (Tasks 1.2, 3.1).
+- [ ] `t/core/install.t` -> fresh-init assertion, `@CLONE_PARTS`, cheat sheet check (Tasks 1.2, 3.1).
+- [ ] `lib/AAPP/Git/Remote.pm` -> `remote_refs` (Task 2.1).
+- [ ] `lib/docs/core/git.md` -> `remote_refs` bullet and test line (Task 2.1).
+- [ ] `t/core/git/remote.t` -> `test_remote_refs` (Task 2.1).
+- [ ] `lib/AAPP/Runner/Note.pm` -> `pull_notes` fetches the present refs (Task 2.2).
+- [ ] `lib/docs/verbs/note.md` -> pull wording and test line (Task 2.2).
+- [ ] `t/verb/note.t` -> `test_note_pull_remote_with_one_ref` (Task 2.2).
+- [ ] `docs/reference/05-ai-attribution-and-notes.md` -> `note pull` bullet (Task 2.3).
+- [ ] `.agents/CODEMAP.md` -> `Remote` clause names `remote_refs` (Task 2.3).
+- [ ] `lib/AAPP/Runner/Install.pm` -> `@KIT_FILES` adds `CHEATSHEET.md` (Task 3.1).
+- [ ] `CHANGELOG.md` -> the plan's entry, written by `aapp commit`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Ledger.pm` -> the base `find` is reused as is.
+- [ ] `lib/AAPP/Runner/Uninstall.pm` -> removes the whole share folder; nothing to change.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-12-27:** Plan initialized from `pickup.md`.
-* **2026-12-27:** Refined blast radius and locked module boundaries.
-
+* **2026-12-27:** Promoted from #127 with #130 and #176; each leftover located in the code, with its callers, tests and contract lines.
