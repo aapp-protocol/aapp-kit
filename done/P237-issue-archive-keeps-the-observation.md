@@ -6,26 +6,11 @@
 * **Changelog:** Changed: the issue archive keeps an issue's Location and Symptom / Problem
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🏁 Implemented
+* **Status:** ✅ Done
 * **Base:** `7575ec41` (develop)
 * **Worktree:** .workspace/P237 (plan/P237-issue-archive-keeps-the-observation)
-* **Commits:** `8dbeb6ce`, `0fe55b1b`, `acc3548d`, `09f0ba7f`
+* **Commits:** `3dad5b79`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
-<!-- AAPP-INVARIANTS v0.9.0 -->
-> ### ⚡ Critical Execution Invariants (Read Before Writing Code)
-> 1. **Blast Radius Lock**: You are strictly confined to the files listed under `### 📂 Target Files`. If write-guard refuses an edit, **do NOT bypass it** with shell scripts or sed — ask the user to add the file to Target Files first.
-> 2. **Changelog Requirement**: Every commit touching source code **must** update `CHANGELOG.md` (or `.plans/CHANGELOG.md`). Run syntax checks and automated tests *before* updating the changelog.
-> 3. **Attribution Trailer**: Respect configured repo attribution (`git config aapp.aiAttribution`: `none | lax | strict | notes`). When operating in `lax` or `strict` mode, AI commits must carry standard emailless semantic trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`). Synthetic emails are forbidden.
-> 4. **Plan-Bound Commits**: Commit implementation with `aapp commit [ note "<text>" ] [ agent <Agent> vendor <Vendor> model <Model> ] "<msg>"` (or set `AAPP_AGENT_*`) so the plan records its commits. Never stage or commit the plan file yourself — the helper commits it alone. `aapp done` archives only recorded work.
-> 5. **Mid-Execution Bugs**:
->    - *Non-blocking* (a bug, gap or stale text, including outside your Target Files): do not fix it; log it as an issue (`aapp issue log <sev> <type> file <path> [ file <path> ]... "<symptom>"`) and continue your plan.
->    - *Blocking and unrelated to this plan's change* (even in one of your own Target Files): run `aapp issue hotfix file <path> [ file <path> ]... "<symptom>"` (`plan` after `hotfix` when it clearly needs its own plan) and stop; it logs the issue, queues it and blocks this plan (in a single checkout it also stashes your uncommitted work in those files). The fix runs in the main checkout (`aapp issue fix next-blocker`).
->    - *Caused by this plan's change, or in code it must rewrite anyway*: that is plan work; fix it here.
-> 6. **User Documentation Sync**: If your implementation introduces or alters user-facing behavior, CLI commands/options, configuration flags, or operational workflows, you **must** update documentation in accordance with the locations and conventions defined in `.agents/PROJECT.MD` (e.g. `MANUAL.md`, `README.md`, or `docs/`). End users and adopters must never be left guessing about new or changed system behavior. Documentation files and `.agents/PROJECT.MD` are always-allowed workspace invariants.
-> 7. **Architecture & Codemap Sync**: If your implementation introduces new files, functions, CLI verbs, or alters architectural boundaries, you **must** update `ARCHITECTURE.md` and `.agents/CODEMAP.md` (or repo-root `CODEMAP.md`). Both files are always-allowed workspace invariants. A group member (`* **Group:**`) leaves both to its group plan's `## Architecture & Codemap` section, which the group's `done` applies.
-> 8. **Fail-Closed Invariant**: Silent fallbacks (`|| true`, `|| pwd`, unchecked defaults, empty catch blocks) are strictly prohibited. Every operation must fail closed with a clear diagnostic unless a fallback is explicitly justified in code comments and registered under §2's Fallback Inventory.
-> 9. **Execution Scratchpad (Optional Helper)**: Use `.plans/pickup/scratch/<plan-id>.md` as a shared working board when a task benefits from it—jotting notes, edge cases, or breaking a large §3 task into micro-tasks to resume across sessions or delegate to subagents (tick the §3 task only once its micro-tasks are verified). Check it when resuming if non-empty, and update its `Handoff State` before yielding. Out-of-scope findings still follow Invariant 5 at once, and anything that must last goes into the plan or a commit before done/abort removes the file; never cite the scratch file in a plan, a commit or the changelog.
-> 10. **Project Rules**: Apply every rule in `.agents/PROJECT.MD` while implementing: its conventions, checks and documentation targets bind this plan as much as the invariants above.
 <!-- AAPP-PROTOCOL:END -->
 
 ---
@@ -126,9 +111,9 @@ Test inventory: `t/core/ledger_issues.t`, `t/core/issue_ledger.t`, `t/verb/issue
 - [ ] `.plans/done/000-issues-archive.md` -> And every other ledger of this repository: brought over by aapp-adm after `done` (§2.4), never by hand.
 
 ### Amendments
-- **R1** 2026-12-27 · P-237 · `lib/docs/verbs/issue.md` · close's archive row form names the observation; contract line for test_close_keeps_the_observation — approved (Lorand Veres)
-- **R2** 2026-12-27 · P-237 · `lib/docs/core/issue_ledger.md` · ledger_archive_row contract names the observation the archived row keeps — approved (Lorand Veres)
-- **R3** 2026-12-27 · P-237 · `lib/docs/verbs/offline.md` · contract line for the offline sync test of a closed issue's observation — approved (Lorand Veres)
+- **R1** 2026-12-27 · P-237 · `lib/docs/verbs/issue.md` · close's archive row form names the observation; contract line for test_close_keeps_the_observation — closed · unused
+- **R2** 2026-12-27 · P-237 · `lib/docs/core/issue_ledger.md` · ledger_archive_row contract names the observation the archived row keeps — closed · unused
+- **R3** 2026-12-27 · P-237 · `lib/docs/verbs/offline.md` · contract line for the offline sync test of a closed issue's observation — closed · unused
 - **DEV-1** 2026-12-27 · `.agents/CODEMAP.md` · Issue Records names no archive row; the observation note sits on the Relocation Invariant line, which names the archive
 - **DEV-2** 2026-12-27 · R1-R3 landed in acc3548d with the tests and fixtures, not one commit each; their state stays approved (#332)
 
@@ -140,6 +125,7 @@ Test inventory: `t/core/ledger_issues.t`, `t/core/issue_ledger.t`, `t/verb/issue
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-27:** Plan implementation completed and archived to done/.
 * **2026-12-27:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-12-25:** Drafted: the archive row keeps the active row's Location and Symptom / Problem.
 

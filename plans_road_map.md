@@ -11,5 +11,4 @@
 ## 📋 Queued
 ### 🔺 Top
 ### Normal
-- `P-237` Issue Archive Keeps The Observation (queued 2026-12-25)
 ### Low
