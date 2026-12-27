@@ -6,7 +6,7 @@
 * **Changelog:** Changed: `aapp install` copies `CHEATSHEET.md`; `aapp note pull` fetches only the notes refs the remote holds, so one missing ref no longer stops the other; `aapp init` checks a custom issue ledger through the ledger module
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Also Closes:** #130, #176
 * **Base:** `a9641267` (develop)
 * **Worktree:** .workspace/P250 (plan/P250-partly-fixed-leftovers)
@@ -97,20 +97,20 @@ Goal: close the three leftovers with the smallest natural change each, one imple
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Issue ledger schema (#130)
-- [ ] Task 1.1: `lib/AAPP/Ledger/Issues.pm`: add `has_schema` (§2.2); `lib/docs/core/ledger_issues.md`: the **Lookups** bullet names `has_schema($file)` (1 when the table has every active column but the optional `Branch`, else 0), and the `test_has_schema` line goes under `## Tests` after `test_lookups`; `t/core/ledger_issues.t`: `test_has_schema` (§2.4), written first and seen failing. `lib/AAPP/Adoption.pm`: `_issues_schema` calls `has_schema`.
-- [ ] Task 1.2: `lib/AAPP/Runner/Init.pm`: the custom-ledger notice uses `has_schema` (§2.2); `t/core/install.t::test_init_issue_ledgers`: the fresh-project assertion (§2.4); `lib/docs/core/install.md` line 34: the test line adds "a fresh project's `init` says nothing about a custom ledger".
+- [x] Task 1.1: `lib/AAPP/Ledger/Issues.pm`: add `has_schema` (§2.2); `lib/docs/core/ledger_issues.md`: the **Lookups** bullet names `has_schema($file)` (1 when the table has every active column but the optional `Branch`, else 0), and the `test_has_schema` line goes under `## Tests` after `test_lookups`; `t/core/ledger_issues.t`: `test_has_schema` (§2.4), written first and seen failing. `lib/AAPP/Adoption.pm`: `_issues_schema` calls `has_schema`.
+- [x] Task 1.2: `lib/AAPP/Runner/Init.pm`: the custom-ledger notice uses `has_schema` (§2.2); `t/core/install.t::test_init_issue_ledgers`: the fresh-project assertion (§2.4); `lib/docs/core/install.md` line 34: the test line adds "a fresh project's `init` says nothing about a custom ledger".
 
 ### Phase 2: Notes pull (#176)
-- [ ] Task 2.1: `lib/AAPP/Git/Remote.pm`: add `remote_refs` (§2.3); `lib/docs/core/git.md` `## AAPP::Git::Remote`: a bullet `remote_refs($remote, \@refs, \%opt)` -> array ref: the given refs the remote holds, in the order given, one `ls-remote`; and the `test_remote_refs` line under `## Tests` after `test_push_and_fetch`; `t/core/git/remote.t`: `test_remote_refs` (§2.4), failing first.
-- [ ] Task 2.2: `lib/AAPP/Runner/Note.pm`: `pull_notes` fetch block (§2.3); `lib/docs/verbs/note.md`: line 10 (`note pull`) adds "only the notes refs the remote holds; a remote with none says so", the `pull` effect (line ~42) the same, and the `test_note_pull_remote_with_one_ref` line after `test_note_pull_unknown_remote_refused`; `t/verb/note.t`: `test_note_pull_remote_with_one_ref` (§2.4), failing first.
-- [ ] Task 2.3: `docs/reference/05-ai-attribution-and-notes.md` line 88: the `aapp note pull` bullet adds that only the notes refs the remote holds are fetched, and a remote without notes is reported, not a failure. `.agents/CODEMAP.md` line 31: `` `Remote` (fetch, pull, push, clone) `` becomes `` `Remote` (fetch, pull, push, clone, `remote_refs`) ``.
+- [x] Task 2.1: `lib/AAPP/Git/Remote.pm`: add `remote_refs` (§2.3); `lib/docs/core/git.md` `## AAPP::Git::Remote`: a bullet `remote_refs($remote, \@refs, \%opt)` -> array ref: the given refs the remote holds, in the order given, one `ls-remote`; and the `test_remote_refs` line under `## Tests` after `test_push_and_fetch`; `t/core/git/remote.t`: `test_remote_refs` (§2.4), failing first.
+- [x] Task 2.2: `lib/AAPP/Runner/Note.pm`: `pull_notes` fetch block (§2.3); `lib/docs/verbs/note.md`: line 10 (`note pull`) adds "only the notes refs the remote holds; a remote with none says so", the `pull` effect (line ~42) the same, and the `test_note_pull_remote_with_one_ref` line after `test_note_pull_unknown_remote_refused`; `t/verb/note.t`: `test_note_pull_remote_with_one_ref` (§2.4), failing first.
+- [x] Task 2.3: `docs/reference/05-ai-attribution-and-notes.md` line 88: the `aapp note pull` bullet adds that only the notes refs the remote holds are fetched, and a remote without notes is reported, not a failure. `.agents/CODEMAP.md` line 31: `` `Remote` (fetch, pull, push, clone) `` becomes `` `Remote` (fetch, pull, push, clone, `remote_refs`) ``.
 
 ### Phase 3: Install (#127)
-- [ ] Task 3.1: `lib/AAPP/Runner/Install.pm`: `@KIT_FILES` adds `CHEATSHEET.md` (§2.1); `t/core/install.t`: `@CLONE_PARTS` and `test_install_copies_examples_and_docs` (§2.4); `lib/docs/core/install.md` line 41: "copies `examples/`, `docs/`, `CHEATSHEET.md`, `COOKBOOK.md` and `MANUAL.md`".
+- [x] Task 3.1: `lib/AAPP/Runner/Install.pm`: `@KIT_FILES` adds `CHEATSHEET.md` (§2.1); `t/core/install.t`: `@CLONE_PARTS` and `test_install_copies_examples_and_docs` (§2.4); `lib/docs/core/install.md` line 41: "copies `examples/`, `docs/`, `CHEATSHEET.md`, `COOKBOOK.md` and `MANUAL.md`".
 
 ### Phase 4: Verification
-- [ ] Task 4.1: `grep -rn` `_issues_schema`, `Issue ID`, `KIT_FILES`, `CLONE_PARTS`, `refs/notes/remote` across `lib`, `t`, `docs`, `.agents/CODEMAP.md`: every hit agrees with §2. Run `aapp test` in the plan's checkout: green.
-- [ ] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 4.1: `grep -rn` `_issues_schema`, `Issue ID`, `KIT_FILES`, `CLONE_PARTS`, `refs/notes/remote` across `lib`, `t`, `docs`, `.agents/CODEMAP.md`: every hit agrees with §2. Run `aapp test` in the plan's checkout: green.
+- [x] Task 4.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
