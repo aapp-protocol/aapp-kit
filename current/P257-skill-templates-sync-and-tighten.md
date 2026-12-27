@@ -6,7 +6,7 @@
 * **Changelog:** Changed: sync skill and plan templates and hook registry header with current CLI contracts and tighten ambiguous agent instructions
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Also Closes:** #344
 * **Base:** `5ee923ff` (develop)
 * **Worktree:** .workspace/P257 (plan/P257-skill-templates-sync-and-tighten)
@@ -172,9 +172,9 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 
 ## 🔍 7. Implementation Review
 - **F1** 2026-12-27 · Lorand Veres · `templates/documents/plan-template.md` · The §5 example '* [x] **Question 1:** [Original question] — **Decision:** [decision taken]' is a real list line: aapp draft copies it into every new plan as a fake answered question; freeze passes it (it checks only open [ ] lines) and the new 'never delete answered questions' rule tells agents to keep it. Move the [x] form into the italic guidance text; same in group-template.md. — done
-- **F2** 2026-12-27 · Lorand Veres · `templates/skills/aapp-hooks/registry.tsv` · The new header line calls on-pickup an 'In-transaction action delegate'; AAPP::Hook runs it in notify mode by default (it brings ideas into pickup.md before a pickup commit or list; a failure puts the file back, never vetoes). Word it as Hook.pm's catalog does. — planned
+- **F2** 2026-12-27 · Lorand Veres · `templates/skills/aapp-hooks/registry.tsv` · The new header line calls on-pickup an 'In-transaction action delegate'; AAPP::Hook runs it in notify mode by default (it brings ideas into pickup.md before a pickup commit or list; a failure puts the file back, never vetoes). Word it as Hook.pm's catalog does. — done
 
 ## 🧩 8. Review Fixes
 - [x] F1: Move [x] example into italic guidance in plan-template.md and group-template.md
-- [ ] F2: Reword on-pickup in registry.tsv to match Hook.pm catalog
+- [x] F2: Reword on-pickup in registry.tsv to match Hook.pm catalog
 
