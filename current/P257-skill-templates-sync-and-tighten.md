@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-27
 * **Target Issue:** none
 * **Plan ID:** P-257
-* **Changelog:** Changed: sync skill templates and hook registry header with current CLI contracts and tighten ambiguous agent instructions
+* **Changelog:** Changed: sync skill and plan templates and hook registry header with current CLI contracts and tighten ambiguous agent instructions
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -17,7 +17,7 @@
 ## 1. Context & Architectural Goal
 Several skill templates under `templates/skills/` have drifted from the current Perl CLI contracts (`lib/AAPP/Runner/*.pm`) and contain loose wording that leaves room for autonomous agent misinterpretation (such as optional-looking required arguments, unguarded release flags, or unclear HITL stop boundaries). In addition, `templates/skills/aapp-hooks/registry.tsv` omits recently shipped events such as `on-pickup`, `pre-release`, and `post-release`.
 
-This plan brings all drifted skill templates and the hook registry template back into exact parity with the current kit, tightens ambiguous wording into explicit fail-closed instructions, and adds regression checks in `t/core/install.t`.
+This plan brings all drifted skill templates, the hook registry template, and the plan templates' Open Questions wording back into exact parity with the current kit, tightens ambiguous instructions into explicit fail-closed rules, and adds regression checks in `t/core/install.t`.
 
 ---
 
@@ -35,6 +35,7 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
    - Update frontmatter `argument-hint` to `"<plan-id or plan-name>"`.
    - Replace `aapp freeze [target]` and the false claim that omitting `<target>` prompts or selects candidates (`Freeze.pm` enforces `count => 'one'`). Use `aapp freeze <id>` and state: if invoked without an ID, list incubator plans with `aapp plan list` and ask the user which plan to freeze; never guess or pick one automatically.
    - Tighten Step 0: if `.plans/pickup/scratch/<plan-id>.md` holds unresolved findings or missing targets, stop and update the plan with `aapp plan commit <plan-id> "<what changed>"` before freezing, because `start` overwrites the file.
+   - Tighten the **Unresolved Open Questions** diagnostic: when the user answers a question, mark it `[x]` with the decision taken (never delete answered questions from §5).
 
 3. `templates/skills/aapp-start/SKILL.md`:
    - Update frontmatter `argument-hint` to `"<plan-id or plan-name>"`.
@@ -75,11 +76,17 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 ### 2.2 Hook Registry Template (`templates/skills/aapp-hooks/registry.tsv`)
 - Add `on-pickup`, `pre-release`, and `post-release` to the header event overview, and add a pointer line (`Run 'aapp hooks events' for the full catalog.`) so the template header stays accurate without duplicating every observer event.
 
-### 2.3 Regression Checks (`t/core/install.t`)
-- Extend `test_skill_frontmatter` / `test_skill_sync_and_pruning` in `t/core/install.t` to assert:
+### 2.3 Plan Templates Open Questions Preservation (`templates/documents/plan-template.md`, `templates/documents/group-template.md`)
+- Replace the ambiguous §5 guidance in `templates/documents/plan-template.md` (and add matching guidance to `templates/documents/group-template.md`) so agents never clear answered questions:
+  - Clarify that `*(None — design is fully specified)*` is only for plans that have no open questions at draft time, and agents must not invent already-decided questions or answer them themselves.
+  - Explicitly require: once the developer answers a question, **do NOT delete it** — check it off (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail remains in the plan.
+
+### 2.4 Regression Checks (`t/core/install.t`)
+- Extend `test_skill_frontmatter` / `test_skill_sync_and_pruning` / `test_template_shapes` in `t/core/install.t` to assert:
   - `aapp-pause/SKILL.md` frontmatter `argument-hint` uses `hold`.
   - `aapp-freeze/SKILL.md` and `aapp-start/SKILL.md` require `<id>` (no `[target]` optional syntax).
   - `aapp-release/SKILL.md` references `.agents/AGENTS.md` (not `.plans/current/P38-`) and includes the `check`-default / explicit-token safety guard.
+  - `templates/documents/plan-template.md` instructs marking answered questions `[x]` with the decision and forbids deleting them.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -96,6 +103,7 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 - [ ] Task 1.4: Update `templates/skills/aapp-plan/SKILL.md` and `templates/skills/aapp-digest/SKILL.md` (all live statuses, forbid amending in-development/implemented plans, replace `ISSUE-004` with `#<num>`, stop after logging small issues).
 - [ ] Task 1.5: Update `templates/skills/aapp-done/SKILL.md`, `templates/skills/aapp-fix/SKILL.md`, `templates/skills/aapp-status/SKILL.md`, and `templates/skills/aapp-tdd/SKILL.md` (argument hints, test-before-tick/commit rules, next-action clarity, TDD HITL yield).
 - [ ] Task 1.6: Update `templates/skills/aapp-hooks/registry.tsv` (add `on-pickup`, `pre-release`, `post-release` and pointer to `aapp hooks events`).
+- [ ] Task 1.7: Update `## ❓ 5. Open Questions` guidance in `templates/documents/plan-template.md` and `templates/documents/group-template.md` to forbid deleting answered questions and require `[x]` + recorded decision.
 
 ### Phase 2: Regression Tests & Verification
 - [ ] Task 2.1: Add frontmatter and contract assertions in `t/core/install.t`.
@@ -119,7 +127,9 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 - [ ] `templates/skills/aapp-status/SKILL.md` -> Tighten next-action guidance after verbatim briefing.
 - [ ] `templates/skills/aapp-tdd/SKILL.md` -> Tighten `argument-hint` and add post-TDD HITL yield rule.
 - [ ] `templates/skills/aapp-hooks/registry.tsv` -> Add missing events (`on-pickup`, `pre-release`, `post-release`) and `aapp hooks events` pointer.
-- [ ] `t/core/install.t` -> Add assertions for tightened skill frontmatter and CLI contract parity.
+- [ ] `templates/documents/plan-template.md` -> Tighten §5 Open Questions wording so answered questions are marked `[x]` with the decision taken and never deleted.
+- [ ] `templates/documents/group-template.md` -> Add matching §5 Open Questions preservation wording.
+- [ ] `t/core/install.t` -> Add assertions for tightened skill frontmatter, CLI contract parity, and plan-template §5 wording.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.agents/skills/` -> Guard Section 2 self-protected; synced via `aapp init` after template changes land.
@@ -135,3 +145,4 @@ Update the following ten template files (leaving `aapp`, `aapp-review`, and `pla
 ## 📦 6. Change Log & Refinement History
 * **2026-12-27:** Plan initialized via `aapp draft skill-templates-sync-and-tighten`.
 * **2026-12-27:** Authored blueprint covering all 10 drifted/ambiguous skill templates, `registry.tsv`, and `t/core/install.t` regression checks.
+* **2026-12-27:** Added `templates/documents/plan-template.md` and `templates/documents/group-template.md` §5 Open Questions preservation wording (mark answered `[x]` with decision; never delete).
