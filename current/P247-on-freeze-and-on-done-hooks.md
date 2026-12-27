@@ -133,8 +133,8 @@ Goal:
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
 * [x] **Question 1 (`pre-issue` gate):** left out: the issue tracker plugin is asked before each issue action writes anything, and its refusal changes nothing; it already gates, imports and exports issues. Decided 2026-12-27.
-* [ ] **Question 2 (`on-freeze` in freeze-start):** Default: it runs, before `on-start`, in the one freeze-start transaction. Alternative: freeze-start runs `on-start` only.
-* [ ] **Question 3 (an `on-done` handler's own changes):** Default: tracked files it changes in the plans worktree go into the done commit, as an `on-refine` handler's edit lands in the draft's commit. Alternative: the kit commits only its own paths; the handler commits its own.
+* [x] **Question 2 (`on-freeze` in freeze-start):** it runs, before `on-start`, in the one freeze-start transaction. Decided 2026-12-27.
+* [x] **Question 3 (an `on-done` handler's own changes):** tracked files it changes in the plans worktree go into the done commit, as an `on-refine` handler's edit lands in the draft's commit. Decided 2026-12-27.
 
 ---
 
