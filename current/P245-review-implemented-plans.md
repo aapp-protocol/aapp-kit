@@ -6,7 +6,7 @@
 * **Changelog:** Changed: the review skill and docs cover reviewing an implemented plan
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `3dad5b79` (develop)
 * **Worktree:** .workspace/P245 (plan/P245-review-implemented-plans)
 * **Commits:** `fb8cce97`, `56aa7d59`, `f84dd7d1`, `7703deee`, `79eceb94`, `744ed754`
@@ -53,18 +53,18 @@ Since P-242 an implementation review takes a plan that is ⚡ In Development or 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Skill
-- [ ] Task 1.1: `templates/skills/aapp-review/SKILL.md`: the `description:` line, Step 1 and Step 3 name 🏁 Implemented and the reopen/return switch.
+- [x] Task 1.1: `templates/skills/aapp-review/SKILL.md`: the `description:` line, Step 1 and Step 3 name 🏁 Implemented and the reopen/return switch.
 
 ### Phase 2: User documentation
-- [ ] Task 2.1: `docs/reference/21-review-process.md`: the intro names both Statuses.
-- [ ] Task 2.2: `docs/reference/14-agent-skills-and-slash-commands.md`: both `aapp-review` rows.
-- [ ] Task 2.3: `docs/recipes/workflows/plan-and-code-review.md`: the Goal line, the Prerequisites line and the Part 3 step for an implemented plan.
-- [ ] Task 2.4: `CHEATSHEET.md`: the `review flag` row signs into a ⚡ or 🏁 plan's §7.
-- [ ] Task 2.5: `ARCHITECTURE.md`: the `Review.pm` line says signed findings and fixes in development or implemented.
+- [x] Task 2.1: `docs/reference/21-review-process.md`: the intro names both Statuses.
+- [x] Task 2.2: `docs/reference/14-agent-skills-and-slash-commands.md`: both `aapp-review` rows.
+- [x] Task 2.3: `docs/recipes/workflows/plan-and-code-review.md`: the Goal line, the Prerequisites line and the Part 3 step for an implemented plan.
+- [x] Task 2.4: `CHEATSHEET.md`: the `review flag` row signs into a ⚡ or 🏁 plan's §7.
+- [x] Task 2.5: `ARCHITECTURE.md`: the `Review.pm` line says signed findings and fixes in development or implemented.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Check every command and message the docs quote against `aapp help review full` and `lib/docs/verbs/review.md`; run `./aapp test file template_sync verb_contracts doc_links`.
-- [ ] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: Check every command and message the docs quote against `aapp help review full` and `lib/docs/verbs/review.md`; run `./aapp test file template_sync verb_contracts doc_links`.
+- [x] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
