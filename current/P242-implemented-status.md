@@ -178,6 +178,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - **R5** 2026-12-27 · P-242 · `t/core/plan_resolver.t` · health pair7 counts implemented plans — pending
 - **R6** 2026-12-27 · P-242 · `lib/docs/core/plan_resolver.md` · contract line for the pair7 implemented test — pending
 - **R7** 2026-12-27 · P-242 · `t/verb/issue.t` · issue close names an implemented plan listing a fixed file — pending
+- **R8** 2026-12-27 · P-242 · `lib/docs/verbs/issue.md` · contract line for the implemented listing test — pending
 
 ---
 
