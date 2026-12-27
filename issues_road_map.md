@@ -14,4 +14,5 @@
 ### 🔺 Urgent
 ### Normal
 - [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
+- [ ] #337 -> CHEATSHEET.md plan status section says five words and omits 🏁 Implemented; the kit has six plan statuses (queued 2026-12-27)
 ### Low
