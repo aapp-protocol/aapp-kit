@@ -7,7 +7,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🏁 Implemented
-* **Base:** `3dad5b79` (develop)
+* **Base:** `c18dc03a` (develop)
 * **Worktree:** .workspace/P244 (plan/P244-withdraw-deviation)
 * **Commits:** `95ffb73c`, `7747295d`, `9231b3a3`, `f4026d73`, `d4a66c13`, `9aff67f0`, `adc96dc4`, `c11f3354`, `1141c064`, `1a37a3af`, `1796e564`, `050b9437`, `0b8f0257`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
