@@ -6,7 +6,7 @@
 * **Changelog:** Added: the pre-commit hook refuses any file staged under .plans/pickup/ but its .gitignore and .gitkeep; pickup draft, delete and commit commit pickup.md only
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Also Closes:** #340
 * **Base:** `fb3e60d3` (develop)
 * **Worktree:** .workspace/P248 (plan/P248-pickup-folder-stays-private)
@@ -75,18 +75,18 @@ Goal:
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Tests first
-- [ ] Task 1.1: `t/core/pre-commit.t`: `test_pickup_file_refused` (a force-added `pickup/notes.md` in the `.plans` worktree, and `.plans/pickup/notes.md` in a single checkout, are refused, naming the path), `test_pickup_keep_files_pass` (`pickup/.gitignore` and `pickup/.gitkeep` commit), `test_pickup_deletion_passes` (a staged deletion of a committed `pickup/` file commits).
-- [ ] Task 1.2: `t/verb/pickup.t`: `test_draft_detail_file_stays_local` (with `pickup/.gitignore` in place, `draft … plan` commits, and the copied file is untracked), `test_delete_detail_file_after_commit` (the commit holds `pickup.md` alone; the file is gone after it; a refused commit keeps file and line), `test_commit_leaves_pickup_folder` (a changed tracked `pickup/` file is not in the `pickup(commit)` commit).
+- [x] Task 1.1: `t/core/pre-commit.t`: `test_pickup_file_refused` (a force-added `pickup/notes.md` in the `.plans` worktree, and `.plans/pickup/notes.md` in a single checkout, are refused, naming the path), `test_pickup_keep_files_pass` (`pickup/.gitignore` and `pickup/.gitkeep` commit), `test_pickup_deletion_passes` (a staged deletion of a committed `pickup/` file commits).
+- [x] Task 1.2: `t/verb/pickup.t`: `test_draft_detail_file_stays_local` (with `pickup/.gitignore` in place, `draft … plan` commits, and the copied file is untracked), `test_delete_detail_file_after_commit` (the commit holds `pickup.md` alone; the file is gone after it; a refused commit keeps file and line), `test_commit_leaves_pickup_folder` (a changed tracked `pickup/` file is not in the `pickup(commit)` commit).
 
 ### Phase 2: Core Implementation
-- [ ] Task 2.1: §2.1 in `lib/AAPP/Hooks/PreCommit.pm`; contract lines in `lib/docs/core/pre-commit.md`.
-- [ ] Task 2.2: §2.2 in `lib/AAPP/Runner/Pickup/Draft.pm`, `lib/AAPP/Runner/Pickup/Delete.pm` and `lib/AAPP/Runner/Pickup/Commit.pm`; contract lines in `lib/docs/verbs/pickup.md`.
+- [x] Task 2.1: §2.1 in `lib/AAPP/Hooks/PreCommit.pm`; contract lines in `lib/docs/core/pre-commit.md`.
+- [x] Task 2.2: §2.2 in `lib/AAPP/Runner/Pickup/Draft.pm`, `lib/AAPP/Runner/Pickup/Delete.pm` and `lib/AAPP/Runner/Pickup/Commit.pm`; contract lines in `lib/docs/verbs/pickup.md`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: §2.3 in `docs/concepts/04-security-and-threat-model.md`, `docs/reference/02-cli-commands-and-verbs.md`, `CHEATSHEET.md`, `templates/seeds/AGENTS.md`.
-- [ ] Task 3.2: `ARCHITECTURE.md`: the pre-commit checks name the pickup gate.
-- [ ] Task 3.3: Run `./aapp test strict quiet`; verify the `CHANGELOG.md` entry.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: §2.3 in `docs/concepts/04-security-and-threat-model.md`, `docs/reference/02-cli-commands-and-verbs.md`, `CHEATSHEET.md`, `templates/seeds/AGENTS.md`.
+- [x] Task 3.2: `ARCHITECTURE.md`: the pre-commit checks name the pickup gate.
+- [x] Task 3.3: Run `./aapp test strict quiet`; verify the `CHANGELOG.md` entry.
+- [x] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
