@@ -6,7 +6,7 @@
 * **Changelog:** Added: on-freeze, on-done and on-pickup action delegates; every hook run, its exit code and a failure's output in aapp.logFile, set on the first run
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `61c6b923` (develop)
 * **Worktree:** .workspace/P247 (plan/P247-on-freeze-and-on-done-hooks)
 * **Commits:** `b1243c01`, `186ef2d4`, `05d8ef5a`, `31495ce6`, `399a49bf`, `b0d5d324`, `5747016c`, `1ecfc925`
@@ -85,26 +85,26 @@ Goal:
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
 ### Phase 1: Tests first
-- [ ] Task 1.1: `t/verb/plan/freeze.t`: `test_on_freeze_refusal_restores_plan` (a refusing `on-freeze` leaves the plan unfrozen and no commit) and `test_on_freeze_runs_before_commit` (the handler's plan edit is in the freeze commit).
-- [ ] Task 1.2: `t/verb/plan/freeze-start.t`: `test_on_freeze_refusal_starts_nothing` (no lock, no worktree, no commit; `on-start` not run).
-- [ ] Task 1.3: `t/verb/plan/done.t`: `test_on_done_refusal_restores_archive` (plan back in current/, ledgers unchanged, branch not landed) and `test_on_done_runs_before_archive` (the handler sees the plan still in current/ and the branch landed; its edit to a plans-worktree file is in the done commit).
-- [ ] Task 1.4: `t/verb/pickup.t`: `test_on_pickup_lines_join_the_commit` (a handler's idea is in the `pickup(add)` commit), `test_on_pickup_on_list_commits_pull` (`pickup(pull)` before the list), `test_on_pickup_bad_line_restored` (a line failing the check is put back; the local idea still commits), `test_on_pickup_failure_never_blocks` (a failing handler: warning, idea committed).
-- [ ] Task 1.5: `t/core/hooks.t`: `test_hook_run_logged` (one JSON line per run: status and exit code; a failure's error output as one escaped string) and `test_log_file_set_on_first_run` (absent key set to `aapp.log`; an empty value left off); `test_event_logger_sample` follows: with the key unset, the first run sets it and the sample's line lands in the common directory's `aapp.log`.
+- [x] Task 1.1: `t/verb/plan/freeze.t`: `test_on_freeze_refusal_restores_plan` (a refusing `on-freeze` leaves the plan unfrozen and no commit) and `test_on_freeze_runs_before_commit` (the handler's plan edit is in the freeze commit).
+- [x] Task 1.2: `t/verb/plan/freeze-start.t`: `test_on_freeze_refusal_starts_nothing` (no lock, no worktree, no commit; `on-start` not run).
+- [x] Task 1.3: `t/verb/plan/done.t`: `test_on_done_refusal_restores_archive` (plan back in current/, ledgers unchanged, branch not landed) and `test_on_done_runs_before_archive` (the handler sees the plan still in current/ and the branch landed; its edit to a plans-worktree file is in the done commit).
+- [x] Task 1.4: `t/verb/pickup.t`: `test_on_pickup_lines_join_the_commit` (a handler's idea is in the `pickup(add)` commit), `test_on_pickup_on_list_commits_pull` (`pickup(pull)` before the list), `test_on_pickup_bad_line_restored` (a line failing the check is put back; the local idea still commits), `test_on_pickup_failure_never_blocks` (a failing handler: warning, idea committed).
+- [x] Task 1.5: `t/core/hooks.t`: `test_hook_run_logged` (one JSON line per run: status and exit code; a failure's error output as one escaped string) and `test_log_file_set_on_first_run` (absent key set to `aapp.log`; an empty value left off); `test_event_logger_sample` follows: with the key unset, the first run sets it and the sample's line lands in the common directory's `aapp.log`.
 
 ### Phase 2: Core Implementation
-- [ ] Task 2.1: §2.1 in `lib/AAPP/Runner/Plan/Freeze.pm`, `lib/AAPP/Runner/Plan/Start.pm` and `lib/AAPP/Plan.pm`.
-- [ ] Task 2.2: §2.2 in `lib/AAPP/Runner/Plan/Done.pm`.
-- [ ] Task 2.3: §2.3 in `lib/AAPP/Runner/Pickup.pm` and `lib/AAPP/Runner/Pickup/List.pm`; `on-pickup`'s default mode in `lib/AAPP/Hook.pm`.
-- [ ] Task 2.4: §2.4 in `lib/AAPP/HookDispatcher.pm`.
-- [ ] Task 2.5: §2.5 catalog in `lib/AAPP/Hook.pm`.
+- [x] Task 2.1: §2.1 in `lib/AAPP/Runner/Plan/Freeze.pm`, `lib/AAPP/Runner/Plan/Start.pm` and `lib/AAPP/Plan.pm`.
+- [x] Task 2.2: §2.2 in `lib/AAPP/Runner/Plan/Done.pm`.
+- [x] Task 2.3: §2.3 in `lib/AAPP/Runner/Pickup.pm` and `lib/AAPP/Runner/Pickup/List.pm`; `on-pickup`'s default mode in `lib/AAPP/Hook.pm`.
+- [x] Task 2.4: §2.4 in `lib/AAPP/HookDispatcher.pm`.
+- [x] Task 2.5: §2.5 catalog in `lib/AAPP/Hook.pm`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Contracts: `lib/docs/verbs/plan.md` (effects, refusals, the Phase 1 test lines), `lib/docs/verbs/group.md` (done's events), `lib/docs/verbs/pickup.md` (`on-pickup`, the pull commit), `lib/docs/core/hooks.md` (the log lines).
-- [ ] Task 3.2: `docs/reference/03-configuration-matrix.md`: `aapp.logFile` is set on the first hook run; empty keeps it off. `docs/reference/02-cli-commands-and-verbs.md` (pickup): `on-pickup` feeds ideas, private material in `.plans/pickup/` included.
-- [ ] Task 3.3: §2.5 lists: `docs/reference/09-event-telemetry.md`, `docs/reference/04-plugin-and-hook-engine.md`, `templates/skills/aapp-hooks/registry.tsv`, `CHEATSHEET.md`.
-- [ ] Task 3.4: `ARCHITECTURE.md`: the lifecycle hooks name both delegates.
-- [ ] Task 3.5: Run `./aapp test strict quiet`; verify the `CHANGELOG.md` entry.
-- [ ] Task 3.6: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Contracts: `lib/docs/verbs/plan.md` (effects, refusals, the Phase 1 test lines), `lib/docs/verbs/group.md` (done's events), `lib/docs/verbs/pickup.md` (`on-pickup`, the pull commit), `lib/docs/core/hooks.md` (the log lines).
+- [x] Task 3.2: `docs/reference/03-configuration-matrix.md`: `aapp.logFile` is set on the first hook run; empty keeps it off. `docs/reference/02-cli-commands-and-verbs.md` (pickup): `on-pickup` feeds ideas, private material in `.plans/pickup/` included.
+- [x] Task 3.3: §2.5 lists: `docs/reference/09-event-telemetry.md`, `docs/reference/04-plugin-and-hook-engine.md`, `templates/skills/aapp-hooks/registry.tsv`, `CHEATSHEET.md`.
+- [x] Task 3.4: `ARCHITECTURE.md`: the lifecycle hooks name both delegates.
+- [x] Task 3.5: Run `./aapp test strict quiet`; verify the `CHANGELOG.md` entry.
+- [x] Task 3.6: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
