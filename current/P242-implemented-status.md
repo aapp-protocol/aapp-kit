@@ -173,6 +173,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - **DEV-2** 2026-12-26 · `lib/docs/core/event_telemetry.md` · Unchanged: it names only event_telemetry.t tests, not a target; plan.implemented/reopened and their hooks are tested in implemented.t
 - **R1** 2026-12-27 · P-242 · `t/core/event_telemetry.t` · plan.implemented and plan.reopened hook test beside the event_telemetry contract — committed
 - **R2** 2026-12-27 · P-242 · `t/verb/status.t` · briefing shows an implemented plan's progress — pending
+- **R3** 2026-12-27 · P-242 · `lib/docs/verbs/status.md` · contract line for the implemented progress test — pending
 
 ---
 
