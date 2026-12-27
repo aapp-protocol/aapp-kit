@@ -158,6 +158,24 @@ sub test_conflict_free_blocked_plans
     return 1;
 }
 
+sub test_conflict_free_counts_implemented_plans
+{
+    my ($self) = @_;
+    $self->fresh_repo('conflict-free-implemented');
+    my $held = AAPP::T::Actions::E0::draft( $self, 'held' );
+    AAPP::T::Actions::E0::prep( $self, $held, 'h.py' );
+    AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $held );
+    AAPP::Tests::plan_set( AAPP::T::Actions::E0::plan_file($held), Status => '🏁 Implemented' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "$held implemented" );
+    my $wait = AAPP::T::Actions::E0::draft( $self, 'waiting' );
+    AAPP::T::Actions::E0::prep( $self, $wait, 'h.py' );
+    my $r   = $self->verb_call( 'plan', 'conflict-free' );
+    my $all = AAPP::Tests::output_text($r);
+    $self->true_or_die( line_with( section( $all, qr/Conflicting/ ), $wait, 'src/h.py', $held ), 'a plan sharing a file with an implemented plan is conflicting', $all );
+    $self->true_or_die( !has( section( $all, qr/Conflict-Free/, qr/Conflicting/ ), $held ), 'the implemented plan is in flight, no candidate', $all );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

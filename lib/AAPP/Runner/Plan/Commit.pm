@@ -9,6 +9,7 @@ use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Doc::Head ();
+use AAPP::Implemented ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Plan   ();
@@ -85,7 +86,7 @@ sub commit_edit
     }
     my $doc = AAPP::Doc::Head->plan_doc($pf);
     my $eff = $doc->effective_status();
-    if ( $eff eq 'frozen' || $eff eq 'in-development' ) {
+    if ( $eff eq 'frozen' || $eff eq 'in-development' || $eff eq 'implemented' ) {
         my $section = locked_change( $plans, $rel, $pf );
         if ( defined $section ) {
             return ( RETURN_FAIL, "$pid is " . AAPP::Config::plan_status_text($pf) . ": only task ticks and Change Log lines change; '$section' changed." );
@@ -97,13 +98,15 @@ sub commit_edit
             return ( RETURN_FAIL, $g_why );
         }
     }
+    my $change = AAPP::Implemented::implemented_sync( $pf, 'plan commit' );
     my ( $rc, $sha ) = AAPP::Plan::edit_commit( $subject, \%edit, $rel );
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, $sha );
     }
+    AAPP::Implemented::dispatch($change);
     checklist_after( $pf, $pid );
     %{$data} = ( plan_id => $pid, commit => $sha );
-    return ( RETURN_OK, "$pid committed ($sha): $msg" );
+    return ( RETURN_OK, AAPP::Implemented::note( "$pid committed ($sha): $msg", $change ) );
 }
 
 # Usage     : my $section = locked_change($plans_dir, 'current/P1-x.md', $plan_file)

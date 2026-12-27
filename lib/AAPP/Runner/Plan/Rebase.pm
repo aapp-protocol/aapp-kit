@@ -65,8 +65,10 @@ sub rebase
     if ( ( $doc->type() // '' ) eq 'group' ) {
         return ( RETURN_FAIL, "$pid is a group: its feature branch takes its parent by merge, not by rebase. Run: aapp group merge $pid" );
     }
-    if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
-        return ( RETURN_FAIL, "$pid is not ⚡ In Development (current status: " . AAPP::Config::plan_status_text($pf) . '); only a plan in development is rebased.' );
+    require AAPP::Implemented;
+    if ( !AAPP::Implemented::holds_targets($pf) ) {
+        return ( RETURN_FAIL,
+            "$pid is not ⚡ In Development (current status: " . AAPP::Config::plan_status_text($pf) . '); only a plan in development or implemented is rebased.' );
     }
     my ( $wt, $br, $rel ) = AAPP::Plan::worktree_abs($pf);
     if ( !defined $wt || !-d $wt ) {

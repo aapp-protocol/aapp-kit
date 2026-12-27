@@ -84,6 +84,71 @@ sub test_done_integrate_words_one_of
     return 1;
 }
 
+sub test_last_member_done_turns_group_implemented
+{
+    my ($self) = @_;
+    $self->fresh_repo('done-group-implemented');
+    $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'on' );
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode',    'microcommits' );
+    my $gid = AAPP::T::Actions::E0::draft( $self, 'gi', 'group' );
+    AAPP::T::Actions::E0::prep( $self, $gid );
+    AAPP::T::Actions::E0::verb_ok( $self, 'freeze', $gid );
+    AAPP::T::Actions::E0::verb_ok( $self, 'start', $gid, 'base', $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r );
+    my $gfile  = AAPP::T::Actions::E0::plan_file($gid);
+    my $member = sub {
+        my ($slug) = @_;
+        my $id = AAPP::T::Actions::E0::draft( $self, $slug, 'group', $gid );
+        AAPP::T::Actions::E0::prep( $self, $id, "$slug.sh" );
+        AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $id );
+        $self->in_dir(
+            '.workspace/P' . ( $id =~ s/^P-//r ),
+            sub {
+                File::Path::make_path('src');
+                AAPP::Tests::write_text( "src/$slug.sh", "v=1\n" );
+                $self->ok_cmd( 'git', 'add', "src/$slug.sh" );
+                AAPP::T::Actions::E0::verb_ok( $self, 'commit', "feat: $slug" );
+            }
+        );
+        return $id;
+    };
+    my $m1 = $member->('gi-one');
+    my $m2 = $member->('gi-two');
+    my $grel   = $gfile =~ s{^\.plans/}{}r;
+    my $status = sub { return AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:$grel" )->{out}, 'Status' ) // ''; };
+    my $r = AAPP::T::Actions::E0::verb_ok( $self, 'done', $m1, 'no-integrate' );
+    $self->eq_or_die( $status->(), '⚡ In Development', 'a member still in current/ keeps the group in development' );
+    $r = AAPP::T::Actions::E0::verb_ok( $self, 'done', $m2, 'no-integrate' );
+    $self->eq_or_die( $status->(), '🏁 Implemented', 'the last member archived turns the group implemented' );
+    my $files = $self->ok_cmd( 'git', '-C', '.plans', 'show', '--name-only', '--format=%s', 'HEAD' )->{out};
+    $self->match_or_die( $files, qr/^plan\(done\): archive \Q$m2\E to done\/\n(?:.*\n)*\Q$grel\E$/m, 'in the archive commit', $files );
+    $self->match_or_die( AAPP::Tests::output_text($r), qr/Group\s+: \Q$gid\E is now 🏁 Implemented\./, 'the message names it' );
+    return 1;
+}
+
+sub test_done_archives_implemented_plan
+{
+    my ($self) = @_;
+    $self->fresh_repo('done-implemented');
+    $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'microcommits' );
+    my $id = AAPP::T::Actions::E0::worktree_plan( $self, 'impl', 'impl.sh' );
+    $self->in_dir(
+        '.workspace/P' . ( $id =~ s/^P-//r ),
+        sub {
+            File::Path::make_path('src');
+            AAPP::Tests::write_text( 'src/impl.sh', "v=1\n" );
+            $self->ok_cmd( 'git', 'add', 'src/impl.sh' );
+            AAPP::T::Actions::E0::verb_ok( $self, 'commit', 'feat: impl' );
+        }
+    );
+    my $pf = AAPP::T::Actions::E0::plan_file($id);
+    AAPP::Tests::plan_set( $pf, Status => '🏁 Implemented' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "$id implemented" );
+    AAPP::T::Actions::E0::verb_ok( $self, 'done', $id, 'no-integrate' );
+    my $done = 'done/' . File::Basename::basename($pf);
+    $self->eq_or_die( AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:$done" )->{out}, 'Status' ), '✅ Done', 'an implemented plan archives' );
+    return 1;
+}
+
 sub test_done_empties_protocol_block
 {
     my ($self) = @_;

@@ -116,6 +116,20 @@ sub test_rebase_refuses_dirty_plan
     return 1;
 }
 
+sub test_rebase_accepts_implemented_plan
+{
+    my ($self) = @_;
+    $self->git_or_die( 'wt P1', AAPP::Git::Worktree::worktree_add( '.workspace/P1', 'plan/P1-rb', { base => 'main' } ) );
+    my $pf = dev_plan( $self, 'none' );
+    AAPP::Tests::plan_set( $pf, Status => '🏁 Implemented' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'P-1 implemented' );
+    $self->commit_in( '.', 'upstream.txt', "u1\n", 'upstream change' );
+    my $r = $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->eq_or_die( $r->{exit}, 0, 'an implemented plan rebases: ' . $r->{out} . $r->{err} );
+    $self->true_or_die( -f '.workspace/P1/upstream.txt', 'upstream file rebased in' );
+    return 1;
+}
+
 sub test_rebase_group_names_group_merge
 {
     my ($self) = @_;

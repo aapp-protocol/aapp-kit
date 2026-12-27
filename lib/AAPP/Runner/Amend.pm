@@ -17,6 +17,7 @@ use AAPP::Doc::Head    ();
 use AAPP::Doc::Ledger  ();
 use AAPP::Doc::Targets ();
 use AAPP::Governance   ();
+use AAPP::Implemented  ();
 use AAPP::Issue        ();
 use AAPP::JSON         ();
 use AAPP::Logger       ();
@@ -153,7 +154,12 @@ sub _context
         my $gid = $doc->header('Group') // '';
         return ( undef, "$id is a member of group $gid, which is not in current/; its ledger cannot be found." );
     }
-    if ( $action ne 'status' && ( $doc->status_slug() // '' ) ne 'in-development' ) {
+    my $slug = $doc->status_slug() // '';
+    if ( $action eq 'request' && AAPP::Implemented::holds_targets($slug) && !AAPP::Implemented::may_write($slug) ) {
+        return ( undef,
+            "$id is " . AAPP::Config::plan_status_render($slug) . ': it takes no new request. Untick a §3 task (aapp plan commit) or flag a review finding to take it back ⚡ In Development.' );
+    }
+    if ( $action ne 'status' && !AAPP::Implemented::holds_targets($slug) ) {
         return ( undef, "$id is not ⚡ In Development; amendments are made while it is." );
     }
     my $c = {
@@ -693,7 +699,7 @@ sub _requester
 {
     my $bound = AAPP::Plan::buffer_value( AAPP::State::active_buffer_file() ) // '';
     my $bpf   = $bound =~ /^P-[0-9]+\z/ ? AAPP::Plan::member_file($bound) : undef;
-    if ( !defined $bpf || ( AAPP::Config::plan_status_slug($bpf) // '' ) ne 'in-development' ) {
+    if ( !defined $bpf || !AAPP::Implemented::may_write($bpf) ) {
         return ( '—', '' );
     }
     my ( $own, $msg ) = AAPP::Plan::owner_check( $bpf, $bound );
@@ -919,7 +925,7 @@ sub correction_withdraw
     ( $ok, $reason ) = _one_line( $c->{texts}[0], 'reason' );
     return _fail($reason) if $ok != RETURN_OK;
     my $rf = $cl->{requester} =~ /^P-[0-9]+\z/ ? AAPP::Plan::member_file( $cl->{requester} ) : undef;
-    if ( defined $rf && ( AAPP::Config::plan_status_slug($rf) // '' ) eq 'in-development' ) {
+    if ( defined $rf && AAPP::Implemented::holds_targets($rf) ) {
         if ( AAPP::Plan::buffer_value( AAPP::State::active_buffer_file() ) ne $cl->{requester} ) {
             return _fail("C$k is $cl->{requester}'s correction; $cl->{requester} withdraws it from its own checkout.");
         }

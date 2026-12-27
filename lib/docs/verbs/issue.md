@@ -187,6 +187,7 @@ Run: `aapp test verb issue`
 - `t/verb/issue.t::test_hotfix_own_file_stashes_only_its_files` -> a file of the plan's own targets is accepted; only its uncommitted work is set aside, kept as `refs/aapp/stash/hotfix-<n>`; other work stays (P-52, P-146)
 - `t/verb/issue.t::test_mini_plan_edits_file_listed_by_blocked_plan` -> the guard lets the bound mini plan edit a file the BLOCKED plan lists (P-52)
 - `t/verb/issue.t::test_close_reapplies_stash_on_top_of_fix` -> close puts the work set aside back on top of the fix and drops the stash and its ref (P-52, P-146)
+- `t/verb/issue.t::test_close_names_implemented_listing_plan` -> `close` names a `🏁 Implemented` plan that lists a fixed file, as one in development
 - `t/verb/issue.t::test_fix_takes_location_paths_and_close_names_listing_plan` -> a hand-written Location yields only its path tokens; `close` names another active plan that lists a fixed file (P-58)
 - `t/verb/issue.t::test_fix_strips_line_suffix_and_close_stays_quiet` -> `:lines` is stripped from a Location path; `close` prints no notice when no other plan lists the files (P-58)
 - `t/verb/issue.t::test_fix_always_opens_in_its_worktree` -> `fix` opens `.workspace/fix-<num>` cut from the issue's branch also when the main checkout is on it (P-85)

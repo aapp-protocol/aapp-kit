@@ -328,6 +328,7 @@ sub test_refusal_names_command_by_status
     my ($self) = @_;
     my %want = (
         '⚡ In Development' => qr/run 'aapp group refresh P-9'\.$/,
+        '🏁 Implemented'    => qr/run 'aapp group refresh P-9'\.$/,
         '🔷 Frozen'         => qr/'aapp plan commit P-9 "<what changed>"'.*Refining/,
         '🟣 Under Review'   => qr/'aapp plan commit P-9 "<what changed>"'\.$/,
     );

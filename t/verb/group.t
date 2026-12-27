@@ -313,6 +313,18 @@ sub test_check_parent_group_has_no_branch_finding
     return 1;
 }
 
+sub test_check_reads_implemented_group
+{
+    my ($self) = @_;
+    seed_group( $self, { 'P-3' => '🏁 Implemented' } );
+    AAPP::Tests::plan_set( $GROUP, Status => '🏁 Implemented' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: group implemented' );
+    my %f = findings($self);
+    $self->match_or_die( $f{branch} // '', qr/feature branch 'feature\/pipeline' does not exist/, 'an implemented feature group still needs its feature branch' );
+    $self->match_or_die( $f{open} // '', qr/P-3 is not done \(Implemented\)/, 'an implemented member is not done yet' );
+    return 1;
+}
+
 sub test_list_shows_landing
 {
     my ($self) = @_;
@@ -556,6 +568,26 @@ sub test_remove_refuses_started_and_removes_membership
     my $again  = group( $self, 'remove', 'P-10', 'P-3' );
     $self->eq_or_die( $again->{exit}, 0, 'removing a plan not in the group is exit 0' );
     $self->eq_or_die( plans_head($self), $before, 'and creates no commit' );
+    return 1;
+}
+
+sub test_membership_switches_implemented
+{
+    my ($self) = @_;
+    seed_membership($self);
+    File::Path::make_path('.plans/done');
+    $self->ok_cmd( 'git', '-C', '.plans', 'mv', 'current/P4-four.md', 'done/P4-four.md' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'P-4 archived' );
+    my $status = sub { return AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:current/$_[0]" )->{out}, 'Status' ) // ''; };
+    my $r = group( $self, 'remove', 'P-10', 'P-3' );
+    $self->eq_or_die( $status->('P10-group.md'), '🏁 Implemented', 'removing the last open member turns the group implemented in its commit' );
+    $self->match_or_die( $r->{all}, qr/P-10 is now 🏁 Implemented\./, 'the message names it' );
+    $r = group( $self, 'add', 'P-10', 'P-3', 'last', 'the third again' );
+    $self->eq_or_die( $status->('P10-group.md'), '⚡ In Development', 'a new member sends it back' );
+    $self->match_or_die( $r->{all}, qr/P-10 is back ⚡ In Development\./, 'the message names it' );
+    $r = group( $self, 'add', 'P-11', 'P-3', 'last', 'moved on' );
+    $self->eq_or_die( $status->('P10-group.md'), '🏁 Implemented', 'moving its last open member out turns the old group implemented' );
+    $self->eq_or_die( $status->('P11-other.md'), '📝 Refining', 'a group not in development is left alone' );
     return 1;
 }
 
@@ -1169,6 +1201,21 @@ sub test_merge_clean_brings_parent
     my $again = group( $self, 'merge', $g->{gid} );
     $self->eq_or_die( $again->{exit}, 0, 'a second run passes', $again->{all} );
     $self->match_or_die( $again->{all}, qr/nothing to merge/, 'and says nothing to merge' );
+    return 1;
+}
+
+sub test_merge_accepts_implemented_group
+{
+    my ($self) = @_;
+    my $g = merging_group( $self, 'mimpl' );
+    AAPP::Tests::plan_set( $g->{file},                    Status => '🏁 Implemented' );
+    AAPP::Tests::plan_set( '.plans/current/P90-member.md', Status => '🏁 Implemented' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: group and member implemented' );
+    commit_on( $self, $g->{parent}, 'parent.txt', "p\n" );
+    my $r = group( $self, 'merge', $g->{gid} );
+    $self->eq_or_die( $r->{exit}, 0, 'an implemented group merges', $r->{all} );
+    $self->eq_or_die( holds( $self, $g->{parent}, $g->{feature} ), 1, 'the feature branch holds its parent' );
+    $self->match_or_die( $r->{all}, qr/aapp plan rebase P-90/, 'the implemented member is named' );
     return 1;
 }
 

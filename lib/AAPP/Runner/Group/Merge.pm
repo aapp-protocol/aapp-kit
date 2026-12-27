@@ -6,11 +6,13 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK);
+use AAPP::Config ();
 use AAPP::Git ();
 use AAPP::Git::History ();
 use AAPP::Git::Index ();
 use AAPP::Git::Refs ();
 use AAPP::Git::Tree ();
+use AAPP::Implemented ();
 use AAPP::Logger ();
 use AAPP::Plan ();
 use AAPP::Runner ();
@@ -52,8 +54,8 @@ sub run
     }
     my $gid    = AAPP::Plan::id_of($gf);
     my $status = AAPP::Runner::Group::status_name( $gdoc->header('Status') );
-    if ( $status ne 'In Development' ) {
-        return AAPP::Runner::refusal("$gid is $status; only a group in development takes its parent.");
+    if ( !AAPP::Implemented::holds_targets($gf) ) {
+        return AAPP::Runner::refusal("$gid is $status; only a group in development or implemented takes its parent.");
     }
     if ( $gdoc->landing() eq 'parent' ) {
         return AAPP::Runner::refusal("$gid lands on its parent; it has no feature branch to merge into.");
@@ -125,7 +127,8 @@ sub _conclude
 sub _merged
 {
     my ( $gid, $fb, $parent, $data, $gdoc ) = @_;
-    my @rebase = map { $_->{id} } grep { $_->{status_name} eq 'In Development' && $_->{location} eq 'current' } AAPP::Runner::Group::member_board($gdoc);
+    my @rebase = map { $_->{id} }
+        grep { AAPP::Implemented::holds_targets( AAPP::Config::plan_state_for_status( $_->{status} ) // '' ) && $_->{location} eq 'current' } AAPP::Runner::Group::member_board($gdoc);
     if (@rebase) {
         AAPP::Logger::print_msg( RETURN_OK, "Rebase the members in development onto '$fb':\n" . join( "\n", map {"   aapp plan rebase $_"} @rebase ), 1 );
     }

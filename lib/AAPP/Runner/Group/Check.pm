@@ -8,6 +8,7 @@ use 5.026;
 use AAPP::Constants qw(RETURN_OK RETURN_WARN);
 use AAPP::Amend ();
 use AAPP::Doc::Head ();
+use AAPP::Implemented ();
 use AAPP::JSON ();
 use AAPP::Plan ();
 use AAPP::Runner ();
@@ -76,7 +77,7 @@ sub run
         $add->( 'open', "$row->{id} is not done ($row->{status_name})" );
     }
     my $lb = $doc->landing_branch();
-    if ( $doc->landing() eq 'feature' && AAPP::Runner::Group::status_name( $doc->header('Status') ) eq 'In Development' ) {
+    if ( $doc->landing() eq 'feature' && AAPP::Implemented::holds_targets( $doc->status_slug() // '' ) ) {
         if ( !defined $lb || !defined AAPP::State::branch_ref($lb) ) {
             $add->( 'branch', 'its feature branch ' . ( defined $lb ? "'$lb' does not exist" : 'is not recorded' ) );
         }

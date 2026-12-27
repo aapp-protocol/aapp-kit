@@ -10,7 +10,7 @@ AAPP separates **Design Review** (while a blueprint is open for design) from **I
 | Plan Status | Phase | Entry Command | Where Output Lives |
 | :--- | :--- | :--- | :--- |
 | `🟣 Under Review`, `📝 Refining`, or no plan yet | **Design Review** | `aapp review draft ( <id> \| <slug> )` | `.plans/pickup/scratch/review/` (local, not committed) |
-| `⚡ In Development` | **Implementation Review** | `aapp review flag <id> [ file <path> ] "<finding>"` | `## 🔍 7. Implementation Review` & `## 🧩 8. Review Fixes` in the plan |
+| `⚡ In Development` or `🏁 Implemented` | **Implementation Review** | `aapp review flag <id> [ file <path> ] "<finding>"` | `## 🔍 7. Implementation Review` & `## 🧩 8. Review Fixes` in the plan |
 | `🔷 Frozen`, `🟥 BLOCKED`, `✅ Done` | **Closed to Review** | — | Refused (`check` remains readable) |
 
 ---
@@ -35,14 +35,15 @@ aapp review draft my-topic   # RFC for a topic or pickup idea with no plan yet
 
 ## 2. Implementation Review (`flag` → `fix` → `check`)
 
-Once a plan is `⚡ In Development`, design findings are closed and review shifts to signed findings in the plan file itself.
+Once a plan is `⚡ In Development`, design findings are closed and review shifts to signed findings in the plan file itself. A plan whose work is finished is `🏁 Implemented`: ready for review or `done`, and still open to findings.
 
 ### Flagging Findings (`aapp review flag`)
-Any checkout may flag a defect in an in-development plan:
+Any checkout may flag a defect in an in-development or implemented plan:
 ```bash
 aapp review flag P-12 file lib/Parser.pm "missing null guard in parse()"
 ```
 - Appends `- **F<n>** <date> · <reviewer> · \`<path>\` · <finding> — open` under `## 🔍 7. Implementation Review` (creating §7 on first use, or `## Implementation Review` beside a custom `## 7.` section) in a single `.plans/` commit `plan(review): <id> F<n> flagged`.
+- **Reopens:** a finding flagged on a `🏁 Implemented` plan takes it back `⚡ In Development`, in the same commit; the message says `P-12 is back ⚡ In Development.`
 - **Outside Target Files:** If `file <path>` is not in the plan's `### 📂 Target Files`, the finding is marked `` `<path>` (outside targets: needs an amendment) ``. The reviewer never opens an amendment request; the implementer does.
 
 ### Answering Findings (`aapp review fix`)
@@ -55,6 +56,7 @@ aapp review fix decline P-12 F1 "already handled by caller"
 - `fix <id> F<n> "<task>"` appends `- [ ] F<n>: <task>` under `## 🧩 8. Review Fixes` and sets `F<n>` to `planned` (`plan(review): <id> F<n> planned`).
 - `fix done <id> F<n>` ticks the task and sets `F<n>` to `done` (`plan(review): <id> F<n> done`). For a finding outside Target Files, the task must name its amendment request `(R<n>)`, and `fix done` refuses until `R<n>` has landed (`committed`, `landed`, `closed · landed`, or `applied`).
 - `fix decline <id> F<n> "<reason>"` sets `F<n>` to `declined: <reason>` (`plan(review): <id> F<n> declined`).
+- **Settling all returns:** when the last finding is settled (`done` or `declined`, every §8 task ticked) and every §3 task is ticked, the plan turns `🏁 Implemented` again in the same commit.
 
 ### Checking Readiness (`aapp review check`)
 ```bash

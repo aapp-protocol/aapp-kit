@@ -11,6 +11,7 @@ use AAPP::Doc::Body ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Ledger ();
 use AAPP::Doc::Targets ();
+use AAPP::Implemented ();
 use AAPP::MiniPlan ();
 use AAPP::State ();
 
@@ -162,7 +163,7 @@ sub open_ledgers
 }
 
 # Usage     : my @claims = claims_for_path($path)
-# Purpose   : The one reader of claims: who holds a file. A plan in development (mini plans too) holds its
+# Purpose   : The one reader of claims: who holds a file. A plan in development or implemented (mini plans too) holds its
 #             Target Files (an owner's record of a landed amendment, '-> R<n> (by …)', is history); a
 #             request holds its file for its requester while it is approved, committed or landed, until it
 #             is closed. Read from ledger states, never from a ledger's Target Files lines.
@@ -176,7 +177,7 @@ sub claims_for_path
     my @docs = _current_docs();
     my @claims;
     foreach my $doc (@docs) {
-        if ( ( $doc->type() // '' ) eq 'group' || ( $doc->status_slug() // '' ) ne 'in-development' ) {
+        if ( ( $doc->type() // '' ) eq 'group' || !AAPP::Implemented::holds_targets( $doc->status_slug() // '' ) ) {
             next;
         }
         my $landed = grep { my $e = AAPP::Doc::Targets::target_parse($_); $e && $e->{done} && $e->{path} eq $path && $e->{why} =~ /^R[0-9]+ \(by / }

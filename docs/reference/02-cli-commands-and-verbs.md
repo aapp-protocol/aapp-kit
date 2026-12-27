@@ -96,7 +96,7 @@ aapp review check <id>
 ```
 The kind of review follows the plan's Status. Reference: [21. Review Process](21-review-process.md). Skill: `/aapp-review`. A bare `aapp review` names its words and points to `aapp help review`.
 - `draft <id>`: a design review of a plan `🟣 Under Review` or `📝 Refining`: writes its RFC, `.plans/pickup/p<n>-<slug>-rfc.md`, with five sections (scope, current state, a signed findings log, the user's decisions, the plans it was carried into). `draft <slug>`: the same for a topic with no plan yet, quoting the pickup idea with that title. Local, never committed; an existing RFC is not overwritten.
-- `flag <id> [ file <path> ] "<finding>"`: an implementation review of a `⚡ In Development` plan, from any checkout: appends a signed finding `F<n>` (date, reviewer, text, state `open`) to the plan's `## 🔍 7. Implementation Review`. `file <path>` names the file; one outside the Target Files is marked as needing an amendment, which the implementer requests, never the reviewer.
+- `flag <id> [ file <path> ] "<finding>"`: an implementation review of a `⚡ In Development` or `🏁 Implemented` plan (a finding takes an implemented plan back `⚡ In Development`), from any checkout: appends a signed finding `F<n>` (date, reviewer, text, state `open`) to the plan's `## 🔍 7. Implementation Review`. `file <path>` names the file; one outside the Target Files is marked as needing an amendment, which the implementer requests, never the reviewer.
 - `fix <id> F<n> "<task>"`, from the plan's own checkout: the answer, a task in `## 🧩 8. Review Fixes`; the finding becomes `planned`. `fix done`: the task ticked, the finding `done` (for a file outside the targets, once its amendment request, named in the task as `(R<n>)`, has landed). `fix decline … "<reason>"`: the finding `declined: <reason>`.
 - `check <id>`: read-only; lists open and planned findings and unticked tasks; exit 1 while any is open, so a `pre-done` gate can refuse `done`.
 - Each `flag` and `fix` is one commit of the plan file. Design findings go in the RFC: `flag` and `fix` refuse a plan in design, and every form refuses `🔷`, `🟥` and `✅` plans.
@@ -119,12 +119,12 @@ aapp plan status <id> [ tasks | questions | amendments | review | targets | comm
 aapp plan list [ queue ]
 ```
 - *(no argument)* / `<id>`: the planning switchboard: how to plan; with a plan, its commands first. A query that names no plan and no plan word is refused with the plan words, and `Did you mean '<word>'?` when it begins one or is one letter from one; anything after the plan is refused, pointing to `aapp plan status <id>`. (`draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done`, `active`, `status`, `list` are also words under `aapp plan`; `aapp draft`, `tdd`, `freeze`, `start`, `freeze-start`, `done` and `active` are their aliases, in `lib/aliases.tsv`.)
-- `commit "<what changed>"`: commits hand/agent edits to that plan file alone in `.plans/` (`plan(refine): <id> <what changed>`). **Not to be confused with `aapp commit`, which commits staged code in the code worktree.** Details: [01. Lifecycle §3.4](01-lifecycle-state-machine.md#34-committing-plan-edits-aapp-plan-commit).
+- `commit "<what changed>"`: commits hand/agent edits to that plan file alone in `.plans/` (`plan(refine): <id> <what changed>`). The last §3 task ticked (no review finding open) turns the plan `🏁 Implemented`; a task unticked takes it back `⚡ In Development`. **Not to be confused with `aapp commit`, which commits staged code in the code worktree.** Details: [01. Lifecycle §3.4](01-lifecycle-state-machine.md#34-committing-plan-edits-aapp-plan-commit).
 - `rename <id> <new-slug>`: renames the plan file and repairs every link to it (`plan(rename): <id> file renamed`, the new name in the body).
 - `block <id> <num>` / `unblock <id> <num>`: blocks the plan on an active issue (`plan(block): <id> on #<num>`), or takes a closed issue off by hand (`plan(unblock): <id> from #<num>`).
 - `closes <id> ( add | remove ) <num>`: updates `* **Also Closes:**`; `done` closes those issues with the plan's commit.
 - `queue <id>`: orders `.plans/plans_road_map.md` (a person's decision); one of `top`, `normal` (the default), `low`, `before <id>`, `remove`; its commit is `plan(queue): <id> …`.
-- `rebase <id>`: rebases an in-development worktree plan onto its parent branch.
+- `rebase <id>`: rebases an in-development or implemented worktree plan onto its parent branch.
 - `conflict-check <id> [ <id> ]...`: can these plans be in development at the same time? It compares the Target Files of the plans named, any status. A group id counts as its members: the command first replaces every group id by the group's members, then needs two or more plans in all, so one group id with two members is enough and one plain plan id alone is refused (`needs two or more plans`). Exit 0 when disjoint (shared docs are noted, not counted), 1 naming each colliding file.
 - `conflict-free [ <id> ]`: which plans can start now, in three scopes. With no id, every pending plan against the plans in development. With a plan id, every other plan against that plan. With a group id, the group's members placed in waves: the members of a wave can run side by side, and each wave waits for the one before.
 - `json` (last, on every word): the word's result as one JSON document ([08. Output JSON](08-output-json.md)).
@@ -231,6 +231,7 @@ aapp commit adopt <sha> [ <sha> ]...
 aapp commit record ( <sha> [ <sha> ]... | none )
 ```
 - The message is the one text, last; the keywords come before it, in any order.
+- A `🏁 Implemented` plan writes and commits no code: every form is refused, naming how to take it back `⚡ In Development`.
 - `"<msg>"`: commits the staged code for the active plan in the code worktree with the attribution the repository asks for, records its hash in the plan's `Commits:`, and on the plan's first commit writes its changelog entry. **Not to be confused with `aapp plan commit`, which commits hand/agent edits to a blueprint in `.plans/`.**
 - `agent`/`vendor`/`model`: the AI identity for the trailers, all three or none (or `AAPP_AGENT_*`, or `aapp.aiAgent`/`aiVendor`/`aiModel`).
 - `note "<text>"`: attaches a Git note to the commit.

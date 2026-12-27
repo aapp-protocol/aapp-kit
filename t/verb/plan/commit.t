@@ -297,6 +297,34 @@ sub test_commit_in_development_keeps_scratch
     return 1;
 }
 
+sub test_commit_switches_implemented
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-dev.md', status => '⚡ In Development' );
+    my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.' } );
+    AAPP::Tests::write_text( "$gd/aapp_active_plan", "P-1\n" );
+    my $committed = sub { return AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD:current/P1-dev.md' )->{out}, 'Status' ) // ''; };
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( '- [ ] Task 1: demo', '- [x] Task 1: demo' ); } );
+    my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'tick' );
+    $self->eq_or_die( $r->{exit}, 0, 'the last tick commits: ' . $r->{err} );
+    $self->eq_or_die( $committed->(), '🏁 Implemented', 'the plan turns implemented in the same commit' );
+    $self->match_or_die( $r->{out}, qr/P-1 is now 🏁 Implemented\./, 'the message names it' );
+    $self->true_or_die( ( grep { $_->{command} eq 'plan' && $_->{event} eq 'implemented' } @{ $r->{events} } ) ? 1 : 0, 'plan.implemented is logged' );
+
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( 'Demo text.', 'Changed blueprint.' ); } );
+    my $locked = $self->verb_call( 'plan', 'commit', 'P-1', 'edit blueprint' );
+    $self->true_or_die( $locked->{exit} != 0, 'a §2 change of an implemented plan is refused' );
+    $self->match_or_die( $locked->{out} . $locked->{err}, qr/P-1 is 🏁 Implemented: only task ticks and Change Log lines change; '## 2\. Technical Blueprint/, 'by the design lock' );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( 'Changed blueprint.', 'Demo text.' ); } );
+
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( '- [x] Task 1: demo', '- [ ] Task 1: demo' ); } );
+    my $u = $self->verb_call( 'plan', 'commit', 'P-1', 'untick' );
+    $self->eq_or_die( $u->{exit}, 0, 'an untick commits: ' . $u->{err} );
+    $self->eq_or_die( $committed->(), '⚡ In Development', 'an untick sends it back in the same commit' );
+    $self->match_or_die( $u->{out}, qr/P-1 is back ⚡ In Development\./, 'the message names it' );
+    return 1;
+}
+
 sub test_plan_commit_records_hash
 {
     my ($self) = @_;

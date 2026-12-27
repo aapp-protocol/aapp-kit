@@ -252,6 +252,24 @@ EOF
     return 1;
 }
 
+sub test_implemented_plan_writes_nothing
+{
+    my ($self) = @_;
+    plan( 'implemented.md', radius_body( [ [ 'Plan ID', 'P-31' ], [ 'Status', '🏁 Implemented' ] ], [ [ 'src/impl_target.py', 'target' ] ] ) );
+    decision( $self, 'unbound write to an implemented plan denied', 'DENY', 'src/impl_target.py', 'implemented' );
+    AAPP::Tests::write_text( '.git/aapp_active_plan', 'P-31' );
+    decision( $self, 'bound implemented plan target denied', 'DENY', 'src/impl_target.py', 'implemented' );
+    unlink('.git/aapp_active_plan');
+    $self->ok_cmd( 'git', 'add', '-A' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'add implemented plan' );
+    my $other = Cwd::getcwd() . '-wt-impl';
+    $self->ok_cmd( 'git', 'worktree', 'add', '-q', $other, 'HEAD' );
+    $self->in_dir( $other, sub { verb_ok( $self, 'plan', 'active', 'P-31' ); } );
+    decision( $self, 'its targets stay held for other checkouts', 'DENY', 'src/impl_target.py', 'held' );
+    $self->ok_cmd( 'git', 'worktree', 'remove', '--force', $other );
+    return 1;
+}
+
 sub test_blocked_plan_does_not_block_active_plan
 {
     my ($self) = @_;

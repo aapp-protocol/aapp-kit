@@ -71,8 +71,8 @@ sub test_defaults_resolve_by_name
 {
     my ($self) = @_;
     my @slugs = map { status_line( $self, $_ ) // '' }
-        ( '🟣 Under Review', '📝 Refining', '🔷 Frozen', '⚡ In Development', '🟥 BLOCKED' );
-    $self->eq_or_die( join( ',', @slugs ), 'under-review,refining,frozen,in-development,blocked', 'the kit statuses' );
+        ( '🟣 Under Review', '📝 Refining', '🔷 Frozen', '⚡ In Development', '🏁 Implemented', '🟥 BLOCKED' );
+    $self->eq_or_die( join( ',', @slugs ), 'under-review,refining,frozen,in-development,implemented,blocked', 'the kit statuses' );
     return 1;
 }
 
@@ -93,8 +93,10 @@ sub test_sections_in_rank_order
     $self->eq_or_die( one( $self, 'plan_state_field', 'under-review', 'heading' ), one( $self, 'plan_state_field', 'refining', 'heading' ),
         'Under Review and Refining share one section' );
     my @sections = config( $self, 'plan_state_sections' );
-    $self->eq_or_die( scalar(@sections), 4, 'four sections' );
+    $self->eq_or_die( scalar(@sections), 5, 'five sections' );
     $self->eq_or_die( $sections[0], '🧠 Human Thought & Refinement (The Incubator)', 'the Incubator first' );
+    $self->eq_or_die( $sections[3], '🏁 Implemented (Ready for Review or Done)', 'Implemented after In Development, before Blocked' );
+    $self->eq_or_die( join( ',', config( $self, 'plan_state_slugs', $sections[3] ) ), 'implemented', 'a lane of its own' );
     $self->eq_or_die( join( ',', config( $self, 'plan_state_slugs', $sections[0] ) ), 'under-review,refining', 'the statuses of a section, in registry order' );
     $self->eq_or_die( scalar( config( $self, 'plan_state_slugs', 'No Such Section' ) ), 0, 'none for a heading no status has' );
     return 1;

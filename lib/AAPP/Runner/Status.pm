@@ -12,6 +12,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Config ();
 use AAPP::Amend ();
 use AAPP::Doc::Head ();
+use AAPP::Implemented ();
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Pause ();
@@ -1038,7 +1039,7 @@ sub _plan_board_lines
         $lbl .= " → $p->{worktree}" if defined $p->{worktree} && $p->{worktree} ne '';
         $lbl .= " · on $p->{landing_branch}" if $p->{type} eq 'group' && defined $p->{landing_branch};
         if ( defined $p->{progress} ) {
-            if ( $p->{type} eq 'group' || $p->{status} eq 'in-development' || $p->{status} eq 'blocked' ) {
+            if ( $p->{type} eq 'group' || AAPP::Implemented::holds_targets( $p->{status} ) || $p->{status} eq 'blocked' ) {
                 $lbl .= " · $p->{progress}{unit} $p->{progress}{done}/$p->{progress}{total}";
             }
         }

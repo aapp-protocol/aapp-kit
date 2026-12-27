@@ -7,6 +7,7 @@ use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::CommitEngine ();
+use AAPP::Implemented ();
 use AAPP::JSON ();
 use AAPP::Logger ();
 use AAPP::Review ();
@@ -67,15 +68,17 @@ sub flag
     if ( !defined $n ) {
         return ( RETURN_ERROR, 'Nothing was flagged.' );
     }
+    my $change = AAPP::Implemented::implemented_sync( $plan->{file}, 'review flag' );
     ( $rc, my $c_why ) = AAPP::CommitEngine::plans_commit( "plan(review): $plan->{id} F$n flagged", $plan->{rel} );
     if ( $rc != RETURN_OK ) {
         return ( $rc, $c_why );
     }
+    AAPP::Implemented::dispatch($change);
     my $outside = defined $path && !AAPP::Review::is_target( $plan, $path );
     AAPP::Logger::log_event( 'review', 'flag',
         { plan_id => "$plan->{id}", finding => "F$n", file => $path // '', outside_targets => $outside ? $AAPP::JSON::true : $AAPP::JSON::false } );
     %{$data} = ( plan_id => "$plan->{id}", finding => "F$n", file => $path // '', outside_targets => $outside ? $AAPP::JSON::true : $AAPP::JSON::false );
-    return ( RETURN_OK, "F$n flagged on $plan->{id}" . ( $outside ? ": `$path` is outside its Target Files; the fix needs an amendment request." : '.' ) );
+    return ( RETURN_OK, AAPP::Implemented::note( "F$n flagged on $plan->{id}" . ( $outside ? ": `$path` is outside its Target Files; the fix needs an amendment request." : '.' ), $change ) );
 }
 
 1;

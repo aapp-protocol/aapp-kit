@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Doc::Head ();
+use AAPP::Implemented ();
 use AAPP::JSON ();
 use AAPP::Plan ();
 use AAPP::Runner ();
@@ -93,8 +94,9 @@ sub run
     }
     @edit{qw(r_num why)} = ( $n, $text );
     my @paths = ( "current/$file", 'current/' . File::Basename::basename($gf) );
+    my $old;
     if ( $cur ne '' && $cur ne 'none' && $cur ne $gid ) {
-        my $old = AAPP::Plan::member_file($cur);
+        $old = AAPP::Plan::member_file($cur);
         if ( defined $old ) {
             my ( $s_rc, $s_why ) = AAPP::Plan::set_member( $old, $pid, 'remove' );
             return AAPP::Runner::refusal("$s_why\n$cur could not be updated.") if $s_rc != RETURN_OK;
@@ -118,11 +120,17 @@ sub run
     if ( $w_rc != RETURN_OK ) {
         return AAPP::Runner::refusal("$w_why\n$gid could not be written.");
     }
+    my @changes = grep {defined} map { AAPP::Implemented::implemented_sync( $_, 'group add' ) } grep {defined} $gf, $old;
     my ( $c_rc, $c_why ) = AAPP::Plan::edit_commit( "group(add): $pid to $gid", \%edit, @paths );
     if ( $c_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($c_why);
     }
-    return AAPP::Runner::Group::result( "$pid added to $gid ($shown).", fields( $gid, $pid, $shown, defined $n ? "R$n" : '', $text, $doc_after // $gdoc ) );
+    my $message = "$pid added to $gid ($shown).";
+    foreach my $change (@changes) {
+        AAPP::Implemented::dispatch($change);
+        $message = AAPP::Implemented::note( $message, $change );
+    }
+    return AAPP::Runner::Group::result( $message, fields( $gid, $pid, $shown, defined $n ? "R$n" : '', $text, $doc_after // $gdoc ) );
 }
 
 # Usage     : my ($where, $anchor, $why) = position(\%keywords, \%tokens)

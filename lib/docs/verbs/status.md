@@ -88,6 +88,7 @@ Run: `aapp test verb status`
 - `t/verb/status.t::test_status_lists_open_corrections` -> a `## 🔧 Corrections` line without a mini plan waits for approval (`aapp amend approve P-152 1`, also the next action, kind `approve`); with one it is in work, naming its worktree (P-208)
 - `t/verb/status.t::test_status_corrections_not_queued_plans` -> a correction line for an archived plan raises no "Queued plan … is not in .plans/current/" notice; a queued plan missing from `current/` still raises it; the board's order is `queue_entries`' (P-208)
 - `t/verb/status.t::test_plan_progress_tasks_count` -> plan §3 tasks done and total count (P-98)
+- `t/verb/status.t::test_status_briefing_shows_implemented_progress` -> the board shows a `🏁 Implemented` plan's tasks as it shows one in development
 - `t/verb/status.t::test_plan_progress_group_members_count` -> group members done and total count (P-98)
 - `t/verb/status.t::test_status_briefing_shows_progress_rules` -> progress display rules in terminal briefing (P-98)
 - `t/verb/status.t::test_status_json_progress_record` -> JSON progress object format and values (P-98)

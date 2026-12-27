@@ -28,4 +28,4 @@ Run: `aapp test group_docs`
 - `t/core/group_docs.t::test_one_section_one_fate` -> stamping refuses the same heading line taken over and removed, a removal inside a taken-over section, a taken-over section inside a removed one, and one inside another
 - `t/core/group_docs.t::test_unparsed_base_line_restamped` -> a base line that does not parse counts as none and is replaced at stamping
 - `t/core/group_docs.t::test_held_headings` -> the held sections of a group are its sections and its removals, by file, level and name
-- `t/core/group_docs.t::test_refusal_names_command_by_status` -> a stale section names `aapp group refresh <gid>` in development and `aapp plan commit` before start; a section without a base line gives one message
+- `t/core/group_docs.t::test_refusal_names_command_by_status` -> a stale section names `aapp group refresh <gid>` in development or implemented and `aapp plan commit` before start; a section without a base line gives one message

@@ -372,12 +372,14 @@ sub effective_status
 }
 
 # Usage     : if ( $doc->in_flight() ) { ... }
-# Purpose   : Whether the plan is in flight: in development, or blocked with (was ⚡ In Development).
+# Purpose   : Whether the plan is in flight: in development or implemented (AAPP::Implemented::holds_targets),
+#             or blocked with either recorded under '(was …)'.
 # Returns   : 1 or 0.
 sub in_flight
 {
     my ($self) = @_;
-    return $self->effective_status() eq 'in-development' ? 1 : 0;
+    require AAPP::Implemented;
+    return AAPP::Implemented::holds_targets( $self->effective_status() );
 }
 
 # Usage     : my ($sha, $branch) = $doc->base()

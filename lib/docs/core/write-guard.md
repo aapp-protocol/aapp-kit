@@ -7,6 +7,7 @@ Run: `aapp test write-guard`
 - `t/core/write-guard.t::test_self_protection` -> the hook settings, the kit's governance skills, the hooks, `.git/hooks` and other agents' rule files are denied; a user's own skill is allowed
 - `t/core/write-guard.t::test_active_buffer_picks_the_plan` -> the bound plan's targets and Out of Bounds apply, not another plan's; two plans in development with no binding deny
 - `t/core/write-guard.t::test_blocked_plan_grants_nothing` -> work bound to a blocked plan, or unbound work targeting a halted (`was ⚡ In Development`) plan, is denied (`blocked`)
+- `t/core/write-guard.t::test_implemented_plan_writes_nothing` -> work bound to a `🏁 Implemented` plan, or unbound work adopting it, is denied (`implemented`); its targets stay held for other checkouts (`held`)
 - `t/core/write-guard.t::test_blocked_plan_does_not_block_active_plan` -> a `🟥 BLOCKED` plan (pre-start or halted) does not block a different active `⚡ In Development` plan from writing its own targets
 - `t/core/write-guard.t::test_pre_start_blocked_restricts_nothing` -> a plan blocked before starting (`was 🟣 Under Review`) restricts no unbound writes
 - `t/core/write-guard.t::test_guard_follows_adopter_statuses` -> adopter statuses from `aapp.planState.*` block or grant as the kit's do

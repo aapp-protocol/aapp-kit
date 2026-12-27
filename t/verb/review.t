@@ -366,6 +366,37 @@ sub test_fix_done_and_decline
     return 1;
 }
 
+sub test_review_switches_implemented
+{
+    my ($self) = @_;
+    AAPP::Tests::plan_write(
+        $WIDGET,
+        AAPP::Tests::plan_fixture(
+            '🗺️ Plan P-5: Widget',
+            [ 'Plan ID' => 'P-5', Changelog => 'Added: Widget', Status => '🏁 Implemented', Commits => 'none' ],
+            [ 'Context & Architectural Goal', 'Fixture plan.' ],
+            [ 'Implementation Steps', '- [x] Task 1.1: a step.' ],
+            [ 'Blast Radius', '', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'src/widget.py', why => 'the change.' } ) ],
+            [ 'Change Log', AAPP::Tests::field_line( '2026-12-26', 'Drafted.' ) ],
+        )
+    );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: implemented widget', '--no-verify' );
+    my $status = sub { return AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:current/P5-widget.md" )->{out}, 'Status' ) // ''; };
+    my $r = review( $self, 'flag', 'P-5', 'the widget leaks' );
+    $self->eq_or_die( $r->{exit}, 0, 'a finding is flagged on an implemented plan: ' . $r->{all} );
+    $self->eq_or_die( $status->(), '⚡ In Development', 'a flag sends it back in its commit' );
+    $self->match_or_die( $r->{all}, qr/P-5 is back ⚡ In Development\./, 'the message names it' );
+    review( $self, 'fix', 'P-5', 'F1', 'plug the leak' );
+    $self->eq_or_die( $status->(), '⚡ In Development', 'a planned finding keeps it in development' );
+    $r = review( $self, 'fix', 'done', 'P-5', 'F1' );
+    $self->eq_or_die( $status->(), '🏁 Implemented', 'the last fix done turns it implemented' );
+    $self->match_or_die( $r->{all}, qr/P-5 is now 🏁 Implemented\./, 'the message names it' );
+    review( $self, 'flag', 'P-5', 'a second look' );
+    $r = review( $self, 'fix', 'decline', 'P-5', 'F2', 'by design' );
+    $self->eq_or_die( $status->(), '🏁 Implemented', 'the last finding declined turns it implemented' );
+    return 1;
+}
+
 sub test_fix_done_waits_for_amendment
 {
     my ($self) = @_;

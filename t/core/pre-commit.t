@@ -372,6 +372,20 @@ EOF
     return 1;
 }
 
+sub test_implemented_plan_refused
+{
+    my ($self) = @_;
+    plan( 'implemented.md', radius_body( [ [ 'Plan ID', 'P-31' ], [ 'Status', '🏁 Implemented' ] ], [ [ 'src/impl_target.py', 'target' ] ] ) );
+    my $r = check( $self, "an implemented plan's target (unbound)", 'BLOCK', 'src/impl_target.py' );
+    $self->event_or_die( $r, 'guard', 'check', decision => 'deny', reason => 'implemented' );
+    AAPP::Tests::write_text( '.git/aapp_active_plan', 'P-31' );
+    my $rb = check( $self, "bound implemented plan's target", 'BLOCK', 'src/impl_target.py' );
+    $self->event_or_die( $rb, 'guard', 'check', decision => 'deny', reason => 'implemented' );
+    $self->true_or_die( index( $rb->{out} . $rb->{err}, 'writes and commits no code' ) >= 0, 'the refusal says why', $rb->{out} . $rb->{err} );
+    unlink('.git/aapp_active_plan');
+    return 1;
+}
+
 sub test_blocked_plan_does_not_block_active_plan
 {
     my ($self) = @_;

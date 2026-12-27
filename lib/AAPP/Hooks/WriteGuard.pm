@@ -16,6 +16,7 @@ use AAPP::Config ();
 use AAPP::Amend ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
+use AAPP::Implemented ();
 use AAPP::JSON ();
 use AAPP::Logger ();
 use AAPP::Signals ();
@@ -497,7 +498,7 @@ sub run
             my $doc     = $doc_of->($pf);
             my $st      = $doc->status_slug();
             my $st_line = $doc->header('Status');
-            if ( ( defined $st && $st eq 'in-development' ) || !defined $st_line ) {
+            if ( ( defined $st && AAPP::Implemented::holds_targets($st) ) || !defined $st_line ) {
                 my $holder = AAPP::State::plan_held_by( $doc, @held );
                 if ( defined $holder && $holder ne '' ) {
                     if ( !AAPP::Paths::is_shared_doc($target_file) ) {
@@ -542,6 +543,10 @@ sub run
     my $active_doc   = $doc_of->($active_plan_path);
     if ( ( $active_doc->status_slug() // '' ) eq 'blocked' ) {
         deny_action( "Active plan '$active_bname' is BLOCKED. All modifications are refused.", $tool_name, 'blocked', $target_file, $active_id );
+    }
+    if ( AAPP::Implemented::holds_targets($active_plan_path) ) {
+        my $refused = AAPP::Implemented::write_refusal($active_plan_path);
+        deny_action( $refused, $tool_name, 'implemented', $target_file, $active_id ) if defined $refused;
     }
 
     my @targets = AAPP::Doc::Targets::paths( $active_doc, 'targets' );

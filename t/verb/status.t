@@ -471,6 +471,25 @@ sub test_status_briefing_shows_progress_rules
     return 1;
 }
 
+sub test_status_briefing_shows_implemented_progress
+{
+    my ($self) = @_;
+    $self->fresh_repo('status-implemented');
+    AAPP::Tests::plan_write(
+        '.plans/current/P8-impl.md',
+        AAPP::Tests::plan_fixture(
+            'Plan P-8: Impl',
+            [ 'Plan ID' => 'P-8', Status => '🏁 Implemented', Base => 'main' ],
+            [ 'Implementation Steps', '- [x] Task 1.1: a step.', '- [x] Task 1.2: a step.' ]
+        )
+    );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: P-8 implemented' );
+    my $out = AAPP::Tests::output_text( $self->verb_call('status') );
+    $self->true_or_die( index( $out, 'P-8: P8-impl.md  (🏁 Implemented · tasks 2/2)' ) >= 0, 'an implemented plan shows its tasks', $out );
+    return 1;
+}
+
 sub test_status_json_progress_record
 {
     my ($self) = @_;

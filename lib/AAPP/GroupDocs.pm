@@ -10,6 +10,7 @@ use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::Doc::Group ();
 use AAPP::Doc::Head ();
+use AAPP::Implemented ();
 use AAPP::Logger ();
 
 # A group plan's '## Architecture & Codemap' against the files it changes. Its entries (AAPP::Doc::Group)
@@ -262,7 +263,7 @@ sub group_docs_check
         my $commit = "run 'aapp plan commit $gid \"<what changed>\"'";
         if ( $why eq 'nobase' ) {
             push @bad, "$key: '$e->{heading}' has no base line; $commit.";
-        } elsif ( $state eq 'in-development' ) {
+        } elsif ( AAPP::Implemented::holds_targets($state) ) {
             push @bad, "$key: '$e->{heading}' $WHY{$why}; run 'aapp group refresh $gid'.";
         } else {
             my $do = $e->{type} eq 'section' ? "update the plan's section" : 'check the removal';

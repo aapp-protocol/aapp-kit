@@ -12,6 +12,7 @@ use AAPP::CommitEngine ();
 use AAPP::Config      ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_CHANGELOG_MAX_LEN);
 use AAPP::Doc::Head ();
+use AAPP::Implemented ();
 use AAPP::JSON     ();
 use AAPP::Logger   ();
 use AAPP::MiniPlan ();
@@ -103,8 +104,9 @@ sub begin
         return ( RETURN_FAIL, answer( \%c, RETURN_FAIL, $pf ) );
     }
     @c{qw(pf pid)} = ( $pf, $pid );
-    if ( ( AAPP::Config::plan_status_slug($pf) // '' ) ne 'in-development' ) {
-        return ( RETURN_FAIL, answer( \%c, RETURN_FAIL, "Plan '" . File::Basename::basename($pf) . "' is not " . AAPP::Config::plan_status_render('in-development') . '.' ) );
+    my $refused = AAPP::Implemented::write_refusal($pf);
+    if ( defined $refused ) {
+        return ( RETURN_FAIL, answer( \%c, RETURN_FAIL, $refused ) );
     }
     my $held = AAPP::Plan::holding_worktree($pid);
     if ( defined $held ) {
@@ -167,7 +169,7 @@ sub bound_plan
         }
     }
     my @held = AAPP::State::held_plans();
-    my @dev  = grep { ( $_->status_slug() // '' ) eq 'in-development' && !defined AAPP::State::plan_held_by( $_, @held ) } map { AAPP::Doc::Head->plan_doc($_) } @files;
+    my @dev  = grep { AAPP::Implemented::holds_targets( $_->status_slug() // '' ) && !defined AAPP::State::plan_held_by( $_, @held ) } map { AAPP::Doc::Head->plan_doc($_) } @files;
     if ( @dev == 1 ) {
         my $id = ( $dev[0]->header('Plan ID') // '' ) =~ s/\s//gr;
         return ( RETURN_OK, $dev[0]{file}, $id ne '' ? $id : ( split( /-/, File::Basename::basename( $dev[0]{file}, '.md' ) ) )[0] );

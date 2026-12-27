@@ -14,6 +14,7 @@ use AAPP::Cache ();
 use AAPP::Doc::Body ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
+use AAPP::Implemented ();
 use AAPP::Issue  ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
@@ -114,8 +115,8 @@ sub done_steps
     if ( $i_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $i_why );
     }
-    if ( ( AAPP::Doc::Head->plan_doc($pf)->status_slug() // '' ) ne 'in-development' ) {
-        return ( RETURN_FAIL, 'Plan is not ⚡ In Development (current status: ' . AAPP::Config::plan_status_text($pf) . ").\n"
+    if ( !AAPP::Implemented::holds_targets( AAPP::Doc::Head->plan_doc($pf)->status_slug() // '' ) ) {
+        return ( RETURN_FAIL, 'Plan is not ⚡ In Development or 🏁 Implemented (current status: ' . AAPP::Config::plan_status_text($pf) . ").\n"
                 . "   Start it with 'aapp plan start $query' and implement it before archiving." );
     }
     my %d = ( pf => $pf, pid => AAPP::Plan::id_of($pf), ig => $ig, group => $kind->{group} ? 1 : 0, kind => $kind );
@@ -472,6 +473,11 @@ sub archive
         push @paths, AAPP::Issue::ledger_commit_paths( 'issues', 'roadmap' );
     }
     push @paths, $AAPP::Plan::QUEUE_FILE if AAPP::Plan::queue_prune($pid);
+    my $group_change;
+    if ( defined $own_ledger && $own_ledger ne $done ) {
+        $group_change = AAPP::Implemented::implemented_sync( $own_ledger, 'done' );
+        push @paths, 'current/' . File::Basename::basename($own_ledger) if defined $group_change;
+    }
     my %seen;
     @paths = grep { !$seen{$_}++ } @paths;
     my $noun = $d->{kind}{noun} // 'plan';
@@ -484,6 +490,10 @@ sub archive
     unlink($scratch) if defined $scratch && -f $scratch;
     AAPP::Paths::remove_plan_rfcs($pid);
     my @lines = ( "Plan '$pid' archived to done/$bname.", "   Commit SHA   : $d->{sha}", "   Ledger       : $ledger" );
+    if ( defined $group_change ) {
+        AAPP::Implemented::dispatch($group_change);
+        push @lines, "   Group        : $group_change->{plan_id} is now $group_change->{status}.";
+    }
     if ( $where eq 'active' ) {
         AAPP::Issue::issue_notify_close( $close, $d->{sha}, $summary, $pid, $payload );
         push @lines, "   Issue closed : #$close -> done/000-issues-archive.md";

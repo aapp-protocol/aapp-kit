@@ -7,6 +7,7 @@ use 5.026;
 
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::CommitEngine ();
+use AAPP::Implemented ();
 use AAPP::Logger ();
 use AAPP::Review ();
 use AAPP::Runner ();
@@ -101,13 +102,15 @@ sub answer
     if ( !$ok ) {
         return ( RETURN_ERROR, 'The finding was not answered.' );
     }
+    my $change = AAPP::Implemented::implemented_sync( $plan->{file}, 'review fix' );
     ( $rc, my $c_why ) = AAPP::CommitEngine::plans_commit( "plan(review): $plan->{id} F$n $state", $plan->{rel} );
     if ( $rc != RETURN_OK ) {
         return ( $rc, $c_why );
     }
+    AAPP::Implemented::dispatch($change);
     AAPP::Logger::log_event( 'review', 'fix', { plan_id => "$plan->{id}", finding => "F$n", action => $action } );
     %{$data} = ( plan_id => "$plan->{id}", finding => "F$n", state => $state );
-    return ( RETURN_OK, "F$n on $plan->{id} is $state." );
+    return ( RETURN_OK, AAPP::Implemented::note( "F$n on $plan->{id} is $state.", $change ) );
 }
 
 1;

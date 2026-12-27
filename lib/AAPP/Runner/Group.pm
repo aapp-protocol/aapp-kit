@@ -75,7 +75,7 @@ sub payload
 our $GROUP_ID = { name => 'gid', count => 'one', check => sub { return defined AAPP::Util::plan_number( $_[0] ) ? 1 : 0 } };
 
 # The status names a member board reads (by name, never by glyph), and those that count as started.
-our @STARTED = ( 'In Development', 'Done' );
+our @STARTED = ( 'In Development', 'Implemented', 'Done' );
 
 # Usage     : my ($rc, $file_or_message, $doc) = group_doc('P-9')
 # Purpose   : A group plan in current/ (by number, slug or file name) read as AAPP::Doc::Group.
@@ -159,7 +159,7 @@ sub tail
 {
     my ( $doc, $name, $location ) = @_;
     return 'not found' if !defined $doc;
-    if ( $name eq 'In Development' ) {
+    if ( $name eq 'In Development' || $name eq 'Implemented' ) {
         my $wt = $doc->header('Worktree') // '';
         return $wt ne '' ? ( split( / /, $wt ) )[0] : $doc->base_branch() // 'in place';
     }

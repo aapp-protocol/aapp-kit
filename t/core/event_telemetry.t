@@ -16,7 +16,7 @@ use AAPP::Tests     ();
 
 # The post-* events the sample logger is registered for.
 our @EVENTS = qw(post-freeze post-start post-refine post-done post-abort post-active post-tdd
-    post-commit post-issue post-pause post-resume post-sync);
+    post-commit post-issue post-pause post-resume post-sync post-implemented post-reopened);
 
 our $LOGGER   = '.agents/hooks/event-logger';
 our $REGISTRY = '.agents/skills/aapp-hooks/registry.tsv';
@@ -140,6 +140,27 @@ sub test_plan_lifecycle_events
     last_has( $self, 'commit', '"event": "post-commit"', '"command": "commit"', '"agent": "Antigravity"' );
     posted( $self, 'post-done', 'done', $id );
     last_has( $self, 'done', '"event": "post-done"', '"command": "plan"', '"event": "done"' );
+    return 1;
+}
+
+sub test_status_switch_events
+{
+    my ($self) = @_;
+    local $ENV{AAPP_LOG_FILE} = log_file();
+    posted( $self, 'post-refine', 'draft', 'switch-feature' );
+    my ( $id, $file ) = drafted('switch-feature');
+    ready_to_freeze($file);
+    posted( $self, 'post-refine', 'plan', 'commit', $id, 'resolve questions and targets' );
+    posted( $self, 'post-freeze', 'freeze', $id );
+    posted( $self, 'post-start',  'start',  $id );
+    my $text = AAPP::Tests::read_text($file);
+    AAPP::Tests::plan_hand_edit( $file, $text =~ s/^- \[ \] Task/- [x] Task/mgr );
+    posted( $self, 'post-implemented', 'plan', 'commit', $id, 'tick every task' );
+    last_has( $self, 'implemented', '"event": "post-implemented"', '"command": "plan"', '"event": "implemented"', "\"plan_id\": \"$id\"", '"trigger": "plan commit"' );
+    $text = AAPP::Tests::read_text($file);
+    AAPP::Tests::plan_hand_edit( $file, $text =~ s/^- \[x\] Task/- [ ] Task/mr );
+    posted( $self, 'post-reopened', 'plan', 'commit', $id, 'untick a task' );
+    last_has( $self, 'reopened', '"event": "post-reopened"', '"command": "plan"', '"event": "reopened"', "\"plan_id\": \"$id\"", '"trigger": "plan commit"' );
     return 1;
 }
 

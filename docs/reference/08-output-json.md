@@ -202,7 +202,7 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 | `file` | string | its file in `.plans/current/` |
 | `title` | string | its title |
 | `type` | string | `plan` or `group` |
-| `status` | string or `null` | `under-review`, `refining`, `frozen`, `in-development`, `blocked`, … |
+| `status` | string or `null` | `under-review`, `refining`, `frozen`, `in-development`, `implemented`, `blocked`, … |
 | `status_label` | string | the status as named, without its emoji (`"In Development"`) |
 | `group` | string or `null` | the group it belongs to |
 | `target_issue` | string or `null` | the issue it was made for |

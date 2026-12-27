@@ -280,6 +280,27 @@ sub test_shared_docs_do_not_block_start
     return 1;
 }
 
+sub test_implemented_plan_still_holds_its_targets
+{
+    my ($self) = @_;
+    $self->fresh_repo('start-implemented-holds');
+    my $done = AAPP::T::Actions::E0::draft( $self, 'finished' );
+    AAPP::T::Actions::E0::prep( $self, $done, 'a.py' );
+    AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $done );
+    AAPP::Tests::plan_set( AAPP::T::Actions::E0::plan_file($done), Status => '🏁 Implemented' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "$done implemented" );
+    AAPP::T::Actions::E0::verb_ok( $self, 'active', 'clear' );
+    my $next = AAPP::T::Actions::E0::draft( $self, 'next-one' );
+    AAPP::T::Actions::E0::prep( $self, $next, 'a.py' );
+    AAPP::T::Actions::E0::verb_ok( $self, 'freeze', $next );
+    my $r   = $self->verb_call( 'start', $next );
+    my $all = AAPP::Tests::output_text($r);
+    $self->eq_or_die( $r->{exit}, 1, 'a target an implemented plan holds refuses the start', $all );
+    $self->match_or_die( $all, qr/Activation Gate/, 'at the Activation Gate', $all );
+    $self->match_or_die( $all, qr{src/a\.py}, 'naming the file', $all );
+    return 1;
+}
+
 sub test_shared_code_file_still_blocks_start
 {
     my ($self) = @_;

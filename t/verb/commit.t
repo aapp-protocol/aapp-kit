@@ -592,6 +592,26 @@ sub test_amend_commit_for_itself
     return 1;
 } ## end sub test_amend_commit_for_itself
 
+sub test_implemented_plan_commits_no_code
+{
+    my ($self) = @_;
+    seed_plan( $self, 'P1-demo.md', 'P-1', status => '🏁 Implemented', amends => [ [ 1, 'P-1', 'src/extra.py', 'need extra', 'approved (human)' ] ] );
+    bind_plan( $self, 'P-1' );
+    my ( undef, $before ) = AAPP::Git::Refs::rev('HEAD');
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    my $r = $self->verb_call( 'commit', 'feat: after the last tick' );
+    $self->eq_or_die( $r->{exit}, 1, 'a code commit of an implemented plan is refused' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr/is 🏁 Implemented: it writes and commits no code\. Untick a §3 task \(aapp plan commit\) or flag a review finding/, 'naming the way back' );
+    $self->ok_cmd( 'git', 'reset', '-q' );
+    stage_code( $self, 'src/extra.py', "e=1\n" );
+    my $q = $self->verb_call( 'commit', 'request', '1', 'feat: amend R1' );
+    $self->eq_or_die( $q->{exit}, 1, 'an amendment commit is refused too' );
+    $self->match_or_die( $q->{out} . $q->{err}, qr/it writes and commits no code/, 'with the same reason' );
+    my ( undef, $after ) = AAPP::Git::Refs::rev('HEAD');
+    $self->eq_or_die( $after, $before, 'nothing committed' );
+    return 1;
+}
+
 sub test_amend_commit_takes_its_file_once
 {
     my ($self) = @_;

@@ -60,7 +60,8 @@ my @DEFAULT_STATES = (
     [ 'refining',       '📝', 'Refining',       '🧠 Human Thought & Refinement (The Incubator)',      10 ],
     [ 'frozen',         '🔷', 'Frozen',         '🔷 Frozen & Ready for Coding (The Greenlight Zone)', 20 ],
     [ 'in-development', '⚡', 'In Development', '⚡ In Development (Active Implementation Context)',  30 ],
-    [ 'blocked',        '🟥', 'BLOCKED',        '🟥 Blocked (Halted on an Issue)',                    40 ],
+    [ 'implemented',    '🏁', 'Implemented',    '🏁 Implemented (Ready for Review or Done)',          35 ],
+    [ 'blocked',       '🟥', 'BLOCKED',        '🟥 Blocked (Halted on an Issue)',                    40 ],
 );
 
 # The issue statuses of an active ledger row: slug, glyph, name. The glyph is decoration; readers match the name.

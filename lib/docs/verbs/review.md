@@ -4,7 +4,7 @@
 - words (bare tokens, P-138); each reads its arguments through the one reader and answers through the result renderer (P-156), with `json` its document (`docs/reference/08-output-json.md`):
     - `draft <id>`: a design review of plan `<id>` (🟣 Under Review or 📝 Refining): writes its RFC, `.plans/pickup/scratch/review/p<n>-<slug>-rfc.md`, from the kit's `templates/documents/rfc-template.md` (`AAPP::Paths::template_path`); nothing is committed (`pickup/` is local and ignored)
     - `draft <slug>`: an RFC for a topic with no plan yet, `.plans/pickup/scratch/review/<slug>-rfc.md` (`<slug>` normalised as `aapp draft` does); its §1 quotes the open pickup line whose title normalises to `<slug>`, when there is one
-    - `flag <id> [ file <path> ] "<finding>"`: an implementation review of plan `<id>` (⚡ In Development): appends finding `F<n>` to its `## 🔍 7. Implementation Review`; `file` names the file the finding is about
+    - `flag <id> [ file <path> ] "<finding>"`: an implementation review of plan `<id>` (⚡ In Development or 🏁 Implemented): appends finding `F<n>` to its `## 🔍 7. Implementation Review`; `file` names the file the finding is about
     - `fix <id> F<n> "<task>"`: the implementer's answer: appends `- [ ] F<n>: <task>` to `## 🧩 8. Review Fixes`; the finding becomes `planned`
     - `fix done <id> F<n>`: ticks the task; the finding becomes `done`
     - `fix decline <id> F<n> "<reason>"`: the finding becomes `declined: <reason>`; no task
@@ -22,7 +22,7 @@
 
 ## Preconditions
 - Inside a Git repository with the `.plans` worktree
-- `flag` and `fix`: the plan is ⚡ In Development; `draft <id>`: 🟣 Under Review or 📝 Refining
+- `flag` and `fix`: the plan is ⚡ In Development or 🏁 Implemented; `draft <id>`: 🟣 Under Review or 📝 Refining
 - `fix`: run from the plan's own checkout: its recorded `* **Worktree:**`, else the checkout whose active buffer holds it (P-99)
 
 ## Failure modes
@@ -42,6 +42,7 @@
 - `fix <id> F<n> "<task>"`: the §8 heading on first use; the task line; the finding `planned`; one plans commit `plan(review): <id> F<n> planned`
 - `fix done`: the task ticked, the finding `done`; one plans commit `plan(review): <id> F<n> done`
 - `fix decline`: the finding `declined: <reason>`; one plans commit `plan(review): <id> F<n> declined`
+- `flag` and `fix` run the implemented switch (`AAPP::Implemented`) in their commit: a new finding sends a 🏁 Implemented plan back ⚡ In Development; the last open item settled (`fix done` or `fix decline`) on a plan with every §3 task ticked turns it 🏁 Implemented; the message names the change, `plan.implemented` or `plan.reopened` is logged and `post-implemented` or `post-reopened` dispatched after the commit
 - `check`: stdout lists each open or planned finding and each unticked task; `review check: <id> clear` when there is none
 - the results: `draft` `target`, `rfc`; `flag` `plan_id`, `finding`, `file`, `outside_targets`; `fix` `plan_id`, `finding`, `state`; `check` `plan_id`, `open` (the error document with them when items are open)
 - commits go through `AAPP::CommitEngine::plans_commit`, with the configured attribution; only the plan file is committed
@@ -65,6 +66,7 @@ Run: `aapp test verb review`
 - `t/verb/review.t::test_fix_task_plans_finding` -> from the owning checkout the §8 heading and the task are written and the finding becomes `planned`
 - `t/verb/review.t::test_fix_refuses_non_owner` -> from a checkout that does not own the plan `fix` is refused naming the owner; nothing written
 - `t/verb/review.t::test_fix_done_and_decline` -> `fix done` ticks the task and sets `done`; `fix decline` sets `declined: <reason>`; a form on a finding in the wrong state, or with an empty reason, is refused
+- `t/verb/review.t::test_review_switches_implemented` -> a flag on a 🏁 Implemented plan sends it back ⚡ In Development in its commit, named in the message; a planned finding keeps it there; the last fix done, and the last finding declined, turn it 🏁 Implemented (P-242)
 - `t/verb/review.t::test_fix_done_waits_for_amendment` -> a finding outside the Target Files: `fix done` is refused while its task names no request, or a pending one, and passes once the request has landed
 - `t/verb/review.t::test_check_reports_open_items` -> exit 0 with no §7; exit 1 listing an open finding and an unticked task; exit 0 once every finding is done or declined and every task ticked
 - `t/verb/review.t::test_flag_beside_own_numbered_section` -> `flag` on a plan with its own `## 7.` section writes the finding under `Implementation Review` and leaves that section untouched (P-163)

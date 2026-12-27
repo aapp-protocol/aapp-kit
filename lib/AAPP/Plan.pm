@@ -22,6 +22,7 @@ use AAPP::Amend ();
 use AAPP::Doc::Group ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
+use AAPP::Implemented ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND
     DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
     DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN);
@@ -728,7 +729,7 @@ sub set_status
 }
 
 # Usage     : my ( $rc, $message ) = refuse_unless_incubator($plan_file, 'Freeze')
-# Purpose   : Freezing and declaring tests start from the incubator: frozen, in-development, blocked and
+# Purpose   : Freezing and declaring tests start from the incubator: frozen, in-development, implemented, blocked and
 #             unrecognised plans are refused, naming the verb that refused; custom statuses count as
 #             incubator.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
@@ -737,7 +738,7 @@ sub refuse_unless_incubator
     my ( $pf, $label ) = @_;
     my $doc  = AAPP::Doc::Head->plan_doc($pf);
     my $slug = $doc->effective_status();
-    if ( $slug eq '' || $slug eq 'frozen' || $slug eq 'in-development' || $slug eq 'blocked' ) {
+    if ( $slug eq '' || $slug eq 'frozen' || AAPP::Implemented::holds_targets($slug) || $slug eq 'blocked' ) {
         return ( RETURN_FAIL,
             "Plan is not in the incubator (current status: " . ( $doc->header('Status') // '' ) . ").\n   Only 🟣 Under Review or 📝 Refining plans take '" . lc($label) . "'." );
     }
@@ -1530,7 +1531,7 @@ sub member_recorded
 {
     my ($gf) = @_;
     require AAPP::Governance;
-    return AAPP::Governance::governance_mode() eq 'strict' && ( AAPP::Config::plan_status_slug($gf) // '' ) eq 'in-development' ? 1 : 0;
+    return AAPP::Governance::governance_mode() eq 'strict' && AAPP::Implemented::holds_targets($gf) ? 1 : 0;
 }
 
 # Usage     : my ($rc, $message) = member_desc_check($text)
@@ -1718,7 +1719,7 @@ sub owner_check
     }
     my $owner;
     my $slug = $doc->status_slug() // '';
-    if ( $slug eq 'in-development' && !( defined $gf && same_file( $gf, $pf ) ) ) {
+    if ( AAPP::Implemented::holds_targets($slug) && !( defined $gf && same_file( $gf, $pf ) ) ) {
         my ( $wt, undef, $rel ) = worktree_abs($pf);
         if ( defined $wt ) {
             if ( $here eq ( Cwd::abs_path($wt) // '' ) ) {
@@ -1731,7 +1732,7 @@ sub owner_check
             }
             $owner = "the checkout whose active plan is $pid";
         }
-    } elsif ( defined $gf && same_file( $gf, $pf ) && $slug eq 'in-development' ) {
+    } elsif ( defined $gf && same_file( $gf, $pf ) && AAPP::Implemented::holds_targets($slug) ) {
         if ( $bound ne '' && ( $bound eq $grp || grep { $_ eq $bound } $doc->header_members() ) ) {
             return ( RETURN_OK, '' );
         }
@@ -1982,7 +1983,7 @@ sub waves
 {
     my ($gf) = @_;
     my @fly = inflight($gf);
-    my @pending = grep { my $s = conflict_state($_); $s ne 'done' && $s ne 'in-development' } member_files($gf);
+    my @pending = grep { my $s = conflict_state($_); $s ne 'done' && !AAPP::Implemented::holds_targets($s) } member_files($gf);
     my ( @waves, @held );
     foreach my $m (@pending) {
         my ( $w, $why ) = ( 0, undef );
@@ -2968,6 +2969,8 @@ sub group_done_docs
             my ($staged) = @docs ? AAPP::Git::Index::stage( \@docs ) : (RETURN_OK);
             $ok = $staged == RETURN_OK;
             if ( $ok && ( AAPP::Git::Index::has_staged() )[1] ) {
+                require AAPP::Implemented;
+                local $ENV{$AAPP::Implemented::DONE_ENV} = '1';    # the group's own done: an implemented group commits its docs
                 my $commit = AAPP::Runner::Commit->run("docs: group $gid architecture and changelog");
                 $ok = $commit->{rc} == RETURN_OK || $commit->{rc} == RETURN_WARN;
                 AAPP::Logger::print_msg( $commit->{rc}, $commit->{message}, 1 ) if $commit->{message} ne '';

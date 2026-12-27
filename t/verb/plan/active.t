@@ -91,6 +91,20 @@ sub test_discovery_skips_plan_held_elsewhere
     return 1;
 }
 
+sub test_discovery_finds_implemented_plan
+{
+    my ($self) = @_;
+    $self->fresh_repo('active-implemented');
+    AAPP::Tests::plan_write( '.plans/current/P7-impl.md', AAPP::Tests::plan_fixture( 'Plan P-7: Impl', [ 'Plan ID' => 'P-7', Status => '🏁 Implemented', Base => 'main' ] ) );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: P-7 implemented' );
+    my $r   = $self->verb_call( 'plan', 'active' );
+    my $out = AAPP::Tests::output_text($r);
+    $self->eq_or_die( $r->{exit}, 0, 'exit', $out );
+    $self->true_or_die( index( $out, "Active Plan Buffer: 'P-7'" ) >= 0 || index( $out, "Active Plan Buffer: 'P7-impl'" ) >= 0, 'a lone implemented plan is auto-discovered', $out );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

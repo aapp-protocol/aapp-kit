@@ -86,9 +86,9 @@ Every command is written in one order, `aapp <noun> <action> <target> [ <keyword
 | **Freeze Design** | `aapp freeze <id>` | `/aapp-freeze` | Questions resolved |
 | **Activate Execution** | `aapp start <id>` | `/aapp-start` | Plan in `🔷 Frozen` |
 | **Design Review** | `aapp review draft <id>` | `/aapp-review` | Plan in `🟣 Under Review` or `📝 Refining`; the RFC is local |
-| **Implementation Review** | `aapp review flag <id> [ file <path> ] "<finding>"` | `/aapp-review` | Plan in `⚡ In Development`; the implementer answers with `aapp review fix` |
+| **Implementation Review** | `aapp review flag <id> [ file <path> ] "<finding>"` | `/aapp-review` | Plan in `⚡ In Development` or `🏁 Implemented`; the implementer answers with `aapp review fix`; a finding takes an implemented plan back `⚡ In Development` |
 | **Plan-Bound Commit** | `aapp commit "<msg>"` | — | Inside Target Files |
-| **Close & Archive** | `aapp done <id>` | `/aapp-done` | Verification complete |
+| **Close & Archive** | `aapp done <id>` | `/aapp-done` | Plan in `⚡ In Development` or `🏁 Implemented`; verification complete |
 | **Plan Group** | `aapp group draft <slug>`, `group add <gid> <pid> <position> "<text>"`, `group landing <gid> ( feature \| parent )`, `group start <gid>`, `group done <gid>`; `aapp group <gid>` shows the member pipeline, `group spec <gid>` the specification a member reads | — | A member added before it starts; the landing set before freeze: `feature` (default) members land on the group's feature branch, `parent` on the group's parent, no feature branch cut; `aapp start` / `aapp done` on a group run `group start` / `group done` |
 | **Fix Queued Bug** | `aapp issue fix <num>` | `/aapp-fix` | Cleared on roadmap |
 | **Correct an Archived Plan** | `aapp amend archived <pid> file <path> "<reason>"`, then `aapp amend approve <pid> <k>` and, in its mini plan, `aapp commit request <k> "<msg>"` | — | The plan in `done/` or `release/*/plans/`; a small correction only (no new module, design change or refactor); it lands on the development branch with its own changelog line, recorded as a `C<k>` line in that plan |
@@ -96,6 +96,7 @@ Every command is written in one order, `aapp <noun> <action> <target> [ <keyword
 
 ### Execution Invariants
 
+- A plan turns `🏁 Implemented` by itself when its work is finished: every §3 task ticked and no review finding open or planned (a group: every member archived). No verb sets it by hand. It keeps its Target Files from other plans but writes and commits no code; unticking a task (`aapp plan commit`) or flagging a finding (`aapp review flag`) takes it back `⚡ In Development`. `aapp done` archives it as before.
 - A drafted plan carries an empty protocol block: the `<!-- AAPP-PROTOCOL:START … -->` and `<!-- AAPP-PROTOCOL:END -->` markers under its header fields.
 - `aapp draft` writes the kit's refine checklist (`templates/checklists/refine-checklist.md`) into the plan's local scratch file, `.plans/pickup/scratch/<id>.md`, once: a helper the digest, review and freeze skills read through, with room for the agent's dated notes; what it turns up goes into the plan. `aapp plan commit` writes it again only when the file is missing. A group plan (`aapp group draft`) keeps it until its `done`.
 - `aapp start` fills the protocol block with the kit's execution invariants (`templates/checklists/execution-invariants.md`, headed by their version) and replaces the scratch file's checklist with the execution skeleton.

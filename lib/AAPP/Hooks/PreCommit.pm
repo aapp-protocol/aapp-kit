@@ -19,6 +19,7 @@ use AAPP::Doc::Plan ();
 use AAPP::Doc::Group ();
 use AAPP::Doc::Ledger ();
 use AAPP::Doc::Targets ();
+use AAPP::Implemented ();
 use AAPP::Text ();
 use AAPP::JSON ();
 use AAPP::Logger ();
@@ -462,7 +463,7 @@ sub run
             my $st_line = $doc->header('Status');
             my $b       = File::Basename::basename( $full, '.md' );
 
-            if ( ( defined $st && $st eq 'in-development' ) || !defined $st_line ) {
+            if ( ( defined $st && AAPP::Implemented::holds_targets($st) ) || !defined $st_line ) {
                 my $holder = AAPP::State::plan_held_by( $doc, @held );
                 if ( defined $holder && $holder ne '' ) {
                     my @ht = AAPP::Doc::Targets::paths( $doc, 'targets' );
@@ -660,6 +661,15 @@ sub run
                     'All commits are refused while a plan is marked 🟥 BLOCKED.' );
             }
 
+            # An implemented plan commits no code (a plans or agents commit is no code commit)
+            if ( $current_wt_name ne '.plans' && $current_wt_name ne '.agents' && AAPP::Implemented::holds_targets($active_plan_path) ) {
+                my $refused = AAPP::Implemented::write_refusal($active_plan_path);
+                if ( defined $refused ) {
+                    AAPP::Logger::log_event( 'guard', 'check', { decision => 'deny', path => '', active_plan => $active_id, reason => 'implemented' } );
+                    return AAPP::Logger::hook_refuse( "[Blast Radius] $refused" );
+                }
+            }
+
             # TDD checks
             if ( AAPP::Doc::Targets::has_required_test_files($active_doc) ) {
                 my $plan_st = $active_doc->status_slug() // '';
@@ -732,7 +742,7 @@ sub run
             my $ws  = $was ne '' ? ( AAPP::Config::plan_state_for_status($was) // '' ) : '';
             $head_st = $ws if $ws ne '';
         }
-        next unless $head_st eq 'frozen' || $head_st eq 'in-development' || $head_st eq 'done';
+        next unless $head_st eq 'frozen' || $head_st eq 'in-development' || $head_st eq 'implemented' || $head_st eq 'done';
 
         my $idx_content = $plan_blobs->{":$staged"};
         next unless defined $idx_content && $idx_content ne '';

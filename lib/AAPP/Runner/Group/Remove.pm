@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Constants qw(RETURN_OK);
 use AAPP::Doc::Head ();
+use AAPP::Implemented ();
 use AAPP::Plan ();
 use AAPP::Runner ();
 use AAPP::Runner::Group ();
@@ -73,14 +74,16 @@ sub run
         return AAPP::Runner::refusal("$w_why\n$pid or $gid could not be written.");
     }
     my @paths = map { 'current/' . File::Basename::basename($_) } $pf, $gf;
+    my $change = AAPP::Implemented::implemented_sync( $gf, 'group remove' );
     my ( $c_rc, $c_why ) = AAPP::Plan::edit_commit( "group(remove): $pid from $gid", \%edit, @paths );
     if ( $c_rc != RETURN_OK ) {
         return AAPP::Runner::refusal($c_why);
     }
+    AAPP::Implemented::dispatch($change);
     my ( undef, undef, $after ) = AAPP::Runner::Group::group_doc($gid);
     my $data = AAPP::Runner::Group::Add::fields( $gid, $pid, '', '', '', $after );
     delete @{$data}{qw(position r_num text)};
-    return AAPP::Runner::Group::result( "$pid removed from $gid.", $data );
+    return AAPP::Runner::Group::result( AAPP::Implemented::note( "$pid removed from $gid.", $change ), $data );
 }
 
 1;

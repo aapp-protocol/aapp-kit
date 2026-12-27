@@ -511,7 +511,8 @@ sub _pair7
     if ( !-d $dir ) {
         return ( \@errors );
     }
-    my @dev = grep { AAPP::Config::plan_status_is( $_, 'in-development' ) } _plans_in( $dir, 0 );
+    require AAPP::Implemented;
+    my @dev = grep { AAPP::Implemented::holds_targets($_) } _plans_in( $dir, 0 );
     if ( @dev < 2 ) {
         return ( \@errors );
     }

@@ -168,7 +168,8 @@ sub show
         return ( \@out, '' );
     }
     my @held = AAPP::State::held_plans();
-    my @dev  = grep { ( $_->status_slug() // '' ) eq 'in-development' && !defined AAPP::State::plan_held_by( $_, @held ) } map { AAPP::Doc::Head->plan_doc($_) } AAPP::Plan::current_files();
+    require AAPP::Implemented;
+    my @dev = grep { AAPP::Implemented::holds_targets( $_->status_slug() // '' ) && !defined AAPP::State::plan_held_by( $_, @held ) } map { AAPP::Doc::Head->plan_doc($_) } AAPP::Plan::current_files();
     if ( @dev == 1 ) {
         return ( [ "🎯 Active Plan Buffer: '" . AAPP::Plan::id_of( $dev[0]{file} ) . "' (auto-discovered in ⚡ In Development)", "   Blueprint File    : $dev[0]{file}",
             '   Declared Targets  :', map {"     • $_"} AAPP::Doc::Targets::paths( $dev[0], 'targets' ) ], '' );

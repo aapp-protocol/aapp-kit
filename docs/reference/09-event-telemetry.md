@@ -253,6 +253,16 @@ Dispatched around the `aapp group` words without lifecycle events of their own (
 | `args` | list | the word's arguments as given |
 | `group`, `plan_id`, `position`, `r_num`, `text` | string | `post-group` for `add`: the group, the plan added, its position (`"top"`, `"before P-12"`, …), the R-line a strict-mode addition wrote (`""` when none) and its text; `order` carries `group`, `plan_id`, `position`, `remove` `group`, `plan_id`, `refresh` `group`, `commit` (`""` when nothing changed) |
 
+### 16. `post-implemented` and `post-reopened`
+Dispatched after the commit that turned a plan `🏁 Implemented` (`post-implemented`) or took it back `⚡ In Development` (`post-reopened`). The log records `plan.implemented` and `plan.reopened` with `plan_id` and `trigger`.
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `command` | string | `"plan"` |
+| `event` | string | `"implemented"` or `"reopened"` |
+| `plan_id` | string | the plan that switched (a group, for a member's `done`) |
+| `trigger` | string | the command that switched it: `"plan commit"`, `"review flag"`, `"review fix"`, `"done"`, `"group add"`, `"group remove"` |
+
 **Settings on this page:** [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins)
 
 ---

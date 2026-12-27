@@ -470,6 +470,22 @@ sub test_approve_names_step_and_file
     return 1;
 }
 
+sub test_implemented_plan_takes_no_request
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    AAPP::Tests::plan_set( $SOLO, Status => '🏁 Implemented' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'P-1 implemented' );
+    my $before  = plans_head($self);
+    my $refused = amend_in( $self, '.workspace/P1', 'request', 'P-1', 'file', 'src/b.py', 'need b' );
+    $self->true_or_die( $refused->{exit} != 0 && index( $refused->{all}, 'takes no new request' ) >= 0, 'an implemented plan takes no request', $refused->{all} );
+    $self->eq_or_die( plans_head($self), $before, 'nothing committed' );
+    my $held = amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/a.py', 'need a' );
+    $self->true_or_die( $held->{exit} != 0 && index( $held->{all}, 'is a Target File of P-1' ) >= 0, 'its targets still count as claims', $held->{all} );
+    ok_call( $self, amend_in( $self, '.', 'status', 'P-1' ), 'status still answers' );
+    return 1;
+}
+
 sub test_status_any_plan_any_status
 {
     my ($self) = @_;

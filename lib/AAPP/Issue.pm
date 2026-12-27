@@ -24,6 +24,7 @@ use AAPP::Doc::Head      ();
 use AAPP::Doc::Targets   ();
 use AAPP::Health         ();
 use AAPP::HookDispatcher ();
+use AAPP::Implemented    ();
 use AAPP::JSON           ();
 use AAPP::Lease          ();
 use AAPP::Ledger         ();
@@ -3071,7 +3072,7 @@ sub report_unblocked
 }
 
 # Usage     : notice_listing_plans(@files)
-# Purpose   : One step line per other plan in development or blocked whose Target Files include a fixed
+# Purpose   : One step line per other plan in development, implemented or blocked whose Target Files include a fixed
 #             file: it picks the fix up at its next rebase. Writes nothing.
 # Returns   : RETURN_OK.
 sub notice_listing_plans
@@ -3081,7 +3082,7 @@ sub notice_listing_plans
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans( AAPP::State::plans_root() ) ) {
         my $doc  = AAPP::Doc::Head->plan_doc($pf);
         my $slug = $doc->status_slug() // '';
-        if ( $slug ne 'in-development' && $slug ne 'blocked' ) {
+        if ( !AAPP::Implemented::holds_targets($slug) && $slug ne 'blocked' ) {
             next;
         }
         my $pid = ( $doc->header('Plan ID') // File::Basename::basename( $pf, '.md' ) ) =~ s/\s.*//r;

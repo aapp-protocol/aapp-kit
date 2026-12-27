@@ -1106,6 +1106,22 @@ sub test_fix_takes_location_paths_and_close_names_listing_plan
     return 1;
 }
 
+sub test_close_names_implemented_listing_plan
+{
+    my ($self) = @_;
+    sandbox( $self, rows => _row( 10, '`Low`', '`CLI`', '2026-09-01', '`a.sh`', 'Single' ) );
+    seed_plan( $self, 'P1-demo.md', 'P-1', status => '🏁 Implemented' );
+    $self->verb_call( 'issue', 'fix', '10' );
+    my $wt = '.workspace/fix-10';
+    AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
+    $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Fixed a.', 'fix: a (#10)' ); } );
+    my $cl = $self->verb_call( 'issue', 'close', '10' );
+    $self->eq_or_die( $cl->{exit}, 0, 'close succeeds', $cl->{out} . $cl->{err} );
+    $self->match_or_die( $cl->{out} . $cl->{err}, qr/P-1 also lists a\.sh/, 'names the implemented plan listing a.sh' );
+    return 1;
+}
+
 sub test_fix_strips_line_suffix_and_close_stays_quiet
 {
     my ($self) = @_;

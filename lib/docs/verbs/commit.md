@@ -19,8 +19,8 @@
 
 ## Preconditions
 - Inside a Git worktree of an AAPP-governed repository
-- An active plan is bound in the current worktree's buffer (or exactly one `⚡ In Development` plan is not held by another worktree; plans held elsewhere are skipped, P-52)
-- The active plan is `⚡ In Development`
+- An active plan is bound in the current worktree's buffer (or exactly one `⚡ In Development` or `🏁 Implemented` plan is not held by another worktree; plans held elsewhere are skipped, P-52)
+- The active plan is `⚡ In Development` (`AAPP::Implemented::write_refusal`; a `🏁 Implemented` plan commits only its own group docs during `done`)
 - For the commit form: at least one file is staged (`git diff --cached --quiet` exits non-zero)
 - For `amend`: HEAD exists and has not been pushed to shared remote
 - For `adopt`: each specified `<sha>` must exist and be contained in some branch
@@ -30,6 +30,7 @@
 - a message before an option, a bare text for `amend`, one or two of `agent`, `vendor`, `model` (`agent, vendor and model come together`), an unknown word or a missing message -> exit 1 before any write, naming `aapp help commit`
 - no active plan in development -> exit 1, `No plan is currently ⚡ In Development` (or names choices with `aapp active <id>`)
 - plan bound in another worktree -> exit 1, naming the holding worktree
+- the active plan `🏁 Implemented` (the commit form and `request <n>`) -> exit 1, `Plan '<file>' is 🏁 Implemented: it writes and commits no code. Untick a §3 task (aapp plan commit) or flag a review finding to take it back ⚡ In Development.`; nothing committed
 - the commit form with nothing staged -> exit 1, `Nothing staged to commit`
 - `request <n>` (P-130), each refusing before any commit: R<n> is not in the plan's ledger, not a file request, not approved, already committed or landed (`R<n> already has its commit`), or requested by another plan; a `land-now` request committed outside its mini plan (`R<n> lands now: make it in <worktree>`); in a mini plan, another number than its own; the staged files are not exactly R<n>'s file (each other one named); the owner's or the requester's changelog entry missing from the staged `CHANGELOG.md` in `plan` mode -> the pre-commit hook refuses. A `land-now` landing that fails (the parent gone, a dirty worktree holding it, a rebase that stops) leaves the commit in the mini plan's worktree and names what to fix and the retry, `aapp commit amend`
 - `amend` in an amendment's mini plan with `msg` or `changelog`, or with no commit waiting to land -> exit 1, naming `aapp commit request <n> "<msg>"`
@@ -104,6 +105,7 @@ Run: `aapp test verb commit`
 - `t/verb/commit.t::test_mini_plan_commit_refuses_changelog_after_first_commit` -> `changelog` on a fix that has a commit: exit 1 pointing at `aapp plan commit`, nothing committed
 - `t/verb/commit.t::test_note_token_attached_in_none_mode` -> `note "<text>"` before the message in `none` mode: no trailer, the text in `refs/notes/commits`
 - `t/verb/commit.t::test_note_token_attached_in_strict_mode` -> `note "<text>"` and the attribution before the message in `strict` mode: trailers kept, the text in `refs/notes/ai`
+- `t/verb/commit.t::test_implemented_plan_commits_no_code` -> a code commit and a `request <n>` commit of a `🏁 Implemented` plan are refused naming the way back; nothing committed (P-242)
 - `t/verb/commit.t::test_amend_commit_for_itself` -> under `atomic` the `request 1` commit carries `Amendment: R<n>`, holds the file, is not recorded in the plan, and the plan's own first commit still passes; the request is `committed` (P-130)
 - `t/verb/commit.t::test_amend_commit_takes_its_file_once` -> another staged file is refused, naming it; a second commit of the same request is refused, and the write guard no longer lets the file be written (P-130)
 - `t/verb/commit.t::test_amend_land_now_lands_through_its_mini_plan` -> `aapp amend approve <pid> <n> land-now` opens `.workspace/amend-P<group>-R<n>`; a `request <n>` commit from the requester's worktree is refused; the commit in the mini plan lands on the feature branch (followed by a worktree holding it), the request `closed · landed`, its requester gains both record lines, the group plan none, the mini plan's file and worktree go, and the requester is rebased onto the feature branch (P-130)

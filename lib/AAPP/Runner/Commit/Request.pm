@@ -14,6 +14,7 @@ use AAPP::Config      ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Doc::Head      ();
 use AAPP::Doc::Ledger    ();
+use AAPP::Implemented    ();
 use AAPP::Logger         ();
 use AAPP::MiniPlan       ();
 use AAPP::Paths          ();
@@ -433,7 +434,7 @@ sub rebase_after_landing
     my @behind;
     foreach my $pf ( AAPP::Plan::current_files() ) {
         my $doc = AAPP::Doc::Head->plan_doc($pf);
-        next if ( $doc->status_slug() // '' ) ne 'in-development' || AAPP::MiniPlan::is_mini($pf);
+        next if !AAPP::Implemented::holds_targets( $doc->status_slug() // '' ) || AAPP::MiniPlan::is_mini($pf);
         next if ( $doc->base_branch() // '' ) ne $parent;
         my $id = AAPP::Plan::id_of($pf);
         my ( $wt, $br ) = AAPP::Plan::worktree_abs($pf);

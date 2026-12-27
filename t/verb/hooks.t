@@ -110,6 +110,22 @@ sub test_hooks_test_unknown_event_refused
     return 1;
 }
 
+sub test_hooks_status_switch_events
+{
+    my ($self) = @_;
+    my $seen = "$self->{scratch}/switch";
+    my $h    = handler( $self, 'switch.sh', "#!/bin/sh\ncat >> '$seen.json'\nexit 0\n" );
+    my @lines = map { registered_line( $self, $h, $_, 'notify' ) } qw(post-implemented post-reopened);
+    AAPP::Tests::write_text( $REGISTRY, join( '', map {"$_\n"} @lines ) );
+    foreach my $event (qw(post-implemented post-reopened)) {
+        my $r = $self->verb_call( 'hooks', 'test', $event, 'P-7' );
+        $self->eq_or_die( $r->{exit}, 0, "$event is in the catalog: $r->{out}$r->{err}" );
+    }
+    my $list = $self->verb_call( 'hooks', 'list' );
+    $self->match_or_die( $list->{out}, qr/post-implemented\s+->.*\n.*post-reopened\s+->/, 'both listed', $list->{out} );
+    return 1;
+}
+
 sub test_hooks_hash_keywords
 {
     my ($self) = @_;

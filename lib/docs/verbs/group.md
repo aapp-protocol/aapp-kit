@@ -23,7 +23,7 @@
 - `add`, `order`, `remove`: the group not archived; `add` and `remove`: the plan not started
 - `landing`: the group 🟣 Under Review or 📝 Refining (by name)
 - `refresh`: the group ⚡ In Development, a checkout bound to it or to a member, the group plan unchanged but for its stale sections
-- `merge`: the group ⚡ In Development (by name), landing `feature`, its feature branch and parent found, the feature branch checked out nowhere but `.workspace/P<n>`, no uncommitted change there
+- `merge`: the group ⚡ In Development or 🏁 Implemented (by name), landing `feature`, its feature branch and parent found, the feature branch checked out nowhere but `.workspace/P<n>`, no uncommitted change there
 
 ## Failure modes
 Every refusal comes before any change (exit 1):
@@ -31,7 +31,7 @@ Every refusal comes before any change (exit 1):
 - an unknown argument, a missing `<gid>`, `<pid>` or position, a missing or empty text -> names the argument and `aapp help group`
 - `<gid>` names no plan, or a plan that is no group plan -> `start` and `done` name `aapp plan start <pid>` / `aapp plan done <pid>`; for the other words a `<gid>` naming no plan exits 3 (`not-found` under `json`)
 - `landing`: no value, more than one, or another value -> names `feature` and `parent`; the group frozen or later -> names the way back (its Status to 📝 Refining, then `landing` again)
-- `merge`: a group not in development, a `parent` group, the feature branch or parent missing, the feature branch checked out elsewhere (naming the `git switch` there), uncommitted changes in `.workspace/P<n>` -> nothing changed; a conflict -> the merge stays in `.workspace/P<n>`, the files named with the next steps; a run while files are still unmerged -> names them
+- `merge`: a group neither in development nor implemented, a `parent` group, the feature branch or parent missing, the feature branch checked out elsewhere (naming the `git switch` there), uncommitted changes in `.workspace/P<n>` -> nothing changed; a conflict -> the merge stays in `.workspace/P<n>`, the files named with the next steps; a run while files are still unmerged -> names them
 - `refresh`: before start -> names `aapp plan commit`; a checkout not bound to the group; the ledger lock held; an uncommitted change outside the entries stale in the committed plan -> its place named, nothing written
 - `refresh`, waiting (exit 1, nothing committed, the merged texts left in the group plan): conflict markers; a section gone from the file, or a `new` one there now; an unreachable base commit; a changed section of a `### Remove` line -> each named with what to do. Deleting an entry's base line settles it by hand, deleting the entry drops it
 - `done`: an open refresh line or a stale section -> names `aapp group refresh <gid>`; uncommitted changes of `.agents/CODEMAP.md`
@@ -42,8 +42,9 @@ Every refusal comes before any change (exit 1):
 - `landing` writes the field under the plan's lock (inserted after `Feature Branch` when missing) and commits the group plan alone; the value already set changes nothing and says so
 - `draft`, `start` and `done` keep their own events (`post-refine` kind `draft`; `pre-start`, `on-start`, `post-start`; `pre-done`, `post-done`)
 - Output: steps print at level 1 as they run; `info`, `list` and `spec` return their board, rows and specification as the result's view, `check` its findings (`  [<kind>] <text>`), the renderer printing the view and then the final message; under `json`, the document. `check` with findings ends with `RETURN_WARN`, exit 0
-- `merge` merges with no hooks and git's own message; the parent already there changes nothing and says so; a step names each member in development with its `aapp plan rebase <id>`; the message names the feature branch's new tip
+- `merge` merges with no hooks and git's own message; the parent already there changes nothing and says so; a step names each member in development or implemented with its `aapp plan rebase <id>`; the message names the feature branch's new tip
 - `done`, once landed: every other group in development gets an open `U<n>` line under `### Refreshes` for each section it holds that is stale now and that this landing changed (`ARCHITECTURE.md` for the groups of the same parent), in one commit per group; what cannot be written is a notice
+- `add` and `remove` run the implemented switch (`AAPP::Implemented`) in their commit, on the group (and for `add`, on the group the member leaves): a group in development with every member archived turns 🏁 Implemented, a new member sends an implemented group back ⚡ In Development; the message names the change and `post-implemented` or `post-reopened` follows the commit
 - `refresh` result: `group`, `refreshed` (`[{ file, heading }]`), `closed` (`["U<n>"]`), `commit` (`""` when nothing changed); waiting: `group` and `waiting` (`[{ file, heading }]`) in the error document
 - Commit subjects: `group(draft): scaffold P-<n> <slug>`, `group(start): <gid> on <branch>`, `group(done): archive <gid> to done/`, `group(add): <pid> to <gid>`, `group(remove): <pid> from <gid>`, `group(order): <pid> in <gid>`, `group(landing): <gid> <value>`, `group(refresh): <gid> <n> section(s)…`, `group(refresh): U<n>… for <gid>, <landed gid> landed`
 
@@ -68,6 +69,7 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_check_reports_refresh_and_stale_base` -> `group check` reports open refresh lines (kind `refresh`) and sections (kind `drift`) whose base no longer matches the parent, which its feature branch does not hold yet (P-175)
 - `t/verb/group.t::test_info_shows_landing_branch` -> the board header names the landing mode and its branch: `feature/<slug>` or the parent; the JSON gives `landing` and `landing_branch`
 - `t/verb/group.t::test_check_parent_group_has_no_branch_finding` -> `group check` reports a `feature` group in development without its feature branch, and no missing feature branch for a `parent` group
+- `t/verb/group.t::test_check_reads_implemented_group` -> `group check` reports a `🏁 Implemented` feature group without its feature branch, and an implemented member as not done
 - `t/verb/group.t::test_list_shows_landing` -> `group list` shows each group's landing mode (`feature` for a group without the field); the JSON carries `landing`
 - `t/verb/group.t::test_spec_suppresses_requests_and_change_log` -> `group spec` prints up to the delimiter and the D lines; no R line, no change log
 - `t/verb/group.t::test_spec_json_envelope` -> `group spec json`: `goal`, `shared_decisions`, `members`, `architecture_and_codemap`, `decisions`
@@ -79,6 +81,7 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_strict_add_reports_r_num` -> a strict-mode add's `post-refine` (kind `group`) carries the R line it wrote (`r_num` `R<n>`) and its text
 - `t/verb/group.t::test_add_pre_start_blocked_allowed` -> a blocked plan not yet started is added; a halted (`was ⚡`) plan is refused
 - `t/verb/group.t::test_remove_refuses_started_and_removes_membership` -> refuses a started member; clears `Group`, the `Members` entry and the §3 line in one `group(remove):` commit; a plan not in the group: exit 0, no commit
+- `t/verb/group.t::test_membership_switches_implemented` -> removing the last member left in `current/` turns a group in development 🏁 Implemented in the `group(remove):` commit; `group add` of a new member sends it back; `group add` moving its last open member to another group turns the old group 🏁 Implemented; a group not in development is left alone; each named in the message (P-242)
 - `t/verb/group.t::test_add_positions_keep_header_and_order_in_sync` -> `top`, `last`, `before <id>`, `after <id>` each write header and §3 in one `group(add):` commit of the plan and the group
 - `t/verb/group.t::test_add_refuses_missing_or_dashed_text` -> no text, an empty text, or text with ` — `: refused before any write
 - `t/verb/group.t::test_add_refuses_a_slug` -> only an existing plan id is added; a slug or an unknown id is refused
@@ -116,6 +119,7 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_group_starts_beside_parent_group` -> with a `parent` group in development on a branch, another group starts from it (P-206)
 - `t/verb/group.t::test_short_start_parent_group` -> `aapp start <gid>` on a `parent` group cuts no branch, as `group start` does (P-206)
 - `t/verb/group.t::test_merge_clean_brings_parent` -> the feature branch holds the parent after `group merge`; `.workspace/P<n>` has the kit links; the members in development are named; a second run says nothing to merge
+- `t/verb/group.t::test_merge_accepts_implemented_group` -> a `🏁 Implemented` group merges its parent; its implemented members are named for `aapp plan rebase`
 - `t/verb/group.t::test_merge_conflict_kept_then_finished` -> a conflict leaves the merge in `.workspace/P<n>` and names its files; a run with files still unmerged is refused naming them; after `git add`, a run commits the merge
 - `t/verb/group.t::test_refresh_line_makes_missing_ledger` -> a refresh line written to a group plan without an Amendments Ledger makes the section and `### Refreshes`, numbered `U1`; the next is `U2`; a decision never adds `### Refreshes`
 - `t/verb/group.t::test_merge_refusals` -> not a group, not in development, a `parent` group, uncommitted changes in the worktree: refused, nothing changed

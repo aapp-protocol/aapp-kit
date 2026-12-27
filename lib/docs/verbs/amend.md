@@ -18,19 +18,20 @@
 
 ## Preconditions
 - Inside a Git repository with the planning worktree mounted; the plan named is in `.plans/current/`, or archived (`done/`, `release/*/plans/`) for `archived` and the C actions
-- Every action but `status` needs the plan named in ⚡ In Development (an archived plan's corrections aside); `status` answers for any plan, in any status
+- Every action but `status` needs the plan named in ⚡ In Development or 🏁 Implemented (an archived plan's corrections aside), and `request` needs it ⚡ In Development; `status` answers for any plan, in any status
 - A member's group is in `.plans/current/`
 
 ## Failure modes
 Every refusal comes before any change (exit 1):
 - a bare `aapp amend` answers `aapp amend <word>: <its actions>; see 'aapp help amend'` (exit 0); an unknown action -> names the known ones and `aapp help amend`
 - an unknown argument (`for`, `group`, a second text, a keyword after the text), a missing `<pid>` or `<n>`, a missing or empty reason -> names the argument and `aapp help amend`
-- the plan is not ⚡ In Development (`status` aside); a member whose group is not in `current/` -> names the group
+- the plan is neither ⚡ In Development nor 🏁 Implemented (`status` aside); a member whose group is not in `current/` -> names the group
+- `request` from a 🏁 Implemented plan -> it takes no new request; names unticking a §3 task or flagging a review finding
 - a reason or heading of several lines, or holding ` — `
 - `aapp.amendmentApprovalRequired` neither `true` nor `false` -> names the key
 - `deviation`: a group plan; a file outside the plan's Target Files; from another checkout than the plan's own
 - `archived`: a plan in `current/` -> names `aapp amend request`; an id no archived plan has; no `file`, no reason, or the reason before `file`; the same path twice; a reason whose changelog line, `- <reason>, correction C<k> (`P-<n>`)`, is longer than `aapp.changelogMaxLen` -> names the setting
-- `request`: from another checkout than the requester's own; naming no file and no heading, or both; `heading` from a plan in no group, or with `land-now`; a file request from a group plan; a file already in the requester's Target Files; a file the requester's Out of Bounds covers (named; the write guard refuses it even when granted); a file a plan outside the group in development declares; a file the same requester's open request (`pending` or `approved`) holds -> names it and `aapp amend withdraw <pid> <n> "<reason>"`
+- `request`: from another checkout than the requester's own; naming no file and no heading, or both; `heading` from a plan in no group, or with `land-now`; a file request from a group plan; a file already in the requester's Target Files; a file the requester's Out of Bounds covers (named; the write guard refuses it even when granted); a file a plan outside the group in development or implemented declares; a file the same requester's open request (`pending` or `approved`) holds -> names it and `aapp amend withdraw <pid> <n> "<reason>"`
 - `approve` / `refuse`: an unknown or non-pending request; `approve` while `aapp.amendmentApprovalRequired` is `false`; a file another plan or open request holds (named); two requests of one approval for the same file; `land-now` for a heading request, or with no parent branch; the governance handler refusing
 - `withdraw`: an unknown request, or one neither `pending` nor `approved` (committed, landed, applied, closed, refused); from another checkout than the requester's (an archived requester's request is withdrawn by an approver); the governance handler refusing an approver's withdrawal
 - on an archived plan: any action but `archived`, `approve`, `refuse`, `withdraw` and `status` -> names `aapp amend archived`; a number that names no correction (`R1`, a range, `all`, several); `approve` of one not `requested`, with `land-now`, or with no development branch; `refuse` of one not `requested`; `withdraw` of one landed, refused or withdrawn, or from another checkout than its requester's while that plan is in development (an ad hoc one, or one whose requester left development, passes the governance gate); the governance handler refusing
@@ -83,6 +84,7 @@ Run: `aapp test verb amend`
 - `t/verb/amend.t::test_free_text_last` -> the reason before `file` is refused
 - `t/verb/amend.t::test_approve_by_member_or_group_id` -> approve through a member id and through the group id act on the same ledger
 - `t/verb/amend.t::test_approve_names_step_and_file` -> the line's tag is `[ amend:approve ]`; the hint names the request's file, where its one commit is made, and `aapp commit request <n> "<msg>"`
+- `t/verb/amend.t::test_implemented_plan_takes_no_request` -> a `🏁 Implemented` plan's `request` is refused, nothing committed; its Target Files still count as claims
 - `t/verb/amend.t::test_status_any_plan_any_status` -> `status` answers for a plan in any status
 - `t/verb/amend.t::test_number_forms` -> `73`, `R73` and `r73` act on the same request
 - `t/verb/amend.t::test_land_now_branch_from_ledger_plan` -> `land-now` on a group ledger lands on its feature branch

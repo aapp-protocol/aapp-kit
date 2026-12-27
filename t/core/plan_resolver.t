@@ -386,6 +386,24 @@ sub test_pair7_shared_docs_exempt
     return 1;
 }
 
+sub test_pair7_counts_implemented_plans
+{
+    my ($self) = @_;
+    foreach my $p ( [ 93, '⚡ In Development' ], [ 94, '🏁 Implemented' ] ) {
+        my ( $n, $status ) = @{$p};
+        AAPP::Tests::plan_write(
+            ".plans/current/P$n-p7i.md",
+            AAPP::Tests::plan_fixture(
+                "🗺️ Plan P-$n: Pair 7 implemented fixture",
+                [ 'Plan ID' => "P-$n", Status => $status ],
+                [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'lib/shared.sh', why => 'Code.' } ) ]
+            )
+        );
+    }
+    $self->true_or_die( violations( $self, 'check_pair7_inflight_boundary_collision', $self->{dir} ) > 0, 'a code file shared with an implemented plan is refused' );
+    return 1;
+}
+
 sub test_pair8_issue_id_integrity
 {
     my ($self) = @_;

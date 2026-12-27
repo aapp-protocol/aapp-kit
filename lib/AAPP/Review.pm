@@ -18,8 +18,7 @@ use AAPP::State ();
 use AAPP::Text ();
 
 # The Status a form applies to, by name (never by glyph).
-our @DESIGN_STATUSES      = ( 'Under Review', 'Refining' );
-our @IMPLEMENTING_STATUSES = ('In Development');
+our @DESIGN_STATUSES = ( 'Under Review', 'Refining' );
 
 # A request state that means its amendment commit has landed.
 our $LANDED_STATE = qr/^(?:committed|landed\b|closed · landed\b|applied\b)/;
@@ -68,17 +67,18 @@ sub status_is
 
 # Usage     : my ($rc, $message) = AAPP::Review::implementing($plan)
 # Purpose   : The Status check of flag and fix: a design plan names its RFC, any other Status is named.
-# Returns   : (RETURN_OK, '') when the plan is in development; else (RETURN_FAIL, $message).
+# Returns   : (RETURN_OK, '') when the plan is in development or implemented; else (RETURN_FAIL, $message).
 sub implementing
 {
     my ($plan) = @_;
-    if ( status_is( $plan, @IMPLEMENTING_STATUSES ) ) {
+    require AAPP::Implemented;
+    if ( AAPP::Implemented::holds_targets( $plan->{file} ) ) {
         return ( RETURN_OK, '' );
     }
     if ( status_is( $plan, @DESIGN_STATUSES ) ) {
         return ( RETURN_FAIL, "$plan->{id} is $plan->{status}: design findings go in the plan's RFC: aapp review draft $plan->{id}" );
     }
-    return ( RETURN_FAIL, "$plan->{id} is $plan->{status}: implementation review needs a plan in development." );
+    return ( RETURN_FAIL, "$plan->{id} is $plan->{status}: implementation review needs a plan in development or implemented." );
 }
 
 # Usage     : my ($ok, $owner) = AAPP::Review::owner($plan)

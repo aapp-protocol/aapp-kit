@@ -34,6 +34,8 @@ our @OBSERVERS = (
     [ 'post-freeze', 'Runs after plan freeze commits land' ],
     [ 'post-refine', 'Runs after a refine commit lands' ],
     [ 'post-start',  'Runs after plan start commits land' ],
+    [ 'post-implemented', 'Runs after a plan turns implemented (plan commit, review flag or fix, group membership, a member done)' ],
+    [ 'post-reopened',    'Runs after an implemented plan goes back in development' ],
     [ 'post-done',   'Runs after plan done commits land' ],
     [ 'post-abort',  'Runs after a plan is archived to .plans/aborted/' ],
     [ 'post-active', 'Runs after the active plan buffer changes' ],
