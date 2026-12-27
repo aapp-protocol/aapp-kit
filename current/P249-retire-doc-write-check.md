@@ -29,6 +29,7 @@ Goal: remove the hashing, the write check, its log path and the sample, and the 
 - `lib/AAPP/CommitEngine.pm`: the `record_text` call after a plans commit removed, with its `require AAPP::Doc` (its only use there).
 - `examples/hooks/doc-write-check.sample`: deleted. `aapp hooks list` lists samples from the folder, so no catalog changes.
 - `docs/reference/03-configuration-matrix.md`: the `aapp.planState` tuple's `<heading>` is described as "the `state_matrix.md` section"; it becomes the `aapp plan list` lane the status is listed under (`AAPP::Config::plan_state_slugs`, read by `AAPP::Runner::Plan::List`).
+- `ARCHITECTURE.md`: the plan-write paragraph's sentence "After a commit the committed files' recorded hashes follow (`AAPP::Doc::record_text`) and their leases are released" keeps only the lease release.
 - Unchanged: the plan-file lease (`AAPP::Lease`, its own start hashes), `GroupDocs` section checksums, hook registry hashes.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -50,8 +51,8 @@ Goal: remove the hashing, the write check, its log path and the sample, and the 
 - [ ] Task 2.4: delete `examples/hooks/doc-write-check.sample`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: `grep -rn` the removed names (`record_text`, `write_check`, `doc_hash_dir`, `doc_gate_log`, `doc-hashes`, `doc-gate`, `AAPP_DOC_GATE_LOG`, `doc-write-check`, `state_matrix`) across `lib`, `t`, `docs`, `examples`, `templates`, `.agents`: no hit left. Run `aapp test`.
-- [ ] Task 3.2: `.agents/CODEMAP.md`: the `lib/AAPP/Doc.pm` line drops the hash and write-check clauses.
+- [ ] Task 3.1: `grep -rn` the removed names (`record_text`, `write_check`, `doc_hash_dir`, `doc_gate_log`, `doc-hashes`, `doc-gate`, `AAPP_DOC_GATE_LOG`, `doc-write-check`, `state_matrix`) across `lib`, `t`, `docs`, `examples`, `templates`, `.agents`, `ARCHITECTURE.md`, `CHEATSHEET.md`: no hit left. Run `aapp test`.
+- [ ] Task 3.2: `.agents/CODEMAP.md`: the `lib/AAPP/Doc.pm` line drops the hash and write-check clauses; `ARCHITECTURE.md`: the `record_text` sentence as in §2.
 - [ ] Task 3.3: `docs/reference/03-configuration-matrix.md`: the `<heading>` wording as in §2.
 - [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -69,12 +70,12 @@ Goal: remove the hashing, the write check, its log path and the sample, and the 
 - [ ] `lib/docs/verbs/plan.md` -> one test line removed (Task 1.2).
 - [ ] `t/verb/plan/commit.t` -> one test removed (Task 1.2).
 - [ ] `.agents/CODEMAP.md` -> `Doc.pm` line updated (Task 3.2).
+- [ ] `ARCHITECTURE.md` -> `record_text` sentence removed (Task 3.2).
 - [ ] `docs/reference/03-configuration-matrix.md` -> `<heading>` names the `aapp plan list` lane (Task 3.3).
 - [ ] `CHANGELOG.md` -> the plan's entry, written by `aapp commit`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Lease.pm` -> lease start hashes are a different mechanism and stay.
-- [ ] `ARCHITECTURE.md` -> its hash mentions are the lease's; no change.
 
 ---
 
