@@ -175,7 +175,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - **R2** 2026-12-27 · P-242 · `t/verb/status.t` · briefing shows an implemented plan's progress — approved (Lorand Veres)
 - **R3** 2026-12-27 · P-242 · `lib/docs/verbs/status.md` · contract line for the implemented progress test — approved (Lorand Veres)
 - **R4** 2026-12-27 · P-242 · `t/verb/plan/active.t` · auto-discovery finds an implemented plan — approved (Lorand Veres)
-- **R5** 2026-12-27 · P-242 · `t/core/plan_resolver.t` · health pair7 counts implemented plans — approved (Lorand Veres)
+- **R5** 2026-12-27 · P-242 · `t/core/plan_resolver.t` · health pair7 counts implemented plans — committed
 - **R6** 2026-12-27 · P-242 · `lib/docs/core/plan_resolver.md` · contract line for the pair7 implemented test — approved (Lorand Veres)
 - **R7** 2026-12-27 · P-242 · `t/verb/issue.t` · issue close names an implemented plan listing a fixed file — committed
 - **R8** 2026-12-27 · P-242 · `lib/docs/verbs/issue.md` · contract line for the implemented listing test — committed
