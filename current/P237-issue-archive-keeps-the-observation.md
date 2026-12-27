@@ -126,9 +126,9 @@ Test inventory: `t/core/ledger_issues.t`, `t/core/issue_ledger.t`, `t/verb/issue
 - [ ] `.plans/done/000-issues-archive.md` -> And every other ledger of this repository: brought over by aapp-adm after `done` (§2.4), never by hand.
 
 ### Amendments
-- **R1** 2026-12-27 · P-237 · `lib/docs/verbs/issue.md` · close's archive row form names the observation; contract line for test_close_keeps_the_observation — pending
-- **R2** 2026-12-27 · P-237 · `lib/docs/core/issue_ledger.md` · ledger_archive_row contract names the observation the archived row keeps — pending
-- **R3** 2026-12-27 · P-237 · `lib/docs/verbs/offline.md` · contract line for the offline sync test of a closed issue's observation — pending
+- **R1** 2026-12-27 · P-237 · `lib/docs/verbs/issue.md` · close's archive row form names the observation; contract line for test_close_keeps_the_observation — approved (Lorand Veres)
+- **R2** 2026-12-27 · P-237 · `lib/docs/core/issue_ledger.md` · ledger_archive_row contract names the observation the archived row keeps — approved (Lorand Veres)
+- **R3** 2026-12-27 · P-237 · `lib/docs/verbs/offline.md` · contract line for the offline sync test of a closed issue's observation — approved (Lorand Veres)
 - **DEV-1** 2026-12-27 · `.agents/CODEMAP.md` · Issue Records names no archive row; the observation note sits on the Relocation Invariant line, which names the archive
 
 ---
