@@ -1,9 +1,9 @@
 # 🗺️ Plan P-244: Withdraw Deviation
 * **Created:** 2026-12-27
 * **Last Refined:** 2026-12-27
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-244
-* **Changelog:** Changed: Withdraw Deviation
+* **Changelog:** Added: `aapp amend withdraw <pid> DEV-<n> "<reason>"` withdraws a deviation; its line stays, marked withdrawn
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,65 +15,65 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+A deviation (`aapp amend deviation`) cannot be taken back. Requests and corrections can (`aapp amend withdraw`), and keep their line with a closing state. A deviation logged by mistake, or made obsolete by later work, stays in the ledger as if it still held. This plan lets the plan's owner withdraw a deviation the same way: the line stays, marked withdrawn, so the ledger keeps its audit trail.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+1. **Form:** `aapp amend withdraw <pid> DEV-<n> "<reason>"`. The `DEV-` prefix (any case: `DEV-2`, `dev-2`) names a deviation; a bare number, `R<n>` or `C<n>` keeps today's meaning. One deviation per call.
+2. **Line:** `- **DEV-<n>** <date> · [`<path>` · ]<why> — withdrawn: <reason>`. `AAPP::Doc::Ledger` gets the state in `deviation_parse` / `deviation_render` (one parser, one renderer); a deviation with no state is in force.
+3. **Who and when:** from the plan's own checkout (the owner check `deviation` uses), while the plan is ⚡ In Development or 🏁 Implemented. Refused: an unknown `DEV-<n>`, one already withdrawn, another checkout, any other status, no reason. Under `aapp.governance strict` it passes the same governance gate as `deviation`.
+4. **Commit and events:** `amend(withdraw): <pid> DEV-<n>` under the ledger lock, then `post-amend` and the `amend` event (`event` `withdraw`, `record` `deviation`, `record_id` `DEV-<n>`, `reason`), as every amend action.
+5. **Readers:** `aapp amend status` and `aapp plan status <id> amendments` show a withdrawn deviation with its state; `plan status` counts only deviations in force.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Ledger line
+- [ ] Task 1.1: `deviation_parse` / `deviation_render` read and write the `— withdrawn: <reason>` state (`t/core/doc_ledger.t` or the ledger's own test file); `AAPP::Amend::deviations` returns it.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The command
+- [ ] Task 2.1: `aapp amend withdraw <pid> DEV-<n> "<reason>"` (§2.1, §2.3, §2.4); `amend.t`: withdrawn, the line kept with its state, the commit subject and event; every refusal of §2.3, nothing committed.
+- [ ] Task 2.2: Readers (§2.5): `amend status` and `plan status` show and count it; tests in their files.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.1: `amend.md` contract, `docs/reference/16-group-amendments.md` §4, `docs/reference/02-cli-commands-and-verbs.md`, `MANUAL.md` if it names deviations.
+- [ ] Task 3.2: Run the full suite.
+- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Doc/Ledger.pm` -> The deviation state in its parser and renderer.
+- [ ] `lib/AAPP/Amend.pm` -> `deviations` returns the state.
+- [ ] `lib/AAPP/Runner/Amend.pm` -> `withdraw` of `DEV-<n>`.
+- [ ] `lib/AAPP/Runner/Plan/Status.pm` -> Withdrawn deviations shown, not counted.
+- [ ] `t/verb/amend.t` -> The command and its refusals.
+- [ ] `t/verb/plan/status.t` -> The reader.
+- [ ] `lib/docs/verbs/amend.md` -> Form, refusals, effects, test lines.
+- [ ] `lib/docs/verbs/plan.md` -> The plan status test line.
+- [ ] `docs/reference/16-group-amendments.md` -> §4 A deviation.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The `amend withdraw` form.
+- [ ] `MANUAL.md` -> Only if it names deviations.
+- [ ] `CHANGELOG.md` -> The plan's entry.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> `done` archives the ledger as it is.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1:** Withdraw a deviation of an archived plan too (an approver's step, as corrections), or only while the plan is in development or implemented?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-12-27:** Plan initialized from `pickup.md`.
-* **2026-12-27:** Refined blast radius and locked module boundaries.
-
+* **2026-12-27:** Drafted: withdrawing a deviation, the line kept with a state, as requests and corrections.
