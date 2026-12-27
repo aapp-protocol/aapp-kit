@@ -29,6 +29,7 @@ Goal: remove the hashing, the write check, its log path, the sample and the two 
 - `lib/AAPP/CommitEngine.pm`: the `record_text` call after a plans commit removed, with its `require AAPP::Doc` (its only use there).
 - `examples/hooks/doc-write-check.sample`: deleted. `aapp hooks list` lists samples from the folder, so no catalog changes.
 - `.plans/plan-template.md`, `.plans/state_matrix.md`: deleted on the `plans` branch, in the `.plans` worktree, as one commit of their own (the code landing does not carry `plans` branch files). `t/core/template_sync.t::test_status_reports_no_template_drift` builds its own leftover `.plans/plan-template.md` and stays.
+- `docs/reference/03-configuration-matrix.md`: the `aapp.planState` tuple's `<heading>` is described as "the `state_matrix.md` section"; it becomes the `aapp plan list` lane the status is listed under (`AAPP::Config::plan_state_slugs`, read by `AAPP::Runner::Plan::List`).
 - Unchanged: the plan-file lease (`AAPP::Lease`, its own start hashes), `GroupDocs` section checksums, hook registry hashes.
 
 ### 🔄 Migration & Compatibility Strategy
@@ -53,7 +54,8 @@ Goal: remove the hashing, the write check, its log path, the sample and the two 
 ### Phase 3: Verification & Documentation
 - [ ] Task 3.1: `grep -rn` the removed names (`record_text`, `write_check`, `doc_hash_dir`, `doc_gate_log`, `doc-hashes`, `doc-gate`, `AAPP_DOC_GATE_LOG`, `doc-write-check`, `state_matrix`) across `lib`, `t`, `docs`, `examples`, `templates`, `.agents`: no hit left. Run `aapp test`.
 - [ ] Task 3.2: `.agents/CODEMAP.md`: the `lib/AAPP/Doc.pm` line drops the hash and write-check clauses.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [ ] Task 3.3: `docs/reference/03-configuration-matrix.md`: the `<heading>` wording as in §2.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
@@ -71,6 +73,7 @@ Goal: remove the hashing, the write check, its log path, the sample and the two 
 - [ ] `lib/docs/verbs/plan.md` -> one test line removed (Task 1.2).
 - [ ] `t/verb/plan/commit.t` -> one test removed (Task 1.2).
 - [ ] `.agents/CODEMAP.md` -> `Doc.pm` line updated (Task 3.2).
+- [ ] `docs/reference/03-configuration-matrix.md` -> `<heading>` names the `aapp plan list` lane (Task 3.3).
 - [ ] `CHANGELOG.md` -> the plan's entry, written by `aapp commit`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
