@@ -6,7 +6,7 @@
 * **Changelog:** Changed: in atomic commit mode a plan turns Implemented only once its one commit is recorded; `aapp commit`, `adopt` and `record` run the switch
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `2dd845e5` (develop)
 * **Worktree:** .workspace/P259 (plan/P259-atomic-implemented-after-commit)
 * **Commits:** `9b149025`
@@ -63,21 +63,21 @@ Goal: in atomic mode a plan is ready only once its commit is recorded, and the c
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Readiness
-- [ ] Task 1.1: `implemented_ready` requires a recorded commit in atomic mode (§2 Readiness). Tests: `t/core/implemented.t::test_ready_atomic_needs_commit` (new: atomic with no commit is not ready, with one it is; microcommits ready without one; a group plan unaffected); `test_ready_plans`, `test_ready_review_items`, `test_sync_both_ways` altered: their fixtures record a commit.
+- [x] Task 1.1: `implemented_ready` requires a recorded commit in atomic mode (§2 Readiness). Tests: `t/core/implemented.t::test_ready_atomic_needs_commit` (new: atomic with no commit is not ready, with one it is; microcommits ready without one; a group plan unaffected); `test_ready_plans`, `test_ready_review_items`, `test_sync_both_ways` altered: their fixtures record a commit.
 
 ### Phase 2: The record commit runs the switch
-- [ ] Task 2.1: `record_plan` runs `implemented_sync` and `dispatch`, returns the change; the commit form, `adopt` and `record` name it in their message (§2). Tests: `t/verb/commit.t::test_commit_turns_atomic_plan_implemented` (new: atomic, every task ticked, no commit: the plan stays ⚡ In Development; `aapp commit` succeeds, its `plan(record):` commit carries 🏁 Implemented, the message names it, `plan.implemented` logged with trigger `commit`, `post-implemented` dispatched; `adopt` on such a plan does the same).
+- [x] Task 2.1: `record_plan` runs `implemented_sync` and `dispatch`, returns the change; the commit form, `adopt` and `record` name it in their message (§2). Tests: `t/verb/commit.t::test_commit_turns_atomic_plan_implemented` (new: atomic, every task ticked, no commit: the plan stays ⚡ In Development; `aapp commit` succeeds, its `plan(record):` commit carries 🏁 Implemented, the message names it, `plan.implemented` logged with trigger `commit`, `post-implemented` dispatched; `adopt` on such a plan does the same).
 
 ### Phase 3: Tests that relied on the old readiness
-- [ ] Task 3.1: `t/verb/plan/commit.t::test_commit_switches_implemented`, `t/verb/review.t::test_review_switches_implemented` and `t/core/event_telemetry.t::test_status_switch_events` give their plan a recorded commit before the last tick (the flow they model). Checked, unchanged: `t/core/write-guard.t::test_implemented_plan_writes_nothing`, `t/verb/commit.t::test_implemented_plan_commits_no_code`, `t/core/pre-commit.t::test_implemented_plan_refused`.
+- [x] Task 3.1: `t/verb/plan/commit.t::test_commit_switches_implemented`, `t/verb/review.t::test_review_switches_implemented` and `t/core/event_telemetry.t::test_status_switch_events` give their plan a recorded commit before the last tick (the flow they model). Checked, unchanged: `t/core/write-guard.t::test_implemented_plan_writes_nothing`, `t/verb/commit.t::test_implemented_plan_commits_no_code`, `t/core/pre-commit.t::test_implemented_plan_refused`.
 
 ### Phase 4: Documentation
-- [ ] Task 4.1: `lib/docs/core/implemented.md` (readiness bullet, trigger list, test lines), `lib/docs/verbs/commit.md` (effect: the switch in the record commit; test line), `lib/docs/verbs/plan.md` and `lib/docs/verbs/review.md` (the last tick or settled item turns a *ready* plan Implemented).
-- [ ] Task 4.2: `MANUAL.md` (the Implemented paragraph), `docs/reference/01-lifecycle-state-machine.md` §3.4b (Ready, Triggers), `docs/reference/02-cli-commands-and-verbs.md` (`plan commit` line), `docs/reference/21-review-process.md` (settling all returns), `docs/reference/09-event-telemetry.md` and `docs/reference/04-plugin-and-hook-engine.md` (trigger `commit`), `.agents/CODEMAP.md` (`Implemented.pm` readiness).
+- [x] Task 4.1: `lib/docs/core/implemented.md` (readiness bullet, trigger list, test lines), `lib/docs/verbs/commit.md` (effect: the switch in the record commit; test line), `lib/docs/verbs/plan.md` and `lib/docs/verbs/review.md` (the last tick or settled item turns a *ready* plan Implemented).
+- [x] Task 4.2: `MANUAL.md` (the Implemented paragraph), `docs/reference/01-lifecycle-state-machine.md` §3.4b (Ready, Triggers), `docs/reference/02-cli-commands-and-verbs.md` (`plan commit` line), `docs/reference/21-review-process.md` (settling all returns), `docs/reference/09-event-telemetry.md` and `docs/reference/04-plugin-and-hook-engine.md` (trigger `commit`), `.agents/CODEMAP.md` (`Implemented.pm` readiness).
 
 ### Phase 5: Verification
-- [ ] Task 5.1: Run the full kit suite (`./aapp test`) and syntax checks.
-- [ ] Task 5.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 5.1: Run the full kit suite (`./aapp test`) and syntax checks.
+- [x] Task 5.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
