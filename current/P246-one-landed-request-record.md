@@ -80,6 +80,9 @@ A plan in no group is its own ledger: its requests are written in its own `### A
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `.plans/done/` -> archived plans keep their records as written.
 
+### Amendments
+- **R1** 2026-12-27 · P-246 · `t/verb/commit.t` · land-now in a plan in no group records R1 once: closed · landed line and Target Files line, no record line — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
