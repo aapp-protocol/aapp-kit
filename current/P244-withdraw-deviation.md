@@ -51,10 +51,10 @@ A deviation (`aapp amend deviation`) cannot be taken back. Requests and correcti
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Ledger line
-- [ ] Task 1.1: `deviation_parse` / `deviation_render` read and write the `— withdrawn: <reason>` state (`t/core/doc_ledger.t`); `AAPP::Amend::deviations` returns it.
+- [x] Task 1.1: `deviation_parse` / `deviation_render` read and write the `— withdrawn: <reason>` state (`t/core/doc_ledger.t`); `AAPP::Amend::deviations` returns it.
 
 ### Phase 2: The command
-- [ ] Task 2.1: `aapp amend withdraw <pid> DEV-<n> "<reason>"` (§2.1, §2.3, §2.4); `amend.t`: withdrawn, the line kept with its state, the commit subject and event; every refusal of §2.3, nothing committed.
+- [x] Task 2.1: `aapp amend withdraw <pid> DEV-<n> "<reason>"` (§2.1, §2.3, §2.4); `amend.t`: withdrawn, the line kept with its state, the commit subject and event; every refusal of §2.3, nothing committed.
 - [ ] Task 2.2: Readers (§2.5): `amend status` and `plan status` show and count it; tests in their files.
 
 ### Phase 3: Verification & Documentation
