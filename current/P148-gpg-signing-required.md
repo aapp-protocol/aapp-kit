@@ -147,7 +147,7 @@ Every check below calls this module; no hook keeps its own copy.
 - [ ] `.githooks/blast-radius-guard` -> The write guard is unrelated.
 
 ### Amendments
-- **R1** 2026-12-27 · P-148 · `t/actions/E0.pm` · status scenario A220: signing required, unsigned local commits, for test_status_warns_unsigned_local — approved (Lorand Veres)
+- **R1** 2026-12-27 · P-148 · `t/actions/E0.pm` · status scenario A220: signing required, unsigned local commits, for test_status_warns_unsigned_local — committed
 
 ---
 
