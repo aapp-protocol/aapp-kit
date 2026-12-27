@@ -28,7 +28,7 @@ Goal:
 ## 2. Technical Blueprint
 
 ### 2.1 The gate (`AAPP::Hooks::PreCommit::run`)
-- Beside the `.offline/` protection (P-75), the proven pattern: for each staged path matching `^(?:\.plans/)?pickup/` (the `.plans/` prefix only outside the `.plans` worktree, as `$plans_pre`) other than `pickup/.gitignore` and `pickup/.gitkeep`, refuse with `hook_refuse`:
+- Before the `SKIP_BLAST_RADIUS=1` switch (which skips the rest of the hook), in the pattern of the `.offline/` protection (P-75): for each staged path matching `^(?:\.plans/)?pickup/` (the `.plans/` prefix only outside the `.plans` worktree, as `$plans_pre`) other than `pickup/.gitignore` and `pickup/.gitkeep`, refuse with `hook_refuse`:
   - `'<path>' is private: files under .plans/pickup/ are never committed.`
   - `Keep it there untracked; copy into pickup.md only what may be published.`
   - `Unstage it with: git restore --staged -- '<path>'`
@@ -89,7 +89,7 @@ Goal:
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1 (`SKIP_BLAST_RADIUS=1`):** that switch skips the whole hook today. Default: the pickup gate runs before it, so the switch never publishes private files. Alternative: after it, as the `.offline/` check.
+* [x] **Question 1 (`SKIP_BLAST_RADIUS=1`):** that switch skips the whole hook today. The pickup gate runs before it, so the switch never publishes private files. Decided 2026-12-27.
 
 ---
 
