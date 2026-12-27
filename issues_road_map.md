@@ -18,4 +18,5 @@
 - [ ] #129 -> `aapp init` has no guard for a repository rooted at the home directory: where `$HOME` is itself a git repository, `init` run from any folder under it that is not in another repository mounts `.plans`, `.agents` and `.githooks` in `$HOME`, writes `ARCHITECTURE.md` and `CHANGELOG.md` there and sets `core.hooksPath`. (queued 2026-12-27)
 - [ ] #332 -> a plain aapp commit accepts an approved request's file with other files; the request stays approved, not committed (queued 2026-12-27)
 - [ ] #210 -> Perl execute_with_watchdog writes a plugin's stdin payload raw, not UTF-8: non-ASCII text (é) reaches the plugin as a broken byte (queued 2026-12-27)
+- [ ] #345 -> Signing docs omit that the unsigned-commit scan reaches branch names three levels deep only (queued 2026-12-27)
 ### Low
