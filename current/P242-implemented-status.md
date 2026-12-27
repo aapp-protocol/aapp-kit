@@ -86,7 +86,7 @@ A plan whose work is finished stays ⚡ In Development until `done`, so nothing 
 - [x] Task 2.3: The group switch (§2.3): a member's `done` runs it on the group (`plan/done.t`: the last member archived turns the group implemented in the archive commit); `group add` sends it back; `group remove` of the last open member, and `group add` moving it out of its old group, turn that group implemented (`group.t`); contract lines.
 
 ### Phase 3: Held, not writable
-- [ ] Task 3.1: Every slug match of §2.4 asks `holds_targets` or `may_write`; one task per command group, each with its tests: start and conflict checks (`plan/start.t`, `plan/conflict-check.t`, `plan/conflict-free.t`), amendments (`amend.t`), commits and amendment commits (`commit.t`), write guard and pre-commit (`write-guard.t`, `pre-commit.t`), rebase and done (`plan/rebase.t`, `plan/done.t`), readers (briefing, active plan, group, health, issue); an implemented group accepted by `group check`, `refresh`, `merge` and `done` (`group.t`).
+- [x] Task 3.1: Every slug match of §2.4 asks `holds_targets` or `may_write`; one task per command group, each with its tests: start and conflict checks (`plan/start.t`, `plan/conflict-check.t`, `plan/conflict-free.t`), amendments (`amend.t`), commits and amendment commits (`commit.t`), write guard and pre-commit (`write-guard.t`, `pre-commit.t`), rebase and done (`plan/rebase.t`, `plan/done.t`), readers (briefing, active plan, group, health, issue); an implemented group accepted by `group check`, `refresh`, `merge` and `done` (`group.t`).
 - [x] Task 3.2: Hooks and events (§2.5); `hooks.t` lists them; `event_telemetry` contract.
 
 ### Phase 4: Documentation and verification
