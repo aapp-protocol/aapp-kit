@@ -94,6 +94,9 @@ The *A deviation* sub-bullet of **Plan groups** gains one sentence: *A leftover 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/` -> No verb, gate or health check: advice only.
 
+### Amendments
+- **DEV-1** 2026-12-27 · templates/seeds/AGENTS.md landed in e86cf8ea with the 16 paragraph, not in its own commit: its commit failed on a 73-character subject and stayed staged
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
