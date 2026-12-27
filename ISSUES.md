@@ -102,3 +102,4 @@
 | #327 | `Medium` | `CORE` | 2026-12-25 | `lib/AAPP/Rebase.pm`, `lib/docs/verbs/plan.md` | aapp plan rebase on a conflicting commit names only the files and says the rebase was undone: no conflicting lines, no commit it clashed with, no way forward; its help says a conflicting rebase stops with the commands to finish |  | 🟡 `Incubated` |  |
 | #332 | `Medium` | `CORE` | 2026-12-27 | `lib/AAPP/Hooks/PreCommit.pm` | a plain aapp commit accepts an approved request's file with other files; the request stays approved, not committed |  | 🟡 `Incubated` |  |
 | #333 | `Medium` | `CORE` | 2026-12-27 | `lib/AAPP/Implemented.pm` | atomic commit mode: ticking the last task makes the plan Implemented before its one code commit, which is then refused |  | 🟡 `Incubated` |  |
+| #337 | `Low` | `CORE` | 2026-12-27 | `CHEATSHEET.md` | CHEATSHEET.md plan status section says five words and omits 🏁 Implemented; the kit has six plan statuses |  | 🟡 `Incubated` |  |
