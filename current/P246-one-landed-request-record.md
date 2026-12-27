@@ -81,8 +81,8 @@ A plan in no group is its own ledger: its requests are written in its own `### A
 - [ ] `.plans/done/` -> archived plans keep their records as written.
 
 ### Amendments
-- **R1** 2026-12-27 · P-246 · `t/verb/commit.t` · land-now in a plan in no group records R1 once: closed · landed line and Target Files line, no record line — pending
-- **R2** 2026-12-27 · P-246 · `lib/docs/verbs/commit.md` · contract line for the land-now test in a plan in no group — pending
+- **R1** 2026-12-27 · P-246 · `t/verb/commit.t` · land-now in a plan in no group records R1 once: closed · landed line and Target Files line, no record line — approved (Lorand Veres)
+- **R2** 2026-12-27 · P-246 · `lib/docs/verbs/commit.md` · contract line for the land-now test in a plan in no group — approved (Lorand Veres)
 
 ---
 
