@@ -6,7 +6,7 @@
 * **Changelog:** Added: `aapp amend withdraw <pid> DEV-<n> "<reason>"` withdraws a deviation; its line stays, marked withdrawn
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `3dad5b79` (develop)
 * **Worktree:** .workspace/P244 (plan/P244-withdraw-deviation)
 * **Commits:** `d76771a9`, `6582d67a`, `4f2c9c9e`, `3d459e0f`, `5f47b366`, `37336c03`, `3611db6e`, `c91ff7f2`, `80b1ebc7`, `f5ccc1b6`, `f8b0dd2e`, `9ca01c5f`, `7944c7c0`
@@ -54,7 +54,7 @@ A deviation (`aapp amend deviation`) cannot be taken back. Requests and correcti
 - [x] Task 1.1: `deviation_parse` / `deviation_render` read and write the `— withdrawn: <reason>` state (`t/core/doc_ledger.t`); `AAPP::Amend::deviations` returns it.
 
 ### Phase 2: The command
-- [ ] Task 2.1: `aapp amend withdraw <pid> DEV-<n> "<reason>"` (§2.1, §2.3, §2.4); `amend.t`: withdrawn, the line kept with its state, the commit subject and event; every refusal of §2.3, nothing committed.
+- [x] Task 2.1: `aapp amend withdraw <pid> DEV-<n> "<reason>"` (§2.1, §2.3, §2.4); `amend.t`: withdrawn, the line kept with its state, the commit subject and event; every refusal of §2.3, nothing committed.
 - [x] Task 2.2: Readers (§2.5): `amend status` and `plan status` show and count it; tests in their files.
 
 ### Phase 3: Verification & Documentation
