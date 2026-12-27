@@ -29,9 +29,10 @@ If the argument matches an existing Plan ID or blueprint slug:
 1. Inspect the blueprint in `.plans/current/`.
 2. Report status, declared Target Files, and unresolved Open Questions.
 3. Advise on next lifecycle action:
-   - If `📝 Refining` with resolved questions: run `/aapp-freeze <id>` (or CLI: `aapp freeze-start <id>`).
-   - If `🔷 Frozen`: run `/aapp-start <id>` (or CLI: `aapp start <id>`).
+   - If `🟣 Under Review` or `📝 Refining`: resolve any open questions, then run `/aapp-freeze <id>`.
+   - If `🔷 Frozen`: run `/aapp-start <id>`.
    - If `⚡ In Development`: report active progress and target boundaries.
+   - If `🏁 Implemented`: ready for `/aapp-done <id>` (after user confirmation).
 
 ### Scenario B: Planning a New Feature or Change (`/aapp-plan <idea>`)
 If the argument is an idea, feature description, or instruction:
@@ -41,10 +42,11 @@ If the argument is an idea, feature description, or instruction:
    - *New Capability / Refactor*: Proceed to the Plan lane.
 
 2. **Step 2: Check Existing Blueprints (Amend vs. New)**:
-   - Scan `.plans/current/*.md`. If an active blueprint already covers this capability, amend it, log the change in Section 6, and commit with `aapp plan commit <plan-id> "<what changed>"`.
+   - Scan `.plans/current/*.md`. If an unstarted blueprint already covers this capability, amend it, log the change in Section 6, and commit with `aapp plan commit <plan-id> "<what changed>"`.
+   - Never fold new work into a plan already `⚡ In Development` or `🏁 Implemented`; draft a separate plan instead.
 
 3. **Step 3: Scaffold Canonical Blueprint**:
-   - Run `aapp draft <slug>`: it claims the next Plan ID, scaffolds `.plans/current/P<num>-<slug>.md` from the template, registers it in the Incubator and commits it. Never allocate IDs or copy the template by hand.
+   - Run `aapp draft <slug>` (or `aapp draft <slug> issue <num>` when promoting an issue): it claims the next Plan ID, scaffolds `.plans/current/P<num>-<slug>.md` from the template, registers it in the Incubator and commits it. Never allocate IDs or copy the template by hand.
    - Complete Technical Blueprint (§2), Implementation Tasks (§3), proposed Blast Radius (§4), and Open Questions (§5).
    - Reword the header's `* **Changelog:**` line into the plan's single release note (`Added:`, `Changed:` or `Fixed:` + one line); `aapp commit` writes it into `CHANGELOG.md`.
    - Commit the authored content with `aapp plan commit P-<num> "author context and blueprint"`.

@@ -2,7 +2,7 @@
 name: aapp-digest
 description: Take one idea or issue and work it toward a blueprint in the Incubator. Scaffolds a new plan or amends an existing plan.
 disable-model-invocation: false
-argument-hint: "[idea or ISSUE-ID]"
+argument-hint: "[idea or #<num>]"
 ---
 
 # AAPP Digest (Idea / Issue Routing & Blueprint Scaffolding)
@@ -12,7 +12,7 @@ Take **one** idea or issue and work it toward an architectural plan. This is a t
 ## Six-Step Execution Procedure
 
 ### Step 1: Resolve the Idea (No-Dead-End Invariant)
-The argument `<idea>` may be raw text typed inline, a reference to an entry in `.plans/pickup.md`, or an issue identifier (e.g. `#74` or `ISSUE-74`).
+The argument `<idea>` may be raw text typed inline, a reference to an entry in `.plans/pickup.md`, or an issue identifier (e.g. `#74`).
 * **If `<idea>` is provided:** Proceed immediately to Step 2.
 * **If `<idea>` is omitted (Bare Invocation):**
   1. **Check Pickup Queue (`.plans/pickup.md`):** If open unworked ideas exist, present up to 10 entries (with a concise overflow summary line if more exist) and ask the user which one to digest.
@@ -24,14 +24,14 @@ The argument `<idea>` may be raw text typed inline, a reference to an entry in `
 ### Step 2: Route to a Lane
 Determine whether the item describes a defect or a new capability:
 * **Issue Lane:** If it describes wrong behavior or a bug in code that already ships, log it first — always — with `aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] [ note "<text>" ] "<symptom>"`: it takes the id, writes the row in `ISSUES.md`, and commits (never write a row or pick an ID yourself; a person queues it for work with `aapp issue queue`; real data from a live system goes in the note, never in the symptom). Then judge the size of the fix:
-  - *Small / obvious fix* → stop there. The issue record is sufficient; do not scaffold a blueprint. Make the fix with `/aapp-fix #<num>` (`aapp issue fix <num>`: a temporary mini plan that confines and records it; its files come from the issue's Location, and `file <path>` only adds one the log does not name; one fix at a time, so run it with a tool timeout longer than `aapp.issueFixWait`), commit with `aapp commit`, then close with `aapp issue close <num>` (bare number); never move table rows by hand.
+  - *Small / obvious fix* → stop after `aapp issue log`. The issue record is sufficient; do not scaffold a blueprint, do **not** queue the issue, and do **not** start `/aapp-fix` in the same turn. When a person clears it for work, it is fixed via `/aapp-fix #<num>` (`aapp issue fix <num>`: a temporary mini plan that confines and records it; its files come from the issue's Location, and `file <path>` only adds one the log does not name; one fix at a time, so run it with a tool timeout longer than `aapp.issueFixWait`), committed with `aapp commit`, then closed with `aapp issue close <num>` (bare number); never move table rows by hand.
   - *Large fix* (spans several modules, requires locked Blast Radius, has design trade-offs) → promote to a plan and proceed to Step 3.
-* **`<idea>` is an ISSUE ID (e.g. `ISSUE-004`):** The user has chosen promotion. Proceed to Step 3 and scaffold with `aapp draft <slug> issue <num>` (Step 4a), which links the plan and the issue.
+* **`<idea>` is an issue ID (e.g. `#4`):** The user has chosen promotion. Proceed to Step 3 and scaffold with `aapp draft <slug> issue <num>` (Step 4a), which links the plan and the issue.
 * **Plan Lane (New Capability / Refactor):** Proceed directly to Step 3.
 
 ### Step 3: Decide NEW or AMEND
 Scan `.plans/current/*.md` before drafting:
-* **AMEND:** An active blueprint already covers or closely relates to this capability.
+* **AMEND:** An unstarted blueprint already covers or closely relates to this capability. Never amend a plan already `⚡ In Development` or `🏁 Implemented`; draft a separate plan instead.
 * **NEW:** No active blueprint covers it.
 * *Ambiguity:* If the match is ambiguous, ask the user. Never silently merge an idea into an unrelated blueprint.
 
@@ -66,7 +66,7 @@ Scan `.plans/current/*.md` before drafting:
    ```
 
 ### Step 5: Clean Up Pickup Queue
-If `<idea>` originated from `.plans/pickup.md`, remove **only** the digested entry from `pickup.md`. Leave every other entry in place. Commit the removal with `aapp pickup commit "digest <slug>"` (never raw git on the plans worktree).
+If `<idea>` originated from `.plans/pickup.md`, remove **only** the digested entry from `pickup.md` after the plan is drafted and committed, leaving all other entries untouched. Commit the removal with `aapp pickup commit "digest <slug>"` (never raw git on the plans worktree).
 
 ### Step 6: Report & Next Actions
 State plainly which path was taken (NEW, AMEND, or routed to `ISSUES.md`). Name the file written or modified, and explicitly list the Open Questions the user must review next.

@@ -2,7 +2,7 @@
 name: aapp-tdd
 description: Declare a plan's failure-first tests (§3 identifiers, §4 test files) before freeze.
 disable-model-invocation: false
-argument-hint: "[plan-id or plan-name]"
+argument-hint: "<plan-id or slug>"
 ---
 
 # AAPP TDD (Opt-In Failure Test Declaration)
@@ -38,6 +38,9 @@ Declare and enumerate failure-first tests for an incubator blueprint before free
    aapp plan commit <plan_id> "enumerate failure tests"
    ```
 2. Report the declared test assertions and files to the user, reminding them that Phase 1 of execution will write these tests and confirm them failing (Red 🔴) before implementation begins.
+
+> ### 🛑 HITL Yield
+> After committing the enumerated failure tests, **STOP and yield control to the user.** Do not invoke `aapp freeze` or `aapp start` in the same turn.
 
 ---
 *Canonical Specification: Refer to `.agents/AGENTS.md` for full protocol governance.*

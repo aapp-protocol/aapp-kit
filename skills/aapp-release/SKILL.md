@@ -50,7 +50,7 @@ aapp release <version-or-bump> yes json
 8. **Simulation Preview**: Displays complete transition details before prompting confirmation.
 
 ### Phase B: Atomic Release Mutation
-1. **Rollback Trap**: Installs fail-closed `_release_rollback()` trap capturing branch ref snapshots.
+1. **Rollback Trap**: Installs fail-closed atomic rollback that restores branch refs on any Phase B failure.
 2. **Hook-Based Version Increment**: Dispatches `on-release` action delegate passing Dual Delivery payload (`AAPP_RELEASE_VERSION`, `AAPP_RAW_VERSION`, `AAPP_PREVIOUS_VERSION`, `AAPP_VERSION_BUMP`).
 3. **Changelog Rollup**: Rolls up `## [Unreleased]` into `## [<version>] - <YYYY-MM-DD>`.
 4. **Milestone Bundling**: Moves completed plans from `.plans/done/` into `.plans/release/<tag>/plans/`, relocates defects, updates plan links, and generates tag ledger `000-archive-ledger.md`, `manifest.md`, and `manifest.json`.
@@ -59,5 +59,10 @@ aapp release <version-or-bump> yes json
 7. **Parity Merge & Tagging**: Merges to release branch and creates signed or annotated tag.
 8. **Publication & Notification**: Displays publication banner (or pushes if `push` passed) and dispatches `post-release` observer hook.
 
+## HITL & Fail-Closed Guard
+- Never pass `yes`, `push`, `unverified`, `no-archive`, or `no-changelog` unless the user explicitly requested that exact token.
+- Default to `aapp release <version-or-bump> check` (read-only simulation) when previewing or when confirmation is not explicit.
+- On non-zero exit, **STOP** and report the diagnostic verbatim without manually tagging, merging, or editing `CHANGELOG.md`.
+
 ---
-*Canonical Specification: Refer to `.plans/current/P38-milestone-release-bundling-and-tag-ledgers.md` for full protocol governance.*
+*Canonical Specification: Refer to `.agents/AGENTS.md` for full protocol governance.*

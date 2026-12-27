@@ -2,7 +2,7 @@
 name: aapp-pause
 description: Engage the project emergency brake, quarantine in-flight work per-worktree into stashes, inspect pause state, or resume normal velocity.
 disable-model-invocation: false
-argument-hint: "[status | resume | [shared] <reason>]"
+argument-hint: "[hold [shared] [reason \"<text>\"] | status | resume]"
 ---
 
 # AAPP Pause & Resume (Project Circuit Breaker)
@@ -22,12 +22,15 @@ Engage or disengage the Master Emergency Brake & Multi-Worktree State Preserver 
 
 ## Invariants & Guarantees
 
-1. **Dynamic Multi-Worktree Discovery**: Discovers all mounted worktrees via `git worktree list --porcelain` and quarantees changes across all of them atomically.
+1. **Dynamic Multi-Worktree Discovery**: Discovers all mounted worktrees via `git worktree list --porcelain` and quarantines changes across all of them atomically.
 2. **In-Flight Operation Guard**: Pre-checks for active merges, rebases, or cherry-picks (`MERGE_HEAD`, `rebase-merge`, `CHERRY_PICK_HEAD`) and refuses to pause if a conflict is unresolved.
 3. **Atomic Rollback**: Asserts valid 40-character commit SHAs for every stash created; rolls back all stashes if any worktree fails.
 4. **Air-Gap Safety**: Stashing strictly uses `--include-untracked` and forbids `--all`, preserving `.gitignore` boundaries and protecting air-gapped stores (e.g. private notes in `.plans/pickup/`).
 5. **No-Loss Conflict Guarantee & Buffer Survival**: On `resume`, if a stash apply encounters a conflict, the stash entry is permanently preserved in `git stash list` and the pause buffer remains active on disk until manually resolved.
 6. **Permitted Cognitive Functions**: While paused, reading code, capturing ideas in `.plans/pickup*`, logging defects with `aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] "<symptom>"` (it numbers the issue and writes its row in `ISSUES.md`; ideas are committed with `aapp pickup commit "<msg>"`), and drafting blueprints in `.plans/current/` remain 100% operational. Modifications to the codebase, the `.agents/` control plane, templates, and hooks are strictly blocked.
+
+## Fail Closed
+Run `aapp pause ...` directly. Never create `.plans/PAUSED.md`, run `git stash`, or edit pause buffers by hand. On any non-zero exit, **STOP** and report the diagnostic verbatim.
 
 ---
 *Canonical Specification: Refer to `.agents/AGENTS.md` for full protocol governance.*

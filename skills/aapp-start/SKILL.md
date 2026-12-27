@@ -2,7 +2,7 @@
 name: aapp-start
 description: Activate a frozen blueprint into active implementation (⚡ In Development) and bind the local worktree pointer buffer.
 disable-model-invocation: false
-argument-hint: "[plan-id or plan-name]"
+argument-hint: "<plan-id or plan-name>"
 ---
 
 # AAPP Start (Activate Execution Context)
@@ -16,9 +16,9 @@ Binding sets the local worktree pointer buffer (`.git/aapp_active_plan`), enforc
 ### Step 1: Execute Authoritative CLI Verb
 Invoke the deterministic activation verb:
 ```bash
-aapp start [target]
+aapp start <id>
 ```
-*(If `<target>` is omitted, `aapp start` automatically activates the single frozen plan or prompts among candidate frozen plans).*
+If invoked without an ID, list frozen plans with `aapp plan list` and ask the user which plan to start. Never guess or pick one automatically.
 
 ### Step 2: Deterministic Failure Branch (Fail Closed)
 If `aapp start` exits non-zero, **STOP immediately**.
@@ -26,7 +26,7 @@ If `aapp start` exits non-zero, **STOP immediately**.
 
 Parse and explain the exact CLI diagnostic:
 - **Worktree Collision**: If another worktree has already bound or activated the plan, report the collision.
-- **Not Frozen**: A plan must be frozen in `🔷 Frozen` (or `🔷 Ready for Execution`) status before it can be started. Run `aapp freeze <plan>` first.
+- **Not Frozen**: A plan must be frozen in `🔷 Frozen` status before it can be started. Run `aapp freeze <plan>` first.
 - **Target Files Collision**: If another plan currently in development shares overlapping Target Files, resolve the overlap or finish the in-development plan first.
 - **Pending Fix** (`<file> has a pending fix (#<num>)`): a queued 🧱 Plan Blocker is about to change one of the plan's Target Files. Fix it first (`/aapp-fix #<num>`), or start another plan.
 
