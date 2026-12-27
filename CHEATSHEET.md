@@ -206,10 +206,10 @@ Four pillars — what `aapp status` reads:
 
 ---
 
-## 🚦 Plan status — these five words only
+## 🚦 Plan status — these six words only
 
 ```
-🟣 Under Review  →  📝 Refining  →  🔷 Frozen  →  ⚡ In Development      🟥 BLOCKED
+🟣 Under Review  →  📝 Refining  →  🔷 Frozen  →  ⚡ In Development  →  🏁 Implemented      🟥 BLOCKED
 ```
 
 `🟥 BLOCKED` withdraws all commit rights for that plan.
