@@ -90,6 +90,7 @@ A deviation (`aapp amend deviation`) cannot be taken back. Requests and correcti
 ### Amendments
 - **R1** 2026-12-27 · P-244 · `t/actions/E0.pm` · the deviating status fixture gets a withdrawn DEV-2, so status.t checks plan status counts deviations in force only — committed
 - **R2** 2026-12-27 · P-244 · `docs/reference/08-output-json.md` · amend status json gains deviations: [{n, date, path, why, state}] — committed
+- **DEV-1** 2026-12-27 · `lib/AAPP/Runner/Amend.pm` · withdraw names its line by prefix (R<n>, DEV-<n>, C<n> on an archived plan); a bare number is refused, so R2 and DEV-2 cannot be confused (developer's call)
 
 ---
 
