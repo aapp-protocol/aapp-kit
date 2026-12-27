@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-27
 * **Target Issue:** #333
 * **Plan ID:** P-259
-* **Changelog:** Changed: Atomic Implemented After Commit
+* **Changelog:** Changed: in atomic commit mode a plan turns Implemented only once its one commit is recorded; `aapp commit`, `adopt` and `record` run the switch
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,68 +15,95 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+🏁 Implemented means a plan's work is finished. In atomic commit mode (`aapp.commitMode = atomic`, the default) a plan's work ends with its one code commit. Today `implemented_ready` looks at §3 ticks and review items only, so ticking the last task before that commit turns the plan Implemented, and `aapp commit` then refuses the commit (an Implemented plan writes no code). The plan is stuck until a task is unticked.
+
+Goal: in atomic mode a plan is ready only once its commit is recorded, and the commit that records it runs the switch. Ticking order stops mattering: tick-then-commit and commit-then-tick both end Implemented.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### Readiness (`AAPP::Implemented::implemented_ready`)
+- A plan or member (not a group plan, not a mini plan): at least one §3 task, every one ticked, no review item open, **and**, when `AAPP::Config::commit_mode()` is `atomic`, at least one recorded commit (`$doc->commits()`).
+- `microcommits`: unchanged; the plan's commits are not counted.
+- Group plans: unchanged (every member archived); a group plan makes no code commit.
+- The mode comes from `AAPP::Config::commit_mode()`, the one accessor the atomic check in `AAPP::Runner::Commit::run` already uses; the plan's `* **Commit Mode:**` header stays a record only.
+
+### The switch in the record commit (`AAPP::Runner::Commit::record_plan`)
+- `record_plan` is the one place the commit form, `amend`, `adopt` and `record` commit the plan file. It runs `AAPP::Implemented::implemented_sync( $c->{pf}, 'commit' )` before `plans_commit`, so the Status line rides in the `plan(record):` commit, and `AAPP::Implemented::dispatch($change)` after it succeeds.
+- It returns the change as a third value; the callers (commit form, `adopt`, `record`) name it in their message with `AAPP::Implemented::note`.
+- Trigger value: `commit` (the verb), alongside `plan commit`, `review flag`, `review fix`, `done`, `group add`, `group remove`.
+- Both ways: `record none` on a plan in development changes nothing (not ready); the write refusal already keeps `aapp commit` off an Implemented plan, so a record never reopens one.
+
+### Unchanged
+- `write_refusal`: an Implemented plan still writes and commits no code. A plan that commits first and ticks last turns Implemented in its `plan commit`, as today.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
-- **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
+- **Compatibility Mode**: `Clean Break`
+- **Fallback Inventory**: `None (Clean Break)`. A plan already Implemented without a commit stays so until a switch runs on it; no migration.
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: Readiness
+- [ ] Task 1.1: `implemented_ready` requires a recorded commit in atomic mode (§2 Readiness). Tests: `t/core/implemented.t::test_ready_atomic_needs_commit` (new: atomic with no commit is not ready, with one it is; microcommits ready without one; a group plan unaffected); `test_ready_plans`, `test_ready_review_items`, `test_sync_both_ways` altered: their fixtures record a commit.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The record commit runs the switch
+- [ ] Task 2.1: `record_plan` runs `implemented_sync` and `dispatch`, returns the change; the commit form, `adopt` and `record` name it in their message (§2). Tests: `t/verb/commit.t::test_commit_turns_atomic_plan_implemented` (new: atomic, every task ticked, no commit: the plan stays ⚡ In Development; `aapp commit` succeeds, its `plan(record):` commit carries 🏁 Implemented, the message names it, `plan.implemented` logged with trigger `commit`, `post-implemented` dispatched; `adopt` on such a plan does the same).
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Tests that relied on the old readiness
+- [ ] Task 3.1: `t/verb/plan/commit.t::test_commit_switches_implemented`, `t/verb/review.t::test_review_switches_implemented` and `t/core/event_telemetry.t::test_status_switch_events` give their plan a recorded commit before the last tick (the flow they model). Checked, unchanged: `t/core/write-guard.t::test_implemented_plan_writes_nothing`, `t/verb/commit.t::test_implemented_plan_commits_no_code`, `t/core/pre-commit.t::test_implemented_plan_refused`.
 
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+### Phase 4: Documentation
+- [ ] Task 4.1: `lib/docs/core/implemented.md` (readiness bullet, trigger list, test lines), `lib/docs/verbs/commit.md` (effect: the switch in the record commit; test line), `lib/docs/verbs/plan.md` and `lib/docs/verbs/review.md` (the last tick or settled item turns a *ready* plan Implemented).
+- [ ] Task 4.2: `MANUAL.md` (the Implemented paragraph), `docs/reference/01-lifecycle-state-machine.md` §3.4b (Ready, Triggers), `docs/reference/02-cli-commands-and-verbs.md` (`plan commit` line), `docs/reference/21-review-process.md` (settling all returns), `docs/reference/09-event-telemetry.md` and `docs/reference/04-plugin-and-hook-engine.md` (trigger `commit`), `.agents/CODEMAP.md` (`Implemented.pm` readiness).
+
+### Phase 5: Verification
+- [ ] Task 5.1: Run the full kit suite (`./aapp test`) and syntax checks.
+- [ ] Task 5.2: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/Implemented.pm` -> readiness needs a recorded commit in atomic mode (Task 1.1).
+- [ ] `lib/AAPP/Runner/Commit.pm` -> `record_plan` runs the switch; the commit form names it (Task 2.1).
+- [ ] `lib/AAPP/Runner/Commit/Adopt.pm` -> names the switch in its message (Task 2.1).
+- [ ] `lib/AAPP/Runner/Commit/Record.pm` -> names the switch in its message (Task 2.1).
+- [ ] `t/core/implemented.t` -> new readiness test; fixtures record a commit (Task 1.1).
+- [ ] `t/verb/commit.t` -> new switch test (Task 2.1).
+- [ ] `t/verb/plan/commit.t` -> fixture records a commit (Task 3.1).
+- [ ] `t/verb/review.t` -> fixture records a commit (Task 3.1).
+- [ ] `t/core/event_telemetry.t` -> fixture records a commit (Task 3.1).
+- [ ] `lib/docs/core/implemented.md` -> contract (Task 4.1).
+- [ ] `lib/docs/verbs/commit.md` -> contract (Task 4.1).
+- [ ] `lib/docs/verbs/plan.md` -> `plan commit` line (Task 4.1).
+- [ ] `lib/docs/verbs/review.md` -> `flag`/`fix` line (Task 4.1).
+- [ ] `MANUAL.md` -> Implemented paragraph (Task 4.2).
+- [ ] `docs/reference/01-lifecycle-state-machine.md` -> §3.4b (Task 4.2).
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `plan commit` line (Task 4.2).
+- [ ] `docs/reference/21-review-process.md` -> settling all returns (Task 4.2).
+- [ ] `docs/reference/09-event-telemetry.md` -> trigger `commit` (Task 4.2).
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> trigger `commit` (Task 4.2).
+- [ ] `.agents/CODEMAP.md` -> `Implemented.pm` readiness (Task 4.2).
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> `write_refusal` keeps refusing an Implemented plan; no change.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> same.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. Write `*(None — design is fully specified)*` only when a plan has no open questions at draft time.*
-*Do NOT invent already-decided questions or answer questions yourself.*
-*Once the developer answers a question, do NOT delete it — check it off and record the decision taken (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [x] **Question 1:** Let an Implemented atomic plan make its one commit, or hold Implemented back until the commit is recorded? — **Decision:** hold it back; only that keeps the Implemented contract (work finished, no code written).
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-27:** Plan initialized from `pickup.md`.
-* **2026-12-27:** Refined blast radius and locked module boundaries.
-
+* **2026-12-27:** Plan initialized from issue #333.
+* **2026-12-27:** Design, tasks and Target Files written; test inventory from a prototype run of the full suite.
