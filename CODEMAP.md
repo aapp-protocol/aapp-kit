@@ -100,7 +100,7 @@
 1. **Path Resolution:** Always resolve repository root via `git rev-parse --show-toplevel` or git common directory. Do NOT use fragile relative assumptions like `../../`.
 2. **Never Edit Generated Artifacts Directly:** Never edit `.githooks/*` directly; edit `templates/` and run `aapp init` to synchronize.
 3. **Two-Lane Boundary:** Never file a raw bug as a plan or a raw feature request in `issues_road_map.md`. A bug fix too large for a direct patch is promoted to a plan with `aapp draft <slug> issue <num>`.
-4. **Relocation Invariant:** Active `ISSUES.md` holds ONLY unresolved items (`🟠 Incubated`, `🔵 Planned`, `🟠 In Progress`). Resolved issues belong exclusively in `.plans/done/000-issues-archive.md`.
+4. **Relocation Invariant:** Active `ISSUES.md` holds ONLY unresolved items (`🟠 Incubated`, `🔵 Planned`, `🟠 In Progress`). Resolved issues belong exclusively in `.plans/done/000-issues-archive.md`, whose row keeps the active row's `Location` and `Symptom / Problem` verbatim (P-237).
 
 ---
 
