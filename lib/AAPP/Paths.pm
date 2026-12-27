@@ -502,15 +502,6 @@ sub aapp_os
     return 'unknown';
 }
 
-# Usage     : my $dir = doc_hash_dir($plans_dir)
-# Purpose   : Where AAPP::Doc records the hash of each document it saved (local, never committed).
-# Returns   : The directory path.
-sub doc_hash_dir
-{
-    my ($plans) = @_;
-    return "$plans/pickup/doc-hashes";
-}
-
 # Usage     : my $file = scratch_path('P-12' [, $plans_dir])
 # Purpose   : A plan's scratch file, <plans>/pickup/scratch/<plan-id>.md (local: pickup/* is kept out
 #             of git), the plans worktree being the one given, else this repository's.
@@ -730,15 +721,6 @@ sub remove_plan_rfcs
         $count++ if unlink("$dir/$name");
     }
     return $count;
-}
-
-# Usage     : my $file = doc_gate_log($plans_dir)
-# Purpose   : The log the document write check appends its warnings to (local, never committed).
-# Returns   : The file path.
-sub doc_gate_log
-{
-    my ($plans) = @_;
-    return "$plans/pickup/doc-gate.log";
 }
 
 # Usage     : my $dir = lock_path('integrate/develop')

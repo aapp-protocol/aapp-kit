@@ -6,14 +6,11 @@ use utf8;
 use 5.026;
 
 use Cwd ();
-use Digest::SHA ();
 use Encode ();
 use File::Basename ();
 use File::Path ();
-use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL RETURN_ERROR);
 use AAPP::Cache ();
-use AAPP::Logger ();
-use AAPP::Paths ();
 use AAPP::Text ();
 
 # The characters a code fence is made of, and how many of one open it.
@@ -556,8 +553,7 @@ sub _heading_range
 
 # Usage     : my $rc = $doc->save()
 # Purpose   : Writes the blocks back in order, depth first, into the file itself (read-write, then cut
-#             to length: the file keeps its inode); records the written text's hash for a file under the plans root.
-#             A plan file (current/, done/, aborted/ of a plans root) is refused, by a die, unless this
+#             to length: the file keeps its inode). A plan file (current/, done/, aborted/ of a plans root) is refused, by a die, unless this
 #             process holds its lease (AAPP::Plan::plan_edit and the other operations). The cache
 #             (AAPP::Cache) drops the file's lines and keeps this document as written; a failed write drops both.
 # Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message) when the file cannot be written.
@@ -579,14 +575,13 @@ sub save
     if ( !( print {$fh} $bytes ) || !truncate( $fh, length($bytes) ) || !close($fh) ) {
         return ( RETURN_ERROR, "[Doc] Cannot write $file: $!" );
     }
-    _record_hash( $file, Digest::SHA::sha256_hex($bytes) );
     AAPP::Cache::doc_keep( $file, $text, $self );
     return ( RETURN_OK, '' );
 }
 
 # Usage     : my ($rc, $message) = AAPP::Doc::move($from, $to)
-# Purpose   : Renames a document to a new path (the same inode) and carries its recorded hash with it.
-#             A move across file systems is refused, never copied.
+# Purpose   : Renames a document to a new path (the same inode). A move across file systems is
+#             refused, never copied.
 # Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message).
 sub move
 {
@@ -599,19 +594,13 @@ sub move
         my $why = $!{EXDEV} ? 'they are on different file systems, and a document is moved by rename only' : $!;
         return ( RETURN_ERROR, "[Doc] Cannot move $from to $to: $why" );
     }
-    my $old = _hash_file($from);
-    if ( defined $old && -f $old ) {
-        my $hash = _read_hash($old);
-        unlink($old);
-        _record_hash( $to, $hash ) if defined $hash;
-    }
     AAPP::Cache::forget($from);
     AAPP::Cache::forget($to);
     return ( RETURN_OK, '' );
 }
 
 # ------------------------------------------------------------------------------
-# The write check
+# Plan files
 # ------------------------------------------------------------------------------
 
 # Usage     : my ($root, $rel) = plans_rel($file)
@@ -657,146 +646,6 @@ sub is_plan_file
     my ($file) = @_;
     my ( undef, $rel ) = plans_rel($file);
     return defined $rel && is_plan_rel($rel) ? 1 : 0;
-}
-
-# Usage     : my $path = _hash_file($file)
-# Purpose   : Where a document's hash is recorded: its path below its plans root, under that root's hash store.
-# Returns   : The path, or undef for a file outside a plans root.
-sub _hash_file
-{
-    my ($file) = @_;
-    my ( $root, $rel ) = plans_rel($file);
-    if ( !defined $root ) {
-        return;
-    }
-    return AAPP::Paths::doc_hash_dir($root) . "/$rel.sha256";
-}
-
-# Usage     : _record_hash($file, $hash)
-# Purpose   : Records the hash of the text save wrote, for a file under the plans root.
-# Returns   : undef
-sub _record_hash
-{
-    my ( $file, $hash ) = @_;
-    my $store = _hash_file($file) // return;
-    _write_hash( $store, $hash );
-    return;
-}
-
-# Usage     : _write_hash($store, $hash)
-# Purpose   : Writes a hash into a store file, its folder made when missing.
-# Returns   : undef
-sub _write_hash
-{
-    my ( $store, $hash ) = @_;
-    my $dir = File::Basename::dirname($store);
-    if ( !-d $dir ) {
-        File::Path::make_path($dir);
-    }
-    my $fh;
-    if ( open( $fh, '>', $store ) ) {
-        print {$fh} "$hash\n";
-        close($fh);
-    }
-    return;
-}
-
-# Usage     : my $hash = _file_sha($file)
-# Purpose   : The SHA-256 of a file's bytes on disk.
-# Returns   : The hex digest; undef when the file cannot be read.
-sub _file_sha
-{
-    my ($file) = @_;
-    my $fh;
-    if ( !open( $fh, '<:raw', $file ) ) {
-        return;
-    }
-    my $bytes = do { local $/; <$fh> };
-    close($fh);
-    return Digest::SHA::sha256_hex( $bytes // '' );
-}
-
-# Usage     : my $hash = _read_hash($store)
-# Purpose   : A recorded hash.
-# Returns   : The hash, or undef when none is recorded.
-sub _read_hash
-{
-    my ($store) = @_;
-    my $fh;
-    if ( !open( $fh, '<', $store ) ) {
-        return;
-    }
-    my $hash = <$fh>;
-    close($fh);
-    return defined $hash ? bare($hash) : undef;
-}
-
-# Usage     : record_text($file)
-# Purpose   : Records the hash of a file as it is on disk (a committed plan, a test fixture written
-#             outside save).
-# Returns   : undef
-sub record_text
-{
-    my ($file) = @_;
-    my $hash = _file_sha($file) // return;
-    _record_hash( $file, $hash );
-    return;
-}
-
-# Usage     : my @changed = write_check($plans_dir)
-# Purpose   : Hashes each plan file in current/ that has a recorded hash and compares the two; a
-#             mismatch means a write outside save. A file with no record is not judged.
-# Returns   : The paths (relative to the plans root) written outside save, sorted.
-sub write_check
-{
-    my ($plans) = @_;
-    my @changed;
-    foreach my $file ( sort glob("\Q$plans\E/current/*.md") ) {
-        my $store = _hash_file($file) // next;
-        my $want  = _read_hash($store) // next;
-        my $have  = _file_sha($file) // next;
-        if ( $have ne $want ) {
-            push @changed, substr( $file, length($plans) + 1 );
-        }
-    }
-    return @changed;
-}
-
-# Usage     : my @lines = write_check_report($plans_dir, { event => $e, plan => $p, test => $t, log => $file, quiet => 1 })
-# Purpose   : The write check's one report, for the hook handler and the test sandbox: each plan written
-#             outside save as a warning on STDERR (unless quiet) and a line appended to the log (the given
-#             one, else doc_gate_log); the hash warned about is kept apart ('<store>.warned'), so a stray
-#             write warns once and the recorded hash still means the last kit write or commit. Never refuses.
-# Returns   : The report lines.
-sub write_check_report
-{
-    my ( $plans, $o ) = @_;
-    my @stray = write_check($plans);
-    return () if !@stray;
-    require POSIX;
-    my $stamp = POSIX::strftime( '%Y-%m-%d %H:%M:%S', localtime );
-    my @lines;
-    foreach my $rel (@stray) {
-        # The hash warned about is kept apart from the recorded one (the last kit write or commit):
-        # the same stray write warns once, and the record keeps its meaning.
-        my $file   = "$plans/$rel";
-        my $warned = ( _hash_file($file) // next ) . '.warned';
-        my $now    = _file_sha($file) // next;
-        next if ( _read_hash($warned) // '' ) eq $now;
-        my $line = "$stamp " . ( $o->{event} || 'check' ) . ": $rel written outside AAPP::Doc::save";
-        $line .= " (plan $o->{plan})" if ( $o->{plan} // '' ) ne '';
-        $line .= " [test $o->{test}]" if ( $o->{test} // '' ) ne '';
-        push @lines, $line;
-        AAPP::Logger::print_msg( RETURN_WARN, "[Doc Write Check] $line", 1 ) if !$o->{quiet};
-        _write_hash( $warned, $now );
-    }
-    return () if !@lines;
-    my $log = $o->{log} || AAPP::Paths::doc_gate_log($plans);
-    if ( open( my $fh, '>>:encoding(UTF-8)', $log ) ) {
-        print {$fh} map {"$_\n"} @lines;
-        close($fh);
-    }
-    return @lines;
 }
 
 1;

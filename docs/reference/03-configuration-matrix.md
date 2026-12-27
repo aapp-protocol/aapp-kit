@@ -129,7 +129,7 @@ Command template · default none (personal) · read by `aapp start`
 
 ### `aapp.planState.<slug>`
 Text, one key per status · default the kit's statuses · read by `aapp matrix`, `aapp status` and every verb that reads a plan's Status
-- `<emoji>|<name>|<heading>|<rank>`: declares a plan status. A slug of a kit status (`under-review`, `refining`, `frozen`, `in-development`, …) replaces it; a new slug adds one. `<heading>` is the `state_matrix.md` section it is listed under, `<rank>` orders the sections.
+- `<emoji>|<name>|<heading>|<rank>`: declares a plan status. A slug of a kit status (`under-review`, `refining`, `frozen`, `in-development`, …) replaces it; a new slug adds one. `<heading>` is the `aapp plan list` lane it is listed under, `<rank>` orders the lanes.
 
 ### `aapp.pickupTitleMax`
 Characters, at least `10` · default `72` · read by `aapp refine pickup`, `aapp status`

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- plan writes no longer leave hash files in `.plans/pickup/`; the doc write check and its hook sample are gone (`P-249`)
 - a group's last member carries its clean-up, the leftovers members could not finish; a large group ends with a clean-up member (best practice, no gate) (`P-235`)
 - the review skill and docs cover reviewing an implemented plan (`P-245`)
 - the issue archive keeps an issue's Location and Symptom / Problem (`P-237`)

@@ -28,20 +28,11 @@ markdown selectors (heading, list line). It knows nothing of what the lines say.
   first drops the keys pointing into the removed range.
 - `save`: writes into the file itself (read-write, cut to length: the inode stays); dies for a plan
   file (`is_plan_file`: directly in `current/`, `done/` or `aborted/` of a plans root, not a `000-`
-  ledger) unless this process holds its lease; for a file under the plans root it records the hash of
-  what it wrote under `AAPP::Paths::doc_hash_dir`. `AAPP::Cache` drops the file's lines and keeps the
+  ledger) unless this process holds its lease. `AAPP::Cache` drops the file's lines and keeps the
   document as written, so the next read needs no parse; a failed write drops both. It returns
   `(RETURN_OK, '')`, or `(RETURN_ERROR, $message)` when the file cannot be written.
-- `move($from, $to)`: renames (the same inode) and carries the recorded hash; `AAPP::Cache` drops both
-  paths. A move across file systems is refused, never copied. It returns `(rc, $message)`, as `save` does.
-- `write_check($plans_dir)`: the plans in `current/` whose text differs from their recorded hash (a
-  write outside `save`); a plan with no record is not judged.
-- `write_check_report($plans_dir, \%o)`: the one report, for the local hook handler
-  `examples/hooks/doc-write-check.sample` (notify mode, on the observers, registered with
-  `git config --add aapp.hook.<event> <script>`) and the test sandbox's teardown: a warning per stray
-  plan, a line appended to `AAPP_DOC_GATE_LOG` or `doc_gate_log`, the hash warned about kept apart
-  (`<store>.warned`) so the same stray write warns once; the recorded hash keeps meaning the last kit
-  write or plans commit (`AAPP::CommitEngine::plans_commit` records the committed text). Never refuses.
+- `move($from, $to)`: renames (the same inode); `AAPP::Cache` drops both paths. A move across file
+  systems is refused, never copied. It returns `(rc, $message)`, as `save` does.
 
 ## Tests
 Run: `aapp test doc`
@@ -66,8 +57,3 @@ Run: `aapp test doc`
 - `t/core/doc.t::test_heading_section_any_level` -> a `###` and a `####` section end at the next heading of the same or a higher level; an absent heading gives undef
 - `t/core/doc.t::test_heading_section_skips_fences` -> a heading line inside a fence (a four-backtick fence holding a three-backtick block included) neither starts nor ends a section
 - `t/core/doc.t::test_heading_replace_in_place` -> the first section under the heading is replaced, the lines around it unchanged; an absent heading changes nothing and gives 0
-- `t/core/doc.t::test_hash_recorded_and_moved` -> a plan written through `plan_create` has its hash recorded, a file outside the plans root none; `plan_move` keeps the plan's inode and carries the record
-- `t/core/doc.t::test_write_check_names_outside_writes` -> a plan written outside save is named; a plan saved, or with no record, is not
-- `t/core/doc.t::test_write_check_report_warns_once` -> the report names the event, the plan and the test, appends to the log, and keeps the warned hash so a stray write warns once
-- `t/core/doc.t::test_write_check_report_keeps_recorded_hash` -> a reported stray write leaves the recorded hash as it was (the plan is still named as written outside save); another stray write warns again
-- `t/core/doc.t::test_handler_warns_never_refuses` -> `examples/hooks/doc-write-check.sample` exits 0 always: silent for a plan with no record, a loud warning naming the verb for a plan written outside save

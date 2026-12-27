@@ -60,8 +60,6 @@ sub plans_commit
         my ( $status, $sha ) = AAPP::Git::Index::commit( $message, { dir => $plans, paths => \@paths, short => 1 } );
         if ( $status == RETURN_OK ) {
             AAPP::Cache::forget("$plans/$_") for @paths;
-            require AAPP::Doc;
-            AAPP::Doc::record_text("$plans/$_") for grep { AAPP::Doc::is_plan_rel($_) && -f "$plans/$_" } @paths;
             AAPP::Lease::lease_release( map {"$plans/$_"} @paths );
             _log( 'ok', $subject, \@paths, $sha );
             return ( RETURN_OK, '' );
