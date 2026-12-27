@@ -37,7 +37,7 @@
 
 | # | Sev | Type | Date | Location | Symptom / Problem | Target Plan / Fix | Status | Branch |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| #49 | `Critical` | `CORE` | 2026-09-10 | `lib/cmd_upgrade.sh:19` | `aapp upgrade` clones default branch, but `main` trails `develop`; downgrades Layer 1. |  | 🟡 `Incubated` |  |
+| #49 | `Critical` | `CORE` | 2026-09-10 | `lib/cmd_upgrade.sh:19` | `aapp upgrade` clones default branch, but `main` trails `develop`; downgrades Layer 1. | [P-256](current/P256-upgrade-release-ref.md) | 🔵 `Planned` |  |
 | #67 | `Low` | `CORE` | 2026-09-16 | `lib/cmd_ai.sh:287` | AI credits generator derives roster from commit trailers and cannot mechanically extract agents that contributed review without committing. |  | 🟡 `Incubated` |  |
 | #127 | `Medium` | `CLI` | 2026-10-12 | `lib/cmd_install.sh` | `aapp install` copies `lib`, `templates`, `tests` and `examples` only: `MANUAL.md` and `CHEATSHEET.md` are not installed, so an installed kit has no manual to open or link to. | [P-250](current/P250-partly-fixed-leftovers.md) | 🔵 `Planned` |  |
 | #129 | `Medium` | `CLI` | 2026-10-12 | `lib/cmd_init.sh` | `aapp init` has no guard for a repository rooted at the home directory: where `$HOME` is itself a git repository, `init` run from any folder under it that is not in another repository mounts `.plans`, `.agents` and `.githooks` in `$HOME`, writes `ARCHITECTURE.md` and `CHANGELOG.md` there and sets `core.hooksPath`. |  | 🟡 `Incubated` |  |
