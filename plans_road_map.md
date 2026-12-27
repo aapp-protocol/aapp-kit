@@ -16,3 +16,4 @@
 - `P-253` Adopter Precommit Language Checks (queued 2026-12-27)
 ### Low
 - `P-254` Plans Write Lock (queued 2026-12-27)
+- `P-255` Help Terminal Formatting (queued 2026-12-27)
