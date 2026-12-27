@@ -36,29 +36,29 @@
 | `aapp.requireGpgSigning` | boolean | `false` | User or system `main.conf` (`[aapp] requireGpgSigning = true`, or a `[aapp "repo:<path>"]` block); also read from the repository level, where it can add the requirement but never remove one set above it |
 
 - Added to `%UPPER_ALLOWLIST` in `AAPP::Config`; the default `DEFAULT_REQUIRE_GPG_SIGNING` lives in `AAPP::Constants`.
-- Read through `AAPP::Config::get_bool`, so precedence is P-132's (system > user > repository).
+- Read through `AAPP::Config::get_bool`, so precedence is P-132's (system > user > repository). A value that is not a boolean refuses the check naming the setting, as other invalid settings refuse; it never counts as off.
 
 ### 2.2 One module: `AAPP::Signing`
 Every check below calls this module; no hook keeps its own copy.
 - `required()`: the effective `aapp.requireGpgSigning`.
-- `will_sign($dir)`: whether a commit made in `$dir` would be signed: git's effective `commit.gpgsign` (as `git config --show-scope --show-origin --get` resolves it, so `-c` values in `GIT_CONFIG_PARAMETERS` count) is true, and a signing key resolves (`user.signingkey`, or the default key for `gpg.format`). Returns the answer with the value, scope and file that decided it.
+- `will_sign($dir)`: whether a commit made in `$dir` would be signed: git's effective `commit.gpgsign` (as `git config --show-scope --show-origin --get` resolves it, so `-c` values in `GIT_CONFIG_PARAMETERS` count) is true. Returns the answer with the value, scope and file that decided it. The key is git's concern: with `commit.gpgsign` true, git aborts the commit loudly when no key works (gpg, x509, ssh), so the kit runs no key lookup.
 - `is_signed($sha)`: the commit object carries a `gpgsig` (or `gpgsig-sha256`) header. Presence only: key trust and validity are the deployment's concern.
-- `unsigned_local($dir)`: unsigned commits on local branches not reachable from any remote-tracking ref (`git rev-list --branches --not --remotes`), grouped by branch; one `git cat-file --batch` pass.
-- All git calls go through the `AAPP::Git` family.
+- `unsigned_local($dir)`: unsigned commits on each local branch not reachable from any remote-tracking ref, grouped by branch; the `offline` branch (the `.offline` worktree's orphan branch, never pushed, committed unsigned by `AAPP::Issue::offline_commit` on purpose) is left out; one `git cat-file --batch` pass (`AAPP::Git::History::show_many`).
+- All git calls go through the `AAPP::Git` family, which gains two subs: `AAPP::Git::Config::config_origin($key, \%opt)` (`git config --show-scope --show-origin --get`: value, scope, file) and `AAPP::Git::History::local_only($branch, \%opt)` (`git rev-list <branch> --not --remotes`: the branch's commits no remote-tracking ref holds).
 
 ### 2.3 Checks
 | Where | When `required()` | Result |
 | :--- | :--- | :--- |
-| `AAPP::Hooks::PreCommit` | `will_sign` is false | Refuse; name the key, its value, scope and file (e.g. `commit.gpgsign=false in local /…/.git/config`) and the fix (`git config --local --unset commit.gpgsign`); with no key, name `user.signingkey` |
-| `AAPP::Hooks::PostCommit` | the new `HEAD` is unsigned | One error on stderr naming the commit and the fix (`git commit --amend -S --no-edit`); the commit stays as made |
-| `aapp status` (`AAPP::Runner::Status`) | `will_sign` false or `unsigned_local` not empty | One warning line for the setting, and one per branch with the count and the oldest unsigned commit |
+| `AAPP::Hooks::PreCommit` | `will_sign` is false | Refuse; name the key, its value, scope and file (e.g. `commit.gpgsign=false in local /…/.git/config`) and the fix (`git config --local --unset commit.gpgsign`). Runs beside the `.plans/pickup/` check, before the `SKIP_BLAST_RADIUS` block, so skipping the blast radius never lets an unsigned commit through |
+| `AAPP::Hooks::PostCommit` | the new `HEAD` is unsigned | One error on stderr naming the commit and the fix (`git commit --amend -S --no-edit`); the commit stays as made. Runs first in `run`, before the return taken when no note is pending |
+| `aapp status` (`AAPP::Runner::Status`) | `will_sign` false or `unsigned_local` not empty | One warning line for the setting, and one per branch with the count and the oldest unsigned commit: notices of section `issues`, place `after` (the full briefing, above Plans; step lines under `json`). The `short` and `plans` views are unchanged |
 
 - The pre-commit hook cannot see `git commit -S`: with `commit.gpgsign` false such a commit is refused too; the message names the setting to fix.
 - `--no-verify` skips the pre-commit hook but not post-commit, so the slip is reported, and `aapp status` lists it until it is signed or pushed.
 - With `required()` false nothing runs: no git calls, no output.
 
 ### 2.4 Telemetry
-- `signing.veto`: the pre-commit refusal: `reason` (`gpgsign_off`, `no_key`), `scope`, `file`.
+- `signing.veto`: the pre-commit refusal: `reason` (`gpgsign_off`, `invalid_setting`), `scope`, `file`.
 - `signing.unsigned`: the post-commit report: `sha`.
 
 ### 2.5 Test sandbox
@@ -75,19 +75,20 @@ Every check below calls this module; no hook keeps its own copy.
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Tests first
-- [ ] Task 1.1: `t/core/signing.t` (contract `lib/docs/core/signing.md`): `test_required_from_upper_level` (user `main.conf` true; a repository `false` cannot lift it), `test_will_sign_local_false_under_global_true` (names value, scope `local`, file), `test_will_sign_config_parameter` (`-c commit.gpgsign=false`), `test_will_sign_no_key`, `test_is_signed` (fake signer vs plain commit), `test_unsigned_local` (local-only unsigned commits by branch; pushed ones left out), `test_post_commit_reports_unsigned` (`--no-gpg-sign`: one error naming the commit and the fix, `signing.unsigned`, the commit kept).
-- [ ] Task 1.2: `t/core/pre-commit.t`: `test_signing_required_refuses_unsigned_setting` (refused naming key, value, scope, file and fix; `signing.veto`) and `test_signing_not_required_runs_nothing` (unsigned commit passes, no output).
-- [ ] Task 1.3: `t/verb/status.t`: `test_status_warns_unsigned_local` (one line for the setting, one per branch with count and oldest commit; none when not required).
+- [ ] Task 1.1: `t/core/signing.t` (contract `lib/docs/core/signing.md`): `test_required_from_upper_level` (user `main.conf` true; a repository `false` cannot lift it), `test_will_sign_local_false_under_global_true` (names value, scope `local`, file), `test_will_sign_config_parameter` (`-c commit.gpgsign=false`), `test_required_invalid_value_refuses` (a non-boolean value refuses naming the setting), `test_is_signed` (fake signer vs plain commit), `test_unsigned_local` (local-only unsigned commits by branch; pushed ones and the `offline` branch left out), `test_post_commit_reports_unsigned` (`--no-gpg-sign` with no note pending: one error naming the commit and the fix, `signing.unsigned`, the commit kept).
+- [ ] Task 1.2: `t/core/pre-commit.t`: `test_signing_required_refuses_unsigned_setting` (refused naming key, value, scope, file and fix; `signing.veto`) and `test_signing_not_required_runs_nothing` (unsigned commit passes, no output), `test_signing_refused_under_skip_blast_radius` (`SKIP_BLAST_RADIUS=1` still refuses).
+- [ ] Task 1.3: `t/verb/status.t`: `test_status_warns_unsigned_local` (one line for the setting, one per branch with count and oldest commit, above Plans; none in `short` or `plans`; none when not required).
+- [ ] Task 1.4: `t/core/git/config.t`: `test_config_origin` (value, scope and file; a `-c` value has scope `command`); `t/core/git/history.t`: `test_local_only` (a branch's commits no remote-tracking ref holds; empty once pushed).
 
 ### Phase 2: Core Implementation
 - [ ] Task 2.1: Setting: `%UPPER_ALLOWLIST` in `lib/AAPP/Config.pm`, `DEFAULT_REQUIRE_GPG_SIGNING` in `lib/AAPP/Constants.pm`.
-- [ ] Task 2.2: `lib/AAPP/Signing.pm` (§2.2).
+- [ ] Task 2.2: `config_origin` in `lib/AAPP/Git/Config.pm` and `local_only` in `lib/AAPP/Git/History.pm`; then `lib/AAPP/Signing.pm` (§2.2).
 - [ ] Task 2.3: Pre-commit refusal and post-commit report (§2.3, §2.4).
 - [ ] Task 2.4: `aapp status` warning lines.
 - [ ] Task 2.5: Sandbox: `AAPP_SYS_CONF_DIR` inside it; fake `gpg.program` helper in `lib/AAPP/Tests.pm`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Contracts: `lib/docs/core/signing.md`, `lib/docs/core/pre-commit.md`, `lib/docs/verbs/status.md`, `lib/docs/core/config.md`.
+- [ ] Task 3.1: Contracts: `lib/docs/core/signing.md`, `lib/docs/core/pre-commit.md`, `lib/docs/verbs/status.md`, `lib/docs/core/config.md`, `lib/docs/core/git.md`.
 - [ ] Task 3.2: `docs/reference/03-configuration-matrix.md`: the key, where it may be set, what it refuses and reports.
 - [ ] Task 3.3: `ARCHITECTURE.md` and `.agents/CODEMAP.md`: `AAPP::Signing` and the checks.
 - [ ] Task 3.4: Run `./aapp test strict quiet`; verify the `CHANGELOG.md` entry.
@@ -106,6 +107,11 @@ Every check below calls this module; no hook keeps its own copy.
 - [ ] `NEW FILE` -> `t/core/signing.t` -> Module and post-commit tests.
 - [ ] `NEW FILE` -> `lib/docs/core/signing.md` -> Contract for the signing checks.
 - [ ] `lib/AAPP/Config.pm` -> `aapp.requireGpgSigning` on the upper-level allow-list.
+- [ ] `lib/AAPP/Git/Config.pm` -> `config_origin`.
+- [ ] `lib/AAPP/Git/History.pm` -> `local_only`.
+- [ ] `t/core/git/config.t` -> `config_origin` case.
+- [ ] `t/core/git/history.t` -> `local_only` case.
+- [ ] `lib/docs/core/git.md` -> The two subs and their test lines.
 - [ ] `lib/AAPP/Constants.pm` -> `DEFAULT_REQUIRE_GPG_SIGNING`.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> Refusal when the commit would not be signed.
 - [ ] `lib/AAPP/Hooks/PostCommit.pm` -> Report an unsigned new commit.
@@ -135,6 +141,7 @@ Every check below calls this module; no hook keeps its own copy.
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-27:** Design review taken in: `AAPP::Git` gains `config_origin` and `local_only`; no key lookup; `offline` branch left out; hook placements and status section named; an invalid value refuses.
 * **2026-12-27:** Refined: scope to accidents; no HEAD-unsigned refusal, no post-rewrite report; report only; sandbox system conf; tests named.
 * **2026-11-05:** Drafted: `aapp.requireGpgSigning` in `main.conf`, pre-commit refusal, post-commit and post-rewrite reports, status warning.
 <!-- An implementation review adds `## 🔍 7. Implementation Review` (findings, `aapp review flag`) and
