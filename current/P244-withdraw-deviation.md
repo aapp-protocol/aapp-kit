@@ -42,7 +42,7 @@ A deviation (`aapp amend deviation`) cannot be taken back. Requests and correcti
 - [ ] Task 2.2: Readers (§2.5): `amend status` and `plan status` show and count it; tests in their files.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: `amend.md` contract, `docs/reference/16-group-amendments.md` §4, `docs/reference/02-cli-commands-and-verbs.md`, `MANUAL.md` if it names deviations.
+- [ ] Task 3.1: `amend.md` contract, `docs/reference/16-group-amendments.md` §4, `docs/reference/02-cli-commands-and-verbs.md`, the `CHEATSHEET.md` `amend withdraw` row, `MANUAL.md` if it names deviations.
 - [ ] Task 3.2: Run the full suite.
 - [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
@@ -64,6 +64,7 @@ A deviation (`aapp amend deviation`) cannot be taken back. Requests and correcti
 - [ ] `lib/docs/verbs/plan.md` -> The plan status test line.
 - [ ] `docs/reference/16-group-amendments.md` -> §4 A deviation.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> The `amend withdraw` form.
+- [ ] `CHEATSHEET.md` -> The `amend withdraw` row names `DEV-<n>`.
 - [ ] `MANUAL.md` -> Only if it names deviations.
 - [ ] `CHANGELOG.md` -> The plan's entry.
 
