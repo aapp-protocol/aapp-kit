@@ -6,7 +6,7 @@
 * **Changelog:** Fixed: a plan in no group records each landed request once, on its own request line
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `c18dc03a` (develop)
 * **Worktree:** .workspace/P246 (plan/P246-one-landed-request-record)
 * **Commits:** `2e95934b`, `f474abf7`, `9c4aa3fb`
@@ -50,13 +50,13 @@ A plan in no group is its own ledger: its requests are written in its own `### A
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Writer and lock
-- [ ] Task 1.1: `record_in_owner` skips the record line when the owner is its own ledger; both callers pass the ledger file. `t/verb/plan/done.t`: a plan in no group lands its request at `done` with one `### Amendments` line (`closed · landed`) and its Target Files line, no record line; a member still gets its record line.
-- [ ] Task 1.2: `_lock_amendments_only` accepts an owner Target Files line beside its own `closed · landed` request line. `t/core/pre-commit.t`: accepted beside the closed request line; refused beside a request line not landed, or with another path.
+- [x] Task 1.1: `record_in_owner` skips the record line when the owner is its own ledger; both callers pass the ledger file. `t/verb/plan/done.t`: a plan in no group lands its request at `done` with one `### Amendments` line (`closed · landed`) and its Target Files line, no record line; a member still gets its record line.
+- [x] Task 1.2: `_lock_amendments_only` accepts an owner Target Files line beside its own `closed · landed` request line. `t/core/pre-commit.t`: accepted beside the closed request line; refused beside a request line not landed, or with another path.
 
 ### Phase 2: Verification & Documentation
-- [ ] Task 2.1: `lib/docs/verbs/plan.md` and `lib/docs/core/pre-commit.md` test lines; `ARCHITECTURE.md` (the landed request's record), `docs/reference/16-group-amendments.md` (where a landed request is recorded).
-- [ ] Task 2.2: Run the full suite.
-- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 2.1: `lib/docs/verbs/plan.md` and `lib/docs/core/pre-commit.md` test lines; `ARCHITECTURE.md` (the landed request's record), `docs/reference/16-group-amendments.md` (where a landed request is recorded).
+- [x] Task 2.2: Run the full suite.
+- [x] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
 
