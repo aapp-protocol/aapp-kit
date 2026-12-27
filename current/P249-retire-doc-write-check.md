@@ -6,7 +6,7 @@
 * **Changelog:** Changed: plan writes no longer leave hash files in `.plans/pickup/`; the doc write check and its hook sample are gone
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `25aa28ef` (develop)
 * **Worktree:** .workspace/P249 (plan/P249-retire-doc-write-check)
 * **Commits:** `cd9a6d2b`
@@ -57,20 +57,20 @@ Goal: remove the hashing, the write check, its log path and the sample, and the 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Tests and contracts
-- [ ] Task 1.1: `t/core/doc.t`: remove `test_hash_recorded_and_moved`, `test_write_check_names_outside_writes`, `test_write_check_report_warns_once`, `test_write_check_report_keeps_recorded_hash`, `test_handler_warns_never_refuses`; `lib/docs/core/doc.md`: remove their five contract lines and the hash text of `save`, `move`, `write_check`, `write_check_report`. The moved plan's inode stays tested by `test_move_keeps_inode`.
-- [ ] Task 1.2: `t/verb/plan/commit.t`: remove `test_plan_commit_records_hash`; `lib/docs/verbs/plan.md`: remove its contract line.
+- [x] Task 1.1: `t/core/doc.t`: remove `test_hash_recorded_and_moved`, `test_write_check_names_outside_writes`, `test_write_check_report_warns_once`, `test_write_check_report_keeps_recorded_hash`, `test_handler_warns_never_refuses`; `lib/docs/core/doc.md`: remove their five contract lines and the hash text of `save`, `move`, `write_check`, `write_check_report`. The moved plan's inode stays tested by `test_move_keeps_inode`.
+- [x] Task 1.2: `t/verb/plan/commit.t`: remove `test_plan_commit_records_hash`; `lib/docs/verbs/plan.md`: remove its contract line.
 
 ### Phase 2: Code
-- [ ] Task 2.1: `lib/AAPP/Doc.pm`: remove the hashing from `save` and `move` and the subs listed in §2.
-- [ ] Task 2.2: `lib/AAPP/Paths.pm`: remove `doc_hash_dir` and `doc_gate_log`.
-- [ ] Task 2.3: `lib/AAPP/CommitEngine.pm`: remove the `record_text` call.
-- [ ] Task 2.4: delete `examples/hooks/doc-write-check.sample`.
+- [x] Task 2.1: `lib/AAPP/Doc.pm`: remove the hashing from `save` and `move` and the subs listed in §2.
+- [x] Task 2.2: `lib/AAPP/Paths.pm`: remove `doc_hash_dir` and `doc_gate_log`.
+- [x] Task 2.3: `lib/AAPP/CommitEngine.pm`: remove the `record_text` call.
+- [x] Task 2.4: delete `examples/hooks/doc-write-check.sample`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: `grep -rn` the removed names (`record_text`, `write_check`, `doc_hash_dir`, `doc_gate_log`, `doc-hashes`, `doc-gate`, `AAPP_DOC_GATE_LOG`, `doc-write-check`, `state_matrix`) across `lib`, `t`, `docs`, `examples`, `templates`, `.agents`, `ARCHITECTURE.md`, `CHEATSHEET.md`: no hit left. Run `aapp test`.
-- [ ] Task 3.2: `.agents/CODEMAP.md`: the `lib/AAPP/Doc.pm` line drops the hash and write-check clauses; `ARCHITECTURE.md`: the `record_text` sentence as in §2.
-- [ ] Task 3.3: `docs/reference/03-configuration-matrix.md`: the `<heading>` wording as in §2.
-- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: `grep -rn` the removed names (`record_text`, `write_check`, `doc_hash_dir`, `doc_gate_log`, `doc-hashes`, `doc-gate`, `AAPP_DOC_GATE_LOG`, `doc-write-check`, `state_matrix`) across `lib`, `t`, `docs`, `examples`, `templates`, `.agents`, `ARCHITECTURE.md`, `CHEATSHEET.md`: no hit left. Run `aapp test`.
+- [x] Task 3.2: `.agents/CODEMAP.md`: the `lib/AAPP/Doc.pm` line drops the hash and write-check clauses; `ARCHITECTURE.md`: the `record_text` sentence as in §2.
+- [x] Task 3.3: `docs/reference/03-configuration-matrix.md`: the `<heading>` wording as in §2.
+- [x] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
