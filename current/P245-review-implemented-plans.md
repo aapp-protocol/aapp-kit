@@ -43,7 +43,7 @@ Since P-242 an implementation review takes a plan that is ⚡ In Development or 
 - [ ] Task 2.3: `docs/recipes/workflows/plan-and-code-review.md`: the Goal line and the Part 3 step for an implemented plan.
 
 ### Phase 3: Verification
-- [ ] Task 3.1: Check every command and message the docs quote against `aapp help review full` and `lib/docs/verbs/review.md`; run `./aapp test file skills docs` (whichever suites cover skills and docs links).
+- [ ] Task 3.1: Check every command and message the docs quote against `aapp help review full` and `lib/docs/verbs/review.md`; run `./aapp test file template_sync verb_contracts doc_links`.
 - [ ] Task 3.2: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ---
