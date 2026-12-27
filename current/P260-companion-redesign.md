@@ -42,7 +42,7 @@ This plan redesigns companion repositories so that working on a companion from a
     `* **Companion Parent:** <parent-name>`
 - **Local, both sides (git config):**
   - Parent: `aapp.companion.<name>.path` (pointing to `.workspace/companion/<name>`), `aapp.companion.<name>.mode`, and `aapp.allowPath`.
-  - Companion: parent path key (exact key name settled in §5 Question 1).
+  - Companion: `aapp.companionParent.<name>.path` (pointing to the parent repository's local path).
 - `aapp companion add` writes both `.agents/PROJECT.MD` entries (committed on each repo's `.agents` worktree) and both local git config entries; `aapp companion remove` cleans both sides.
 - No plan-to-plan links are stored; the link is per repository.
 
@@ -90,7 +90,7 @@ This plan redesigns companion repositories so that working on a companion from a
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 - [ ] `lib/AAPP/Plan.pm` -> Generalize kit-folder symlinking helper for explicit repo root and common git dir.
-- [ ] `lib/AAPP/Config.pm` -> Register the companion parent path config key (per §5 Question 1).
+- [ ] `lib/AAPP/Config.pm` -> Register `aapp.companionParent.<name>.path` in allowed config keys.
 - [ ] `lib/AAPP/Runner/Companion.pm` -> Add `PROJECT.MD` `## Companions` reader/writer, two-way config helpers, and mismatch detector.
 - [ ] `lib/AAPP/Runner/Companion/Add.pm` -> Host AAPP companions at `.workspace/companion/<name>` with linked kit folders and two-way `PROJECT.MD`/config writes.
 - [ ] `lib/AAPP/Runner/Companion/Remove.pm` -> Clean up hosted AAPP worktrees and two-way `PROJECT.MD`/config entries.
@@ -117,7 +117,7 @@ This plan redesigns companion repositories so that working on a companion from a
 ## ❓ 5. Open Questions (Optional / Gate)
 *List ONLY genuine, unresolved decisions requiring human input when drafting — do not invent already-decided questions or answer them yourself.*
 *Once the developer answers a question, **do NOT delete it**: mark it resolved (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
-* [ ] **Question 1 (Companion parent config key):** What git config key in the companion repository should hold the parent repository's local path (e.g. `aapp.companionParent.<name>.path` or `aapp.companion.parent.<name>.path`)?
+* [x] **Question 1 (Companion parent config key):** What git config key in the companion repository should hold the parent repository's local path (e.g. `aapp.companionParent.<name>.path` or `aapp.companion.parent.<name>.path`)? — **Decision:** `aapp.companionParent.<name>.path`.
 * [ ] **Question 2 (Hosted worktree branch rule):** Git forbids checking out the same branch in two worktrees of the same repo. When `aapp companion add <name> <path>` mounts an AAPP companion at `.workspace/companion/<name>`, should it cut a dedicated branch (e.g. `companion/<parent-name>`) from the companion's working branch, or require that the companion's working branch is not currently checked out in its primary checkout?
 * [ ] **Question 3 (Companion's own `aapp status`):** What should the companion's own `aapp status` show about its parent — a one-line `Parent: <name> (<path>)` header plus mismatch warnings, or mismatch warnings only?
 * [ ] **Question 4 (Non-AAPP companions):** Should non-AAPP companions keep today's `checkout`, `worktree`, and `clone` modes unchanged (and optionally still record `* **Companion:** <name>` in the parent's `.agents/PROJECT.MD`)?
@@ -127,3 +127,4 @@ This plan redesigns companion repositories so that working on a companion from a
 ## 📦 6. Change Log & Refinement History
 * **2026-12-27:** Plan initialized via `aapp draft companion-redesign`.
 * **2026-12-27:** Authored blueprint for hosted AAPP companion worktrees, portable two-way `PROJECT.MD` + local git config links, `aapp status` companion visibility and mismatch warnings, and four open questions.
+* **2026-12-27:** Resolved Question 1: companion stores parent path under `aapp.companionParent.<name>.path`.
