@@ -1,4 +1,4 @@
-# 🗺️ Plan P-258: Issue Auto Close Setting
+# 🗺️ Plan P-258: Issue Auto Close
 * **Created:** 2026-12-27
 * **Last Refined:** 2026-12-28
 * **Target Issue:** none
@@ -80,6 +80,7 @@ A program that works through queued issues unattended needs to know whether it m
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-28:** File renamed from P258-agent-execution-review-loop.md to P258-issue-auto-close.md.
 * **2026-12-27:** Plan initialized via `aapp draft agent-execution-review-loop`.
 * **2026-12-27:** Authored initial blueprint for bounded 2-round implementer/reviewer loop (plans & issues) with Antigravity/Claude vendor-tier config and four open design questions.
 * **2026-12-27:** Resolved Question 4: completion handoff driven by existing `aapp.governance`/`aapp.integrate` for plans and a new `aapp.issueAutoClose` config key (default `false`) for issues; no separate CLI flag.
