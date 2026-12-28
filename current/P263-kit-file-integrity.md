@@ -15,12 +15,25 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+The kit's own hooks (`.githooks/`) and skills (`.agents/skills/aapp`, `aapp-*`, `plan`) should not change unnoticed, whoever edits them and however.
+
+**What holds today:**
+- The write guard refuses such edits only for tools that call a `PreToolUse` hook. `sed`, a script, another agent or a person never pass it.
+- Even there it has gaps: the `aapp` skill is missing from its list (#143), and in mounted worktrees its patterns do not match (#350).
+- The pre-commit hook has no check for these files, and an edited hook takes effect before any commit.
+- `aapp status` reports templates as synced from the version marker in `.agents/AGENTS.md` alone.
+
+**Direction (developer):** this belongs to governance. A hash of each file is kept outside the repository, and a pre or post hook compares the files with it.
+
+**Constraints:**
+- `aapp init` and `aapp upgrade` change these files legitimately.
+- `.githooks/pre-commit` and the other entry hooks hold the project's own checks below a marked line, which `aapp init` keeps; `.agents/skills/aapp-hooks/registry.tsv` is the project's own.
+- A check that an edited hook would have to run itself proves nothing about that hook.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+*Not designed yet: it waits for the answers in §5.*
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
@@ -71,12 +84,16 @@
 *Use this section ONLY for genuine, unresolved decisions requiring human input. Write `*(None — design is fully specified)*` only when a plan has no open questions at draft time.*
 *Do NOT invent already-decided questions or answer questions yourself.*
 *Once the developer answers a question, do NOT delete it — check it off and record the decision taken (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [ ] **Question 1 (Where the hashes live):** which place outside the repository holds them, and must it be out of reach of the agent's user (another owner, read-only)?
+* [ ] **Question 2 (Who writes them):** `aapp init` and `aapp upgrade` only, or also a command a person runs after a wanted change?
+* [ ] **Question 3 (When they are checked):** which verbs' pre or post hooks compare, and does the kit ship the handler or is it a recipe a project registers?
+* [ ] **Question 4 (What a mismatch does):** refuse, warn, or follow `aapp.governance` (`strict` refuses, `lax` warns)?
+* [ ] **Question 5 (Which files):** kit engines and skills only, or also the entry hooks with the project's own checks, `registry.tsv` and `.agents/claude/settings.json`?
+* [ ] **Question 6 (The write guard's list):** are #143 and #350 fixed in the guard as well, or does the hash check replace that list?
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-28:** Plan initialized from `pickup.md`.
-* **2026-12-28:** Refined blast radius and locked module boundaries.
+* **2026-12-28:** Plan initialized from issue #143: context and open questions; design, tasks and Target Files not written yet.
 
