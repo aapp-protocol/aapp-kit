@@ -6,7 +6,7 @@
 * **Changelog:** Fixed: the write guard decides a linked path by the file it leads to; Target File patterns count as overlaps in `conflict-check`, `start` and the other collision checks; `[0-9]` ranges match
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Also Closes:** #194
 * **Base:** `1605342f` (develop)
 * **Worktree:** .workspace/P251 (plan/P251-guard-and-blast-radius-hardening)
@@ -111,13 +111,13 @@ A plan started before this lands keeps running; an overlap by pattern shows at t
 - [x] Task 3.3: `check_collisions`, `notice_listing_plans`, and the own-target checks in `Amend`, `Hotfix` and `Review` (§2.4). Tests: Required Tests, Task 3.3.
 
 ### Phase 4: Documentation
-- [ ] Task 4.1: contracts: `paths.md`, `write-guard.md`, `plan_resolver.md`, `plan.md` ("targets compare exactly" becomes the overlap rule), `amend.md`, `issue.md`, `companion.md`, `review.md`; one line per new test.
-- [ ] Task 4.2: user pages: `02-blast-radius-engine.md` (links, patterns, which edits the guard sees), `13-planning-health-engine.md` (Pair 7), `02-cli-commands-and-verbs.md` (`conflict-check`), `03-configuration-matrix.md` (`aapp.allowPath` and links), `17-companion-development.md`, `blast-radius-recovery.md` (a refused link and what to do) and `CHEATSHEET.md`.
-- [ ] Task 4.3: `ARCHITECTURE.md` (Layer 1, Plan Conflict Audit) and `.agents/CODEMAP.md` (`Paths`, `Amend`, the write guard).
+- [x] Task 4.1: contracts: `paths.md`, `write-guard.md`, `plan_resolver.md`, `plan.md` ("targets compare exactly" becomes the overlap rule), `amend.md`, `issue.md`, `companion.md`, `review.md`; one line per new test.
+- [x] Task 4.2: user pages: `02-blast-radius-engine.md` (links, patterns, which edits the guard sees), `13-planning-health-engine.md` (Pair 7), `02-cli-commands-and-verbs.md` (`conflict-check`), `03-configuration-matrix.md` (`aapp.allowPath` and links), `17-companion-development.md`, `blast-radius-recovery.md` (a refused link and what to do) and `CHEATSHEET.md`.
+- [x] Task 4.3: `ARCHITECTURE.md` (Layer 1, Plan Conflict Audit) and `.agents/CODEMAP.md` (`Paths`, `Amend`, the write guard).
 
 ### Phase 5: Verification
-- [ ] Task 5.1: run the full kit suite (`./aapp test strict quiet`) and syntax checks.
-- [ ] Task 5.2: log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 5.1: run the full kit suite (`./aapp test strict quiet`) and syntax checks.
+- [x] Task 5.2: log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ### Required Tests
 Task 1.1:
