@@ -39,21 +39,23 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 | In the project | Becomes |
 | :--- | :--- |
 | `.githooks/aapp-*`, `.githooks/blast-radius-guard` (the hook engines) | links to the installed kit's files |
-| `.agents/skills/<name>` for each skill the kit ships | a link to the kit's skill folder |
+| `.agents/skills/<name>` for each kit skill folder with a `SKILL.md` | a link to the kit's skill folder |
 | `.claude/skills/<name>` | a link to `.agents/skills/<name>`, as today |
 | `.githooks/pre-commit` and the other wrappers, `.agents/hooks/`, `.agents/claude/`, `aapp-hooks/registry.tsv`, the project's own skills | stay files of the project, writable and in git (P-265 moves the registry) |
 
 - `core.hooksPath` stays `.githooks`, and the engines keep their paths, so Husky, Lefthook and the guard's line in `settings.json` work unchanged.
 - The links differ per machine: `init` lists them in the `.gitignore` of `.githooks` and `.agents`, and takes the old copies out of those branches. After pulling that change, a clone runs `aapp init` once.
+- Taking them out: `AAPP::Git::Index::untrack` gets a `recursive` option (a skill is a folder), and `init`'s commit of a kit worktree takes staged removals of paths that are now ignored.
+- `.agents/skills/aapp-hooks/` has no `SKILL.md` and stays a real folder.
 - Where links do not work (Windows), `init` copies, as it does for `.claude/skills/` today.
 - `aapp init` and `aapp pull` never need `sudo`.
 
 ### 2.2 The system install
-- **Place:** `/usr/local/share/aapp-kit`, owned by `aapp`, readable by all, writable by the owner only; `/usr/local/bin/aapp` is a link to the kit's `aapp`. `AAPP_SYSTEM_PREFIX` replaces `/usr/local`, for tests.
+- **Place:** `/usr/local/share/aapp-kit`, owned by `aapp`, readable by all, writable by the owner only; `/usr/local/bin/aapp` is a link to the kit's `aapp`, which `install` now copies into the kit folder too. `AAPP_SYSTEM_PREFIX` replaces `/usr/local`, for tests.
 - **When:** `install` started with `sudo` by a user other than root. Root without `sudo` (a container, CI) installs into its home as today.
-- **Refused** when a folder above the kit is writable by the calling user (Homebrew on an Intel Mac), or when a test file does not keep its changed owner. Checked before anything else changes.
+- **Refused** when a folder above the kit or above the link in `bin` is writable by the calling user (Homebrew on an Intel Mac), or when a test file does not keep its changed owner. Checked before anything else changes.
 - **The `aapp` user:** no login, no password, runs nothing. Created on Linux; elsewhere it must exist, or the install stops and says so.
-- **Finding the kit:** `AAPP_LIB`, then the system kit, then the home kit; the same order in `aapp`, `AAPP::Paths` and the hook engines, which look in the home only today.
+- **Finding the kit:** `aapp` takes the folder it was started from, then `AAPP_LIB`, the system kit, the home kit; a system kit counts as installed however it was started. `AAPP::Paths` and the hook engines take `AAPP_LIB`, the system kit, the home kit. `Help` asks `AAPP::Paths` in place of its own list.
 - `upgrade` and `uninstall` of a system kit need `sudo` and say so. `develop` refuses while one is installed. A home install still present is named in a warning.
 
 ### 2.3 Real and effective user
@@ -61,22 +63,27 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 | :--- | :--- |
 | 1. Create `aapp`; create a new empty kit folder beside the installed one, given to the caller | root |
 | 2. Fetch and copy the kit into it | the caller |
-| 3. Give the folder to `aapp`, put it in the installed one's place, set the link in `bin` | root |
+| 3. Take the new folder (owner root, mode 700), check it, give it to `aapp`, put it in the installed one's place, set the link in `bin` | root |
 
-- The two are always the same. Step 2 is a separate process that sets groups, group and user for good, then checks that root cannot be regained; it stops when it can.
+- The two are always the same. Step 2 is a separate process that clears the groups, then calls `POSIX::setgid` and `POSIX::setuid`: Perl's `$<` and `$>` leave the saved user root. It then checks that root cannot be regained, and stops when it can.
+- Its `HOME` is the caller's from the user database, since `sudo` may set root's.
+- **The check in step 3:** taking the top folder first keeps the caller from changing it meanwhile. Any link in it refuses the install; setuid, setgid and foreign write bits are removed.
+- **The place:** the installed folder is renamed aside, the new one renamed in, the old one removed; when the second rename fails the old one goes back.
 - Root writes no file's content, runs no git and no project file, takes no path from a setting, and follows no link. System tools (`useradd`) are called by fixed path.
+- `upgrade` fetches the new kit in step 2; root runs the installed kit's code only, never the fetched one's. Removing the installer clone is step 2's too. A system install edits no shell file, and a system uninstall leaves the project's develop hook alone.
 - A failure in step 2 leaves the installed kit as it was.
-- **Under `sudo` every command except `install`, `upgrade`, `uninstall`, `version` and `help` refuses**, so no hook, plugin or test runs as root.
+- **Under `sudo` every command except `install`, `upgrade`, `uninstall`, `version` and `help` refuses**, before anything asks git for the repository, so no hook, plugin or test runs as root.
 - The first `sudo ./aapp-kit/aapp install` runs a clone as root; the person decides that once.
 
 ### 2.4 Status
-- `aapp status` prints one warning line when `core.hooksPath` or a link does not lead to the installed kit, naming `aapp init`, which puts it right.
+- `aapp status` prints one warning line when `core.hooksPath` or a link does not lead to the installed kit, naming `aapp init`, which puts it right. Copies made where links do not work are no reason for it.
 
 ### 2.5 The write guard (`AAPP::Hooks::WriteGuard`)
 - **One list:** `AAPP::KitFiles` holds the kit's own paths; `WriteGuard`, `AAPP::Health` and `AAPP::Issue` each hold a copy today and read it from there.
 - **Mounted worktrees (#350):** self-protection compares the absolute written path, before links are followed, in place of the path relative to the file's worktree.
 - **The start skill (#143):** `aapp` is on the list.
 - **Refused as today:** every `.agents/skills/aapp-*`, the hook registry and a project's own `aapp-*` plugins included, since the kit runs them.
+- **The home-installed kit:** edit tools are refused in its folder (`~/.local/share/aapp-kit/`), as in `~/.local/bin/`. A kit linked by `aapp develop` is the checkout and is not affected.
 
 ### 2.6 What it does not stop
 - The links protect the real files, not what the project points to: an agent with a shell can replace a link or change `core.hooksPath`. `sed -i` on a linked engine replaces that link by a file. Status shows both.
@@ -93,16 +100,16 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up. A task given up is closed by a deviation (`aapp amend deviation <id> task <n.m> "<reason>"`, written `[-]`); `aapp done` refuses open tasks.*
 
 ### Phase 1: The list and the write guard
-- [ ] Task 1.1: `AAPP::KitFiles` with the list; `WriteGuard`, `Health` and `Issue` use it. Tests: `test_kit_files_list`, `test_self_protection`, `test_self_protection_in_mounted_worktrees`.
+- [ ] Task 1.1: `AAPP::KitFiles` with the list; `WriteGuard`, `Health` and `Issue` use it. Tests: `test_kit_files_list`, `test_self_protection`, `test_self_protection_in_mounted_worktrees`, `test_home_kit_refused`.
 
 ### Phase 2: Links
 - [ ] Task 2.1: Check first that Claude and Antigravity load a skill whose folder is a link out of the project; a tool that does not is reported before going on.
-- [ ] Task 2.2: `init` links the engines and skills, ignores them and takes the old copies out of git. No test writes through a link into the kit under test. Tests: `test_init_links_kit_files`, `test_init_replaces_copies_by_links`.
+- [ ] Task 2.2: `init` links the engines and skills, ignores them and takes the old copies out of git. No test writes through a link into the kit under test. Tests: `test_untrack_recursive`, `test_init_links_kit_files`, `test_init_replaces_copies_by_links`; `test_skills_installed_and_bridged` no longer writes into a kit skill.
 - [ ] Task 2.3: The status line. Test: `test_status_names_wrong_links`.
 
 ### Phase 3: System install
 - [ ] Task 3.1: System paths and the search order in `AAPP::Paths`, `aapp` and the hook engines; the test sandbox sets `AAPP_SYSTEM_PREFIX`. Tests: `test_system_kit_first`, `test_hooks_find_system_kit`.
-- [ ] Task 3.2: `AAPP::SystemInstall`: the caller, the checks, the `aapp` user, the three steps. Tests: `test_sudo_caller`, `test_system_place_checks`, `test_steps_and_failure`.
+- [ ] Task 3.2: `AAPP::SystemInstall`: the caller, the checks, the `aapp` user, the three steps. Tests: `test_sudo_caller`, `test_system_place_checks`, `test_steps_and_failure`, `test_new_folder_checked`.
 - [ ] Task 3.3: `install`, `upgrade`, `uninstall`, `develop`, and the refusal under `sudo`. Tests: `test_system_install`, `test_system_kit_needs_sudo`, `test_develop_refuses_with_system_kit`, `test_commands_refuse_under_sudo`.
 
 ### Phase 4: Verification & Documentation
@@ -116,14 +123,17 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 - `t/core/kit_files.t::test_kit_files_list` (new): each kit file matches, by relative and absolute path; `PROJECT.MD`, `CODEMAP.md` and a project's own skill do not.
 - `t/core/write-guard.t::test_self_protection` (extended): the `aapp` skill denied in both folders.
 - `t/core/write-guard.t::test_self_protection_in_mounted_worktrees` (new): with `.githooks` and `.agents` mounted, a hook, the guard, a kit skill and `.agents/claude/settings.json` denied; `PROJECT.MD`, `CODEMAP.md` and `.agents/skills/custom-deploy/SKILL.md` allowed.
+- `t/core/write-guard.t::test_home_kit_refused` (new): an edit in the home kit denied; in a checkout linked by `develop` decided as today.
+- `t/core/git/index.t::test_untrack_recursive` (new): a tracked folder leaves the index and stays on disk; without the option it refuses.
 - `t/core/install.t::test_init_links_kit_files` (new): engines and skills are links into the kit, ignored by git; wrappers, registry and the project's own skill are files; a commit runs the hooks.
 - `t/core/install.t::test_init_replaces_copies_by_links` (new): a project with copies gets links, the copies leave both branches, the registry and the project's checks are kept; a second run changes nothing.
-- `t/verb/status.t::test_status_names_wrong_links` (new): a replaced link and a changed `core.hooksPath` each give the line; a right project gives none.
-- `t/core/paths.t::test_system_kit_first` (new): `AAPP_LIB`, the system kit, the home kit, in that order.
+- `t/verb/status.t::test_status_names_wrong_links` (new): a replaced link and a changed `core.hooksPath` each give the line; a right project and one with copies in place of links give none.
+- `t/core/paths.t::test_system_kit_first` (new): `AAPP_LIB`, the system kit, the home kit, in that order; `./aapp` of a clone runs the clone although `AAPP_LIB` names another.
 - `t/core/install.t::test_hooks_find_system_kit` (new): with a system kit only, a commit and the guard run.
 - `t/core/system_install.t::test_sudo_caller` (new): the user behind `sudo`; none for a plain user, root without `sudo`, or root calling `sudo`.
 - `t/core/system_install.t::test_system_place_checks` (new): refused for a folder above that the caller can write, a disk that keeps no owner, and a missing `aapp` user that cannot be created; nothing changed.
 - `t/core/system_install.t::test_steps_and_failure` (new): the three steps in order; a failed copy, a failed user switch or a regained root leaves the installed kit as it was.
+- `t/core/system_install.t::test_new_folder_checked` (new): a link in the new folder refuses, its target untouched; write and setuid bits are gone; a failed second rename brings the old kit back.
 - `t/core/install.t::test_system_install` (new): the kit and the link land under the prefix; a home install is named in a warning.
 - `t/core/install.t::test_system_kit_needs_sudo` (new): `upgrade` and `uninstall` refuse without `sudo`, changing nothing.
 - `t/core/install.t::test_develop_refuses_with_system_kit` (new).
@@ -147,6 +157,10 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> self-protection by the list, on the absolute written path.
 - [ ] `lib/AAPP/Health.pm` -> the list in place of its own patterns.
 - [ ] `lib/AAPP/Issue.pm` -> the list in place of its own patterns.
+- [ ] `lib/AAPP/Git/Index.pm` -> `untrack` with `recursive`.
+- [ ] `t/core/git/index.t` -> test above.
+- [ ] `lib/docs/core/git.md` -> test contract.
+- [ ] `lib/AAPP/Runner/Help.pm` -> the kit through `AAPP::Paths`.
 - [ ] `lib/AAPP/Constants.pm` -> the system prefix and the user's name.
 - [ ] `lib/AAPP/Paths.pm` -> system paths and the search order.
 - [ ] `aapp` -> the search order; the refusal under `sudo`.
@@ -174,6 +188,7 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 - [ ] `lib/docs/verbs/status.md` -> test contract.
 - [ ] `README.md` -> the two ways to install.
 - [ ] `CHEATSHEET.md` -> `sudo` forms.
+- [ ] `.agents/CODEMAP.md` -> the new modules.
 - [ ] `ARCHITECTURE.md` -> the new modules, the system kit, the links.
 - [ ] `docs/concepts/01-worktree-architecture.md` -> what is a link.
 - [ ] `docs/concepts/04-security-and-threat-model.md` -> the system kit, its level, what it does not stop.
@@ -203,6 +218,7 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-28:** Review carried in: root's part, the kit's search order, the swap on upgrade, the home kit in the write guard.
 * **2026-12-28:** Question 2 decided: no registry edits by agents; registering a hook is P-265's.
 * **2026-12-28:** Designed: a system install owned by an `aapp` user; projects link to the kit's hooks and skills.
 * **2026-12-28:** Plan initialized from issue #143: context and open questions; design, tasks and Target Files not written yet.
