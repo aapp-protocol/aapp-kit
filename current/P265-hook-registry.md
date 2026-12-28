@@ -19,7 +19,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 
 **Goal:**
 - The registry lies outside the project. On a system install it belongs to the `aapp` user, and registering a hook needs `sudo`.
-- The team tracks the same registry in git. `aapp sync` says when it differs from what this machine runs.
+- The team tracks the same registry in git. A pull says when it differs from what this machine runs, a push when a hook of this clone changed.
 
 **Needs P-263** (the system install, the `aapp` user, switching the user): it starts after that plan is done.
 
@@ -47,9 +47,14 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 ### 2.3 The team's registry
 - `.agents/hooks/registry.tsv`, in git: the same five columns, hashes included, read by the same reader. `add` and `remove` write it too, as the user, and commit it.
 - **It runs nothing.** Only the machine's registry (2.1) does, so a change that arrives from git, or that an agent makes, waits for a person.
-- **`aapp sync` and `aapp pull`** compare the two after the pull, whichever remote was used (`aapp.remote`, or the one named) and whether git or an `on-sync` handler moved the files. The remote and each difference are printed with its command; the sync itself succeeds:
+- **The pull step** compares the two registries once the files have arrived. `aapp sync` runs that step, so it has no check of its own. Each difference is printed with the remote and its command:
     - new, or another hash, timeout or mode: `aapp hooks add` (with `sudo` on a system install)
     - gone from the team's: `aapp hooks remove <path> event <event>`; until then it still runs here
+- **The push step** looks at the hooks of this clone before they go out, and names:
+    - a script whose hash is not the one in the team's registry: the others would have it refused; `aapp hooks add <path> event <event>` brings the registry up to date
+    - each hook the commits to be pushed add, change or remove in the team's registry
+- Both only report: the pull or push goes on. A script can differ because the code branch is behind, which is no reason to stop.
+- They hold for every remote (`aapp.remote`, or the one named), and when an `on-sync` handler moves the files.
 - **A separate repository:** a team can keep the kit's branches in another repository than the code, where only reviewers may push. A registry change an agent commits in its clone then does not reach the team. The kit needs nothing for this; the documents describe it.
 - `aapp status` shows one line while they differ.
 - **At a step:** when the team's registry has a hook for the event that this machine has not registered, the step refuses, naming `aapp hooks add`; a `post-*` event warns. This also catches a moved project folder, whose registry is not found under the new path.
@@ -82,7 +87,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 
 ### Phase 3: Running
 - [ ] Task 3.1: The team's registry at a step. Test: `test_team_hook_not_registered`.
-- [ ] Task 3.2: The comparison after `sync` and `pull`, and in `status`. Tests: `test_sync_names_registry_changes`, `test_status_names_registry_difference`.
+- [ ] Task 3.2: The checks in the pull and the push step, and the line in `status`. Tests: `test_pull_names_registry_changes`, `test_push_names_changed_hooks`, `test_status_names_registry_difference`.
 - [ ] Task 3.3: Git config hooks on a system install. Test: `test_config_hooks_not_run_on_system_install`.
 - [ ] Task 3.4: `init` ships and seeds no `aapp-hooks` folder and removes the old one. Test: `test_init_removes_project_registry`.
 
@@ -102,7 +107,8 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - `t/verb/hooks.t::test_hooks_add_from_team` (new): a missing and a changed hook are registered; a script with another hash refuses; with no team registry it refuses, naming the form with a path.
 - `t/verb/hooks.t::test_hooks_add_on_system_install` (new): refused without `sudo`; with it the hash is taken as the user and the file written as `aapp`.
 - `t/core/hooks.t::test_team_hook_not_registered` (new): a `pre-*` and an `on-*` step refuse, a `post-*` warns; a registered hook missing from the team's registry still runs; a team hook that is not registered never runs.
-- `t/core/sync.t::test_sync_names_registry_changes` (new): after `pull` and `sync`, a new, a changed and a removed hook are each named with the command; the machine's registry is as it was; nothing is printed when they agree. The same from a second remote, named in the output, and through an `on-sync` handler.
+- `t/core/sync.t::test_pull_names_registry_changes` (new): after `pull`, and once only after `sync`, a new, a changed and a removed hook are each named with the command; the machine's registry is as it was; nothing is printed when they agree. The same from a second remote, named in the output, and through an `on-sync` handler.
+- `t/core/sync.t::test_push_names_changed_hooks` (new): a changed script not registered again, and a registry line added by a commit to be pushed, are each named and the push succeeds; nothing is printed when no hook changed.
 - `t/verb/status.t::test_status_names_registry_difference` (new).
 - `t/core/hooks.t::test_config_hooks_not_run_on_system_install` (new): not run, and the list says so; run on a home install.
 - `t/core/install.t::test_init_removes_project_registry` (new).
@@ -122,7 +128,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - [ ] `lib/AAPP/Runner/Hooks.pm` -> the words; the list.
 - [ ] `lib/AAPP/Hook.pm` -> the accessor, the reader, the comparison.
 - [ ] `lib/AAPP/HookDispatcher.pm` -> the reader, the team's registry, git config hooks.
-- [ ] `lib/AAPP/Sync.pm` -> the reader; the comparison after a pull.
+- [ ] `lib/AAPP/Sync.pm` -> the reader; the checks in the pull and the push step.
 - [ ] `lib/AAPP/Plan.pm` -> the reader.
 - [ ] `lib/AAPP/Adoption.pm` -> the reader; its setup tasks.
 - [ ] `lib/AAPP/Runner/Init.pm` -> no `aapp-hooks` folder.
@@ -152,7 +158,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - [ ] `t/verb/plan/freeze-start.t` -> the registry's place in its fixtures.
 - [ ] `lib/docs/core/hooks.md` -> test contract.
 - [ ] `lib/docs/core/install.md` -> test contract.
-- [ ] `lib/docs/core/sync.md` -> the comparison, test contract.
+- [ ] `lib/docs/core/sync.md` -> the checks, test contract.
 - [ ] `lib/docs/verbs/status.md` -> the line, test contract.
 - [ ] `lib/docs/verbs/hooks.md` -> test contract.
 - [ ] `MANUAL.md` -> the registry's place and the commands.
@@ -186,7 +192,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-28:** Designed: the registry outside the project, owned by `aapp`; `hooks add` and `remove`; the team's registry in git, compared at `sync`.
+* **2026-12-28:** Designed: the registry outside the project, owned by `aapp`; `hooks add` and `remove`; the team's registry in git, checked at pull and push.
 * **2026-12-28:** Plan initialized from `pickup.md`.
 * **2026-12-28:** Refined blast radius and locked module boundaries.
 
