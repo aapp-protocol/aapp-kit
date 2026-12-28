@@ -6,7 +6,7 @@
 * **Changelog:** Changed: the last §3 tick, deviation or review answer of a plan is refused while its Target Files hold uncommitted changes, `.agents` files included; `aapp done` warns of them
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🏁 Implemented
+* **Status:** ⚡ In Development
 * **Base:** `a6f9c1a7` (develop)
 * **Worktree:** .workspace/P262 (plan/P262-last-tick-needs-committed-work)
 * **Commits:** `2fda314b`
@@ -95,7 +95,7 @@ The last line fits the command: a deviation or a review answer is only run again
 - [x] Task 3.2: User pages: `MANUAL.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/16-group-amendments.md`, `docs/reference/21-review-process.md`.
 - [x] Task 3.3: Skill templates: `templates/skills/aapp-start/SKILL.md` (commit everything, `.agents` files included, then the last tick) and `templates/skills/aapp-done/SKILL.md` (the warning is reported to the user).
 - [x] Task 3.4: `ARCHITECTURE.md` (the `Implemented.pm` line) and `.agents/CODEMAP.md` (the two functions).
-- [x] Task 3.5: Run the test files of Phases 1 and 2, then the full `aapp test`; all pass.
+- [ ] Task 3.5: Run the test files of Phases 1 and 2, then the full `aapp test`; all pass.
 
 ---
 
