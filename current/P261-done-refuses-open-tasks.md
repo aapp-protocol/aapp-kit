@@ -6,7 +6,7 @@
 * **Changelog:** Changed: `done` refuses a plan with open §3 tasks; a dropped task is closed by `aapp amend deviation <id> task <n.m>`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `49b3b14f` (develop)
 * **Worktree:** .workspace/P261 (plan/P261-done-refuses-open-tasks)
 * **Commits:** `edc61848`, `56d3246c`
@@ -70,10 +70,10 @@ Scope: the first two points of pickup `task-gates-phase-checkpoints.md` (done re
 
 ### Phase 2: done refuses open tasks
 - [x] Task 2.1: the refusal in `done` (§2). Test: `t/verb/plan/done.t::test_done_refuses_open_tasks` (new: open tasks listed, nothing changed; a deviation-closed task passes).
-- [ ] Task 2.2: `AAPP::Tests::tick_tasks` and `tasks_ticked`; their calls in the `done` helpers of `t/core/integrate.t`, `t/actions/E0.pm` (`verb_ok`), `t/actions/E6.pm` (`started_plan` ticks at setup; `done_case`, `done_call`), `t/core/event_telemetry.t` (`posted`), and before the `done` calls of `t/verb/plan/done.t` (`done_ready`), `t/verb/issue.t` and `t/core/hooks.t` (A582).
+- [x] Task 2.2: `AAPP::Tests::tick_tasks` and `tasks_ticked`; their calls in the `done` helpers of `t/core/integrate.t`, `t/actions/E0.pm` (`verb_ok`), `t/actions/E6.pm` (`started_plan` ticks at setup; `done_case`, `done_call`), `t/core/event_telemetry.t` (`posted`), and before the `done` calls of `t/verb/plan/done.t` (`done_ready`), `t/verb/issue.t` and `t/core/hooks.t` (A582).
 
 ### Phase 3: deviation closes a task
-- [ ] Task 3.1: `amend deviation … task <n.m>` and the withdraw undo, with the implemented switch (§2). Tests: `t/verb/amend.t::test_deviation_closes_task` (new: the task line `[-] … (DEV-k)` and the deviation in one commit; unknown or closed task refused; the last task closed turns the plan Implemented), `t/verb/amend.t::test_withdraw_reopens_task` (new).
+- [x] Task 3.1: `amend deviation … task <n.m>` and the withdraw undo, with the implemented switch (§2). Tests: `t/verb/amend.t::test_deviation_closes_task` (new: the task line `[-] … (DEV-k)` and the deviation in one commit; unknown or closed task refused; the last task closed turns the plan Implemented), `t/verb/amend.t::test_withdraw_reopens_task` (new).
 
 ### Phase 4: Documentation
 - [x] Task 4.1: contracts `lib/docs/core/doc_body.md`, `lib/docs/core/doc_plan.md`, `lib/docs/verbs/plan.md` (`done` refusal; `status` `[-]`), `lib/docs/verbs/amend.md` (`task`, withdraw), `lib/docs/core/implemented.md` (closed tasks, triggers).
