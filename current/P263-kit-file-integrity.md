@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-28
 * **Target Issue:** #143
 * **Plan ID:** P-263
-* **Changelog:** Added: `sudo aapp install` puts the kit in a system folder owned by an `aapp` user; projects link to the kit's hooks and skills instead of holding copies; with it, lifecycle hooks run only after `sudo aapp hooks approve`
+* **Changelog:** Added: `sudo aapp install` puts the kit in a system folder owned by an `aapp` user; projects link to the kit's hooks and skills instead of holding copies
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -41,7 +41,7 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 | `.githooks/aapp-*`, `.githooks/blast-radius-guard` (the hook engines) | links to the installed kit's files |
 | `.agents/skills/<name>` for each skill the kit ships | a link to the kit's skill folder |
 | `.claude/skills/<name>` | a link to `.agents/skills/<name>`, as today |
-| `.githooks/pre-commit` and the other wrappers, `.agents/hooks/`, `.agents/claude/`, `aapp-hooks/registry.tsv`, the project's own skills | stay files of the project, in git; the registry counts only once approved (2.5) |
+| `.githooks/pre-commit` and the other wrappers, `.agents/hooks/`, `.agents/claude/`, `aapp-hooks/registry.tsv`, the project's own skills | stay files of the project, writable and in git (P-265 moves the registry) |
 
 - `core.hooksPath` stays `.githooks`, and the engines keep their paths, so Husky, Lefthook and the guard's line in `settings.json` work unchanged.
 - The links differ per machine: `init` lists them in the `.gitignore` of `.githooks` and `.agents`, and takes the old copies out of those branches. After pulling that change, a clone runs `aapp init` once.
@@ -66,32 +66,19 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 - The two are always the same. Step 2 is a separate process that sets groups, group and user for good, then checks that root cannot be regained; it stops when it can.
 - Root writes no file's content, runs no git and no project file, takes no path from a setting, and follows no link. System tools (`useradd`) are called by fixed path.
 - A failure in step 2 leaves the installed kit as it was.
-- **Under `sudo` every command except `install`, `upgrade`, `uninstall`, `hooks approve`, `version` and `help` refuses**, so no hook, plugin or test runs as root.
+- **Under `sudo` every command except `install`, `upgrade`, `uninstall`, `version` and `help` refuses**, so no hook, plugin or test runs as root.
 - The first `sudo ./aapp-kit/aapp install` runs a clone as root; the person decides that once.
 
 ### 2.4 Status
 - `aapp status` prints one warning line when `core.hooksPath` or a link does not lead to the installed kit, naming `aapp init`, which puts it right.
 
-### 2.5 Registering a hook needs `sudo`
-The registry decides what the kit runs, so an agent must not be able to change what counts.
-- **`sudo aapp hooks approve`**, in the project: the caller's process checks the registry, prints its handlers and its hash, and asks; root then writes the project's path and that hash to `approved-hooks` in the system config folder (`AAPP::Paths::sys_conf_dir`), a file root owns. It asks on a terminal only.
-- Every handler in the registry must have its `sha256`, or the approval refuses: the one approved hash then covers the handlers too.
-- **With a system kit** the dispatcher compares the registry's hash with the approved one before it runs anything:
-    - approved: as today
-    - changed, removed or never approved: the step refuses, naming `sudo aapp hooks approve`; a removed gate is no way round it
-    - no registry line and nothing approved: no hooks, as today
-- **`aapp.hook.<event>` in the git config** has no hash and any agent can set it: with a system kit it is not run, and `aapp hooks list` says so.
-- A registry that came with a pull needs its approval too: each machine decides what it runs.
-- **With a home install** there is nothing root owns: registry and git config work as today, and only the write guard keeps agents off the registry.
-- `sudo` without a password (many containers) approves for an agent as well.
-
-### 2.6 The write guard (`AAPP::Hooks::WriteGuard`)
+### 2.5 The write guard (`AAPP::Hooks::WriteGuard`)
 - **One list:** `AAPP::KitFiles` holds the kit's own paths; `WriteGuard`, `AAPP::Health` and `AAPP::Issue` each hold a copy today and read it from there.
 - **Mounted worktrees (#350):** self-protection compares the absolute written path, before links are followed, in place of the path relative to the file's worktree.
 - **The start skill (#143):** `aapp` is on the list.
 - **Refused as today:** every `.agents/skills/aapp-*`, the hook registry and a project's own `aapp-*` plugins included, since the kit runs them.
 
-### 2.7 What it does not stop
+### 2.6 What it does not stop
 - The links protect the real files, not what the project points to: an agent with a shell can replace a link or change `core.hooksPath`. `sed -i` on a linked engine replaces that link by a file. Status shows both.
 - `git commit --no-verify` (P-264 finds such commits).
 - A malicious or prompt-injected agent: that needs a container or a user of its own for the agent, and a check it cannot reach (CI).
@@ -118,18 +105,14 @@ The registry decides what the kit runs, so an agent must not be able to change w
 - [ ] Task 3.2: `AAPP::SystemInstall`: the caller, the checks, the `aapp` user, the three steps. Tests: `test_sudo_caller`, `test_system_place_checks`, `test_steps_and_failure`.
 - [ ] Task 3.3: `install`, `upgrade`, `uninstall`, `develop`, and the refusal under `sudo`. Tests: `test_system_install`, `test_system_kit_needs_sudo`, `test_develop_refuses_with_system_kit`, `test_commands_refuse_under_sudo`.
 
-### Phase 4: Hook approval
-- [ ] Task 4.1: `aapp hooks approve` and the approved file. Test: `test_hooks_approve`.
-- [ ] Task 4.2: The dispatcher and `hooks list` with a system kit. Tests: `test_registry_needs_approval`, `test_config_hooks_not_run_with_system_kit`.
-
-### Phase 5: Verification & Documentation
-- [ ] Task 5.1: Update the documents in Target Files.
-- [ ] Task 5.2: In a throwaway container with `sudo`: install, init as the user, an edit through a link refused, a commit runs the hooks, a failed upgrade keeps the old kit, upgrade, uninstall; step 2 cannot regain root; a changed registry refuses until `sudo aapp hooks approve`.
-- [ ] Task 5.3: The full suite passes (`aapp test`).
-- [ ] Task 5.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
+### Phase 4: Verification & Documentation
+- [ ] Task 4.1: Update the documents in Target Files.
+- [ ] Task 4.2: In a throwaway container with `sudo`: install, init as the user, an edit through a link refused, a commit runs the hooks, a failed upgrade keeps the old kit, upgrade, uninstall; step 2 cannot regain root.
+- [ ] Task 4.3: The full suite passes (`aapp test`).
+- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ### Required Tests
-*The suite never runs as root: the owner change, the user lookup and the user switch are passed in, so a test records the calls. Task 5.2 covers the real ones.*
+*The suite never runs as root: the owner change, the user lookup and the user switch are passed in, so a test records the calls. Task 4.2 covers the real ones.*
 - `t/core/kit_files.t::test_kit_files_list` (new): each kit file matches, by relative and absolute path; `PROJECT.MD`, `CODEMAP.md` and a project's own skill do not.
 - `t/core/write-guard.t::test_self_protection` (extended): the `aapp` skill denied in both folders.
 - `t/core/write-guard.t::test_self_protection_in_mounted_worktrees` (new): with `.githooks` and `.agents` mounted, a hook, the guard, a kit skill and `.agents/claude/settings.json` denied; `PROJECT.MD`, `CODEMAP.md` and `.agents/skills/custom-deploy/SKILL.md` allowed.
@@ -145,9 +128,6 @@ The registry decides what the kit runs, so an agent must not be able to change w
 - `t/core/install.t::test_system_kit_needs_sudo` (new): `upgrade` and `uninstall` refuse without `sudo`, changing nothing.
 - `t/core/install.t::test_develop_refuses_with_system_kit` (new).
 - `t/core/install.t::test_commands_refuse_under_sudo` (new): `init`, `done` and a plugin refuse; root without `sudo` is not affected.
-- `t/verb/hooks.t::test_hooks_approve` (new): refused without `sudo`, without a terminal, and for a handler without a hash; otherwise the project's path and the registry's hash are in the approved file, replacing its earlier one and leaving other projects' lines.
-- `t/core/hooks.t::test_registry_needs_approval` (new): with a system kit, an approved registry runs; a changed, a removed and a never approved one refuse the step; with a home install all run as today.
-- `t/core/hooks.t::test_config_hooks_not_run_with_system_kit` (new): `aapp.hook.<event>` is not run and `hooks list` says so.
 
 ---
 
@@ -178,15 +158,6 @@ The registry decides what the kit runs, so an agent must not be able to change w
 - [ ] `templates/aapp-pre-commit-develop` -> the search order.
 - [ ] `templates/blast-radius-guard.sh` -> the search order.
 - [ ] `lib/AAPP/Runner/Init.pm` -> links in place of copies.
-- [ ] `NEW FILE` -> `lib/AAPP/Runner/Hooks/Approve.pm` -> `aapp hooks approve`.
-- [ ] `lib/AAPP/Runner/Hooks.pm` -> the word `approve`; the list's approval state.
-- [ ] `lib/AAPP/Hook.pm` -> the approved file, read and compared.
-- [ ] `lib/AAPP/HookDispatcher.pm` -> the check before any handler.
-- [ ] `t/core/hooks.t` -> tests above.
-- [ ] `t/verb/hooks.t` -> test above.
-- [ ] `lib/docs/core/hooks.md` -> test contract.
-- [ ] `lib/docs/verbs/hooks.md` -> `approve`, test contract.
-- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> approval, git config hooks with a system kit.
 - [ ] `lib/AAPP/Runner/Install.pm` -> the system install.
 - [ ] `lib/AAPP/Runner/Upgrade.pm` -> with a system kit.
 - [ ] `lib/AAPP/Runner/Uninstall.pm` -> with a system kit.
@@ -205,7 +176,7 @@ The registry decides what the kit runs, so an agent must not be able to change w
 - [ ] `CHEATSHEET.md` -> `sudo` forms.
 - [ ] `ARCHITECTURE.md` -> the new modules, the system kit, the links.
 - [ ] `docs/concepts/01-worktree-architecture.md` -> what is a link.
-- [ ] `docs/concepts/04-security-and-threat-model.md` -> the system kit, its level, hook approval, what it does not stop.
+- [ ] `docs/concepts/04-security-and-threat-model.md` -> the system kit, its level, what it does not stop.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `install`, `init`, `upgrade`, `uninstall`.
 - [ ] `docs/reference/03-configuration-matrix.md` -> `AAPP_SYSTEM_PREFIX`, where the kit is looked for.
 - [ ] `docs/reference/11-document-governance.md` -> skills and engines are links.
@@ -226,13 +197,13 @@ The registry decides what the kit runs, so an agent must not be able to change w
 *Do NOT invent already-decided questions or answer questions yourself.*
 *Once the developer answers a question, do NOT delete it — check it off and record the decision taken (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
 * [x] **Question 1 (How the files are protected):** hashes compared by a script, or file ownership? — **Decision:** file ownership: the kit is installed outside the home, owned by an `aapp` user, and projects point to it.
-* [x] **Question 2 (The hook registry and `aapp-*` plugins):** may agents edit them? — **Decision:** no: the write guard keeps refusing them, and with a system kit registering a hook needs `sudo` (2.5).
+* [x] **Question 2 (The hook registry and `aapp-*` plugins):** may agents edit them? — **Decision:** no: the write guard keeps refusing them, and with a system kit registering a hook needs `sudo` (P-265).
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-28:** Question 2 decided: no registry edits by agents; registering a hook needs `sudo`.
+* **2026-12-28:** Question 2 decided: no registry edits by agents; registering a hook is P-265's.
 * **2026-12-28:** Designed: a system install owned by an `aapp` user; projects link to the kit's hooks and skills.
 * **2026-12-28:** Plan initialized from issue #143: context and open questions; design, tasks and Target Files not written yet.
 
