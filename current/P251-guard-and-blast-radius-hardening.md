@@ -204,6 +204,7 @@ Task 3.3:
 
 ### Amendments
 - **DEV-1** 2026-12-28 · `lib/AAPP/Paths.pm` · Two classes are compared exactly over all characters, not over ASCII only: trying each range's edges needs less code and also finds [é] inside [à-ü].
+- **DEV-2** 2026-12-28 · `lib/AAPP/Plan.pm` · freed_notice also finds waiting requests by overlap: a freed pattern would otherwise name none of the files it covered.
 
 ---
 
