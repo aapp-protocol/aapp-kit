@@ -47,9 +47,10 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 ### 2.3 The team's registry
 - `.agents/hooks/registry.tsv`, in git: the same five columns, hashes included, read by the same reader. `add` and `remove` write it too, as the user, and commit it.
 - **It runs nothing.** Only the machine's registry (2.1) does, so a change that arrives from git, or that an agent makes, waits for a person.
-- **`aapp sync` and `aapp pull`** compare the two after the pull and print each difference with its command; the sync itself succeeds:
+- **`aapp sync` and `aapp pull`** compare the two after the pull, whichever remote was used (`aapp.remote`, or the one named) and whether git or an `on-sync` handler moved the files. The remote and each difference are printed with its command; the sync itself succeeds:
     - new, or another hash, timeout or mode: `aapp hooks add` (with `sudo` on a system install)
     - gone from the team's: `aapp hooks remove <path> event <event>`; until then it still runs here
+- **A separate repository:** a team can keep the kit's branches in another repository than the code, where only reviewers may push. A registry change an agent commits in its clone then does not reach the team. The kit needs nothing for this; the documents describe it.
 - `aapp status` shows one line while they differ.
 - **At a step:** when the team's registry has a hook for the event that this machine has not registered, the step refuses, naming `aapp hooks add`; a `post-*` event warns. This also catches a moved project folder, whose registry is not found under the new path.
 - A hook registered here runs whether or not the team's registry names it, so removing a line there switches nothing off.
@@ -101,7 +102,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - `t/verb/hooks.t::test_hooks_add_from_team` (new): a missing and a changed hook are registered; a script with another hash refuses; with no team registry it refuses, naming the form with a path.
 - `t/verb/hooks.t::test_hooks_add_on_system_install` (new): refused without `sudo`; with it the hash is taken as the user and the file written as `aapp`.
 - `t/core/hooks.t::test_team_hook_not_registered` (new): a `pre-*` and an `on-*` step refuse, a `post-*` warns; a registered hook missing from the team's registry still runs; a team hook that is not registered never runs.
-- `t/core/sync.t::test_sync_names_registry_changes` (new): after `pull` and `sync`, a new, a changed and a removed hook are each named with the command; the machine's registry is as it was; nothing is printed when they agree.
+- `t/core/sync.t::test_sync_names_registry_changes` (new): after `pull` and `sync`, a new, a changed and a removed hook are each named with the command; the machine's registry is as it was; nothing is printed when they agree. The same from a second remote, named in the output, and through an `on-sync` handler.
 - `t/verb/status.t::test_status_names_registry_difference` (new).
 - `t/core/hooks.t::test_config_hooks_not_run_on_system_install` (new): not run, and the list says so; run on a home install.
 - `t/core/install.t::test_init_removes_project_registry` (new).
