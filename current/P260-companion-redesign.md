@@ -172,6 +172,9 @@ This plan redesigns companion repositories so that working on a companion from a
 - [ ] `.agents/skills/aapp-*` -> Guard Section 2 self-protected.
 - [ ] `lib/AAPP/Config.pm` -> `%UPPER_ALLOWLIST` is for system/user config only, not local companion paths.
 
+### Amendments
+- **DEV-1** 2026-12-28 · `lib/AAPP/Runner/Companion/Add.pm` · track with a URL source is not refused: it records the parent's Companion line as for every non-AAPP companion, as the answer to Question 4 says.
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
