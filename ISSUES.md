@@ -76,3 +76,4 @@
 | #343 | `Low` | `CORE` | 2026-12-27 | `lib/AAPP/Runner/Note.pm` | ensure_setup adds refs/notes/ai to notes.displayRef before the ref exists, so git log and git show warn 'notes ref refs/notes/ai is invalid' until the first AI note |  | 🟡 `Incubated` |  |
 | #348 | `Medium` | `CORE` | 2026-12-28 | `lib/AAPP/Runner/Review/Fix.pm` | declining a planned review finding leaves its §8 fix task unticked, so the plan never turns Implemented |  | 🟡 `Incubated` |  |
 | #350 | `Medium` | `CORE` | 2026-12-28 | `lib/AAPP/Hooks/WriteGuard.pm` | Write guard self-protection does not match kit hooks and skills when .githooks and .agents are mounted worktrees: edits are allowed |  | 🟡 `Incubated` |  |
+| #351 | `Low` | `CORE` | 2026-12-28 | `lib/AAPP/Runner.pm`, `lib/AAPP/Tests.pm` | A test file run alone as its header says (perl -Ilib t/verb/plan/start.t) fails with "unknown verb 'draft'" |  | 🟡 `Incubated` |  |
