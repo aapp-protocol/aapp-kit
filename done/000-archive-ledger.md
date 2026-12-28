@@ -138,3 +138,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-27 | `P-257` | [`P257-skill-templates-sync-and-tighten.md`](P257-skill-templates-sync-and-tighten.md) | none | `2dd845e5` | Skill Templates Sync And Tighten |
 | 2026-12-27 | `P-259` | [`P259-atomic-implemented-after-commit.md`](P259-atomic-implemented-after-commit.md) | #333 | `a12c6e3b` | Atomic Implemented After Commit |
 | 2026-12-28 | `P-261` | [`P261-done-refuses-open-tasks.md`](P261-done-refuses-open-tasks.md) | #310 | `29a3fb13` | Done Refuses Open Tasks |
+| 2026-12-28 | `P-258` | [`P258-issue-auto-close.md`](P258-issue-auto-close.md) | none | `a6f9c1a7` | Issue Auto Close |
