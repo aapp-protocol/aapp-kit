@@ -133,6 +133,7 @@ The last line fits the command: a deviation or a review answer is only run again
 
 ### Amendments
 - **DEV-1** 2026-12-28 · Files in a kit worktree (.agents) only warn at the last item, never refuse: that checkout is shared, so an uncommitted edit may be another session's work and must not be committed by this plan. Code files still refuse; aapp done warns of both.
+- **DEV-2** 2026-12-28 · `lib/AAPP/Runner/Plan/Commit.pm` · aapp plan commit takes a reworded, valid Changelog: line while the plan is Frozen or In Development (#349): the rules and aapp commit allow the swap and this plan needs it for its own entry. It stays locked once Implemented.
 
 ---
 
