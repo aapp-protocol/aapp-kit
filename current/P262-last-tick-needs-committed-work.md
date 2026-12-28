@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-28
 * **Target Issue:** #347
 * **Plan ID:** P-262
-* **Changelog:** Changed: the last §3 tick, deviation or review answer of a plan is refused while its Target Files hold uncommitted changes, `.agents` files included; `aapp done` warns of them
+* **Changelog:** Changed: the last §3 tick, deviation or review answer of a plan is refused while its Target Files hold uncommitted changes; files in the shared `.agents` only warn, and `aapp done` warns of both
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
