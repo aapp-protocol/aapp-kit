@@ -75,3 +75,4 @@
 | #332 | `Medium` | `CORE` | 2026-12-27 | `lib/AAPP/Hooks/PreCommit.pm` | a plain aapp commit accepts an approved request's file with other files; the request stays approved, not committed |  | 🟡 `Incubated` |  |
 | #343 | `Low` | `CORE` | 2026-12-27 | `lib/AAPP/Runner/Note.pm` | ensure_setup adds refs/notes/ai to notes.displayRef before the ref exists, so git log and git show warn 'notes ref refs/notes/ai is invalid' until the first AI note |  | 🟡 `Incubated` |  |
 | #347 | `Medium` | `CORE` | 2026-12-28 | `lib/AAPP/Implemented.pm` | a plan turns Implemented at its last tick while its Target Files (code, or .agents/CODEMAP.md) hold uncommitted changes; aapp commit then refuses that code | [P-262](current/P262-last-tick-needs-committed-work.md) | 🔵 `Planned` |  |
+| #348 | `Medium` | `CORE` | 2026-12-28 | `lib/AAPP/Runner/Review/Fix.pm` | declining a planned review finding leaves its §8 fix task unticked, so the plan never turns Implemented |  | 🟡 `Incubated` |  |
