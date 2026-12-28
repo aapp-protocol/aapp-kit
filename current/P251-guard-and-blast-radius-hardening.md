@@ -106,9 +106,9 @@ A plan started before this lands keeps running; an overlap by pattern shows at t
 - [x] Task 2.1: the written and the real path: `canonicalize_path` removed, self-protection kept on the written path, credentials on both, every later decision on the real path with the compared folders resolved too, denials naming both paths (§2.2). Tests: Required Tests, Task 2.1.
 
 ### Phase 3: Overlaps
-- [ ] Task 3.1: `compare_targets` and Pair 7 (§2.4). Tests: Required Tests, Task 3.1.
-- [ ] Task 3.2: `claims_for_path` with `target`, and the activation gate with its pending-fix check (§2.4). Tests: Required Tests, Task 3.2.
-- [ ] Task 3.3: `check_collisions`, `notice_listing_plans`, and the own-target checks in `Amend`, `Hotfix` and `Review` (§2.4). Tests: Required Tests, Task 3.3.
+- [x] Task 3.1: `compare_targets` and Pair 7 (§2.4). Tests: Required Tests, Task 3.1.
+- [x] Task 3.2: `claims_for_path` with `target`, and the activation gate with its pending-fix check (§2.4). Tests: Required Tests, Task 3.2.
+- [x] Task 3.3: `check_collisions`, `notice_listing_plans`, and the own-target checks in `Amend`, `Hotfix` and `Review` (§2.4). Tests: Required Tests, Task 3.3.
 
 ### Phase 4: Documentation
 - [ ] Task 4.1: contracts: `paths.md`, `write-guard.md`, `plan_resolver.md`, `plan.md` ("targets compare exactly" becomes the overlap rule), `amend.md`, `issue.md`, `companion.md`, `review.md`; one line per new test.
