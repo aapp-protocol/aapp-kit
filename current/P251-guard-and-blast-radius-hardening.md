@@ -10,7 +10,7 @@
 * **Also Closes:** #194
 * **Base:** `1605342f` (develop)
 * **Worktree:** .workspace/P251 (plan/P251-guard-and-blast-radius-hardening)
-* **Commits:** `92134658`, `cc6ceccf`, `62c728a3`, `9ea3b02a`
+* **Commits:** `c091c4a7`, `20a6c18d`, `5d1ee50c`, `d787afb7`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
