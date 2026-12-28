@@ -202,6 +202,9 @@ Task 3.3:
 - [ ] `lib/AAPP/MiniPlan.pm` -> a fix's declared files stay exact.
 - [ ] `lib/AAPP/Runner/Issue/Close.pm` -> a fix's declared files stay exact.
 
+### Amendments
+- **DEV-1** 2026-12-28 · `lib/AAPP/Paths.pm` · Two classes are compared exactly over all characters, not over ASCII only: trying each range's edges needs less code and also finds [é] inside [à-ü].
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
