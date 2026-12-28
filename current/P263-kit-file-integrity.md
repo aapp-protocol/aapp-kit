@@ -24,9 +24,14 @@ The kit's own hooks (`.githooks/`) and skills (`.agents/skills/aapp`, `aapp-*`, 
 - The pre-commit hook has no check for these files, and an edited hook takes effect before any commit.
 - `aapp status` reports templates as synced from the version marker in `.agents/AGENTS.md` alone.
 
-**Direction (developer):** this belongs to governance. A hash of each file is kept outside the repository, and a pre or post hook compares the files with it.
+**Direction (developer):** this belongs to governance. A hash of each file is kept outside the repository and compared with the files. The kit is installed in the user's home, where an agent can reach every file, so the script that checks lives outside that home or runs with another user's permissions.
+
+**Available today for an outside script:**
+- `aapp.governanceHandler` and `aapp.hook.*` may be set in the system `main.conf`, so `aapp` can call a script it does not own.
+- Another owner, read-only for the agent's user, on the hook folders (`docs/concepts/04-security-and-threat-model.md`).
 
 **Constraints:**
+- `aapp` itself is in the user's home: a check it starts can be edited away. An independent check is started from outside.
 - `aapp init` and `aapp upgrade` change these files legitimately.
 - `.githooks/pre-commit` and the other entry hooks hold the project's own checks below a marked line, which `aapp init` keeps; `.agents/skills/aapp-hooks/registry.tsv` is the project's own.
 - A check that an edited hook would have to run itself proves nothing about that hook.
@@ -85,7 +90,7 @@ The kit's own hooks (`.githooks/`) and skills (`.agents/skills/aapp`, `aapp-*`, 
 *Use this section ONLY for genuine, unresolved decisions requiring human input. Write `*(None — design is fully specified)*` only when a plan has no open questions at draft time.*
 *Do NOT invent already-decided questions or answer questions yourself.*
 *Once the developer answers a question, do NOT delete it — check it off and record the decision taken (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
-* [ ] **Question 1 (Where the hashes live):** which place outside the repository holds them, and must it be out of reach of the agent's user (another owner, read-only)?
+* [x] **Question 1 (Where the hashes live):** which place outside the repository holds them, and must it be out of reach of the agent's user (another owner, read-only)? — **Decision:** out of reach of the agent's user: the hashes and the script that checks them live outside the user's home, or run with another user's permissions.
 * [ ] **Question 2 (Who writes them):** `aapp init` and `aapp upgrade` only, or also a command a person runs after a wanted change?
 * [ ] **Question 3 (When they are checked):** which verbs' pre or post hooks compare, and does the kit ship the handler or is it a recipe a project registers?
 * [ ] **Question 4 (What a mismatch does):** refuse, warn, or follow `aapp.governance` (`strict` refuses, `lax` warns)?
