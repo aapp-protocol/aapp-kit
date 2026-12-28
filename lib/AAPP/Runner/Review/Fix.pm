@@ -83,6 +83,10 @@ sub answer
             return ( RETURN_FAIL, $action eq 'task' ? 'A fix needs its task.' : 'Declining a finding needs its reason.' );
         }
     }
+    my $early = $action eq 'task' ? undef : AAPP::Implemented::closing_refusal( $plan->{file}, finding => $n );
+    if ( defined $early ) {
+        return ( RETURN_FAIL, $early );
+    }
     my ( $ok, $state );
     if ( $action eq 'task' ) {
         $ok    = AAPP::Review::add_task( $plan, $n, $text ) && AAPP::Review::set_state( $plan, $n, 'planned' );

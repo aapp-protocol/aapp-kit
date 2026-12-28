@@ -120,6 +120,7 @@ No verb sets it: the switch runs inside the commit of the change that triggers i
 
 - **Ready:** a plan or member with at least one §3 task, every one closed (ticked, or `- [-] … (DEV-<k>)` with that deviation in force), in atomic commit mode its commit recorded (`* **Commits:**`), and no review item open (no §7 finding `open` or `planned`, no §8 fix unticked); a group plan with at least one member, every member archived. A mini plan never turns implemented.
 - **Triggers:** `aapp plan commit`, `aapp commit` (its `plan(record):` commit, also for `amend`, `adopt` and `record`), `aapp review flag`, `aapp review fix`, a member's `aapp done` (on its group), `aapp group add`, `aapp group remove`, `aapp amend deviation` and `aapp amend withdraw` (of a deviation). The command's message names the switch: `P-3 is now 🏁 Implemented.` or `P-3 is back ⚡ In Development.`
+- **Last item after the last commit:** the tick, deviation or review answer that would close a plan's last open item is refused while a Target File, or an approved request's file, is uncommitted in the plan's checkout. The message names the files and nothing is recorded. After a refused tick: untick it, commit the files, tick it again. An uncommitted file in `.agents` only gives a warning when the plan turns implemented: every session shares that checkout, so commit it only if the change is yours. An edit made later never takes an implemented plan back.
 - **Back:** an unticked task, a withdrawn deviation that closed a task, or a new finding takes the plan back `⚡ In Development`.
 - **Held, not writable:** the plan keeps its Target Files from other plans (start, conflict checks, claims, the write guard's held scan) but the write guard, the pre-commit gate and `aapp commit` refuse its code, and `aapp amend request` refuses new requests.
 - **Events:** `plan.implemented` and `plan.reopened` (`plan_id`, `trigger`); hooks `post-implemented` and `post-reopened`.
@@ -132,6 +133,7 @@ No verb sets it: the switch runs inside the commit of the change that triggers i
   - Recorded commits must be reachable from git references.
   - All TDD failure assertions (if declared) must be completed (`[x]`).
   - Every §3 task of a plan or member must be closed: ticked, or dropped by `aapp amend deviation <id> task <n.m>`; `done` lists each open one.
+  - Uncommitted Target Files in `.agents`, or of a plan without its own worktree, are named in a warning; `done` goes on. Uncommitted changes in the plan's own worktree refuse it.
   - Pre-done hook dispatch must exit 0.
 - **Mutations**:
   - Moves blueprint file to `.plans/done/`.

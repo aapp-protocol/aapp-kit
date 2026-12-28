@@ -34,6 +34,7 @@
 - `fix` from a checkout that does not own the plan -> exit 1, stderr `<id> is in development; only <owner> answers its review.`; nothing written
 - `fix`: `F<n>` not in §7 -> exit 1; not in the state the form needs (`fix … "<task>"` needs `open`; `fix done` needs `planned`; `fix decline` needs `open` or `planned`) -> exit 1 naming its state; an empty task or reason -> exit 1; nothing written
 - `fix done` when the finding is outside the Target Files and its task names no `(R<n>)`, or the named request has not landed (its state is not `committed`, `landed …`, `closed · landed …` or `applied`) -> exit 1 naming the request or the path; nothing written
+- `fix done` or `fix decline` of the last open finding, every §3 task closed, while the plan has uncommitted work (`AAPP::Implemented::closing_refusal`) -> exit 1 naming the files; nothing written (P-262)
 - `done` and `decline` are reserved after `fix`: a plan with such a slug is named by its id
 
 ## Effects (happy path)
@@ -67,6 +68,7 @@ Run: `aapp test verb review`
 - `t/verb/review.t::test_fix_refuses_non_owner` -> from a checkout that does not own the plan `fix` is refused naming the owner; nothing written
 - `t/verb/review.t::test_fix_done_and_decline` -> `fix done` ticks the task and sets `done`; `fix decline` sets `declined: <reason>`; a form on a finding in the wrong state, or with an empty reason, is refused
 - `t/verb/review.t::test_review_switches_implemented` -> a flag on a 🏁 Implemented plan sends it back ⚡ In Development in its commit, named in the message; a planned finding keeps it there; the last fix done, and the last finding declined, turn it 🏁 Implemented (P-242)
+- `t/verb/review.t::test_fix_refuses_last_item_uncommitted` -> with a Target File uncommitted, `fix done` and `fix decline` of the last open finding are refused, naming the file: the finding as it was, nothing committed; with another finding open the answer is recorded; after the code commit it turns the plan 🏁 Implemented (P-262)
 - `t/verb/review.t::test_fix_done_waits_for_amendment` -> a finding outside the Target Files: `fix done` is refused while its task names no request, or a pending one, and passes once the request has landed
 - `t/verb/review.t::test_check_reports_open_items` -> exit 0 with no §7; exit 1 listing an open finding and an unticked task; exit 0 once every finding is done or declined and every task ticked
 - `t/verb/review.t::test_flag_beside_own_numbered_section` -> `flag` on a plan with its own `## 7.` section writes the finding under `Implementation Review` and leaves that section untouched (P-163)

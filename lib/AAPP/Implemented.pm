@@ -5,12 +5,16 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Config ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Plan ();
+use AAPP::Doc::Targets ();
+use AAPP::Git ();
+use AAPP::Git::Index ();
 use AAPP::Logger ();
 use AAPP::MiniPlan ();
+use AAPP::Paths ();
 
 # The statuses whose plan holds its Target Files against every other plan.
 our @HOLDING = qw(in-development implemented);
@@ -51,25 +55,105 @@ sub implemented_ready
     return 1;
 }
 
-# Usage     : if ( review_open($plan_file) ) { ... }
+# Usage     : if ( review_open($plan_file [, $n]) ) { ... }
 # Purpose   : Whether the plan's implementation review has an item left: a finding open or planned, or a
-#             fix unticked.
+#             fix unticked; finding F<n> and its fix aside when n is given.
 # Returns   : 1 or 0.
 sub review_open
 {
-    my ($pf) = @_;
+    my ( $pf, $aside ) = @_;
     require AAPP::Review;
-    foreach my $f ( AAPP::Review::findings($pf) ) {
+    my $counts = sub { return !defined $aside || $_[0]{n} != $aside; };
+    foreach my $f ( grep { $counts->($_) } AAPP::Review::findings($pf) ) {
         return 1 if grep { $f->{state} eq $_ } @OPEN_FINDINGS;
     }
-    my @unticked = grep { !$_->{done} } AAPP::Review::tasks($pf);
+    my @unticked = grep { !$_->{done} && $counts->($_) } AAPP::Review::tasks($pf);
     return @unticked ? 1 : 0;
+}
+
+# Usage     : my ($rc, @files) = uncommitted_work($plan_file, 'own' | 'shared')
+# Purpose   : The plan's Target Files and approved requests' files with uncommitted changes, new files
+#             included. 'own': those in the plan's own worktree, else in this checkout; 'shared': those in a
+#             kit worktree, which every session edits. A group plan and a mini plan have none.
+# Returns   : (RETURN_OK, sorted paths), or (RETURN_FAIL, $message) when git cannot read a worktree.
+sub uncommitted_work
+{
+    my ( $pf, $where ) = @_;
+    my $doc = AAPP::Doc::Head->plan_doc($pf);
+    if ( AAPP::MiniPlan::is_mini($pf) || ( $doc->type() // '' ) eq 'group' ) {
+        return (RETURN_OK);
+    }
+    require AAPP::Amend;
+    require AAPP::Plan;
+    my ($own) = AAPP::Plan::worktree_abs($pf);
+    my $code = defined $own && -d $own ? $own : AAPP::Paths::resolve()->{root};
+    my %paths;
+    foreach my $path ( AAPP::Doc::Targets::paths( $doc, 'targets' ), AAPP::Amend::granted_paths($doc) ) {
+        my $kit = AAPP::Paths::kit_worktree($path);
+        next if $where ne ( defined $kit ? 'shared' : 'own' );
+        my ( $top, $rel ) = defined $kit ? $path =~ m{^(?:\./)?([^/]+/)(.*)\z} : ( '', $path );
+        push @{ $paths{$top}{rel} }, $rel;
+        $paths{$top}{dir} = $kit // $code;
+    }
+    my %files;
+    foreach my $top ( keys %paths ) {
+        my ( $rc, $records ) = AAPP::Git::Index::status( { dir => $paths{$top}{dir}, untracked => 'all', paths => $paths{$top}{rel} } );
+        if ( $rc != RETURN_OK ) {
+            return ( RETURN_FAIL, "Cannot read the state of $paths{$top}{dir}: " . AAPP::Git::last_error() );
+        }
+        $files{"$top$_->{path}"} = 1 foreach @{$records};
+    }
+    return ( RETURN_OK, sort keys %files );
+}
+
+# Usage     : my $text = work_text($plan_file, 'its last item is …', @files)
+# Purpose   : The message naming a plan's uncommitted files, one per line.
+# Returns   : The text.
+sub work_text
+{
+    my ( $pf, $what, @files ) = @_;
+    my $pid = AAPP::Doc::Head->plan_doc($pf)->plan_id() // '';
+    return join( "\n", "$pid has uncommitted work; $what:", map {"     $_"} @files );
+}
+
+# Usage     : warn_shared($plan_file)
+# Purpose   : A step's warning naming the plan's uncommitted files in a kit worktree. They never refuse: that
+#             checkout is shared, and the edit may be another session's.
+# Returns   : 1
+sub warn_shared
+{
+    my ($pf) = @_;
+    my ( $rc, @files ) = uncommitted_work( $pf, 'shared' );
+    return 1 if !@files;
+    my $pid  = AAPP::Doc::Head->plan_doc($pf)->plan_id() // '';
+    my $text = $rc != RETURN_OK ? $files[0] : join( "\n", "$pid lists shared files with uncommitted changes:", ( map {"     $_"} @files ),
+        '   Commit them only if the changes are yours; another session may be editing them.' );
+    AAPP::Logger::print_msg( RETURN_WARN, $text, 1 );
+    return 1;
+}
+
+# Usage     : my $why = closing_refusal($plan_file, task => 1 | finding => $n)
+# Purpose   : Why the last open item of a plan In Development may not be closed yet: its own uncommitted work.
+#             Asked before the change is written, naming the one item it closes (an open §3 task, or review
+#             finding F<n>); with neither, of a plan file already edited.
+# Returns   : undef when it may, or when another item stays open; else the message.
+sub closing_refusal
+{
+    my ( $pf, %closes ) = @_;
+    return if !may_write($pf);
+    my ( $done, $total ) = AAPP::Doc::Plan::task_counts( AAPP::Doc::Head->plan_doc($pf) );
+    return if $total == 0 || $total - $done != ( $closes{task} ? 1 : 0 ) || review_open( $pf, $closes{finding} );
+    my ( $rc, @files ) = uncommitted_work( $pf, 'own' );
+    return $files[0] if $rc != RETURN_OK;
+    return           if !@files;
+    my $way_on = %closes ? 'Commit these files, then run this again.' : 'Untick the task, commit these files, then tick it again as the last step.';
+    return work_text( $pf, 'its last item is closed after everything is committed', @files ) . "\n   $way_on";
 }
 
 # Usage     : my $change = implemented_sync($plan_file, 'plan commit')
 # Purpose   : The switch: a plan In Development that is ready turns Implemented, an Implemented plan that
 #             is not goes back In Development; any other plan is left alone. Writes the Status line (the
-#             caller's commit carries it) and logs plan.implemented or plan.reopened.
+#             caller's commit carries it), warns of shared files (warn_shared) and logs the event.
 # Returns   : undef when nothing changed; else { plan_id, event ('implemented' or 'reopened'), status,
 #             trigger }, for the caller's message and dispatch() after its commit.
 sub implemented_sync
@@ -89,6 +173,7 @@ sub implemented_sync
         AAPP::Logger::print_msg( $rc, $why, 1 );
         return;
     }
+    warn_shared($pf) if $event eq 'implemented';
     my $pid = AAPP::Doc::Head->plan_doc($pf)->plan_id() // '';
     AAPP::Logger::log_event( 'plan', $event, { plan_id => $pid, trigger => $trigger // '' } );
     return { plan_id => $pid, event => $event, status => AAPP::Config::plan_status_render($to), trigger => $trigger // '' };

@@ -359,6 +359,8 @@ sub deviation
     }
     my ( $own, $msg ) = AAPP::Plan::owner_check( $c->{pf}, $c->{id} );
     return _fail($msg) if $own != RETURN_OK;
+    my $early = defined $box ? AAPP::Implemented::closing_refusal( $c->{pf}, task => 1 ) : undef;
+    return _fail($early) if defined $early;
     if ( AAPP::Governance::governance_mode() eq 'strict' ) {
         my ( $passed, $why ) = _verify( $c, 0, 'deviation', '' );
         return _fail($why) if $passed != RETURN_OK;

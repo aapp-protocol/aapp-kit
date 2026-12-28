@@ -366,7 +366,10 @@ sub test_fix_done_and_decline
     return 1;
 }
 
-sub test_review_switches_implemented
+# Usage     : implemented_widget($self)
+# Purpose   : P-5 Implemented, its one task ticked and a commit recorded, committed.
+# Returns   : 1
+sub implemented_widget
 {
     my ($self) = @_;
     AAPP::Tests::plan_write(
@@ -381,6 +384,40 @@ sub test_review_switches_implemented
         )
     );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: implemented widget', '--no-verify' );
+    return 1;
+}
+
+sub test_fix_refuses_last_item_uncommitted
+{
+    my ($self) = @_;
+    implemented_widget($self);
+    review( $self, 'flag', 'P-5', 'the widget leaks' );
+    review( $self, 'flag', 'P-5', 'a second look' );
+    review( $self, 'fix', 'P-5', 'F1', 'plug the leak' );
+    File::Path::make_path('src');
+    AAPP::Tests::write_text( 'src/widget.py', "plugged = True\n" );
+    my $r = review( $self, 'fix', 'decline', 'P-5', 'F2', 'by design' );
+    $self->eq_or_die( $r->{exit}, 0, 'an answer with another finding open is recorded: ' . $r->{all} );
+    my $before = plans_head($self);
+    foreach my $form ( [ 'done', 'P-5', 'F1' ], [ 'decline', 'P-5', 'F1', 'by design' ] ) {
+        $r = review( $self, 'fix', @{$form} );
+        $self->true_or_die( $r->{exit} != 0, "fix $form->[0]: the last answer is refused", $r->{all} );
+        $self->match_or_die( $r->{all}, qr{P-5 has uncommitted work.*src/widget\.py}s, "fix $form->[0]: the reason and the file" );
+        $self->eq_or_die( plans_head($self), $before, "fix $form->[0]: nothing committed" );
+        $self->eq_or_die( finding( file_text($WIDGET), 1 )->{state}, 'planned', "fix $form->[0]: the finding as it was" );
+    }
+    $self->ok_cmd( 'git', 'add', 'src/widget.py' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'fix: widget', '--no-verify' );
+    $r = review( $self, 'fix', 'done', 'P-5', 'F1' );
+    $self->eq_or_die( $r->{exit}, 0, 'the same answer after the commit: ' . $r->{all} );
+    $self->eq_or_die( AAPP::Tests::plan_value( $WIDGET, 'Status' ), '🏁 Implemented', 'turns the plan implemented' );
+    return 1;
+}
+
+sub test_review_switches_implemented
+{
+    my ($self) = @_;
+    implemented_widget($self);
     my $status = sub { return AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:current/P5-widget.md" )->{out}, 'Status' ) // ''; };
     my $r = review( $self, 'flag', 'P-5', 'the widget leaks' );
     $self->eq_or_die( $r->{exit}, 0, 'a finding is flagged on an implemented plan: ' . $r->{all} );

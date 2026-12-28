@@ -5,8 +5,11 @@ use warnings;
 use utf8;
 use 5.026;
 
+use AAPP::Constants qw(RETURN_OK);
 use File::Copy  ();
 use File::Path  ();
+use AAPP::Doc::Ledger  ();
+use AAPP::Doc::Targets ();
 use AAPP::Tests ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/implemented.md. Run alone: prove -l t/core/implemented.t
@@ -31,9 +34,10 @@ sub call
 # Returns   : 1 or 0.
 sub ready { my ( $self, $file ) = @_; return call( $self, 'implemented_ready', $file )->{ret}[0]; }
 
-# Usage     : my $file = plan($self, $name, \@tasks, findings => [...], fixes => [...], status => '…', commits => '…')
+# Usage     : my $file = plan($self, $name, \@tasks, findings => [...], fixes => [...], status => '…', commits => '…', targets => [...], amends => [...], fields => [...])
 # Purpose   : A plan in current/ with the §3 tasks given ('x' ticked, ' ' not), §7 findings and §8 fix
-#             tasks as written, and one recorded commit unless commits says otherwise.
+#             tasks as written, and one recorded commit unless commits says otherwise; Target Files and
+#             '### Amendments' lines when given, and further header fields.
 # Returns   : The file, relative to the project.
 sub plan
 {
@@ -45,9 +49,13 @@ sub plan
         $file,
         AAPP::Tests::plan_fixture(
             "🗺️ Plan $id: Fixture",
-            [ 'Plan ID' => $id, Status => $opt{status} // '⚡ In Development', Commits => $opt{commits} // '`abc1234`' ],
+            [ 'Plan ID' => $id, Status => $opt{status} // '⚡ In Development', Commits => $opt{commits} // '`abc1234`', @{ $opt{fields} // [] } ],
             [ 'Context & Architectural Goal', 'Fixture plan.' ],
             [ 'Implementation Steps', map { "- [$tasks->[$_]] Task 1." . ( $_ + 1 ) . ': a step.' } 0 .. $#{$tasks} ],
+            (   $opt{targets}
+                ? [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, ( map { AAPP::Doc::Targets::target_render( { path => $_, why => 'the change.' } ) } @{ $opt{targets} } ),
+                    ( $opt{amends} ? ( '', '### Amendments', @{ $opt{amends} } ) : () ) ]
+                : () ),
             ( $opt{findings} ? [ 'Implementation Review', @{ $opt{findings} } ] : () ),
             ( $opt{fixes}    ? [ 'Review Fixes',          @{ $opt{fixes} } ]    : () ),
             [ 'Change Log', AAPP::Tests::field_line( '2026-12-26', 'Drafted.' ) ],
@@ -171,6 +179,50 @@ sub test_holds_and_writes
     my @r = map { call( $self, @{$_} )->{ret}[0] } [ 'holds_targets', $file ], [ 'may_write', $file ], [ 'holds_targets', 'in-development' ], [ 'may_write', 'in-development' ],
         [ 'holds_targets', 'frozen' ];
     $self->eq_or_die( join( ',', @r ), '1,0,1,1,0', 'implemented holds but does not write; in development does both; frozen neither' );
+    return 1;
+}
+
+# Usage     : my $files = work($self, $file [, 'shared'])
+# Purpose   : uncommitted_work on a plan file: its own files, or those in a kit worktree.
+# Returns   : Its return code and files, joined with ' '.
+sub work { my ( $self, $file, $where ) = @_; return join( ' ', @{ call( $self, 'uncommitted_work', $file, $where // 'own' )->{ret} } ); }
+
+sub test_uncommitted_work
+{
+    my ($self) = @_;
+    $self->hookless();
+    foreach my $f (qw(changed staged gone clean)) {
+        $self->commit_in( '.', "$f.txt", "one\n", "add $f" );
+    }
+    $self->ok_cmd( 'git', '-C', '.agents', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.agents', 'commit', '-q', '--allow-empty', '--no-verify', '-m', 'fixture: rules' );
+    my @targets = qw(changed.txt staged.txt gone.txt new/file.txt clean.txt .agents/CODEMAP.md);
+    my %req     = ( date => '2026-12-28', requester => 'P-1', heading => '', summary => 'needed', land_now => 0 );
+    my $file    = plan( $self, 'P1-work', ['x'],
+        targets => \@targets,
+        amends  => [ AAPP::Doc::Ledger::request_render( { %req, n => 1, path => 'granted.txt', state => 'approved (human)' } ), AAPP::Doc::Ledger::request_render( { %req, n => 2, path => 'pending.txt', state => 'pending' } ) ] );
+    $self->eq_or_die( work( $self, $file ), RETURN_OK, 'everything committed: no file' );
+    $self->eq_or_die( work( $self, $file, 'shared' ), RETURN_OK, 'nor a shared one' );
+
+    AAPP::Tests::write_text( 'changed.txt', "two\n" );
+    AAPP::Tests::write_text( 'staged.txt',  "two\n" );
+    $self->ok_cmd( 'git', 'add', 'staged.txt' );
+    unlink('gone.txt');
+    File::Path::make_path('new');
+    AAPP::Tests::write_text( $_, "new\n" ) for qw(new/file.txt outside.txt granted.txt pending.txt);
+    AAPP::Tests::write_text( '.agents/CODEMAP.md', "# Changed\n" );
+    $self->eq_or_die( work( $self, $file ), join( ' ', RETURN_OK, qw(changed.txt gone.txt granted.txt new/file.txt staged.txt) ),
+        'changed, staged, deleted and new targets, and an approved request; nothing else' );
+    $self->eq_or_die( work( $self, $file, 'shared' ), RETURN_OK . ' .agents/CODEMAP.md', 'the file in .agents, apart from them' );
+
+    $self->ok_cmd( 'git', 'worktree', 'add', '-q', '.workspace/P2', '-b', 'plan/P2-tree', 'HEAD' );
+    my $tree = plan( $self, 'P2-tree', ['x'], targets => ['changed.txt'], fields => [ Worktree => '.workspace/P2 (plan/P2-tree)' ] );
+    $self->eq_or_die( work( $self, $tree ), RETURN_OK, 'a plan with a worktree is read there, not in the main checkout' );
+    AAPP::Tests::write_text( '.workspace/P2/changed.txt', "three\n" );
+    $self->eq_or_die( work( $self, $tree ), RETURN_OK . ' changed.txt', 'its own uncommitted change' );
+
+    my ( undef, $gfile ) = group( $self, 0 );
+    $self->eq_or_die( work( $self, $gfile ), RETURN_OK, 'a group plan is not checked' );
     return 1;
 }
 

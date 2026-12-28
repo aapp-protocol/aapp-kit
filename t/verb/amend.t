@@ -229,6 +229,28 @@ sub test_deviation_closes_task
     return 1;
 }
 
+sub test_deviation_refuses_last_task_uncommitted
+{
+    my ($self) = @_;
+    seed_solo_and_group( $self, steps => [ '- [ ] Task 1.1: dropped.', '- [ ] Task 1.2: dropped too.' ] );
+    File::Path::make_path('.workspace/P1/src');
+    AAPP::Tests::write_text( '.workspace/P1/src/a.py', "a=1\n" );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'task', '1.1', 'not needed' ), 'a task closed with another open' );
+    my $before = plans_head($self);
+    my $r = amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'task', '1.2', 'not needed' );
+    $self->true_or_die( $r->{exit} != 0, 'closing the last task is refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr{P-1 has uncommitted work.*src/a\.py}s, 'the reason and the file' );
+    $self->eq_or_die( plans_head($self), $before, 'nothing committed' );
+    $self->eq_or_die( scalar( AAPP::Tests::plan_entries( $SOLO, 'deviation' ) ), 1, 'no second deviation written' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'the plan file unchanged' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'a plain departure' ), 'a deviation closing no task is logged' );
+    $self->ok_cmd( 'git', '-C', '.workspace/P1', 'add', 'src/a.py' );
+    $self->ok_cmd( 'git', '-C', '.workspace/P1', 'commit', '-qm', 'feat: a', '--no-verify' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'task', '1.2', 'not needed' ), 'the same deviation after the commit' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $SOLO, 'Status' ), '🏁 Implemented', 'turns the plan implemented' );
+    return 1;
+}
+
 sub test_withdraw_reopens_task
 {
     my ($self) = @_;

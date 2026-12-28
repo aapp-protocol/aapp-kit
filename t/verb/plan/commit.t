@@ -19,9 +19,10 @@ sub fixture
     return 1;
 }
 
-# Usage     : my $text = demo_plan(status => '🔷 Frozen', fields => [ Worktree => '.workspace/P1 (plan/P1-demo)' ], own => [ [ '## Architecture & Codemap', '### P-2' ] ], order => [ … ])
+# Usage     : my $text = demo_plan(status => '🔷 Frozen', fields => [ Worktree => '.workspace/P1 (plan/P1-demo)' ], own => [ [ '## Architecture & Codemap', '### P-2' ] ], order => [ … ], steps => [ '- [x] Task 1: demo' ], target => 'src/b.py')
 # Purpose   : The standard demo plan P-1, built through AAPP::Doc::Plan: extra fields, the plan's own
-#             sections after §1, and the default sections in the order given (their standard order else).
+#             sections after §1, its §3 lines (one open task else), its Target File (src/a.py else), and
+#             the default sections in the order given (their standard order else).
 # Returns   : The text.
 sub demo_plan
 {
@@ -29,8 +30,8 @@ sub demo_plan
     my %section = (
         'Context & Architectural Goal' => ['Demo goal.'],
         'Technical Blueprint'          => ['Demo text.'],
-        'Implementation Steps'         => ['- [ ] Task 1: demo'],
-        'Blast Radius'                 => [ $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'src/a.py', why => 'demo' } ) ],
+        'Implementation Steps'         => $opt{steps} // ['- [ ] Task 1: demo'],
+        'Blast Radius'                 => [ $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => $opt{target} // 'src/a.py', why => 'demo' } ) ],
         'Change Log'                   => [ AAPP::Tests::field_line( '2026-11-15', 'Drafted.' ) ],
         '## 7. Own Notes'              => ['- note'],
     );
@@ -148,6 +149,57 @@ sub test_commit_refuses_locked_section_edit
     AAPP::Tests::plan_change( $bf, sub { return $_[0]->replace_line( 'Demo text.', 'Changed blueprint.' ); } );
     my $rb = $self->verb_call( 'plan', 'commit', 'P-2', 'edit blocked frozen' );
     $self->true_or_die( $rb->{exit} != 0, 'locked §2 edit on (was 🔷 Frozen) blocked plan refused' );
+    return 1;
+}
+
+# Usage     : reworded($pf, 'Added: new entry')
+# Purpose   : An agent's rewording of a plan's declared changelog entry.
+# Returns   : The file.
+sub reworded
+{
+    my ( $pf, $entry ) = @_;
+    return AAPP::Tests::plan_set( $pf, Changelog => $entry );
+}
+
+sub test_commit_takes_reworded_changelog
+{
+    my ($self) = @_;
+    my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.' } );
+    AAPP::Tests::write_text( "$gd/aapp_active_plan", "P-1\n" );
+    foreach my $status ( '🔷 Frozen', '⚡ In Development' ) {
+        my $pf = seed_plan( $self, 'P1-demo.md', status => $status );
+        reworded( $pf, 'Changed: better words' );
+        my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'reword changelog' );
+        $self->eq_or_die( $r->{exit}, 0, "a reworded entry commits while $status: " . $r->{err} );
+        my $kept = AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', 'HEAD:current/P1-demo.md' )->{out}, 'Changelog' ) // '';
+        $self->eq_or_die( $kept, 'Changed: better words', "the new entry is committed while $status" );
+    }
+    return 1;
+}
+
+sub test_commit_refuses_other_changelog_edits
+{
+    my ($self) = @_;
+    my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.' } );
+    AAPP::Tests::write_text( "$gd/aapp_active_plan", "P-1\n" );
+    my $pf = seed_plan( $self, 'P1-demo.md', status => '⚡ In Development' );
+    foreach my $bad ( [ 'no section word', qr/no valid '\* \*\*Changelog/ ], [ 'Added: ' . ( 'x' x 2000 ), qr/aapp\.changelogMaxLen/ ] ) {
+        reworded( $pf, $bad->[0] );
+        my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'reword changelog' );
+        $self->true_or_die( $r->{exit} != 0, 'an invalid entry is refused' );
+        $self->match_or_die( $r->{out} . $r->{err}, $bad->[1], 'saying what freeze says' );
+    }
+    reworded( $pf, 'Added: better words' );
+    AAPP::Tests::plan_set( $pf, 'Commit Mode' => 'squash' );
+    my $h = $self->verb_call( 'plan', 'commit', 'P-1', 'reword and more' );
+    $self->true_or_die( $h->{exit} != 0, 'another header line is still locked' );
+    $self->match_or_die( $h->{out} . $h->{err}, qr/'header' changed/, 'names the header' );
+
+    my $done = seed_plan( $self, 'P1-demo.md', status => '🏁 Implemented', steps => ['- [x] Task 1: demo'] );
+    reworded( $done, 'Added: too late' );
+    my $l = $self->verb_call( 'plan', 'commit', 'P-1', 'reword changelog' );
+    $self->true_or_die( $l->{exit} != 0, 'an implemented plan keeps its entry' );
+    $self->match_or_die( $l->{out} . $l->{err}, qr/'header' changed/, 'by the design lock' );
     return 1;
 }
 
@@ -321,6 +373,62 @@ sub test_commit_switches_implemented
     $self->eq_or_die( $u->{exit}, 0, 'an untick commits: ' . $u->{err} );
     $self->eq_or_die( $committed->(), '⚡ In Development', 'an untick sends it back in the same commit' );
     $self->match_or_die( $u->{out}, qr/P-1 is back ⚡ In Development\./, 'the message names it' );
+    return 1;
+}
+
+sub test_commit_refuses_last_tick_uncommitted
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-dev.md', status => '⚡ In Development', commits => '`abc1234`', steps => [ '- [x] Task 1: demo', '- [ ] Task 2: more' ] );
+    my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.' } );
+    AAPP::Tests::write_text( "$gd/aapp_active_plan", "P-1\n" );
+    my $head = sub { return $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}; };
+
+    File::Path::make_path('src');
+    AAPP::Tests::write_text( 'src/a.py', "a=1\n" );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( '- [x] Task 1: demo', '- [ ] Task 1: demo' ); } );
+    $self->eq_or_die( $self->verb_call( 'plan', 'commit', 'P-1', 'untick' )->{exit}, 0, 'an untick with uncommitted work commits' );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( '- [ ] Task 1: demo', '- [x] Task 1: demo' ); } );
+    $self->eq_or_die( $self->verb_call( 'plan', 'commit', 'P-1', 'tick one' )->{exit}, 0, 'a tick with another task open commits' );
+
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( '- [ ] Task 2: more', '- [x] Task 2: more' ); } );
+    my $before = $head->();
+    my $text   = AAPP::Tests::plan_text($pf);
+    foreach my $mode (qw(microcommits atomic)) {
+        my $r = $self->verb_call( { config => { 'aapp.commitMode' => $mode } }, 'plan', 'commit', 'P-1', 'last tick' );
+        my $all = $r->{out} . $r->{err};
+        $self->true_or_die( $r->{exit} != 0, "$mode: the last tick is refused", $all );
+        $self->match_or_die( $all, qr{P-1 has uncommitted work.*src/a\.py.*Untick the task}s, "$mode: the reason, the file and the order" );
+        $self->eq_or_die( $head->(), $before, "$mode: no plans commit" );
+        $self->eq_or_die( AAPP::Tests::plan_text($pf), $text, "$mode: the plan file as it was written" );
+        $self->true_or_die( !( grep { ( $_->{event} // '' ) eq 'implemented' } @{ $r->{events} } ), "$mode: no plan.implemented" );
+    }
+
+    $self->ok_cmd( 'git', 'add', 'src/a.py' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'feat: a', '--no-verify' );
+    my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'last tick' );
+    $self->eq_or_die( $r->{exit}, 0, 'the same tick after the commit: ' . $r->{err} );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), '🏁 Implemented', 'turns the plan implemented' );
+    $self->true_or_die( ( $r->{out} . $r->{err} ) !~ /shared files/, 'no warning without a shared file' );
+    return 1;
+}
+
+sub test_commit_last_tick_warns_of_shared
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', '-C', '.agents', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.agents', 'commit', '-q', '--allow-empty', '--no-verify', '-m', 'fixture: rules' );
+    my $pf = seed_plan( $self, 'P1-dev.md', status => '⚡ In Development', commits => '`abc1234`', target => '.agents/CODEMAP.md' );
+    my ( undef, $gd ) = AAPP::Git::git_dir( { dir => '.' } );
+    AAPP::Tests::write_text( "$gd/aapp_active_plan", "P-1\n" );
+    AAPP::Tests::write_text( '.agents/CODEMAP.md', "# Another session's edit\n" );
+    AAPP::Tests::plan_change( $pf, sub { return $_[0]->replace_line( '- [ ] Task 1: demo', '- [x] Task 1: demo' ); } );
+    my $r   = $self->verb_call( 'plan', 'commit', 'P-1', 'last tick' );
+    my $all = $r->{out} . $r->{err};
+    $self->eq_or_die( $r->{exit}, 0, 'an uncommitted file in .agents does not refuse the last tick: ' . $all );
+    $self->eq_or_die( AAPP::Tests::plan_value( $pf, 'Status' ), '🏁 Implemented', 'the plan turns implemented' );
+    $self->match_or_die( $all, qr{shared files.*\.agents/CODEMAP\.md.*another session}s, 'a warning names it, as perhaps another session\'s' );
+    $self->eq_or_die( AAPP::Tests::read_text('.agents/CODEMAP.md'), "# Another session's edit\n", 'the edit is left as it is' );
     return 1;
 }
 

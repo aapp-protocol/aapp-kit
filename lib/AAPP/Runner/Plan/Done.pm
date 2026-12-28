@@ -135,6 +135,12 @@ sub done_steps
     if ( defined $d{wt} && -d $d{wt} && ( AAPP::Git::Index::has_changes( { dir => $d{wt} } ) )[1] ) {
         return ( RETURN_FAIL, "The plan's worktree $d{wt_rel} has uncommitted changes; commit or discard them first." );
     }
+    AAPP::Implemented::warn_shared($pf);
+    my ( $w_rc, @work ) = AAPP::Implemented::uncommitted_work( $pf, 'own' );
+    if (@work) {
+        my $left = $w_rc == RETURN_OK ? AAPP::Implemented::work_text( $pf, 'done leaves these files as they are', @work ) : $work[0];
+        AAPP::Logger::print_msg( RETURN_WARN, $left, 1 );
+    }
     foreach my $gate ( \&tdd_gate, \&tasks_gate, \&commits_gate ) {
         my ( $t_rc, $t_why ) = $gate->( \%d );
         if ( $t_rc != RETURN_OK ) {

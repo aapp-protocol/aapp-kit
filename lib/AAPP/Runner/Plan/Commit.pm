@@ -87,10 +87,19 @@ sub commit_edit
     my $doc = AAPP::Doc::Head->plan_doc($pf);
     my $eff = $doc->effective_status();
     if ( $eff eq 'frozen' || $eff eq 'in-development' || $eff eq 'implemented' ) {
-        my $section = locked_change( $plans, $rel, $pf );
+        my ( $section, $entry ) = locked_change( $plans, $rel, $pf, $eff ne 'implemented' );
         if ( defined $section ) {
-            return ( RETURN_FAIL, "$pid is " . AAPP::Config::plan_status_text($pf) . ": only task ticks and Change Log lines change; '$section' changed." );
+            my $open = 'only task ticks' . ( $eff eq 'implemented' ? ' and Change Log lines' : ", Change Log lines and the 'Changelog:' entry" ) . ' change';
+            return ( RETURN_FAIL, "$pid is " . AAPP::Config::plan_status_text($pf) . ": $open; '$section' changed." );
         }
+        my ( $c_rc, $c_why ) = $entry ? AAPP::Plan::changelog_check( $pf, 'Commit Refusal' ) : ( RETURN_OK, '' );
+        if ( $c_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, $c_why );
+        }
+    }
+    my $early = AAPP::Implemented::closing_refusal($pf);
+    if ( defined $early ) {
+        return ( RETURN_FAIL, $early );
     }
     if ( ( $doc->type() // '' ) eq 'group' ) {
         my ( $g_rc, $g_why ) = AAPP::Plan::group_stamp($pf);
@@ -109,21 +118,25 @@ sub commit_edit
     return ( RETURN_OK, AAPP::Implemented::note( "$pid committed ($sha): $msg", $change ) );
 }
 
-# Usage     : my $section = locked_change($plans_dir, 'current/P1-x.md', $plan_file)
-# Purpose   : The first change to the plan since its last commit that is neither a task tick ('[ ]' <->
-#             '[x]' on the same line), nor a line added under '## 📦 6. Change Log', nor, in a group plan,
-#             a change of '## 3. Members & Order' (its member list is edited directly, #220).
-# Returns   : The heading of the section it is in, or undef when every change is allowed.
+# Usage     : my ($section, $entry) = locked_change($plans_dir, 'current/P1-x.md', $plan_file, 1)
+# Purpose   : The first change since the plan's last commit that is no task tick, no line added under
+#             '## 📦 6. Change Log', no change of a group's '## 3. Members & Order' (#220) and, when the
+#             last argument is true, no rewording of the '* **Changelog:**' line (#349).
+# Returns   : (its section's heading, or undef when all are allowed; 1 when that line was reworded).
 sub locked_change
 {
-    my ( $plans, $rel, $pf ) = @_;
+    my ( $plans, $rel, $pf, $may_reword ) = @_;
     my ( $d_rc, $doc ) = AAPP::Doc::Head->plan_read($pf);
     return 'header' if $d_rc != RETURN_OK;
     my $group = ( $doc->type() // '' ) eq 'group' ? 1 : 0;
-    my ( @minus, @plus, $at );
+    my ( @minus, @plus, $at, $entry );
     my $check = sub {
         my ( $key, $where ) = $doc->section_of_line( $at // 1 );
         if ( @minus && @minus == @plus && !grep { !ticks( $minus[$_], $plus[$_] ) } 0 .. $#minus ) {
+            return;
+        }
+        if ( $may_reword && $key eq 'header' && @minus == 1 && @plus == 1 && !grep { index( $_, '* **Changelog:**' ) != 0 } @minus, @plus ) {
+            $entry = 1;
             return;
         }
         if ( !@minus && $key eq 'Change Log' ) {
@@ -150,7 +163,8 @@ sub locked_change
             push @plus, $1;
         }
     }
-    return defined $at ? $check->() : undef;
+    my $last = defined $at ? $check->() : undef;
+    return ( $last, $entry );
 }
 
 # Usage     : checklist_after($plan_file, 'P-12')

@@ -121,7 +121,7 @@ aapp amend deviation <pid> [ file <path> ] [ task <n.m> ] "<reason>"
 ```
 The line `DEV-<n>` goes to the plan's own `### Amendments`, a member's too; a file named is one of its Target Files.
 
-A task given up is closed by its deviation: `task <n.m>` names an open §3 line `Task <n.m>:`, which becomes `- [-] Task <n.m>: … (DEV-<n>)` in the deviation's commit. `aapp done` refuses a plan with an open task, so this is how a dropped task stops blocking it; closing the last open task can turn the plan `🏁 Implemented`. A hand edit to `[-]` is refused by the design lock.
+A task given up is closed by its deviation: `task <n.m>` names an open §3 line `Task <n.m>:`, which becomes `- [-] Task <n.m>: … (DEV-<n>)` in the deviation's commit. `aapp done` refuses a plan with an open task, so this is how a dropped task stops blocking it; closing the last open task can turn the plan `🏁 Implemented`, and is refused while a Target File is uncommitted. A hand edit to `[-]` is refused by the design lock.
 
 A deviation logged by mistake, or made obsolete by later work, is withdrawn from the plan's own checkout while the plan is `⚡ In Development` or `🏁 Implemented`:
 ```bash

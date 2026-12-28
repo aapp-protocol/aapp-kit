@@ -9,6 +9,7 @@ use Cwd            ();
 use File::Basename ();
 use File::Path     ();
 use AAPP::Doc::Plan ();
+use AAPP::Doc::Targets ();
 use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/verbs/plan.md. Run alone: perl -Ilib t/verb/plan/done.t
@@ -148,6 +149,42 @@ sub test_done_archives_implemented_plan
     AAPP::T::Actions::E0::verb_ok( $self, 'done', $id, 'no-integrate' );
     my $done = 'done/' . File::Basename::basename($pf);
     $self->eq_or_die( AAPP::Tests::text_value( $self->ok_cmd( 'git', '-C', '.plans', 'show', "HEAD:$done" )->{out}, 'Status' ), '✅ Done', 'an implemented plan archives' );
+    return 1;
+}
+
+sub test_done_warns_uncommitted_targets
+{
+    my ($self) = @_;
+    $self->fresh_repo('done-warns');
+    $self->ok_cmd( 'git', '-C', '.agents', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.agents', 'commit', '-q', '--allow-empty', '-m', 'fixture: rules' );
+    foreach my $case ( [ 'clean', 0 ], [ 'dirty', 1 ] ) {
+        my ( $slug, $dirty ) = @{$case};
+        my $id = AAPP::T::Actions::E0::draft( $self, $slug );
+        AAPP::T::Actions::E0::prep( $self, $id, "$slug.sh" );
+        my $pf = AAPP::T::Actions::E0::plan_file($id);
+        my $codemap = AAPP::Doc::Targets::target_render( { path => '.agents/CODEMAP.md', why => 'its entry.' } );
+        AAPP::Tests::plan_hand_edit( $pf, AAPP::Tests::read_text($pf) =~ s{^(- \[ \] `src/\Q$slug\E\.sh`[^\n]*\n)}{$1$codemap\n}mr );
+        $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "$id targets" );
+        AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $id );
+        File::Path::make_path('src');
+        AAPP::Tests::write_text( "src/$slug.sh", "v=1\n" );
+        $self->ok_cmd( 'git', 'add', "src/$slug.sh" );
+        AAPP::T::Actions::E0::verb_ok( $self, 'commit', "feat: $slug" );
+        if ($dirty) {
+            AAPP::Tests::write_text( "src/$slug.sh",       "v=2\n" );
+            AAPP::Tests::write_text( '.agents/CODEMAP.md', "# Changed\n" );
+        }
+        my $r   = AAPP::T::Actions::E0::verb_ok( $self, 'done', $id );
+        my $all = $r->{out} . $r->{err};
+        $self->true_or_die( -f '.plans/done/' . File::Basename::basename($pf), "$slug: the plan is archived" );
+        if ($dirty) {
+            $self->match_or_die( $all, qr{\Q$id\E has uncommitted work[^\n]*\n[^\n]*src/dirty\.sh}, 'a warning names the code file' );
+            $self->match_or_die( $all, qr{shared files.*\.agents/CODEMAP\.md.*another session}s, 'another the file in .agents, as perhaps another session\'s' );
+        } else {
+            $self->true_or_die( $all !~ /uncommitted work|shared files/, 'no warning when all is committed', $all );
+        }
+    }
     return 1;
 }
 

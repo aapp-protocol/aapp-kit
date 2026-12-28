@@ -56,7 +56,7 @@ aapp review fix decline P-12 F1 "already handled by caller"
 - `fix <id> F<n> "<task>"` appends `- [ ] F<n>: <task>` under `## 🧩 8. Review Fixes` and sets `F<n>` to `planned` (`plan(review): <id> F<n> planned`).
 - `fix done <id> F<n>` ticks the task and sets `F<n>` to `done` (`plan(review): <id> F<n> done`). For a finding outside Target Files, the task must name its amendment request `(R<n>)`, and `fix done` refuses until `R<n>` has landed (`committed`, `landed`, `closed · landed`, or `applied`).
 - `fix decline <id> F<n> "<reason>"` sets `F<n>` to `declined: <reason>` (`plan(review): <id> F<n> declined`).
-- **Settling all returns:** when the last finding is settled (`done` or `declined`, every §8 task ticked) and every §3 task is ticked (in atomic commit mode, with its commit recorded), the plan turns `🏁 Implemented` again in the same commit.
+- **Settling all returns:** when the last finding is settled (`done` or `declined`, every §8 task ticked) and every §3 task is ticked (in atomic commit mode, with its commit recorded), the plan turns `🏁 Implemented` again in the same commit. While a Target File is uncommitted, that last answer is refused, naming the files: commit the fix first.
 
 ### Checking Readiness (`aapp review check`)
 ```bash
