@@ -6,7 +6,7 @@
 * **Changelog:** Added: `aapp.issueAutoClose` (default `false`), which tells an unattended runner whether it may close a reviewed issue fix itself
 * **Commit Mode:** atomic
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `29a3fb13` (develop)
 * **Worktree:** .workspace/P258 (plan/P258-issue-auto-close)
 * **Commits:** none
@@ -55,13 +55,13 @@ A program that works through queued issues unattended needs to know whether it m
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Setting
-- [ ] Task 1.1: Add `test_issue_auto_close` to `t/core/config.t`, seen failing first: unset gives 0; `true` gives 1; `false` gives 0; another word is refused naming the setting.
-- [ ] Task 1.2: Add `DEFAULT_ISSUE_AUTO_CLOSE` to `lib/AAPP/Constants.pm` and `issue_auto_close` to `lib/AAPP/Config.pm`.
+- [x] Task 1.1: Add `test_issue_auto_close` to `t/core/config.t`, seen failing first: unset gives 0; `true` gives 1; `false` gives 0; another word is refused naming the setting.
+- [x] Task 1.2: Add `DEFAULT_ISSUE_AUTO_CLOSE` to `lib/AAPP/Constants.pm` and `issue_auto_close` to `lib/AAPP/Config.pm`.
 
 ### Phase 2: Documentation & Verification
-- [ ] Task 2.1: Document the accessor and its test in `lib/docs/core/config.md`; add the setting to "Issues & Fixes" in `docs/reference/03-configuration-matrix.md` and to its row in `CHEATSHEET.md`.
-- [ ] Task 2.2: Add the setting to "Issue Fix Safeguards & Size Limits" in `ARCHITECTURE.md` and the accessor to the `Config.pm` entry in `.agents/CODEMAP.md`.
-- [ ] Task 2.3: Run `aapp test config`, then the full `aapp test`; all pass.
+- [x] Task 2.1: Document the accessor and its test in `lib/docs/core/config.md`; add the setting to "Issues & Fixes" in `docs/reference/03-configuration-matrix.md` and to its row in `CHEATSHEET.md`.
+- [x] Task 2.2: Add the setting to "Issue Fix Safeguards & Size Limits" in `ARCHITECTURE.md` and the accessor to the `Config.pm` entry in `.agents/CODEMAP.md`.
+- [x] Task 2.3: Run `aapp test config`, then the full `aapp test`; all pass.
 
 ---
 
