@@ -183,6 +183,12 @@ Enum · default `notice` · read by `aapp issue fix`
 - `notice`: when a plan in development lists a file of the fix, a notice names the plan, which rebases over the fix.
 - `refuse`: the fix is refused unless `force` is given.
 
+### `aapp.issueAutoClose`
+Boolean · default `false` · read by a program that runs agents unattended, never by `aapp issue close`
+- `false`: the runner leaves `aapp issue close <num>` to a person.
+- `true`: the runner may close a fix itself after a clean review, when `aapp.governance` permits it too.
+- Any other value is refused, naming the key. Raising `aapp.fixMaxFiles` or `aapp.fixMaxLines` does not turn it on.
+
 ### `aapp.maxEmergencyHotfixes`
 Whole number · default `2` · read by `aapp issue hotfix`, `aapp done` · allowed in system and user files
 - How many hotfixes a plan may take. The next one blocks the plan until a person re-scopes it, and `done` refuses to integrate a plan over the limit.

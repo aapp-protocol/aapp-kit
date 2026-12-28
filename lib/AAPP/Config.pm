@@ -11,7 +11,7 @@ BEGIN {
 
 use Cwd ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR CONFIG_FILE_NAME DEFAULT_ISSUE_TYPES ISSUE_TYPE_MAX_LEN
-    DEFAULT_COMMIT_MODE DEFAULT_CHANGELOG_MODE DEFAULT_SUBJECT_MAX_LEN MIN_SUBJECT_MAX_LEN);
+    DEFAULT_COMMIT_MODE DEFAULT_CHANGELOG_MODE DEFAULT_SUBJECT_MAX_LEN MIN_SUBJECT_MAX_LEN DEFAULT_ISSUE_AUTO_CLOSE);
 use AAPP::Paths ();
 use AAPP::Util ();
 
@@ -461,6 +461,15 @@ sub get_bool
         return ( RETURN_OK, $word != 0 ? 1 : 0 );
     }
     return ( RETURN_FAIL, "$key is '$v'; it must be true or false." );
+}
+
+# Usage     : my ($rc, $on) = AAPP::Config::issue_auto_close()
+# Purpose   : Whether an unattended runner may close a reviewed issue fix itself: aapp.issueAutoClose,
+#             off when unset. aapp issue close does not read it.
+# Returns   : (RETURN_OK, 1 or 0), or (RETURN_FAIL, $message) naming the key.
+sub issue_auto_close
+{
+    return get_bool( 'aapp.issueAutoClose', DEFAULT_ISSUE_AUTO_CLOSE );
 }
 
 # Usage     : my ($rc, $types) = AAPP::Config::issue_types()

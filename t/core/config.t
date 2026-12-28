@@ -337,6 +337,24 @@ sub test_commit_and_changelog_mode
     return 1;
 }
 
+sub test_issue_auto_close
+{
+    my ($self) = @_;
+    $self->init_repo();
+    my $r = $self->lib_call( 'config', 'issue_auto_close' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_OK, 'unset is no error' );
+    $self->eq_or_die( $r->{ret}[1], 0,         'off by default' );
+    $self->ok_cmd( 'git', 'config', 'aapp.issueAutoClose', 'true' );
+    $self->eq_or_die( $self->lib_call( 'config', 'issue_auto_close' )->{ret}[1], 1, 'true turns it on' );
+    $self->ok_cmd( 'git', 'config', 'aapp.issueAutoClose', 'false' );
+    $self->eq_or_die( $self->lib_call( 'config', 'issue_auto_close' )->{ret}[1], 0, 'false turns it off' );
+    $self->ok_cmd( 'git', 'config', 'aapp.issueAutoClose', 'ture' );
+    $r = $self->lib_call( 'config', 'issue_auto_close' );
+    $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, 'a value that is not a boolean is refused' );
+    $self->match_or_die( $r->{ret}[1], qr/aapp\.issueAutoClose/, 'the refusal names the setting' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;
