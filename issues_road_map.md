@@ -12,7 +12,6 @@
 
 ## 📋 Queued
 ### 🔺 Urgent
-- [ ] #310 -> done archives a plan with no §3 task ticked: only Required Tests boxes and review tasks are checked (queued 2026-12-20)
 ### Normal
 - [ ] #129 -> `aapp init` has no guard for a repository rooted at the home directory: where `$HOME` is itself a git repository, `init` run from any folder under it that is not in another repository mounts `.plans`, `.agents` and `.githooks` in `$HOME`, writes `ARCHITECTURE.md` and `CHANGELOG.md` there and sets `core.hooksPath`. (queued 2026-12-27)
 - [ ] #332 -> a plain aapp commit accepts an approved request's file with other files; the request stays approved, not committed (queued 2026-12-27)
