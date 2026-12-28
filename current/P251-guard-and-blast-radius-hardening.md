@@ -8,7 +8,7 @@
 * **Changelog Mode:** plan
 * **Status:** 🏁 Implemented
 * **Also Closes:** #194
-* **Base:** `1605342f` (develop)
+* **Base:** `21fc934b` (develop)
 * **Worktree:** .workspace/P251 (plan/P251-guard-and-blast-radius-hardening)
 * **Commits:** `c091c4a7`, `20a6c18d`, `5d1ee50c`, `d787afb7`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
