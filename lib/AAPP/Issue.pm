@@ -2345,21 +2345,22 @@ sub _log_offline
 # Branches: where an issue's fix lands (no branch named: the development branch)
 # ------------------------------------------------------------------------------
 
-# Usage     : my $branch = issue_dev_branch()
-# Purpose   : The development branch: aapp.devBranch's first that exists, else origin's HEAD, else
-#             main or master.
+# Usage     : my $branch = issue_dev_branch([$repository_dir])
+# Purpose   : The development branch, here or in another repository: aapp.devBranch's first that exists,
+#             else origin's HEAD, else main or master.
 # Returns   : The branch, or undef when none is found.
 sub issue_dev_branch
 {
-    my $b = AAPP::State::dev_branch();
+    my ($dir) = @_;
+    my $b = AAPP::State::dev_branch($dir);
     if ( defined $b ) {
         return $b;
     }
-    my ( undef, $head ) = AAPP::Git::Refs::remote_head('origin');
+    my ( undef, $head ) = AAPP::Git::Refs::remote_head( 'origin', { dir => $dir } );
     if ( $head ne '' ) {
         return $head =~ s{^origin/}{}r;
     }
-    defined AAPP::State::branch_ref($_) && return $_ for qw(main master);
+    defined AAPP::State::branch_ref( $_, $dir ) && return $_ for qw(main master);
     return;
 }
 

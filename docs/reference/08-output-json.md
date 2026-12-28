@@ -117,6 +117,8 @@ One issue, the same in both documents.
 | `pickup` | object | the ideas waiting |
 | `adoption` | object | the open adoption tasks |
 | `offline` | object or `null` | what waits in `.offline` for the provider |
+| `companions` | list | the companions registered in this clone; `[]` when none |
+| `parents` | list | the projects this repository is a companion of; `[]` when none |
 | `next_action` | object | the suggested next step |
 
 ### `status.overview`
@@ -266,6 +268,37 @@ A plan in `status.plans.items`, or a member in a group's `members`.
 | `archived` | list | ids of the issues closed while staged |
 | `plans` | list | the draft plans staged |
 | `outbox` | number | steps not yet sent to the provider |
+
+### `status.companions[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `name` | string | the companion's name |
+| `mode` | string | `checkout`, `worktree` or `clone` |
+| `path` | string | its folder |
+| `missing` | boolean | `true` when no repository is at that folder; the fields below are then empty or `0` |
+| `branch` | string | the branch it has checked out |
+| `dirty` | number | its uncommitted entries |
+| `ahead` | number | its commits that its upstream does not hold; for a hosted AAPP companion, that its development branch does not |
+| `behind` | number | the commits there that it lacks |
+| `plans` | list | its plans in flight; `[]` when none, or without the kit |
+
+### `status.companions[].plans[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `id` | string | `"P-4"` |
+| `title` | string | the plan's title |
+| `status` | string | the status slug: `in-development`, `implemented`, `blocked`, … |
+| `worktree` | string or `null` | its worktree, as the plan records it, relative to the companion's primary checkout |
+
+### `status.parents[]`
+
+| Field | Type | Holds |
+| :--- | :--- | :--- |
+| `name` | string | the name this repository knows the parent by |
+| `path` | string | the parent's primary checkout |
+| `missing` | boolean | `true` when no repository is at that path |
 
 ### `status.next_action`
 

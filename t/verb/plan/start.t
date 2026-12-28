@@ -589,6 +589,34 @@ sub test_parent_member_start_refuses_unstarted_group
     return 1;
 }
 
+sub test_start_in_hosted_companion_makes_worktree
+{
+    my ($self) = @_;
+    $self->fresh_repo('hosted-start');
+    my $comp   = Cwd::getcwd();
+    my $parent = "$self->{scratch}/hosted-start-parent";
+    my $hosted = "$parent/.workspace/companion/here";
+    $self->ok_cmd( 'git', 'config', 'aapp.planWorktrees', 'off' );
+    $self->ok_cmd( 'git', 'config', 'aapp.companionParent.hosted-start-parent.path', $parent );
+    $self->ok_cmd( 'git', 'worktree', 'add', '-q', '-b', 'companion/hosted-start-parent', $hosted );
+    symlink( "$comp/.plans", "$hosted/.plans" ) or die "cannot link .plans: $!\n";
+    foreach my $case ( [ 'start-one', 'start' ], [ 'start-two', 'freeze-start' ] ) {
+        my ( $slug, $word ) = @{$case};
+        my $id = AAPP::T::Actions::E0::draft( $self, $slug );
+        AAPP::T::Actions::E0::prep( $self, $id, "$slug.sh" );
+        AAPP::T::Actions::E0::verb_ok( $self, 'freeze', $id ) if $word eq 'start';
+        $self->in_dir( $hosted, sub { AAPP::T::Actions::E0::verb_ok( $self, $word, $id ); } );
+        my $wt = '.workspace/P' . ( $id =~ s/^P-//r );
+        $self->true_or_die( -f "$comp/$wt/.git", "$word from the hosted folder makes a plan worktree under the companion's primary checkout" );
+        $self->match_or_die( AAPP::Tests::plan_value( AAPP::T::Actions::E0::plan_file($id), 'Worktree' ) // '', qr{^\Q$wt\E \(}, 'and records it' );
+    }
+    my $id = AAPP::T::Actions::E0::draft( $self, 'start-three' );
+    AAPP::T::Actions::E0::prep( $self, $id, 'start-three.sh' );
+    AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $id );
+    $self->true_or_die( !-e '.workspace/P' . ( $id =~ s/^P-//r ), 'from the primary checkout the setting still decides' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

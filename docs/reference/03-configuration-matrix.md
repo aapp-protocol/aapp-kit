@@ -407,10 +407,15 @@ Templates take no setting: they are read from the installed kit, and `aapp init`
 
 Written by `aapp companion`; set them with that verb, not by hand. Background: [17. Companion Development](17-companion-development.md).
 
-### `aapp.companion.<name>.path`, `aapp.companion.<name>.mode`
-Path and enum · read by `aapp companion`, the write guard
+### `aapp.companion.<name>.path`, `aapp.companion.<name>.mode`, `aapp.companion.<name>.root`
+Path, enum and path · read by `aapp companion`, `aapp status`, the write guard
 - `path`: where companion `<name>` lives (also added to `aapp.allowPath`).
-- `mode`: `checkout` (an existing folder), `worktree` (a worktree of this repository), or `clone` (a clone the kit made).
+- `mode`: `checkout` (an existing folder), `worktree` (a worktree the kit made of the companion's repository), or `clone` (a clone the kit made).
+- `root`: the primary checkout of a hosted AAPP companion; unset for every other companion.
+
+### `aapp.companionParent.<name>.path`
+Path · read by `aapp companion`, `aapp status`
+- In the companion's own `.git/config`: the primary checkout of the project that hosts it as `companion/<name>`. A companion of several projects has one per parent.
 
 ---
 

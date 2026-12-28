@@ -222,7 +222,7 @@ Every chore has a verb; use it instead of editing ledgers or running git on `.pl
 | `aapp offline` | — | Inspect or sync items staged in `.offline` while remote provider is unreachable. |
 | `aapp pause` | `/aapp-pause` | Emergency brake: `aapp pause hold [ shared ] [ reason "<text>" ]` quarantines work into stashes; `aapp pause status` shows it; `aapp pause resume` lifts it. |
 | `aapp release` | `/aapp-release` | Milestone release verification and changelog rollup. |
-| `aapp companion` | — | Cross-repository companion bridge across checkout/worktree/clone topologies. |
+| `aapp companion` | — | Other repositories worked on with this one: `add`, `list`, `status`, `push`, `remove`. Work inside a companion's folder follows that companion's own `.agents/AGENTS.md` and its own `aapp` commands, run there. |
 | `aapp ai` | — | Inspect or switch the attribution mode (`none`, `lax`, `strict`, `notes`). |
 
 Arguments of a verb: `aapp help <verb>`. Its refusals and effects too: `aapp help <verb> full`. Full catalog: `aapp help`.

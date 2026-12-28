@@ -98,17 +98,35 @@ sub current_plans
     return @plans;
 }
 
-# Usage     : my $ref = branch_ref('develop')
+# Usage     : my @plans = plans_in_flight($repository_dir)
+# Purpose   : The plans in flight ($doc->in_flight) of any repository, read from its .plans/current/ alone:
+#             no git call, no network.
+# Returns   : List of { id, title, status (slug), worktree (its path as recorded, or '') }, in plan order;
+#             empty for a repository without the kit.
+sub plans_in_flight
+{
+    my ($dir) = @_;
+    my @plans;
+    foreach my $file ( AAPP::Util::plan_sort( grep { -f $_ && $_ !~ m{/000-[^/]*$} } glob("\Q$dir\E/.plans/current/*.md") ) ) {
+        my $doc = AAPP::Doc::Head->plan_doc($file);
+        next if !$doc->in_flight();
+        my ($worktree) = $doc->worktree();
+        push @plans, { id => $doc->plan_id() // '', title => $doc->title_name(), status => $doc->status_slug() // '', worktree => $worktree // '' };
+    }
+    return @plans;
+}
+
+# Usage     : my $ref = branch_ref('develop' [, $repository_dir])
 # Purpose   : The ref to branch from for a name: the local branch, else the first remote-tracking one.
 # Returns   : The ref, or undef when neither exists.
 sub branch_ref
 {
-    my ($name) = @_;
+    my ( $name, $dir ) = @_;
     if ( !defined $name || $name eq '' ) {
         return;
     }
     require AAPP::Git::Refs;
-    my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ "refs/heads/$name", "refs/remotes/*/$name" ] );
+    my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ "refs/heads/$name", "refs/remotes/*/$name" ], { dir => $dir } );
     if ( $found->{"refs/heads/$name"} ) {
         return $name;
     }
@@ -116,14 +134,21 @@ sub branch_ref
     return defined $remote ? $remote =~ s{^refs/remotes/}{}r : undef;
 }
 
-# Usage     : my $branch = dev_branch()
-# Purpose   : The first aapp.devBranch candidate (default 'develop dev development') that exists.
+# Usage     : my $branch = dev_branch([$repository_dir])
+# Purpose   : The first aapp.devBranch candidate (default 'develop dev development') that exists, here or
+#             in another repository by that one's own git setting.
 # Returns   : The branch, or undef when none does.
 sub dev_branch
 {
-    my $candidates = AAPP::Config::get('aapp.devBranch') // DEFAULT_DEV_BRANCHES;
-    foreach my $name ( split( ' ', $candidates ) ) {
-        if ( defined branch_ref($name) ) {
+    my ($dir) = @_;
+    my $candidates = AAPP::Config::get('aapp.devBranch');
+    if ( defined $dir ) {
+        require AAPP::Git::Config;
+        ( undef, $candidates ) = AAPP::Git::Config::config_get( 'aapp.devBranch', { dir => $dir } );
+        $candidates = undef if $candidates eq '';
+    }
+    foreach my $name ( split( ' ', $candidates // DEFAULT_DEV_BRANCHES ) ) {
+        if ( defined branch_ref( $name, $dir ) ) {
             return $name;
         }
     }

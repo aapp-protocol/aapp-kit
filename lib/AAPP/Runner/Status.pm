@@ -22,6 +22,8 @@ use AAPP::State ();
 use AAPP::Adoption ();
 use AAPP::JSON ();
 use AAPP::Runner ();
+use AAPP::Runner::Companion ();
+use AAPP::Runner::Companion::Status ();
 use AAPP::Signing ();
 use AAPP::Util ();
 
@@ -166,6 +168,9 @@ sub run
         return AAPP::Runner::refusal($s_why) if $s_rc != RETURN_OK;
     }
 
+    # Linked repositories (the full briefing and json)
+    my $links = $is_short || $is_plans ? { companions => [], parents => [] } : _collect_links( \@notices );
+
     # Collect pillar data
     my $pause     = _collect_pause($ctx);
     my $templates = _collect_templates($ctx);
@@ -215,7 +220,7 @@ sub run
         next_action         => $next_action->{kind},
     };
 
-    my $data = _briefing_data( $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action );
+    my $data = _briefing_data( $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $links, $next_action );
     my $view;
     if ($is_json) {
         AAPP::Logger::print_msg( $_->{level} eq 'warning' ? RETURN_WARN : RETURN_OK, $_->{text}, 1 ) foreach @notices;
@@ -224,7 +229,7 @@ sub run
     } elsif ($is_plans) {
         $view = _plans_board_view( $ctx, $plans, \@notices );
     } else {
-        $view = _terminal_view( $ctx, $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action, \@notices );
+        $view = _terminal_view( $ctx, $overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $links, $next_action, \@notices );
     }
     AAPP::Logger::log_event( $COMMAND, $event_name, $telemetry_data );
     return { rc => RETURN_OK, message => '', data => $data, ( $view ? ( view => $view ) : () ) };
@@ -252,6 +257,24 @@ sub _collect_signing
     }
     push @{$notices}, map { { section => 'issues', place => 'after', level => 'warning', icon => '⚠️', text => $_ } } @lines;
     return ( RETURN_OK, '' );
+}
+
+# Usage     : my $links = _collect_links(\@notices)
+# Purpose   : The repositories linked with this one: its companions with their plans in flight, and the
+#             parents it is a companion of; where the links and this clone disagree, a notice.
+# Returns   : { companions => [ … ], parents => [ { name, path, missing }, … ] }
+sub _collect_links
+{
+    my ($notices) = @_;
+    my @companions;
+    foreach my $name ( AAPP::Runner::Companion::names() ) {
+        my $c = AAPP::Runner::Companion::Status::companion_read($name);
+        $c->{plans} = [ $c->{missing} ? () : AAPP::State::plans_in_flight( $c->{path} ) ];
+        push @companions, $c;
+    }
+    my @parents = map { { %{$_}, missing => AAPP::Runner::Companion::present( $_->{path} ) ? 0 : 1 } } AAPP::Runner::Companion::parents_of( AAPP::Paths::resolve()->{primary_root} );
+    push @{$notices}, map { { section => 'companions', place => 'after', %{$_}, ( $_->{level} eq 'warning' ? ( icon => '⚠️' ) : () ) } } AAPP::Runner::Companion::mismatches();
+    return { companions => \@companions, parents => \@parents };
 }
 
 sub _render_overview_line
@@ -890,7 +913,7 @@ sub _determine_next_action
 # Returns   : An array ref of lines.
 sub _terminal_view
 {
-    my ( $ctx, $ov, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action, $notices ) = @_;
+    my ( $ctx, $ov, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $links, $next_action, $notices ) = @_;
     my $width = $ctx->{width};
     my $frame = '=' x $width;
     my @out;
@@ -899,6 +922,7 @@ sub _terminal_view
     push @out, $frame;
     $wrap->( "🧭 AAPP Context Recovery Briefing", 2, 4 );
     $wrap->( "📍 Repo: $ctx->{root}",             2, 4 );
+    $wrap->( "🔗 Parent: $_->{name} ($_->{path})", 2, 4 ) foreach @{ $links->{parents} };
     $wrap->( _render_overview_line($ov),          2, 4 );
 
     my $t_count = scalar( @{ $templates->{drifted} } );
@@ -1019,6 +1043,7 @@ sub _terminal_view
         push @out, '';
         $wrap->( "📋 Adoption: $adoption->{open} open task(s) in $adoption->{source}", 0, 4 );
     }
+    push @out, _links_lines( $ctx, $links, $notices );
 
     push @out, '', $frame;
     if ( defined $offline ) {
@@ -1045,6 +1070,34 @@ sub _terminal_view
     }
     $wrap->( "➡️  Next Action: $next_action->{text}", 0, 4 );
     return \@out;
+}
+
+# Usage     : my @lines = _links_lines($ctx, $links, \@notices)
+# Purpose   : The companions block: each companion's folder, branch and counts, its plans in flight, then
+#             the notices about links.
+# Returns   : List of lines, empty without companions and notices.
+sub _links_lines
+{
+    my ( $ctx, $links, $notices ) = @_;
+    my $width = $ctx->{width};
+    my $home  = AAPP::Paths::resolve()->{primary_root};
+    my @out;
+    foreach my $c ( @{ $links->{companions} } ) {
+        my $path = $c->{path} =~ s{\A\Q$home\E/}{}r;
+        my $line = "• $c->{name} [$c->{mode}] $path";
+        if ( $c->{missing} ) {
+            $line .= ' (missing)';
+        } else {
+            $line .= " ($c->{branch}) · ahead $c->{ahead}, behind $c->{behind}" . ( $c->{dirty} ? " · $c->{dirty} uncommitted" : '' );
+        }
+        push @out, AAPP::Text::out_wrap( $line, 2, 4, $width );
+        foreach my $p ( @{ $c->{plans} } ) {
+            my $label = ( AAPP::Config::plan_status_render( $p->{status} ) // $p->{status} ) . ( $p->{worktree} ne '' ? " → $p->{worktree}" : '' );
+            push @out, AAPP::Text::out_wrap( "↳ $p->{id}: $p->{title} ($label)", 6, 8, $width );
+        }
+    }
+    push @out, _notice_lines( 'companions', 'after', $notices, $width );
+    return @out ? ( '', '🔗 Companions:', @out ) : ();
 }
 
 # Usage     : my $lines = _plans_board_view($ctx, $plans, \@notices)
@@ -1115,13 +1168,13 @@ sub _notice_lines
     return map { AAPP::Text::out_wrap( ( defined $_->{icon} ? "$_->{icon}  " : '' ) . $_->{text}, 2, 4, $width ) } grep { $_->{section} eq $section && $_->{place} eq $place } @{$notices};
 }
 
-# Usage     : my $data = _briefing_data($overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action)
+# Usage     : my $data = _briefing_data($overview, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $links, $next_action)
 # Purpose   : The briefing's document after the envelope (docs/reference/08-output-json.md), as ordered data.
 # Returns   : An ordered hash: overview, templates, pause, shipped, issues, plans, pickup, adoption, offline,
-#             next_action.
+#             companions, parents, next_action.
 sub _briefing_data
 {
-    my ( $ov, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $next_action ) = @_;
+    my ( $ov, $templates, $pause, $shipped, $issues, $plans, $pickup, $adoption, $offline, $links, $next_action ) = @_;
     my $pause_obj;
     if ( defined $pause ) {
         $pause_obj = _obj(
@@ -1185,7 +1238,32 @@ sub _briefing_data
         ),
         adoption    => _obj( source => _str( $adoption->{source} ), open => _num( $adoption->{open} ) ),
         offline     => $offline_obj,
+        companions  => [ map { _companion_data($_) } @{ $links->{companions} } ],
+        parents     => [ map { _obj( name => _str( $_->{name} ), path => _str( $_->{path} ), missing => $_->{missing} ? $AAPP::JSON::true : $AAPP::JSON::false ) } @{ $links->{parents} } ],
         next_action => _obj( kind => _str( $next_action->{kind} ), text => _str( $next_action->{text} ), command => _str( $next_action->{command} ) ),
+    );
+}
+
+# Usage     : my $data = _companion_data($companion)
+# Purpose   : One companion as the document gives it, with its plans in flight.
+# Returns   : An ordered hash.
+sub _companion_data
+{
+    my ($c) = @_;
+    return _obj(
+        name    => _str( $c->{name} ),
+        mode    => _str( $c->{mode} ),
+        path    => _str( $c->{path} ),
+        missing => $c->{missing} ? $AAPP::JSON::true : $AAPP::JSON::false,
+        branch  => _str( $c->{branch} ),
+        dirty   => _num( $c->{dirty} ),
+        ahead   => _num( $c->{ahead} ),
+        behind  => _num( $c->{behind} ),
+        plans   => [
+            map {
+                _obj( id => _str( $_->{id} ), title => _str( $_->{title} ), status => _str( $_->{status} ), worktree => $_->{worktree} ne '' ? _str( $_->{worktree} ) : undef )
+            } @{ $c->{plans} }
+        ],
     );
 }
 

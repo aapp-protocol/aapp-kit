@@ -2104,18 +2104,34 @@ sub gate_data
 
 # Usage     : my ($rc, $wt) = wt_request('Start Refusal', $path, $branch)
 # Purpose   : The 'worktree <path>' and 'branch <name>' a start was given (either may be undef); a plan
-#             worktree is made when a path is given or aapp.planWorktrees is on.
+#             worktree is made when a path is given, aapp.planWorktrees is on, or the start runs in a
+#             hosted companion folder, whose own branch carries no plan.
 # Returns   : (RETURN_OK, {req_path, req_branch, mode}), or (RETURN_FAIL, message).
 sub wt_request
 {
     my ( $label, $path, $branch ) = @_;
     my %wt = ( req_path => $path // '', req_branch => $branch // '', mode => 0 );
-    if ( $wt{req_path} ne '' || ( AAPP::Config::get('aapp.planWorktrees') // '' ) eq 'on' ) {
+    if ( $wt{req_path} ne '' || ( AAPP::Config::get('aapp.planWorktrees') // '' ) eq 'on' || in_hosted_companion() ) {
         $wt{mode} = 1;
     } elsif ( $wt{req_branch} ne '' ) {
         return ( RETURN_FAIL, "'branch' needs a plan worktree: set aapp.planWorktrees on, or add 'worktree <path>'." );
     }
     return ( RETURN_OK, \%wt );
+}
+
+# Usage     : if ( in_hosted_companion() ) { ... }
+# Purpose   : Whether this checkout is a companion worktree a parent project hosts: a folder below
+#             .workspace/companion/ of a parent this repository records (aapp.companionParent.<name>.path).
+# Returns   : 1 or 0.
+sub in_hosted_companion
+{
+    my $paths = AAPP::Paths::resolve();
+    my $root  = $paths->{root} // '';
+    if ( $root eq ( $paths->{primary_root} // '' ) ) {
+        return 0;
+    }
+    my @parents = map { AAPP::Config::git_get_all($_) } AAPP::Config::keys_with_prefix('aapp.companionParent.');
+    return ( grep { index( $root, "$_/.workspace/companion/" ) == 0 } @parents ) ? 1 : 0;
 }
 
 # Usage     : my ( $rc, $message ) = wt_prepare($plan_file, 'P-12', 'Start', $wt)
@@ -3726,15 +3742,15 @@ sub write_active_buffer
     return RETURN_OK;
 }
 
-# Usage     : my ( $rc, $message ) = link_kit($worktree, 'Issue', $branch)
-# Purpose   : Links .githooks, .agents, .plans and .claude from the primary checkout into a worktree
-#             (relative links), each and the worktree's top folder listed in info/exclude; a link that
-#             is already there is kept.
+# Usage     : my ( $rc, $message ) = link_kit($worktree, 'Issue', $branch [, { primary_root => $dir, common_dir => $git }])
+# Purpose   : Links .githooks, .agents, .plans and .claude from the primary checkout (this repository's,
+#             or the one given) into a worktree (relative links), each and the worktree's top folder
+#             listed in info/exclude; a link that is already there is kept.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub link_kit
 {
-    my ( $wt, $label, $branch ) = @_;
-    my $paths   = AAPP::Paths::resolve();
+    my ( $wt, $label, $branch, $repository ) = @_;
+    my $paths   = $repository // AAPP::Paths::resolve();
     my $prim    = $paths->{primary_root};
     my $exclude = "$paths->{common_dir}/info/exclude";
     File::Path::make_path( File::Basename::dirname($exclude), { error => \my $err } );
@@ -3760,10 +3776,10 @@ sub link_kit
             next;
         }
         if ( -e "$wt/$l" || -l "$wt/$l" ) {
-            return ( RETURN_FAIL, "Cannot link $l into the plan worktree: '$branch' already has $l there." );
+            return ( RETURN_FAIL, "Cannot link $l into the worktree: '$branch' already has $l there." );
         }
         if ( !symlink( $target, "$wt/$l" ) ) {
-            return ( RETURN_FAIL, "Cannot link $l into the plan worktree." );
+            return ( RETURN_FAIL, "Cannot link $l into the worktree." );
         }
     }
     return ( RETURN_OK, '' );

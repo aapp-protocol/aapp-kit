@@ -5,6 +5,8 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd             ();
+use File::Path      ();
 use AAPP::Doc::Plan ();
 use AAPP::JSON      ();
 use AAPP::Tests     ();
@@ -685,6 +687,107 @@ sub test_status_warns_unsigned_local
     foreach my $name (qw(short plans off)) {
         $self->true_or_die( output( $self, 'A220', $name ) !~ /unsigned|would not be signed/, "none in '$name'", output( $self, 'A220', $name ) );
     }
+    return 1;
+}
+
+# Usage     : my $comp = linked_pair($self, 'status-pair')
+# Purpose   : A companion repository with one plan in development, hosted by a parent project, which is
+#             entered.
+# Returns   : The companion's path; dies when a step fails.
+sub linked_pair
+{
+    my ( $self, $name ) = @_;
+    $self->fresh_repo("$name-comp");
+    my $comp = Cwd::getcwd();
+    AAPP::Tests::plan_write( '.plans/current/P4-lens.md', AAPP::Tests::plan_fixture( 'Plan P-4: Lens Work', [ 'Plan ID' => 'P-4', Status => '⚡ In Development', Base => 'main', Worktree => '.workspace/P4 (plan/P4-lens)' ] ) );
+    AAPP::Tests::plan_write( '.plans/current/P5-idle.md', AAPP::Tests::plan_fixture( 'Plan P-5: Idle', [ 'Plan ID' => 'P-5', Status => '🔷 Frozen', Base => 'none' ] ) );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: plans' );
+    $self->fresh_repo("$name-parent");
+    my $r = $self->verb_call( 'companion', 'add', 'lens', $comp );
+    die AAPP::Tests::where() . ": companion add exited $r->{exit}\n" . AAPP::Tests::output_text($r) if $r->{exit} != 0;
+    return $comp;
+}
+
+sub test_status_shows_companions
+{
+    my ($self) = @_;
+    my $comp = linked_pair( $self, 'status-pair' );
+    my $root = Cwd::getcwd();
+    AAPP::Tests::write_text( '.workspace/companion/lens/draft.txt', "draft\n" );
+    my $mark = "$self->{scratch}/companion-hook.$$";
+    AAPP::Tests::write_text( "$self->{scratch}/hook.$$.sh", "#!/bin/sh\necho ran >> '$mark'\n" );
+    chmod( 0755, "$self->{scratch}/hook.$$.sh" );
+    $self->ok_cmd( 'git', 'config', 'aapp.allowLocalHooks', 'true' );
+    $self->ok_cmd( 'git', 'config', 'aapp.hook.post-companion-status', "$self->{scratch}/hook.$$.sh" );
+
+    my $r   = $self->verb_call('status');
+    my $out = flat( $r->{out} );
+    $self->eq_or_die( $r->{exit}, 0, 'status exits 0: ' . $r->{err} );
+    $self->match_or_die( $out, qr{Companions:.*lens \[worktree\] \.workspace/companion/lens \(companion/status-pair-parent\) · ahead 0, behind 0 · 1 uncommitted}, 'the companion, its folder, branch and counts' );
+    $self->match_or_die( $out, qr{P-4: Lens Work \(⚡ In Development → \.workspace/P4\)}, 'its plan in development' );
+    $self->true_or_die( index( $out, 'P-5: Idle' ) < 0, 'not its frozen plan', $out );
+    $self->true_or_die( !-e $mark, 'no post-companion-status hook ran' );
+    $self->true_or_die( !( grep { $_->{command} eq 'companion' } @{ $r->{events} } ), 'and no companion event is logged' );
+    $self->true_or_die( index( $self->verb_call( 'status', $_ )->{out}, 'Companions:' ) < 0, "none in '$_'" ) foreach qw(short plans);
+    my ( undef, $doc ) = AAPP::JSON::decode( $self->verb_call( 'status', 'json' )->{out} );
+    my $c = $doc->{companions}[0];
+    $self->eq_or_die( join( '|', @{$c}{qw(name mode path branch dirty ahead behind)} ), "lens|worktree|$root/.workspace/companion/lens|companion/status-pair-parent|1|0|0", 'the same in the JSON' );
+    $self->eq_or_die( join( '|', map { @{$_}{qw(id title status worktree)} } @{ $c->{plans} } ), 'P-4|Lens Work|in-development|.workspace/P4', 'its plans too' );
+
+    $self->ok_cmd( 'git', 'config', 'aapp.hook.post-companion-status', "$self->{scratch}/hook.$$.sh" );
+    $self->verb_call( 'companion', 'status' );
+    $self->true_or_die( -e $mark, 'aapp companion status still runs the hook' );
+    return 1;
+}
+
+sub test_status_shows_parent
+{
+    my ($self) = @_;
+    my $comp = linked_pair( $self, 'status-up' );
+    my $root = Cwd::getcwd();
+    foreach my $dir ( $comp, "$root/.workspace/companion/lens" ) {
+        $self->in_dir(
+            $dir,
+            sub {
+                my $out = flat( $self->verb_call('status')->{out} );
+                $self->match_or_die( $out, qr{Parent: status-up-parent \(\Q$root\E\)}, "the parent's name and path, asked in $dir" );
+                my ( undef, $doc ) = AAPP::JSON::decode( $self->verb_call( 'status', 'json' )->{out} );
+                $self->eq_or_die( join( '|', map { @{$_}{qw(name path)} } @{ $doc->{parents} } ), "status-up-parent|$root", 'the same in the JSON' );
+            }
+        );
+    }
+    my $out = $self->verb_call('status')->{out};
+    $self->true_or_die( index( $out, 'Parent:' ) < 0, 'none in a repository without a parent', $out );
+    return 1;
+}
+
+sub test_status_companion_mismatch
+{
+    my ($self) = @_;
+    my $comp = linked_pair( $self, 'status-gone' );
+    my $root = Cwd::getcwd();
+    AAPP::Tests::write_text( '.agents/PROJECT.MD',      "# Rules\n\n## Companions\n\n* **Companion:** far\n" );
+    AAPP::Tests::write_text( "$comp/.agents/PROJECT.MD", "# Rules\n\n## Companions\n\n* **Companion Parent:** upstream\n" );
+    my $r   = $self->verb_call('status');
+    my $out = flat( $r->{out} );
+    $self->eq_or_die( $r->{exit}, 0, 'a mismatch is no failure' );
+    $self->match_or_die( $out, qr/'far'[^.]*not linked here[^.]*: aapp companion add far <path>/, 'a companion the project names and this clone lacks' );
+    $self->true_or_die( $out !~ /companion remove far/, 'remove is never suggested for it', $out );
+    $self->in_dir( $comp, sub {
+        my $there = flat( $self->verb_call('status')->{out} );
+        $self->match_or_die( $there, qr/'upstream'[^.]*not linked here/, 'the companion says so of a parent' );
+        $self->true_or_die( $there !~ /companion remove/, 'without remove', $there );
+    } );
+    File::Path::remove_tree('.workspace/companion/lens');
+    $r   = $self->verb_call('status');
+    $out = flat( $r->{out} );
+    $self->eq_or_die( $r->{exit}, 0, 'nor is a missing folder' );
+    $self->match_or_die( $out, qr/'lens'.*missing.*aapp companion add lens <new-path>.*aapp companion remove lens/, 'a missing folder names both ways out' );
+    rename( $root, "$root.moved" ) or die "cannot move $root: $!\n";
+    chdir($comp) or die "cannot enter $comp: $!\n";
+    $out = flat( $self->verb_call('status')->{out} );
+    $self->match_or_die( $out, qr/parent 'status-gone-parent'.*missing/i, 'a parent that moved is a warning in the companion' );
     return 1;
 }
 

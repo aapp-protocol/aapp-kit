@@ -74,7 +74,7 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp issue log <sev> <type> [ file <path> [ file <path> ]... ] [ branch <name> ] [ note "<text>" ] "<symptom>"` | **✅ Yes** | Log an issue: the id (the tracker's, or the kit's counter) and the row in `ISSUES.md`, one commit (no road-map line; queue with `aapp issue queue`); `<sev>` as the kit writes it (`High`), `<type>` one word of `aapp.issueTypes` as the list writes it (default `CORE`); `note` is kept outside Git |
 | `aapp issue close <id> [ sha <sha> ] [ summary "<text>" ]` \| `list [ <n> \| all ] [ confirm ]` \| `list note <num>` | **✅ Yes** | Close an issue; list the open ones (syncing with a provider that lists); show one with its description and notes |
 | `aapp issue note <num> "<text>"` | **✅ Yes** | Add a note to an issue (never committed) |
-| `aapp companion ( add \| list \| status \| push \| remove ) …` | **✅ Yes** | Cross-repo bridge across 3 topologies (`checkout`, `worktree`, `clone`); delegates write guards per G1; bounded push & offline status |
+| `aapp companion ( add \| list \| status \| push \| remove ) …` | **✅ Yes** | Other repositories worked on with this one: an AAPP repository is hosted as a linked worktree, others as `checkout`, `worktree` or `clone`; a companion's own guard decides writes in it; `aapp status` shows companions and parents |
 
 AI agent counterparts: `/aapp-status`, `/aapp-digest [idea]`, `/aapp-freeze [plan]`, `/aapp-start [plan]`, `/aapp-done [plan]`, `/aapp-pause [reason]`, `/aapp-release`, `/aapp-plan` (and `/plan`), `/aapp-tdd [plan]`.
 
@@ -93,10 +93,10 @@ Plans are `P-[num]`, issues are `#[num]`. `aapp freeze P-9`, `aapp freeze 9`, an
 | `aapp pause hold [ shared ] [ reason "<text>" ]` | Emergency brake: quarantine in-flight changes into stashes across worktrees |
 | `aapp pause status` | Show whether the project is paused, and the pause |
 | `aapp pause resume` | Disengage brake, verify commit drift, and restore stashes by SHA |
-| `aapp companion add <name> ( <path> [ worktree ] \| <url> )` | Register checkout, dedicated non-AAPP worktree, or clone under `.workspace/companion/` |
-| `aapp companion status [ <name> ]` | Offline telemetry: active branch, dirty count, ahead/behind vs upstream, last fetch |
+| `aapp companion add <name> ( <path> [ worktree ] \| <url> ) [ track ] [ parent <parent-name> ]` | AAPP repository: hosted at `.workspace/companion/<name>` on `companion/<parent-name>`, cut from its development branch, kit linked. Others: checkout, worktree or clone. `track`: names in `.agents/PROJECT.MD` |
+| `aapp companion status [ <name> ]` | Offline telemetry: active branch, dirty count, ahead/behind vs upstream (hosted: vs its development branch), last fetch |
 | `aapp companion push <name>` | Bounded push: delegates to companion's upstream tracking branch (refuses dirty) |
-| `aapp companion remove <name> [ force ]` | Unlinks checkout, or cleans worktree/clone (guards unpushed commits unless force) |
+| `aapp companion remove <name> [ force ]` | Unlinks checkout, or cleans worktree/clone (guards uncommitted files and unpushed commits, hosted: commits not landed, unless force) |
 | `aapp companion list` | List all registered companion repositories, modes, and paths |
 
 ---
@@ -177,7 +177,7 @@ Every setting, with its default and every value it accepts, is in the [Configura
 | [Offline](docs/reference/03-configuration-matrix.md#offline) | `offlineEnabled`, `offlineOnly`, `offlineIdOffset` |
 | [Status & Output](docs/reference/03-configuration-matrix.md#status--output) | `statusOutputWidth`, `statusItemsMax`, `statusTextMax`, `jsonLocalPath` |
 | [Release & Templates](docs/reference/03-configuration-matrix.md#release--templates) | `tagPrefix`, `initialVersion`, `releaseBranch`, `testCommand` |
-| [Companion](docs/reference/03-configuration-matrix.md#companion) | `companion.<name>.path`, `companion.<name>.mode` (written by `aapp companion`) |
+| [Companion](docs/reference/03-configuration-matrix.md#companion) | `companion.<name>.path`, `companion.<name>.mode`, `companion.<name>.root`, `companionParent.<name>.path` (written by `aapp companion`) |
 | [Logging](docs/reference/03-configuration-matrix.md#logging) | `logFile` |
 
 All keys take the `aapp.` prefix: `git config aapp.planWorktrees on`.

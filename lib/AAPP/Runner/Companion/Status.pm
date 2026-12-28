@@ -43,18 +43,28 @@ sub run
 }
 
 # Usage     : my $c = companion_state($name)
-# Purpose   : One companion's state, its metrics read offline; logs its status event.
-# Returns   : { name, mode, path, missing, branch, ahead, behind, dirty, fetched }
+# Purpose   : One companion's state for 'aapp companion status': read, then its status event and hook.
+# Returns   : What companion_read gives.
 sub companion_state
+{
+    my ($name) = @_;
+    my $c = companion_read($name);
+    AAPP::Runner::Companion::observed( 'status', $name, $c->{mode}, $c->{path}, $c ) if !$c->{missing};
+    return $c;
+}
+
+# Usage     : my $c = companion_read($name)
+# Purpose   : One companion's state, its metrics read offline; no event, no hook ('aapp status' reads it).
+# Returns   : { name, mode, path, missing, branch, ahead, behind, dirty, fetched }
+sub companion_read
 {
     my ($name) = @_;
     my $path = AAPP::Runner::Companion::git_config("aapp.companion.$name.path");
     my $mode = AAPP::Runner::Companion::git_config("aapp.companion.$name.mode") || 'unknown';
-    if ( !-d $path ) {
+    if ( !AAPP::Runner::Companion::present($path) ) {
         return { name => $name, mode => $mode, path => $path, missing => 1, branch => '', ahead => 0, behind => 0, dirty => 0, fetched => '' };
     }
-    my $m = AAPP::Runner::Companion::metrics($path);
-    AAPP::Runner::Companion::observed( 'status', $name, $mode, $path, $m );
+    my $m = AAPP::Runner::Companion::metrics( $path, AAPP::Runner::Companion::landing_ref($name) );
     return {
         name    => $name,
         mode    => $mode,

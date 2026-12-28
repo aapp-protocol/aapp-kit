@@ -69,7 +69,9 @@ sub fixture
     save( $self, 'listall.json', 'issue', 'list', 'all', 'json' );
     AAPP::Tests::write_text( "$common/aapp_paused",
         '{"reason": "Away", "timestamp": "2026-10-16T10:00:00Z", "snapshot": {"stashes": [{"worktree": "' . Cwd::getcwd() . '", "branch": "develop"}]}}' . "\n" );
+    linked_repositories($self);
     save( $self, 'paused.json', 'status', 'json' );
+    $self->ok_cmd( 'git', 'config', '--unset', $_ ) foreach qw(aapp.companion.demo.path aapp.companion.demo.mode aapp.companionParent.above.path);
     unlink("$common/aapp_paused") or die "cannot remove the pause buffer: $!\n";
     $self->ok_cmd( 'git', 'config', 'aapp.statusItemsMax', 'none' );
     my $r = save( $self, 'error.json', 'status', 'json' );
@@ -80,6 +82,23 @@ sub fixture
     File::Path::make_path( 'pickup-project', 'plan-project' );
     $self->in_dir( 'pickup-project', sub { pickup_documents( $self, $here ) } );
     $self->in_dir( 'plan-project',   sub { plan_documents( $self, $here ) } );
+    return 1;
+}
+
+# Usage     : linked_repositories($self)
+# Purpose   : A companion with one plan in development and a parent, registered in this repository, for
+#             the documents that list them.
+# Returns   : 1
+sub linked_repositories
+{
+    my ($self) = @_;
+    my $comp = "$self->{scratch}/json-companion.$$";
+    File::Path::make_path("$comp/.plans/current");
+    $self->in_dir( $comp, sub { $self->init_repo(); } );
+    AAPP::Tests::plan_write( "$comp/.plans/current/P3-demo.md", AAPP::Tests::plan_fixture( 'Plan P-3: Demo', [ 'Plan ID' => 'P-3', Status => '⚡ In Development', Base => 'main' ] ) );
+    $self->ok_cmd( 'git', 'config', 'aapp.companion.demo.path',        $comp );
+    $self->ok_cmd( 'git', 'config', 'aapp.companion.demo.mode',        'checkout' );
+    $self->ok_cmd( 'git', 'config', 'aapp.companionParent.above.path', $comp );
     return 1;
 }
 
@@ -269,6 +288,10 @@ sub test_fields_match_reference
     $issue->( $_, 'issue list.issues[]' )    for @{ $ls->{issues} };
     $issue->( $_, 'status.issues.queue[]' )  for @{ $st->{issues}{queue} };
     $check->( "status.$_", $st->{$_}, "status.$_" ) for qw(overview templates pause shipped issues plans pickup adoption offline next_action);
+    $self->true_or_die( @{ $st->{companions} } == 1 && @{ $st->{companions}[0]{plans} } == 1 && @{ $st->{parents} } == 1, 'the document lists the linked repositories' );
+    $check->( 'status.companions[]', $_, 'companions[]' ) for @{ $st->{companions} };
+    $check->( 'status.companions[].plans[]', $_, 'companions[].plans[]' ) for map { @{ $_->{plans} } } @{ $st->{companions} };
+    $check->( 'status.parents[]', $_, 'parents[]' ) for @{ $st->{parents} };
     $check->( 'status.templates.drifted[]', $_, 'drifted[]' ) for @{ $st->{templates}{drifted} };
     if ( $st->{pause} ) {
         $check->( 'status.pause.stashes[]', $_, 'stashes[]' ) for @{ $st->{pause}{stashes} };

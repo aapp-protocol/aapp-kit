@@ -59,7 +59,7 @@ A target or keyword is taken by one of four counts: `one` (exactly one), `option
 ```text
 aapp status [ short | plans ]
 ```
-- *(no argument)*: the four-pillar briefing: Shipped (unreleased changelog), Issues (work queue, then the count of the rest), Plans (the plans queue, active plans, groups with their members, the queued members first in the queue's order) and Pickup (ideas), then the adoption tasks and the next action. The Overview's Roadmap names the first three plans of the queue.
+- *(no argument)*: the four-pillar briefing: Shipped (unreleased changelog), Issues (work queue, then the count of the rest), Plans (the plans queue, active plans, groups with their members, the queued members first in the queue's order) and Pickup (ideas), then the adoption tasks, the companions with their plans in flight and the next action. In a companion the header names each parent; a link the project rules name and this clone lacks, or a folder that is gone, is reported ([17. Companion Development](17-companion-development.md#6-status-and-push)). The Overview's Roadmap names the first three plans of the queue.
 - `short`: one line.
 - `plans`: the plan board and queue.
 - `json` (last): the briefing as one JSON document ([08. JSON Output](08-output-json.md)); not with `short` or `plans`.
@@ -326,12 +326,15 @@ Settings: [Offline](03-configuration-matrix.md#offline).
 
 ### `aapp companion`
 ```text
-aapp companion add <name> ( <path> [ worktree ] | <url> )
+aapp companion add <name> ( <path> [ worktree ] | <url> ) [ track ] [ parent <parent-name> ]
 aapp companion list
 aapp companion status [ <name> ]
 aapp companion push <name>
 aapp companion remove <name> [ force ]
 ```
+- `add`: hosts an AAPP repository under `.workspace/companion/<name>`, with its own rules, plans and guard; registers any other repository where it is, as a worktree, or as a clone. `track` also names the link in `.agents/PROJECT.MD`; `parent <parent-name>` sets the name an AAPP companion knows this project by.
+- `status`: branch, uncommitted files, ahead and behind, offline; `push`: to the companion's upstream; `remove`: refuses work that would be lost, unless `force`.
+
 Registers other repositories worked on together with this one: [17. Companion Development](17-companion-development.md). A bare `aapp companion` answers one line: its words and `see 'aapp help companion'`.
 
 ### `aapp test`

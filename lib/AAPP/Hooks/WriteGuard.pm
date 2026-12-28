@@ -322,10 +322,11 @@ sub run
 
     # 2c. External Path Allowlist
     if ( !$is_same_repo ) {
-        # Check companion repositories (G1 delegation)
+        # Check companion repositories (G1 delegation): their folder, and a hosted one's primary checkout,
+        # where its plan worktrees are
         my $companions = join( "\n",
             map { my $k = $_; map {"$k $_"} AAPP::Config::git_get_all($k) }
-            grep {/\.path$/} AAPP::Config::keys_with_prefix('aapp.companion.') );
+            grep {/\.(?:path|root)$/} AAPP::Config::keys_with_prefix('aapp.companion.') );
         foreach my $c_entry ( split( /\n/, $companions ) ) {
             $c_entry =~ s/^\s+|\s+$//g;
             next if $c_entry eq '';
@@ -334,6 +335,8 @@ sub run
             my $canon_c = canonicalize_path($c_path);
             if ( $canonical_target eq $canon_c || index( $canonical_target, "$canon_c/" ) == 0 ) {
                 my $c_guard = "$canon_c/.githooks/blast-radius-guard";
+                # A primary checkout is open only through its own guard
+                next if $k =~ /\.root$/ && !-x $c_guard;
                 if ( -x $c_guard ) {
                     my $rc;
                     if ( $raw_input ne '' ) {
