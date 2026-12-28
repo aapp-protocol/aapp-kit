@@ -6,7 +6,7 @@
 * **Changelog:** Added: `aapp.issueAutoClose` (default `false`), which tells an unattended runner whether it may close a reviewed issue fix itself
 * **Commit Mode:** atomic
 * **Changelog Mode:** plan
-* **Status:** 🏁 Implemented
+* **Status:** ⚡ In Development
 * **Base:** `29a3fb13` (develop)
 * **Worktree:** .workspace/P258 (plan/P258-issue-auto-close)
 * **Commits:** none
@@ -61,7 +61,7 @@ A program that works through queued issues unattended needs to know whether it m
 ### Phase 2: Documentation & Verification
 - [x] Task 2.1: Document the accessor and its test in `lib/docs/core/config.md`; add the setting to "Issues & Fixes" in `docs/reference/03-configuration-matrix.md` and to its row in `CHEATSHEET.md`.
 - [x] Task 2.2: Add the setting to "Issue Fix Safeguards & Size Limits" in `ARCHITECTURE.md` and the accessor to the `Config.pm` entry in `.agents/CODEMAP.md`.
-- [x] Task 2.3: Run `aapp test config`, then the full `aapp test`; all pass.
+- [ ] Task 2.3: Run `aapp test config`, then the full `aapp test`; all pass.
 
 ---
 
