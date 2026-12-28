@@ -6,7 +6,7 @@
 * **Changelog:** Changed: `aapp companion add` hosts an AAPP repository as a linked worktree under `.workspace/companion/<name>`, known to both repositories; `aapp status` shows companions and parents
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `0c76f75d` (develop)
 * **Worktree:** .workspace/P260 (plan/P260-companion-redesign)
 * **Commits:** `8226cade`
@@ -133,7 +133,7 @@ This plan redesigns companion repositories so that working on a companion from a
 - [x] Task 3.1: Update and add all §2.5 test cases in `t/verb/companion.t`, `t/verb/status.t` and `t/core/output_json.t`.
 - [x] Task 3.2: Update `lib/docs/verbs/companion.md`, `lib/docs/verbs/status.md`, `lib/docs/verbs/plan.md`, `MANUAL.md`, `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/17-companion-development.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/08-output-json.md`, and `CHEATSHEET.md`.
 - [x] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` for the generalized kit-link helper, companion guard delegation, and status integration.
-- [ ] Task 3.4: Run the changed test files, then the full `aapp test`, on the committed work; verify `CHANGELOG.md`.
+- [x] Task 3.4: Run the changed test files, then the full `aapp test`, on the committed work; verify `CHANGELOG.md`.
 
 ---
 
