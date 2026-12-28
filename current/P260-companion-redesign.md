@@ -174,6 +174,7 @@ This plan redesigns companion repositories so that working on a companion from a
 
 ### Amendments
 - **DEV-1** 2026-12-28 · `lib/AAPP/Runner/Companion/Add.pm` · track with a URL source is not refused: it records the parent's Companion line as for every non-AAPP companion, as the answer to Question 4 says.
+- **DEV-2** 2026-12-28 · `lib/AAPP/Runner/Status.pm` · One repository can be the companion of several parents, so aapp status prints one Parent: line per parent and status json holds a list, parents, not one parent field.
 
 ---
 
