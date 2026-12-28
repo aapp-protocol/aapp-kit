@@ -117,22 +117,22 @@ This plan redesigns companion repositories so that working on a companion from a
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Shared Helpers (Kit Links, Active Plans Reader, Guard Delegation)
-- [ ] Task 1.1: Generalize `link_kit` in `lib/AAPP/Plan.pm` to accept explicit `$primary_root` and `$common_dir`.
-- [ ] Task 1.2: Add a folder-taking active-plans reader in `lib/AAPP/State.pm` for offline inspection of a companion's `.plans/current/`, and an optional folder for the development-branch lookup (`lib/AAPP/State.pm`, `lib/AAPP/Issue.pm`).
-- [ ] Task 1.3: Update `lib/AAPP/Hooks/WriteGuard.pm` so companion guard delegation covers both the hosted worktree path and the companion's primary root (covering `<companion-primary>/.workspace/P<n>`).
-- [ ] Task 1.4: Update `wt_request` in `lib/AAPP/Plan.pm` so `start` and `freeze-start` from a hosted companion worktree always create a plan worktree; test in `t/verb/plan/start.t`.
+- [x] Task 1.1: Generalize `link_kit` in `lib/AAPP/Plan.pm` to accept explicit `$primary_root` and `$common_dir`.
+- [x] Task 1.2: Add a folder-taking active-plans reader in `lib/AAPP/State.pm` for offline inspection of a companion's `.plans/current/`, and an optional folder for the development-branch lookup (`lib/AAPP/State.pm`, `lib/AAPP/Issue.pm`).
+- [x] Task 1.3: Update `lib/AAPP/Hooks/WriteGuard.pm` so companion guard delegation covers both the hosted worktree path and the companion's primary root (covering `<companion-primary>/.workspace/P<n>`).
+- [x] Task 1.4: Update `wt_request` in `lib/AAPP/Plan.pm` so `start` and `freeze-start` from a hosted companion worktree always create a plan worktree; test in `t/verb/plan/start.t`.
 
 ### Phase 2: Companion Add / Remove / Status & Main Briefing
-- [ ] Task 2.1: Add `.agents/PROJECT.MD` `## Companions` reader/writer (editing only that section, refusing dirty `PROJECT.MD`), `<parent-name>` normalizer/collision check, and mismatch detector in `lib/AAPP/Runner/Companion.pm`.
-- [ ] Task 2.2: Update `lib/AAPP/Runner/Companion/Add.pm` to host AAPP repos at `<parent-primary>/.workspace/companion/<name>` on `companion/<parent-name>` (cut/ff from companion's dev branch), link kit folders, write two-way git config, handle opt-in `track` + `parent <name>`, and roll back cleanly on failure.
-- [ ] Task 2.3: Update `lib/AAPP/Runner/Companion/Remove.pm` to count `<dev-branch>..HEAD` for hosted companions, delete clean `companion/<parent-name>` (keep & name under `force`), unset both git configs, and clean tracked `PROJECT.MD` lines if present.
-- [ ] Task 2.4: Split side-effect-free `companion_read` from `post-companion-status` in `lib/AAPP/Runner/Companion/Status.pm`, and render the parent `Companions` block, companion `Parent:` line, and mismatch notices in `lib/AAPP/Runner/Status.pm` (text & JSON).
-- [ ] Task 2.5: Add the companion working-rules sentence to `templates/seeds/AGENTS.md`.
+- [x] Task 2.1: Add `.agents/PROJECT.MD` `## Companions` reader/writer (editing only that section, refusing dirty `PROJECT.MD`), `<parent-name>` normalizer/collision check, and mismatch detector in `lib/AAPP/Runner/Companion.pm`.
+- [x] Task 2.2: Update `lib/AAPP/Runner/Companion/Add.pm` to host AAPP repos at `<parent-primary>/.workspace/companion/<name>` on `companion/<parent-name>` (cut/ff from companion's dev branch), link kit folders, write two-way git config, handle opt-in `track` + `parent <name>`, and roll back cleanly on failure.
+- [x] Task 2.3: Update `lib/AAPP/Runner/Companion/Remove.pm` to count `<dev-branch>..HEAD` for hosted companions, delete clean `companion/<parent-name>` (keep & name under `force`), unset both git configs, and clean tracked `PROJECT.MD` lines if present.
+- [x] Task 2.4: Split side-effect-free `companion_read` from `post-companion-status` in `lib/AAPP/Runner/Companion/Status.pm`, and render the parent `Companions` block, companion `Parent:` line, and mismatch notices in `lib/AAPP/Runner/Status.pm` (text & JSON).
+- [x] Task 2.5: Add the companion working-rules sentence to `templates/seeds/AGENTS.md`.
 
 ### Phase 3: Tests & Documentation
-- [ ] Task 3.1: Update and add all §2.5 test cases in `t/verb/companion.t`, `t/verb/status.t` and `t/core/output_json.t`.
-- [ ] Task 3.2: Update `lib/docs/verbs/companion.md`, `lib/docs/verbs/status.md`, `lib/docs/verbs/plan.md`, `MANUAL.md`, `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/17-companion-development.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/08-output-json.md`, and `CHEATSHEET.md`.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` for the generalized kit-link helper, companion guard delegation, and status integration.
+- [x] Task 3.1: Update and add all §2.5 test cases in `t/verb/companion.t`, `t/verb/status.t` and `t/core/output_json.t`.
+- [x] Task 3.2: Update `lib/docs/verbs/companion.md`, `lib/docs/verbs/status.md`, `lib/docs/verbs/plan.md`, `MANUAL.md`, `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/17-companion-development.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/08-output-json.md`, and `CHEATSHEET.md`.
+- [x] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` for the generalized kit-link helper, companion guard delegation, and status integration.
 - [ ] Task 3.4: Run the changed test files, then the full `aapp test`, on the committed work; verify `CHANGELOG.md`.
 
 ---
