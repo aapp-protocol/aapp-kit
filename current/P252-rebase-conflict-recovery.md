@@ -80,24 +80,19 @@ Steps 1 (`resume`) and 3 go on to step 4. So the Base line never names a commit 
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 
-### Required Tests
-Task 1.1
-- `t/core/git/tree.t::test_rebase_keep_continue_abort` (new)
+### 🧪 Required Tests (Failure & Boundary Assertions)
+> Each new or altered assertion is seen failing before its task's code; the number is its task.
 
-Task 1.2
-- `t/core/rebase.t::test_kept_conflict_names_lines_and_commits` (new)
-- `t/core/rebase.t::test_resume_refuses_unmerged_then_finishes` (new)
-- `t/core/rebase.t::test_give_up_restores_branch_and_work` (new)
-- `t/core/rebase.t::test_rebase_conflict_leaves_branch_and_work` (altered)
-
-Task 2.1
-- `t/verb/plan/rebase.t::test_rebase_conflict_waits_then_finishes` (new)
-- `t/verb/plan/rebase.t::test_rebase_parent_moved_while_waiting` (new)
-- `t/verb/plan/rebase.t::test_rebase_abort_undoes_waiting_rebase` (new)
-- `t/core/worktree_hooks.t::test_plan_worktree_commit_record_follows_rewrites` (altered)
-
-Task 2.2
-- `t/verb/issue.t::test_close_rebase_conflict_names_commands` (new)
+- [ ] `t/core/git/tree.t::test_rebase_keep_continue_abort` -> asserts a kept conflict waits, continue stops at the next one or finishes, abort restores the tip (1.1)
+- [ ] `t/core/rebase.t::test_kept_conflict_names_lines_and_commits` -> asserts the message names marker lines, files without markers and the parent's commits (1.2)
+- [ ] `t/core/rebase.t::test_resume_refuses_unmerged_then_finishes` -> asserts an unmerged file is refused; once staged the rebase ends and the work is back (1.2)
+- [ ] `t/core/rebase.t::test_give_up_restores_branch_and_work` -> asserts the branch is at its tip and the work is back (1.2)
+- [ ] `t/core/rebase.t::test_rebase_conflict_leaves_branch_and_work` -> asserts altered: the undone rebase names the parent's commits too (1.2)
+- [ ] `t/verb/plan/rebase.t::test_rebase_conflict_waits_then_finishes` -> asserts two conflicting commits are resolved in two runs, Base at the parent (2.1)
+- [ ] `t/verb/plan/rebase.t::test_rebase_parent_moved_while_waiting` -> asserts Base names a commit the branch holds (2.1)
+- [ ] `t/verb/plan/rebase.t::test_rebase_abort_undoes_waiting_rebase` -> asserts branch and work are restored; refused with no rebase in progress (2.1)
+- [ ] `t/core/worktree_hooks.t::test_plan_worktree_commit_record_follows_rewrites` -> asserts altered: the record holds the new commits after a continued rebase (2.1)
+- [ ] `t/verb/issue.t::test_close_rebase_conflict_names_commands` -> asserts the refusal names the git commands and the retry, both branches unchanged (2.2)
 
 ### Phase 1: The modules
 - [ ] Task 1.1: `AAPP::Git::Tree`: `keep`, `commit`, `rebase_continue`, `rebase_abort`. The test, seen failing first: a kept conflict is in progress; continue stops at the next conflict with the same hash; a commit emptied by its resolution is dropped; abort puts the branch at its tip. Checked unchanged: `test_squash_merge_rebase`.
@@ -144,6 +139,15 @@ Task 2.2
 - [ ] `templates/skills/aapp-done/SKILL.md` -> A conflict before `done`.
 - [ ] `ARCHITECTURE.md` -> The rebase section and the `Rebase.pm` line.
 - [ ] `.agents/CODEMAP.md` -> The `Rebase.pm` and `Git` entries.
+
+### 🧪 Required Test Files
+> Test files that must prove this plan's failure cases. Frozen with the blast radius.
+
+- [ ] `t/core/git/tree.t`
+- [ ] `t/core/rebase.t`
+- [ ] `t/verb/plan/rebase.t`
+- [ ] `t/core/worktree_hooks.t`
+- [ ] `t/verb/issue.t`
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Plan.pm` -> `done` keeps undoing a conflicting automatic rebase.
