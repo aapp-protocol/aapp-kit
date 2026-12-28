@@ -242,6 +242,19 @@ sub test_init_confinement
     return 1;
 }
 
+sub test_init_refuses_home_from_subfolder
+{
+    my ($self) = @_;
+    my $home = project( $self, 't_home_repo' );
+    File::Path::make_path("$home/new/app");
+    my $r = run_in( $self, "$home/new/app", { HOME => $home }, 'aapp', 'init' );
+    $self->eq_or_die( $r->{exit}, 1, 'refused below the home repository', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/\Q$home\E' holds your home folder.*git init/s, 'names the root and the way out' );
+    $self->true_or_die( !-e "$home/$_", "no $_ written" ) for qw(.plans .gitignore);
+    $self->eq_or_die( run_in( $self, $home, { HOME => $home }, 'aapp', 'init' )->{exit}, 0, 'runs from the root itself' );
+    return 1;
+}
+
 sub test_agents_protocol_block_adopt_upgrade_migrate
 {
     my ($self) = @_;

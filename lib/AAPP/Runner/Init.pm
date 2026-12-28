@@ -153,7 +153,8 @@ sub _touch
 
 # Usage     : my ($rc, $c_or_message) = _context()
 # Purpose   : The repository and kit paths init works with, after the checks that refuse: an
-#             uninstalled kit initializing another repository, a linked worktree, a detached HEAD.
+#             uninstalled kit in another repository, the home repository from another folder, a
+#             linked worktree, a detached HEAD.
 # Returns   : (RETURN_OK, hash ref: root, base, templates, lib, version, branch), or (RETURN_FAIL, $message).
 sub _context
 {
@@ -173,7 +174,12 @@ sub _context
     if ( ( $ENV{AAPP_RUNTIME} // '' ) ne 'installed' && $phys_base ne $phys_root ) {
         return ( RETURN_FAIL, 'AAPP must be installed globally before initializing projects. Run: ./aapp install' );
     }
-    my $p = AAPP::Paths::resolve();
+    my $home = AAPP::Paths::home_dir() // '';
+    $home = Cwd::realpath($home) // $home if $home ne '';
+    if ( index( "$home/", $phys_root =~ s{/*\z}{/}r ) == 0 && ( Cwd::realpath('.') // '' ) ne $phys_root ) {
+        return ( RETURN_FAIL, "The repository '$root' holds your home folder. For a project of its own, run 'git init' in its folder first; to set up '$root' itself, run aapp init there." );
+    }
+    my $p =AAPP::Paths::resolve();
     my ( $git_dir, $common ) = ( $p->{git_dir} // '', $p->{common_dir} // '' );
     if ( !defined $p->{root} || ( Cwd::realpath( $p->{root} ) // '' ) ne $phys_root ) {
         ( undef, $git_dir ) = AAPP::Git::git_dir( { dir => $root } );

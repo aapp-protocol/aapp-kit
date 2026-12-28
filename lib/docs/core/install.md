@@ -7,6 +7,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_help_aliases` -> `aapp -h` and `aapp --help` (aliases in `lib/aliases.tsv`) print the catalog
 - `t/core/install.t::test_update_alias_runs_upgrade` -> `aapp update` runs `upgrade` through the alias table
 - `t/core/install.t::test_init_confinement` -> an uninstalled kit clone initializes itself, refuses another project, and `init` outside a repository fails at the front door
+- `t/core/install.t::test_init_refuses_home_from_subfolder` -> where the repository root is the home folder or holds it, `init` run from another folder is refused, naming the root and `git init`, nothing written; run from the root itself it works
 - `t/core/install.t::test_agents_protocol_block_adopt_upgrade_migrate` -> `init` appends the protocol block to an unmanaged `AGENTS.md`, upgrades an old block in place keeping the rules around it, moves a root `AGENTS.md` into `.agents/`, and keeps root anchors
 - `t/core/install.t::test_init_installs_hook_engines` -> `init` installs the kit's hooks beside a custom `pre-commit`, wiring it in; no shell library is copied into `.githooks/`, and a kit missing a hook engine fails loudly naming the OS
 - `t/core/install.t::test_claude_settings_merged` -> `init` writes the guard into `.claude/settings.json`, merging into existing settings without duplicates
