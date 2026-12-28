@@ -103,7 +103,7 @@ A plan started before this lands keeps running; an overlap by pattern shows at t
 - [x] Task 1.2: `glob_tokens`, `glob_to_regex` built from it, `patterns_overlap` (§2.3). Tests: Required Tests, Task 1.2.
 
 ### Phase 2: The write guard
-- [ ] Task 2.1: the written and the real path: `canonicalize_path` removed, self-protection kept on the written path, credentials on both, every later decision on the real path with the compared folders resolved too, denials naming both paths (§2.2). Tests: Required Tests, Task 2.1.
+- [x] Task 2.1: the written and the real path: `canonicalize_path` removed, self-protection kept on the written path, credentials on both, every later decision on the real path with the compared folders resolved too, denials naming both paths (§2.2). Tests: Required Tests, Task 2.1.
 
 ### Phase 3: Overlaps
 - [ ] Task 3.1: `compare_targets` and Pair 7 (§2.4). Tests: Required Tests, Task 3.1.
