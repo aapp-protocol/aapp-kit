@@ -4,12 +4,12 @@
 * **Target Issue:** none
 * **Plan ID:** P-258
 * **Changelog:** Added: `aapp.issueAutoClose` (default `false`), which tells an unattended runner whether it may close a reviewed issue fix itself
-* **Commit Mode:** atomic
+* **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
 * **Base:** `29a3fb13` (develop)
 * **Worktree:** .workspace/P258 (plan/P258-issue-auto-close)
-* **Commits:** none
+* **Commits:** `81cc399e`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
@@ -96,6 +96,7 @@ A program that works through queued issues unattended needs to know whether it m
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-28:** Commit Mode switched to microcommits (config) for 81cc399e.
 * **2026-12-28:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-12-28:** File renamed from P258-agent-execution-review-loop.md to P258-issue-auto-close.md.
 * **2026-12-27:** Plan initialized via `aapp draft agent-execution-review-loop`.
