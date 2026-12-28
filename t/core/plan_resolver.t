@@ -404,6 +404,33 @@ sub test_pair7_counts_implemented_plans
     return 1;
 }
 
+sub test_pair7_matches_patterns
+{
+    my ($self) = @_;
+    my $plan = sub {
+        my ( $n, @paths ) = @_;
+        AAPP::Tests::plan_write(
+            ".plans/current/P$n-p7g.md",
+            AAPP::Tests::plan_fixture(
+                "🗺️ Plan P-$n: Pair 7 pattern fixture",
+                [ 'Plan ID' => "P-$n", Status => '⚡ In Development' ],
+                [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, map { AAPP::Doc::Targets::target_render( { path => $_, why => 'Code.' } ) } @paths ]
+            )
+        );
+    };
+    my $check = sub { violations( $self, 'check_pair7_inflight_boundary_collision', $self->{dir} ) };
+    $plan->( 95, 'lib/*.sh', 'docs/' );
+    $plan->( 96, 'lib/a.py', 'docs/guide.md' );
+    $self->eq_or_die( $check->(), 0, 'a pattern beside another path, and a shared docs folder, pass' );
+    $plan->( 96, 'lib/a.sh' );
+    $self->true_or_die( $check->() > 0, 'a path under the other plan\'s pattern is refused' );
+    my $r = health_call( $self, 'check_pair7_inflight_boundary_collision', $self->{dir} );
+    $self->match_or_die( $r->{ret}[1], qr{both target 'lib/a\.sh'}, 'naming the plain path' );
+    $plan->( 96, 'lib/' );
+    $self->true_or_die( $check->() > 0, 'a folder holding the pattern is refused' );
+    return 1;
+}
+
 sub test_pair8_issue_id_integrity
 {
     my ($self) = @_;

@@ -446,6 +446,51 @@ sub test_amend_request_refuses_out_of_bounds_file
     return 1;
 }
 
+# Usage     : retarget($self, $M1, 'src/m1.py', 'src/*.py')
+# Purpose   : Replaces the path of a fixture plan's Target Files entry and commits the plan.
+# Returns   : 1
+sub retarget
+{
+    my ( $self, $file, $from, $to ) = @_;
+    my $text = AAPP::Tests::read_text($file);
+    $text =~ s/^- \[ \] `\Q$from\E` ->/- [ ] `$to` ->/m or die "no target $from in $file\n";
+    AAPP::Tests::write_text( $file, $text );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "retarget $file", '--no-verify' );
+    return 1;
+}
+
+sub test_request_under_anothers_pattern_waits
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    my $holder = '.plans/current/P3-m2.md';
+    retarget( $self, $holder, 'src/m2.py', 'src/shared/*.py' );
+    my $r = ok_call( $self, amend_in( $self, '.workspace/P2', 'request', 'P-2', 'file', 'src/shared/x.py', 'need x' ), 'the request is recorded' );
+    $self->true_or_die( index( $r->{all}, 'it waits for P-3, which holds the file' ) >= 0, 'waiting for the plan whose pattern covers the file', $r->{all} );
+    $self->eq_or_die( request_state( $GROUP, 1 ), 'pending', 'R1 pending' );
+
+    my $told = $self->lib_call( 'plan', 'freed_notice', 'src/shared/*.py' );
+    $self->true_or_die( index( $told->{out} . $told->{err}, 'is free' ) < 0, 'not free while P-3 is in development', $told->{out} . $told->{err} );
+    AAPP::Tests::plan_set( $holder, Status => '✅ Done' );
+    $told = $self->lib_call( 'plan', 'freed_notice', 'src/shared/*.py' );
+    $self->true_or_die( index( $told->{out} . $told->{err}, '`src/shared/x.py` is free: R1 (P-2)' ) >= 0, 'the freed pattern names the request it covered', $told->{out} . $told->{err} );
+    return 1;
+}
+
+sub test_own_pattern_covers_file
+{
+    my ($self) = @_;
+    seed_solo_and_group($self);
+    retarget( $self, $SOLO, 'src/a.py', 'src/*.py' );
+    my $r = amend_in( $self, '.workspace/P1', 'request', 'P-1', 'file', 'src/b.py', 'need b' );
+    $self->true_or_die( $r->{exit} != 0 && index( $r->{all}, "`src/b.py` is already one of P-1's Target Files" ) >= 0, 'a request for a file the own pattern covers is refused', $r->{all} );
+    $self->eq_or_die( request_state( $SOLO, 1 ), '', 'no request recorded' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'file', 'src/b.py', 'b departs' ), 'a deviation naming such a file is taken' );
+    my ($dev) = AAPP::Tests::plan_entries( $SOLO, 'deviation' );
+    $self->eq_or_die( $dev->{path}, 'src/b.py', 'DEV-1 names the file' );
+    return 1;
+}
+
 sub test_amend_unchanged_decision_names_withdraw
 {
     my ($self) = @_;

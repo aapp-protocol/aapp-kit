@@ -31,7 +31,7 @@ The planning health engine (`AAPP::Health`) checks that the planning records agr
 | **Pair 4** | Plans in `current/` and `done/` | Two plans with one Plan ID; a header Plan ID that differs from the file name's |
 | **Pair 5** | Target Files of plans in `current/` | A target among the kit's protected paths (§3) |
 | **Pair 6** | Archive ledger, issue archive(s), `ISSUES.md`, `CHANGELOG.md` | A recorded commit hash that does not resolve in Git |
-| **Pair 7** | Plans `⚡ In Development` | Two plans in development that share a Target File |
+| **Pair 7** | Plans `⚡ In Development` | Two plans in development whose Target Files overlap: the same path, or a folder or pattern that covers a path of the other ([Target Files entries](../concepts/02-blast-radius-engine.md#target-files-entries)) |
 | **Pair 8** | `ISSUES.md`, the archive | An issue id that appears twice within one ledger |
 | **Fix cells** | `ISSUES.md` | A *Target Plan / Fix* cell holding anything but nothing or a link written by a verb |
 | **Schema** | `ISSUES.md` | Warns (never fails) about a Severity other than the kit's `Critical`, `High`, `Medium` or `Low`, or a `Type` not on the project's `aapp.issueTypes`, each in its list's letters: a row from a tracker, an old row, or a type removed from the list. Rows are historic and never change |

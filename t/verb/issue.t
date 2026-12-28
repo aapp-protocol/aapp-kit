@@ -98,7 +98,7 @@ sub seed_plan
         ],
         ( $opt{is_group} ? () : [ '<!-- AAPP-PROTOCOL:START v0.9.0 -->', '<!-- AAPP-PROTOCOL:END -->' ] ),
         [ 'Technical Blueprint', 'Demo.' ],
-        [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'a.sh', why => 'demo' } ) ],
+        [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => $opt{target} // 'a.sh', why => 'demo' } ) ],
         [ 'Change Log', AAPP::Tests::field_line( '2026-09-01', 'Started.' ) ],
     );
     AAPP::Tests::plan_write( ".plans/current/$file", $body );
@@ -1864,6 +1864,19 @@ sub test_hotfix_takes_plan_parent_branch
     return 1;
 }
 
+sub test_hotfix_own_pattern_targets_parent
+{
+    my ($self) = @_;
+    sandbox($self);
+    $self->ok_cmd( 'git', 'branch', 'release-2', 'HEAD' );
+    seed_plan( $self, 'P1-demo.md', 'P-1', base => 'release-2', target => '*.sh' );
+    bind_plan( $self, 'P-1' );
+    my $r = $self->verb_call( 'issue', 'hotfix', 'file', 'b.sh', 'Under the own pattern' );
+    $self->eq_or_die( $r->{exit}, 0, 'hotfix succeeds: ' . $r->{err} );
+    $self->match_or_die( AAPP::Tests::read_text('.plans/ISSUES.md'), qr/release-2/, 'carries the plan parent branch' );
+    return 1;
+}
+
 sub test_hotfix_outside_plan_files_names_no_branch
 {
     my ($self) = @_;
@@ -3284,6 +3297,24 @@ sub test_collision_notice
     my $fx = $self->verb_call( 'issue', 'fix', '10' );
     $self->eq_or_die( $fx->{exit}, 0, 'fix opens with collision notice' );
     $self->match_or_die( $fx->{out} . $fx->{err}, qr/P-1/, 'names colliding active plan' );
+    return 1;
+}
+
+sub test_collision_by_pattern
+{
+    my ($self) = @_;
+    sandbox($self);
+    seed_plan( $self, 'P1-col.md', 'P-1', target => '*.sh' );
+    my $fx = $self->verb_call( 'issue', 'fix', '10' );
+    $self->eq_or_die( $fx->{exit}, 0, 'fix opens' );
+    $self->match_or_die( $fx->{out} . $fx->{err}, qr/P-1 in development also lists a\.sh/, 'fix names the plan whose pattern covers the file' );
+    my $wt = '.workspace/fix-10';
+    AAPP::Tests::write_text( "$wt/a.sh", "a=2\n" );
+    $self->git_or_die( 'st', AAPP::Git::Index::stage( ['a.sh'], { dir => $wt } ) );
+    $self->in_dir( $wt, sub { return $self->verb_call( 'commit', 'changelog', 'Fixed a.', 'fix: a (#10)' ); } );
+    my $cl = $self->verb_call( 'issue', 'close', '10' );
+    $self->eq_or_die( $cl->{exit}, 0, 'close succeeds', $cl->{out} . $cl->{err} );
+    $self->match_or_die( $cl->{out} . $cl->{err}, qr/P-1 also lists a\.sh/, 'close names it and the fixed file' );
     return 1;
 }
 

@@ -340,7 +340,7 @@ sub deviation
     my ( $ok, $reason ) = _one_line( $c->{texts}[0], 'reason' );
     return _fail($reason) if $ok != RETURN_OK;
     my $path = $c->{keywords}{file} // '';
-    if ( $path ne '' && !grep { $_ eq $path } AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $c->{pf} ), 'targets' ) ) {
+    if ( $path ne '' && !AAPP::Paths::match_pattern_list( $path, AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $c->{pf} ), 'targets' ) ) ) {
         return _fail("`$path` is not one of $c->{id}'s Target Files; a deviation names its own files only.");
     }
     my $task = $c->{keywords}{task};
@@ -468,7 +468,7 @@ sub request
     return _fail($required) if $read != RETURN_OK;
     my $requester = $c->{id};
     if ( defined $file ) {
-        if ( grep { $_ eq $file } AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $c->{pf} ), 'targets' ) ) {
+        if ( AAPP::Paths::match_pattern_list( $file, AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $c->{pf} ), 'targets' ) ) ) {
             return _fail("`$file` is already one of $requester\'s Target Files.");
         }
         my ($covered) = AAPP::Doc::Targets::oob_covered( AAPP::Doc::Head->plan_doc( $c->{pf} ), $file );

@@ -133,6 +133,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `aapp init` refuses a repository that holds the home folder unless it is run from that repository's root (`#129`)
+- the write guard decides a linked path by the file it leads to; Target File patterns count as overlaps in `conflict-check`, `start` and the other collision checks; `[0-9]` ranges match (`P-251`)
 - Signing docs state the unsigned-commit scan reaches branch names three levels deep (`#345`)
 - the onboarding guide and the threat model say how file ownership keeps agents off the hooks and the hook registry (`#338`)
 - the cheat sheet lists all six plan statuses, 🏁 Implemented included (`#337`)

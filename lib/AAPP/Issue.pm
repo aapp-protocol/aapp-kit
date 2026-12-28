@@ -2618,8 +2618,8 @@ sub check_collisions
             next;
         }
         my $pid = ( $doc->header('Plan ID') // File::Basename::basename( $pf, '.md' ) ) =~ s/\s.*//r;
-        my %own = map { $_ => 1 } AAPP::Doc::Targets::paths( $doc, 'targets' );
-        push @hits, map { [ $pid, $_ ] } grep { $own{$_} } @paths;
+        my @own = AAPP::Doc::Targets::paths( $doc, 'targets' );
+        push @hits, map { [ $pid, $_ ] } grep { AAPP::Paths::match_pattern_list( $_, @own ) } @paths;
     }
     if ( !@hits ) {
         return ( RETURN_OK, '' );
@@ -3079,7 +3079,6 @@ sub report_unblocked
 sub notice_listing_plans
 {
     my (@files) = @_;
-    my %fixed = map { $_ => 1 } @files;
     foreach my $pf ( grep { !AAPP::MiniPlan::is_mini($_) } _current_plans( AAPP::State::plans_root() ) ) {
         my $doc  = AAPP::Doc::Head->plan_doc($pf);
         my $slug = $doc->status_slug() // '';
@@ -3087,7 +3086,8 @@ sub notice_listing_plans
             next;
         }
         my $pid = ( $doc->header('Plan ID') // File::Basename::basename( $pf, '.md' ) ) =~ s/\s.*//r;
-        AAPP::Logger::print_msg( RETURN_OK, "$pid also lists $_: it picks this fix up at its next rebase.", 1 ) foreach grep { $fixed{$_} } AAPP::Doc::Targets::paths( $doc, 'targets' );
+        my @own = AAPP::Doc::Targets::paths( $doc, 'targets' );
+        AAPP::Logger::print_msg( RETURN_OK, "$pid also lists $_: it picks this fix up at its next rebase.", 1 ) foreach grep { AAPP::Paths::match_pattern_list( $_, @own ) } @files;
     }
     return RETURN_OK;
 }

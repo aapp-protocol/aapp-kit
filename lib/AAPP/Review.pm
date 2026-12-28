@@ -194,17 +194,12 @@ sub add_finding
 }
 
 # Usage     : my $ok = AAPP::Review::is_target($plan, $path)
-# Purpose   : Whether a path is one of the plan's Target Files (or under a target folder).
+# Purpose   : Whether one of the plan's Target Files covers a path (AAPP::Paths::match_pattern_list).
 # Returns   : 1 or 0.
 sub is_target
 {
     my ( $plan, $path ) = @_;
-    foreach my $target ( AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $plan->{file} ), 'targets' ) ) {
-        if ( $path eq $target || ( $target =~ m{/$} && index( $path, $target ) == 0 ) ) {
-            return 1;
-        }
-    }
-    return 0;
+    return AAPP::Paths::match_pattern_list( $path, AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $plan->{file} ), 'targets' ) );
 }
 
 # Usage     : my $ok = AAPP::Review::add_task($plan, $n, $task)

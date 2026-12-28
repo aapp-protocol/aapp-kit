@@ -12,7 +12,7 @@ BEGIN {
 use Cwd ();
 use POSIX ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_LOCK_WAIT LOCK_STALE_SECONDS LOCK_FIRST_STEP
-    LOCK_MAX_AGE LOCK_AGE_MARGIN DEFAULT_ISSUE_FIX_WAIT REVIEW_RFC_DIR
+    LOCK_MAX_AGE LOCK_AGE_MARGIN LINK_MAX_HOPS DEFAULT_ISSUE_FIX_WAIT REVIEW_RFC_DIR
     KIT_DIR_NAME DATA_HOME_DEFAULT BIN_HOME_DEFAULT SYS_CONF_DIR_DEFAULT USER_CONF_DIR_DEFAULT);
 use AAPP::Logger ();
 
@@ -21,6 +21,12 @@ our %held_locks;
 
 # The documents every plan may share (is_shared_doc), by file name.
 my @SHARED_DOCS = qw(CHANGELOG.md README.md MANUAL.md CHEATSHEET.md COOKBOOK.md CODEMAP.md ARCHITECTURE.md ISSUES.md);
+
+# Character sets of a Target Files glob (glob_tokens): ranges of code points, or all but them.
+my $SLASH      = ord('/');
+my $ONLY_SLASH = { ranges => [ [ $SLASH, $SLASH ] ] };
+my $NO_SLASH   = { ranges => [ [ $SLASH, $SLASH ] ], negated => 1 };
+my $ANY_CHAR   = { ranges => [], negated => 1 };
 
 # The kit's worktrees: their top folder in a repository path, and the resolve key of their folder.
 our %KIT_WORKTREES = ( '.plans' => 'plans_dir', '.agents' => 'agents_dir', '.githooks' => 'hooks_dir' );
@@ -380,6 +386,41 @@ sub abs_path
     return '/' . join( '/', @out );
 }
 
+# Usage     : my $real = real_path('src/link.txt')
+# Purpose   : The file a write to the path lands in: abs_path, then every symbolic link followed, part
+#             by part. A part that does not exist is kept as written (a new file, a dangling link).
+# Returns   : The absolute path; undef for a loop (more than LINK_MAX_HOPS links).
+sub real_path
+{
+    my ($path) = @_;
+    my @todo = split( m{/}, abs_path($path) );
+    my @done;
+    my $hops = 0;
+    while (@todo) {
+        my $part = shift(@todo);
+        if ( $part eq '' || $part eq '.' ) {
+            next;
+        }
+        if ( $part eq '..' ) {
+            pop @done;
+            next;
+        }
+        my $here = '/' . join( '/', @done, $part );
+        my $to   = -l $here ? readlink($here) : undef;
+        if ( !defined $to ) {
+            push @done, $part;
+            next;
+        }
+        if ( ++$hops > LINK_MAX_HOPS ) {
+            return;
+        }
+        utf8::decode($to);
+        @done = () if $to =~ m{^/};
+        unshift @todo, split( m{/}, $to );
+    }
+    return '/' . join( '/', @done );
+}
+
 # Usage     : my $rel = rel_path('/a/b', '/a/c/d')
 # Purpose   : The second path relative to the first directory; both are made absolute first.
 # Returns   : The relative path ('.' when they are the same).
@@ -399,48 +440,59 @@ sub rel_path
     return join( '/', @parts );
 }
 
+# Usage     : my @tokens = glob_tokens('lib/**/*.pm')
+# Purpose   : The one reading of a Target Files glob: '*' and '?' stay in one folder, '**' crosses
+#             folders, '**/' also matches no folder, a class ([0-9], [!a], [^a]) never matches '/', a
+#             '[' without its ']' is a plain character.
+# Returns   : List of { re, set, [many] }: 'set' the characters taken once, or 'many' times;
+#             { re, folders } for '**/'.
+sub glob_tokens
+{
+    my ($glob) = @_;
+    my @tokens;
+    pos($glob) = 0;
+    while ( pos($glob) < length($glob) ) {
+        if ( $glob =~ m{\G(?:(?<=/)|(?<![\s\S]))\*\*/}gc ) {
+            push @tokens, { re => '(?:.*/)?', folders => 1 };
+        } elsif ( $glob =~ /\G\*\*/gc ) {
+            push @tokens, { re => '.*', set => $ANY_CHAR, many => 1 };
+        } elsif ( $glob =~ /\G\*/gc ) {
+            push @tokens, { re => '[^/]*', set => $NO_SLASH, many => 1 };
+        } elsif ( $glob =~ /\G\?/gc ) {
+            push @tokens, { re => '[^/]', set => $NO_SLASH };
+        } elsif ( $glob =~ /\G\[([!^]?+)(\][^\]]*|[^\]]+)\]/gc ) {
+            push @tokens, _class_token( $1 ne '', $2 );
+        } else {
+            $glob =~ /\G([\s\S])/gc;
+            push @tokens, { re => quotemeta($1), set => { ranges => [ [ ord($1), ord($1) ] ] } };
+        }
+    }
+    return @tokens;
+}
+
+# Usage     : my $token = _class_token($negated, 'a-z_')
+# Purpose   : The token of a bracket class: its ranges without '/' (a reversed range is empty).
+# Returns   : { re, set }.
+sub _class_token
+{
+    my ( $negated, $body ) = @_;
+    my @ranges;
+    while ( $body =~ /\G([\s\S])(?:-([\s\S]))?/gc ) {
+        my ( $low, $high ) = ( ord($1), ord( $2 // $1 ) );
+        push @ranges, grep { $_->[0] <= $_->[1] } $low <= $SLASH && $high >= $SLASH ? ( [ $low, $SLASH - 1 ], [ $SLASH + 1, $high ] ) : [ $low, $high ];
+    }
+    push @ranges, [ $SLASH, $SLASH ] if $negated;
+    my $re = @ranges ? '[' . ( $negated ? '^' : '' ) . join( '', map { sprintf( '\x{%x}-\x{%x}', @{$_} ) } @ranges ) . ']' : '(?!)';
+    return { re => $re, set => { negated => $negated ? 1 : 0, ranges => \@ranges } };
+}
+
 # Usage     : my $re = glob_to_regex('lib/**/*.pm')
-# Purpose   : Turns a Target Files glob into an anchored regex: '*' and '?' stay in one segment,
-#             '**' crosses segments, '/**/' and a leading '**/' also match no segment.
+# Purpose   : A Target Files glob (glob_tokens) as an anchored regex.
 # Returns   : The regex source string.
 sub glob_to_regex
 {
     my ($glob) = @_;
-    my $re = '';
-    my $i  = 0;
-    my $n  = length($glob);
-    while ( $i < $n ) {
-        my $rest = substr( $glob, $i );
-        if ( $i == 0 && $rest =~ m{^\*\*/} ) {
-            $re .= '(.*/)?';
-            $i += 3;
-        } elsif ( $rest =~ m{^/\*\*/} ) {
-            $re .= '/(.*/)?';
-            $i += 4;
-        } elsif ( $rest eq '/**' ) {
-            $re .= '/(.*)?';
-            $i += 3;
-        } elsif ( $rest =~ m{^\*\*} ) {
-            $re .= '.*';
-            $i += 2;
-        } elsif ( $rest =~ m{^\*} ) {
-            $re .= '[^/]*';
-            $i += 1;
-        } elsif ( $rest =~ m{^\?} ) {
-            $re .= '[^/]';
-            $i += 1;
-        } elsif ( $rest =~ m{^\[} ) {
-            $re .= '[';
-            $i += 1;
-        } elsif ( $rest =~ m{^\]} ) {
-            $re .= ']';
-            $i += 1;
-        } else {
-            $re .= quotemeta( substr( $glob, $i, 1 ) );
-            $i += 1;
-        }
-    }
-    return "^$re\$";
+    return '^' . join( '', map { $_->{re} } glob_tokens($glob) ) . '$';
 }
 
 # Usage     : if ( match_pattern_list($path, @patterns) ) { ... }
@@ -468,6 +520,132 @@ sub match_pattern_list
         }
     }
     return 0;
+}
+
+# Usage     : if ( patterns_overlap('src/*.sh', 'src/a.sh') ) { ... }
+# Purpose   : Whether one path can match both Target Files entries, each read as match_pattern_list
+#             reads it. No file is looked at: files that do not exist yet count.
+# Returns   : 1 or 0.
+sub patterns_overlap
+{
+    my ( $one, $two ) = @_;
+    if ( !defined $one || !defined $two || $one eq '' || $two eq '' ) {
+        return 0;
+    }
+    if ( $one eq $two ) {
+        return 1;
+    }
+    my ( $one_wide, $two_wide ) = map { m{/\z|[*?\[]} ? 1 : 0 } $one, $two;
+    if ( !$one_wide || !$two_wide ) {
+        return ( !$one_wide && match_pattern_list( $one, $two ) ) || ( !$two_wide && match_pattern_list( $two, $one ) ) ? 1 : 0;
+    }
+    foreach my $a_tokens ( _entry_readings($one) ) {
+        foreach my $b_tokens ( _entry_readings($two) ) {
+            return 1 if _tokens_meet( $a_tokens, $b_tokens );
+        }
+    }
+    return 0;
+}
+
+# Usage     : my $name = overlap_name('src/*.sh', 'src/a.sh')
+# Purpose   : What two overlapping Target Files entries (patterns_overlap) are named by: the plain path
+#             when one of them is one, else the first entry.
+# Returns   : The entry; undef when they do not overlap.
+sub overlap_name
+{
+    my ( $one, $two ) = @_;
+    if ( !patterns_overlap( $one, $two ) ) {
+        return undef;
+    }
+    return $two =~ m{/\z|[*?\[]} ? $one : $two;
+}
+
+# Usage     : my @readings = _entry_readings('src/[id]/')
+# Purpose   : The ways match_pattern_list reads an entry that is no plain path: as written (everything
+#             below it when it ends in '/'), and as a glob.
+# Returns   : List of token lists.
+sub _entry_readings
+{
+    my ($entry) = @_;
+    my @plain = map { { set => { ranges => [ [ ord($_), ord($_) ] ] } } } split( //, $entry );
+    push @plain, { set => $ANY_CHAR, many => 1 } if $entry =~ m{/\z};
+    return ( \@plain, ( $entry =~ /[*?\[]/ ? [ glob_tokens($entry) ] : () ) );
+}
+
+# Usage     : if ( _tokens_meet(\@a, \@b) ) { ... }
+# Purpose   : Whether one text matches both token lists: both are walked together, one character at a
+#             time, each pair of places visited once.
+# Returns   : 1 or 0.
+sub _tokens_meet
+{
+    my ( $a_tokens, $b_tokens ) = @_;
+    my @todo = ( [ 0, 0 ] );
+    my %seen = ( '0 0' => 1 );
+    while (@todo) {
+        my ( $a_at, $b_at ) = @{ shift(@todo) };
+        my ( $a_end, @a_steps ) = _token_steps( $a_tokens, $a_at );
+        my ( $b_end, @b_steps ) = _token_steps( $b_tokens, $b_at );
+        if ( $a_end && $b_end ) {
+            return 1;
+        }
+        foreach my $x (@a_steps) {
+            foreach my $y (@b_steps) {
+                next if $seen{"$x->[1] $y->[1]"} || !_sets_meet( $x->[0], $y->[0] );
+                $seen{"$x->[1] $y->[1]"} = 1;
+                push @todo, [ $x->[1], $y->[1] ];
+            }
+        }
+    }
+    return 0;
+}
+
+# Usage     : my ( $end, @steps ) = _token_steps(\@tokens, $at)
+# Purpose   : What can follow at a place in a token list: a place is a token's index, or its index plus
+#             a half inside the folders of a '**/'.
+# Returns   : Whether the text may end here, then [ characters, next place ] pairs.
+sub _token_steps
+{
+    my ( $tokens, $at ) = @_;
+    my $i = int($at);
+    my @steps;
+    if ( $at != $i ) {
+        return ( 0, [ $ANY_CHAR, $at ], [ $ONLY_SLASH, $i + 1 ] );
+    }
+    while ( $i < @{$tokens} ) {
+        my $token = $tokens->[$i];
+        if ( $token->{folders} ) {
+            push @steps, [ $ANY_CHAR, $i + 0.5 ], [ $ONLY_SLASH, $i + 1 ];
+        } elsif ( $token->{many} ) {
+            push @steps, [ $token->{set}, $i ];
+        } else {
+            return ( 0, @steps, [ $token->{set}, $i + 1 ] );
+        }
+        $i++;
+    }
+    return ( 1, @steps );
+}
+
+# Usage     : if ( _sets_meet($set, $other) ) { ... }
+# Purpose   : Whether two character sets share a character; only where a range begins or has just ended
+#             can the answer change, so only those characters are tried.
+# Returns   : 1 or 0.
+sub _sets_meet
+{
+    my ( $one, $two ) = @_;
+    foreach my $c ( 0, map { ( $_->[0], $_->[1] + 1 ) } @{ $one->{ranges} }, @{ $two->{ranges} } ) {
+        return 1 if _set_holds( $one, $c ) && _set_holds( $two, $c );
+    }
+    return 0;
+}
+
+# Usage     : if ( _set_holds($set, ord('a')) ) { ... }
+# Purpose   : Whether a character set holds a character.
+# Returns   : 1 or 0.
+sub _set_holds
+{
+    my ( $set, $c ) = @_;
+    my $in = ( grep { $_->[0] <= $c && $c <= $_->[1] } @{ $set->{ranges} } ) ? 1 : 0;
+    return $set->{negated} ? 1 - $in : $in;
 }
 
 # Usage     : my $os = aapp_os($uname_s, $proc_version_path)

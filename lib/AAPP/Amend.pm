@@ -13,6 +13,7 @@ use AAPP::Doc::Ledger ();
 use AAPP::Doc::Targets ();
 use AAPP::Implemented ();
 use AAPP::MiniPlan ();
+use AAPP::Paths ();
 use AAPP::State ();
 
 # The amendment requests across plans (P-130, P-205): a group plan keeps its ledger under
@@ -164,11 +165,11 @@ sub open_ledgers
 }
 
 # Usage     : my @claims = claims_for_path($path)
-# Purpose   : The one reader of claims: who holds a file. A plan in development or implemented (mini plans too) holds its
-#             Target Files (an owner's record of a landed amendment, '-> R<n> (by …)', is history); a
-#             request holds its file for its requester while it is approved, committed or landed, until it
-#             is closed. Read from ledger states, never from a ledger's Target Files lines.
-# Returns   : List of hash refs (plan, via 'target' | 'request', n, state, ledger).
+# Purpose   : The one reader of claims: who holds a Target Files entry, by overlap. A plan in development or
+#             implemented holds its Target Files, a landed amendment's record ('-> R<n> (by …)') excepted; a
+#             request holds its file while approved, committed or landed, read from the ledger's states.
+# Returns   : List of hash refs (plan, target (the holder's entry), via 'target' | 'request', n, state,
+#             ledger), one per overlapping entry, a plan's identical entry first.
 sub claims_for_path
 {
     my ($path) = @_;
@@ -181,16 +182,22 @@ sub claims_for_path
         if ( ( $doc->type() // '' ) eq 'group' || !AAPP::Implemented::holds_targets( $doc->status_slug() // '' ) ) {
             next;
         }
-        my $landed = grep { my $e = AAPP::Doc::Targets::target_parse($_); $e && $e->{done} && $e->{path} eq $path && $e->{why} =~ /^R[0-9]+ \(by / }
-            map { AAPP::Doc::Body::body_lines( $doc->section_list($_) ) } $doc->sections();
-        if ( ( grep { $_ eq $path } AAPP::Doc::Targets::paths( $doc, 'targets' ) ) && !$landed ) {
-            my $id = $doc->header('Plan ID') // File::Basename::basename( $doc->{file}, '.md' );
-            push @claims, { plan => $id, via => 'target', n => '', state => '', ledger => '' };
+        my @held = grep { AAPP::Paths::patterns_overlap( $_, $path ) } AAPP::Doc::Targets::paths( $doc, 'targets' );
+        if ( !@held ) {
+            next;
+        }
+        my %landed = map { $_->{path} => 1 } grep { $_ && $_->{done} && $_->{why} =~ /^R[0-9]+ \(by / }
+            map { scalar AAPP::Doc::Targets::target_parse($_) } map { AAPP::Doc::Body::body_lines( $doc->section_list($_) ) } $doc->sections();
+        my $id = $doc->header('Plan ID') // File::Basename::basename( $doc->{file}, '.md' );
+        foreach my $entry ( ( grep { $_ eq $path } @held ), ( grep { $_ ne $path } @held ) ) {
+            if ( !$landed{$entry} ) {
+                push @claims, { plan => $id, target => $entry, via => 'target', n => '', state => '', ledger => '' };
+            }
         }
     }
     foreach my $ledger ( open_ledgers(@docs) ) {
-        foreach my $r ( grep { $_->{path} eq $path && $_->{state} =~ $HOLDING_STATE } requests($ledger) ) {
-            push @claims, { plan => $r->{requester}, via => 'request', n => $r->{n}, state => $r->{state}, ledger => $ledger->{file} };
+        foreach my $r ( grep { $_->{state} =~ $HOLDING_STATE && AAPP::Paths::patterns_overlap( $_->{path}, $path ) } requests($ledger) ) {
+            push @claims, { plan => $r->{requester}, target => $r->{path}, via => 'request', n => $r->{n}, state => $r->{state}, ledger => $ledger->{file} };
         }
     }
     return @claims;
@@ -199,14 +206,15 @@ sub claims_for_path
 # Usage     : my @holders = request_holders($request)
 # Purpose   : Who holds a request's file now, apart from its requester: plans in development that declare
 #             it and other requests not closed. Read when shown, never written into the line.
-# Returns   : List of texts ('R<n> (P-<id>)' or 'P-<id>').
+# Returns   : List of texts ('R<n> (P-<id>)' or 'P-<id>'), each once.
 sub request_holders
 {
     my ($r) = @_;
     if ( ( $r->{path} // '' ) eq '' ) {
         return ();
     }
-    return map { $_->{via} eq 'request' ? "R$_->{n} ($_->{plan})" : $_->{plan} } grep { $_->{plan} ne $r->{requester} } claims_for_path( $r->{path} );
+    my %seen;
+    return grep { !$seen{$_}++ } map { $_->{via} eq 'request' ? "R$_->{n} ($_->{plan})" : $_->{plan} } grep { $_->{plan} ne $r->{requester} } claims_for_path( $r->{path} );
 }
 
 # Usage     : my @paths = granted_paths($plan_doc)

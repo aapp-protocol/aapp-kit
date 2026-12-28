@@ -5,7 +5,6 @@ use warnings;
 use utf8;
 use 5.026;
 
-use Cwd ();
 use File::Spec ();
 use File::Basename ();
 use POSIX ();
@@ -23,24 +22,49 @@ use AAPP::Signals ();
 use AAPP::MiniPlan ();
 use AAPP::State ();
 
-# Usage     : my $canon = canonicalize_path($path)
-# Purpose   : Lexical path canonicalization (resolves . and .. without expanding symlinks).
-# Returns   : Canonical absolute path string, or empty string on undefined input.
-sub canonicalize_path
+# Usage     : my $real = _real_folder($path)
+# Purpose   : A folder the target is compared with, as its real path; one in a loop stays as written.
+# Returns   : The absolute path; '' when none is given.
+sub _real_folder
 {
-    my ($p) = @_;
-    return '' unless defined $p && $p ne '';
-    $p = Cwd::getcwd() . "/$p" unless $p =~ m{^/};
-    my @segs;
-    foreach my $seg ( split( m{/+}, $p ) ) {
-        next if $seg eq '' || $seg eq '.';
-        if ( $seg eq '..' ) {
-            pop @segs;
-        } else {
-            push @segs, $seg;
-        }
+    my ($path) = @_;
+    if ( !defined $path || $path eq '' ) {
+        return '';
     }
-    return '/' . join( '/', @segs );
+    return AAPP::Paths::real_path($path) // AAPP::Paths::abs_path($path);
+}
+
+# Usage     : my $at = _locate($path, $repo_root, $git_common)
+# Purpose   : Where an absolute path lies: whether in this repository (any of its worktrees), in which
+#             worktree, and its path there (the absolute path when it is in none).
+# Returns   : { same_repo, root, file }.
+sub _locate
+{
+    my ( $path, $repo_root, $git_common ) = @_;
+    my $dir = -d $path ? $path : File::Basename::dirname($path);
+    while ( !-d $dir ) {
+        $dir = File::Basename::dirname($dir);
+    }
+    my ( $common, $top ) = ( '', '' );
+    if ( _in_this_checkout( $path, $dir, $repo_root ) ) {
+        ( $common, $top ) = ( $git_common, $repo_root );
+    } else {
+        # One git call for a target in another checkout (cached): its common dir and its top level
+        require AAPP::Git;
+        my ( $c_rc, $c_dir ) = AAPP::Git::common_dir( { dir => $dir } );
+        $common = _real_folder($c_dir) if $c_rc == RETURN_OK;
+        ( undef, $top ) = AAPP::Git::toplevel( { dir => $dir } );
+    }
+    my $same = 0;
+    my $root = '';
+    if ( $common ne '' && $common eq $git_common ) {
+        ( $same, $root ) = ( 1, _real_folder($top) );
+    } elsif ( $common eq '' && ( $path eq $repo_root || index( $path, "$repo_root/" ) == 0 ) ) {
+        ( $same, $root ) = ( 1, $repo_root );
+    }
+    my $base = $root ne '' ? $root : $repo_root;
+    my $file = $path eq $base ? '.' : index( $path, "$base/" ) == 0 ? substr( $path, length($base) + 1 ) : $path;
+    return { same_repo => $same, root => $root, file => $file };
 }
 
 # Usage     : if ( _in_this_checkout($target, $target_dir, $repo_root) ) { ... }
@@ -119,7 +143,7 @@ sub allow_action
 
 # Usage     : my @prefixes = resolve_allowlist()
 # Purpose   : Collects system scratchpads, agent directories, and user-configured allow paths.
-# Returns   : List of canonical directory prefix strings ending in a slash.
+# Returns   : List of real folder paths, each ending in a slash.
 sub resolve_allowlist
 {
     my @list;
@@ -129,11 +153,8 @@ sub resolve_allowlist
         my $home = $ENV{HOME} // '';
         $p =~ s{^~(?=/|$)}{$home};
         $p =~ s{\$HOME\b}{$home}g if $home ne '';
-        my $canon = canonicalize_path($p);
-        if ( $canon ne '' && $canon ne '/' ) {
-            $canon =~ s{/+$}{};
-            push @list, "$canon/";
-        }
+        my $folder = _real_folder($p);
+        push @list, "$folder/" if $folder ne '/';
     };
 
     my $home = $ENV{HOME};
@@ -219,77 +240,32 @@ sub run
 
     exit 0 if !defined $target_file || $target_file eq '';
 
-    my $original_target  = $target_file;
-    my $canonical_target = canonicalize_path($target_file);
+    # The path as written, and the file the write lands in (undef for a loop of links)
+    my $written = AAPP::Paths::abs_path($target_file);
+    my $real    = AAPP::Paths::real_path($target_file);
+    my $named   = "'$target_file'" . ( defined $real && $real ne $written ? " (a link to '$real')" : '' );
 
     my $paths_info = AAPP::Paths::resolve();
-    my $repo_root  = $paths_info->{root};
-    if ( !defined $repo_root || $repo_root eq '' ) {
+    my $repo_root  = _real_folder( $paths_info->{root} );
+    if ( $repo_root eq '' ) {
+        deny_action( "File $named is a loop of symbolic links.", $tool_name, 'out_of_bounds', $target_file ) if !defined $real;
         foreach my $allowed ( resolve_allowlist() ) {
-            if ( index( $canonical_target, $allowed ) == 0 ) {
+            if ( index( $real, $allowed ) == 0 ) {
                 allow_action( $target_file, '', 'external_allow' );
             }
         }
-        deny_action( "File '$original_target' is outside repository and not in the authorized path allowlist.", $tool_name, 'out_of_bounds', $target_file );
-    }
-    $repo_root = canonicalize_path($repo_root);
-
-    my $git_common   = canonicalize_path( $paths_info->{common_dir} // "$repo_root/.git" );
-    my $primary_root = canonicalize_path( $paths_info->{primary_root} // $repo_root );
-    my $plans_dir    = $paths_info->{plans_dir} // '';
-
-    # Detect if canonical_target belongs to same repository
-    my $target_dir = -d $canonical_target ? $canonical_target : File::Basename::dirname($canonical_target);
-    while ( defined $target_dir && $target_dir ne '' && !-d $target_dir ) {
-        $target_dir = File::Basename::dirname($target_dir);
-    }
-    $target_dir = '/' if !defined $target_dir || $target_dir eq '';
-
-    my $target_common = '';
-    my $target_wt_root = '';
-    my $twr = '';
-    if ( _in_this_checkout( $canonical_target, $target_dir, $repo_root ) ) {
-        $target_common = $git_common;
-        $twr           = $repo_root;
-    } elsif ( -d $target_dir ) {
-        # One git call for a target in another checkout (cached): its common dir and its top level
-        require AAPP::Git;
-        my ( $c_rc, $tc ) = AAPP::Git::common_dir( { dir => $target_dir } );
-        $target_common = canonicalize_path($tc) if $c_rc == RETURN_OK;
-        ( undef, $twr ) = AAPP::Git::toplevel( { dir => $target_dir } );
+        deny_action( "File $named is outside repository and not in the authorized path allowlist.", $tool_name, 'out_of_bounds', $target_file );
     }
 
-    my $is_same_repo = 0;
-    if ( $target_common ne '' && $target_common eq $git_common ) {
-        $is_same_repo = 1;
-        $target_wt_root = canonicalize_path($twr) if $twr ne '';
-    } elsif ( $target_common eq '' ) {
-        if ( $canonical_target eq $repo_root || index( $canonical_target, "$repo_root/" ) == 0 ) {
-            $is_same_repo   = 1;
-            $target_wt_root = $repo_root;
-        }
-    }
+    my $git_common   = _real_folder( $paths_info->{common_dir} // "$repo_root/.git" );
+    my $primary_root = _real_folder( $paths_info->{primary_root} // $repo_root );
+    my $plans_dir    = _real_folder( $paths_info->{plans_dir} );
+    my $agents_dir   = _real_folder( $paths_info->{agents_dir} );
+    my $offline_dir  = _real_folder( $paths_info->{offline_dir} );
 
-    # Normalize target_file relative to worktree root
-    if ( $is_same_repo && $target_wt_root ne '' ) {
-        if ( $canonical_target eq $target_wt_root ) {
-            $target_file = '.';
-        } elsif ( index( $canonical_target, "$target_wt_root/" ) == 0 ) {
-            $target_file = substr( $canonical_target, length($target_wt_root) + 1 );
-        } else {
-            $target_file = $canonical_target;
-        }
-    } else {
-        if ( $canonical_target eq $repo_root ) {
-            $target_file = '.';
-        } elsif ( index( $canonical_target, "$repo_root/" ) == 0 ) {
-            $target_file = substr( $canonical_target, length($repo_root) + 1 );
-        } else {
-            $target_file = $canonical_target;
-        }
-    }
-
-    # 2. Self-Protection Invariants
+    # 2. Self-Protection Invariants, on the path as written
+    my $at = _locate( $written, $repo_root, $git_common );
+    $target_file = $at->{file};
     if ( $target_file =~ m{^(?:\.claude/settings(?:\.local)?\.json|.*?/\.claude/settings(?:\.local)?\.json)$} ||
          $target_file =~ m{^(?:\.agents/claude/|.*?/\.agents/claude/)} ||
          $target_file =~ m{^(?:\.agents/skills/aapp-|.*?/\.agents/skills/aapp-)} ||
@@ -308,17 +284,25 @@ sub run
         deny_action( "Tampering with agent rule files (.cursor/rules/) is strictly prohibited.", $tool_name, "self_protection", $target_file );
     }
 
-    # 2b. External Hard-Deny
-    if ( $canonical_target =~ m{/(?:\.ssh|\.gnupg|\.aws|\.azure|\.kube)(?:/|$)} ||
-         $canonical_target =~ m{/\.docker/config\.json$} ||
-         $canonical_target =~ m{/(?:\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.gitconfig)$} ||
-         $canonical_target =~ m{/\.config/git/} ||
-         $canonical_target =~ m{/(?:\.bashrc|\.bash_profile|\.zshrc|\.zprofile|\.profile)$} ||
-         $canonical_target =~ m{/\.config/fish/} ||
-         $canonical_target =~ m{/crontab$} ||
-         $canonical_target =~ m{/\.local/bin/} ) {
-        deny_action( "Modifying sensitive credentials, shell configuration, or external binaries is strictly prohibited.", $tool_name, "hard_deny", $target_file );
+    # 2b. External Hard-Deny, on both paths
+    foreach my $path ( $written, $real // () ) {
+        if ( $path =~ m{/(?:\.ssh|\.gnupg|\.aws|\.azure|\.kube)(?:/|$)} ||
+             $path =~ m{/\.docker/config\.json$} ||
+             $path =~ m{/(?:\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.gitconfig)$} ||
+             $path =~ m{/\.config/git/} ||
+             $path =~ m{/(?:\.bashrc|\.bash_profile|\.zshrc|\.zprofile|\.profile)$} ||
+             $path =~ m{/\.config/fish/} ||
+             $path =~ m{/crontab$} ||
+             $path =~ m{/\.local/bin/} ) {
+            deny_action( "Modifying sensitive credentials, shell configuration, or external binaries is strictly prohibited.", $tool_name, "hard_deny", $target_file );
+        }
     }
+
+    # From here on the file the write lands in decides
+    deny_action( "File $named is a loop of symbolic links.", $tool_name, 'out_of_bounds', $target_file ) if !defined $real;
+    $at = _locate( $real, $repo_root, $git_common ) if $real ne $written;
+    my ( $is_same_repo, $target_wt_root ) = @{$at}{qw(same_repo root)};
+    $target_file = $at->{file};
 
     # 2c. External Path Allowlist
     if ( !$is_same_repo ) {
@@ -332,8 +316,8 @@ sub run
             next if $c_entry eq '';
             my ( $k, $c_path ) = split( /\s+/, $c_entry, 2 );
             next unless defined $c_path && $c_path ne '';
-            my $canon_c = canonicalize_path($c_path);
-            if ( $canonical_target eq $canon_c || index( $canonical_target, "$canon_c/" ) == 0 ) {
+            my $canon_c = _real_folder($c_path);
+            if ( $real eq $canon_c || index( $real, "$canon_c/" ) == 0 ) {
                 my $c_guard = "$canon_c/.githooks/blast-radius-guard";
                 # A primary checkout is open only through its own guard
                 next if $k =~ /\.root$/ && !-x $c_guard;
@@ -359,7 +343,7 @@ sub run
                             $rc = 2;
                         } elsif ( $pid == 0 ) {
                             chdir($canon_c) or POSIX::_exit(2);
-                            exec( $c_guard, $canonical_target ) or POSIX::_exit(2);
+                            exec( $c_guard, $written ) or POSIX::_exit(2);
                         } else {
                             waitpid( $pid, 0 );
                             $rc = $? >> 8;
@@ -377,12 +361,12 @@ sub run
 
         # Check authorized allowlist prefixes
         foreach my $allowed ( resolve_allowlist() ) {
-            if ( index( $canonical_target, $allowed ) == 0 ) {
+            if ( index( $real, $allowed ) == 0 ) {
                 allow_action( $target_file, '', 'external_allow' );
             }
         }
 
-        deny_action( "File '$original_target' is outside repository and not in the authorized path allowlist.", $tool_name, 'out_of_bounds', $target_file );
+        deny_action( "File $named is outside repository and not in the authorized path allowlist.", $tool_name, 'out_of_bounds', $target_file );
     }
 
     # 2d. Circuit Breaker (Emergency Pause Check)
@@ -391,7 +375,7 @@ sub run
 
     if ( -f $paused_file || ( $shared_paused_file ne '' && -f $shared_paused_file ) ) {
         # While paused, allow reflections strictly within .plans/ (pickup, issues, current)
-        if ( ( $plans_dir ne '' && index( $canonical_target, "$plans_dir/" ) == 0 && substr( $canonical_target, length($plans_dir) + 1 ) =~ m{^(?:pickup|ISSUES\.md|issues|current/)} ) ||
+        if ( ( $plans_dir ne '' && index( $real, "$plans_dir/" ) == 0 && substr( $real, length($plans_dir) + 1 ) =~ m{^(?:pickup|ISSUES\.md|issues|current/)} ) ||
              $target_file =~ m{^\.plans/(?:pickup|ISSUES\.md|issues|current/)} ||
              ( File::Basename::basename($repo_root) eq '.plans' && $target_file =~ m{^(?:pickup|ISSUES\.md|issues|current/)} ) ) {
             exit 0;
@@ -419,12 +403,12 @@ sub run
     }
 
     # 3. Always-Allowed Invariants
-    if ( ( $plans_dir ne '' && ( $canonical_target eq $plans_dir || index( $canonical_target, "$plans_dir/" ) == 0 ) ) ||
-         ( $paths_info->{agents_dir} && ( $canonical_target eq $paths_info->{agents_dir} || index( $canonical_target, "$paths_info->{agents_dir}/" ) == 0 ) ) ||
-         ( $paths_info->{offline_dir} && ( $canonical_target eq $paths_info->{offline_dir} || index( $canonical_target, "$paths_info->{offline_dir}/" ) == 0 ) ) ||
-         index( $canonical_target, "$primary_root/.plans/" ) == 0 ||
-         index( $canonical_target, "$primary_root/.agents/" ) == 0 ||
-         index( $canonical_target, "$primary_root/.offline/" ) == 0 ) {
+    if ( ( $plans_dir ne '' && ( $real eq $plans_dir || index( $real, "$plans_dir/" ) == 0 ) ) ||
+         ( $agents_dir ne '' && ( $real eq $agents_dir || index( $real, "$agents_dir/" ) == 0 ) ) ||
+         ( $offline_dir ne '' && ( $real eq $offline_dir || index( $real, "$offline_dir/" ) == 0 ) ) ||
+         index( $real, "$primary_root/.plans/" ) == 0 ||
+         index( $real, "$primary_root/.agents/" ) == 0 ||
+         index( $real, "$primary_root/.offline/" ) == 0 ) {
         exit 0;
     }
     if ( $target_file =~ m{^(?:\.plans/|\.agents/|\.offline/)} ||
@@ -442,7 +426,7 @@ sub run
             if ($is_same_repo) {
                 exit 0;
             } else {
-                deny_action( "File '$original_target' is outside repository and not in the authorized path allowlist.", $tool_name, 'out_of_bounds', $target_file );
+                deny_action( "File $named is outside repository and not in the authorized path allowlist.", $tool_name, 'out_of_bounds', $target_file );
             }
         }
     }
@@ -507,7 +491,7 @@ sub run
                     if ( !AAPP::Paths::is_shared_doc($target_file) ) {
                         my @ht = AAPP::Doc::Targets::paths( $doc, 'targets' );
                         if ( @ht && AAPP::Paths::match_pattern_list( $target_file, @ht ) ) {
-                            deny_action( "File '$original_target' belongs to $bname (in $holder).", $tool_name, 'held', $target_file, $bname );
+                            deny_action( "File $named belongs to $bname (in $holder).", $tool_name, 'held', $target_file, $bname );
                         }
                     }
                     next;
@@ -537,7 +521,7 @@ sub run
             if ($is_same_repo) {
                 exit 0;
             } else {
-                deny_action( "File '$original_target' is outside repository and not in the authorized path allowlist.", $tool_name, 'out_of_bounds', $target_file );
+                deny_action( "File $named is outside repository and not in the authorized path allowlist.", $tool_name, 'out_of_bounds', $target_file );
             }
         }
     }
@@ -560,7 +544,7 @@ sub run
 
     # 1. Out of Bounds veto
     if ( @oob && AAPP::Paths::match_pattern_list( $target_file, @oob ) ) {
-        deny_action( "File '$original_target' is explicitly OUT OF BOUNDS in active plan '$active_bname'.", $tool_name, 'out_of_bounds', $target_file, $active_id );
+        deny_action( "File $named is explicitly OUT OF BOUNDS in active plan '$active_bname'.", $tool_name, 'out_of_bounds', $target_file, $active_id );
     }
 
     # 2. Target Files allow
@@ -573,7 +557,7 @@ sub run
         allow_action( $target_file, $active_id, 'target' );
     }
 
-    deny_action( "File '$original_target' is outside the declared Target Files of active plan '$active_bname'.", $tool_name, 'out_of_bounds', $target_file, $active_id );
+    deny_action( "File $named is outside the declared Target Files of active plan '$active_bname'.", $tool_name, 'out_of_bounds', $target_file, $active_id );
 }
 
 1;

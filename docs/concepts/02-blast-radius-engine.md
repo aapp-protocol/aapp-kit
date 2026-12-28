@@ -43,7 +43,7 @@ sequenceDiagram
 Located at `.githooks/blast-radius-guard`, this executable intercepts AI tool calls before disk writes occur (e.g. Claude Code's `PreToolUse` hook across `Write`, `Edit`, `MultiEdit`, `NotebookEdit`).
 
 ### Evaluation Order & Engine Pipeline:
-1. **Input Parsing & Canonicalization**: Standardizes paths using zero-dependency POSIX lexical resolution, collapsing `.` and `..` without dereferencing symlinks to close path traversal escapes while preserving dual-path inode protection.
+1. **Input Parsing & Canonicalization**: Collapses `.` and `..`, then follows every symbolic link to the real file the write lands in. Self-protection reads the path as written, the credentials list reads both, and every later step decides by the real file (see [Symbolic links](#symbolic-links)).
 2. **Section 2 — Self-Protection Perimeter**: AI tools are strictly forbidden from modifying enforcement configuration and governance skills:
    - `.githooks/*`, `.git/hooks/*`, `.git/config`
    - `.claude/settings.json`, `.agents/claude/*`
@@ -71,6 +71,27 @@ Located at `.githooks/blast-radius-guard`, this executable intercepts AI tool ca
 6. **Section 4 — Blast Radius Validation**: If an active, non-blocked plan exists in `.plans/current/*.md`, any write outside the plan's `### 📂 Target Files` (or listed in `### 🛑 Out of Bounds`) is blocked immediately with exit code 2 and a structured failure message.
 7. **Tool-Scoped Boundary vs. Layer 2 Gate**: Layer 1 evaluates structured file-writing tools only (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`). Because shell executions (`Bash`) carry command strings rather than structured paths, shell writes cannot be safely parsed; Layer 2 (`aapp-pre-commit`) serves as the strict, inescapable gate for all committed code.
 8. **Fail-Open Resilience**: If no active plan exists, or on malformed input, normal repository files are permitted so developer workflows are never bricked.
+
+### Symbolic links
+A write through a link changes the file the link leads to, so the guard decides about that file:
+
+- **A file of this repository:** it must be in the plan's Target Files itself. Listing the link grants nothing.
+- **A file in a companion:** the companion's own guard decides.
+- **A file outside the repository:** the allowlist decides.
+- **A link that leads back to itself:** refused.
+
+A refusal names both paths: `'<link>' (a link to '<file>')`.
+
+### Target Files entries
+An entry is one of three things:
+
+| Entry | Covers |
+| :--- | :--- |
+| `src/a.sh` | That file |
+| `src/lib/` | Everything below the folder |
+| `src/*.sh` | What the pattern matches: `*` and `?` stay in one folder, `**` crosses folders, `[0-9]` is one character of a class and `[!0-9]` one that is not |
+
+Two plans collide when one path could match an entry of each, whether the file exists yet or not. `src/*.sh` collides with `src/a.sh`, with `src/` and with `src/a*`, not with `src/*.py`. The second plan's `aapp start` is refused; `aapp plan conflict-check` tells you beforehand. Shared documents (`docs/`, `CHANGELOG.md`, `README.md`, …) never collide.
 
 ---
 

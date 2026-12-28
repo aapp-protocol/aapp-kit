@@ -696,6 +696,16 @@ AAPP::Tests::register_action(
                 AAPP::Tests::plan_change( $fb, sub { $_[0]->set_header( 'Status', '🟥 BLOCKED' ); $_[0]->set_header( 'Blocked On', '#11 (was 🟣 Under Review)' ); } );
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'cf blocked fixture' );
                 $r{blocked} = $self->verb_call( 'plan', 'conflict-free' );
+
+                $id{h} = cf_plan( $self, 'ch', ['src/cg/*.sh'] );
+                $id{i} = cf_plan( $self, 'ci', ['src/cg/a.sh'] );
+                $id{j} = cf_plan( $self, 'cj', ['src/cg/'] );
+                $id{k} = cf_plan( $self, 'ck', ['src/c?/b.*'] );
+                $id{l} = cf_plan( $self, 'cl', ['src/cg/*.py'] );
+                $r{pattern_path}     = $self->verb_call( 'plan', 'conflict-check', @id{qw(h i)} );
+                $r{folder_path}      = $self->verb_call( 'plan', 'conflict-check', @id{qw(j i)} );
+                $r{pattern_pattern}  = $self->verb_call( 'plan', 'conflict-check', @id{qw(h k)} );
+                $r{pattern_disjoint} = $self->verb_call( 'plan', 'conflict-check', @id{qw(h l)} );
                 return { results => \%r, facts => { id => \%id } };
             }
         );

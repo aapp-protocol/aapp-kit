@@ -531,17 +531,19 @@ sub _pair7
         for my $j ( $i + 1 .. $#dev ) {
             my @b  = AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $dev[$j] ), 'targets' );
             my $ib = $id_of->( $dev[$j] );
+            my %seen;
             foreach my $ta (@a) {
                 foreach my $tb (@b) {
-                    if ( $ta ne $tb ) {
+                    my $both = AAPP::Paths::overlap_name( $ta, $tb );
+                    if ( !defined $both || $seen{$both}++ ) {
                         next;
                     }
-                    if ( AAPP::Paths::is_shared_doc($ta) ) {
-                        push @notes, "[Shared Doc] Plans '$ia' and '$ib' both update '$ta' (shared docs never block; see union merge).";
+                    if ( AAPP::Paths::is_shared_doc($ta) || AAPP::Paths::is_shared_doc($tb) ) {
+                        push @notes, "[Shared Doc] Plans '$ia' and '$ib' both update '$both' (shared docs never block; see union merge).";
                         next;
                     }
                     my ( $na, $nb ) = map { $_ =~ s{.*/}{}r } ( $dev[$i], $dev[$j] );
-                    push @errors, "[Pair 7] In-Flight Blueprint Collision! Plan '$ia' ($na) and plan '$ib' ($nb) both target '$ta'. In-flight plans in the same workspace cannot share target files: isolate them on separate worktrees/branches, or finish $ia first.";
+                    push @errors, "[Pair 7] In-Flight Blueprint Collision! Plan '$ia' ($na) and plan '$ib' ($nb) both target '$both'. In-flight plans in the same workspace cannot share target files: isolate them on separate worktrees/branches, or finish $ia first.";
                 }
             }
         }

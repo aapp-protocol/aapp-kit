@@ -314,6 +314,23 @@ sub test_flag_numbers_and_marks_outside_targets
     return 1;
 }
 
+sub test_flag_file_under_pattern
+{
+    my ($self) = @_;
+    my $file = '.plans/current/P9-pattern.md';
+    AAPP::Tests::plan_write( $file, plan_text( 9, 'Pattern', '⚡ In Development', 'src/parts/*.py' ) );
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'pattern plan', '--no-verify' );
+    foreach my $case ( [ 1, 'src/parts/a.py', 0 ], [ 2, 'src/parts/a.sh', 1 ] ) {
+        my ( $n, $path, $outside ) = @{$case};
+        my $r = review( $self, 'flag', 'P-9', 'file', $path, 'leaks' );
+        $self->eq_or_die( $r->{exit}, 0, "$path: flag exits 0: " . $r->{all} );
+        my $f = finding( file_text($file), $n );
+        $self->eq_or_die( join( ' / ', map { $_ // '' } @{$f}{qw(path outside)} ), "$path / $outside", "$path: outside the targets or not" );
+    }
+    return 1;
+}
+
 sub test_flag_and_fix_refuse_by_status
 {
     my ($self) = @_;

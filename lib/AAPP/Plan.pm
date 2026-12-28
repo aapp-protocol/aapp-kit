@@ -801,11 +801,13 @@ sub activation_gate
     foreach my $t (@mine) {
         foreach my $c ( grep { $_->{plan} ne $me_id } AAPP::Amend::claims_for_path($t) ) {
             my $holder = $c->{via} eq 'request' ? "R$c->{n} of $c->{plan}" : "in-flight plan '$c->{plan}'";
-            if ( AAPP::Paths::is_shared_doc($t) ) {
-                AAPP::Logger::print_msg( RETURN_OK, "[Shared Doc] $me and $c->{plan} both update '$t' (shared docs never block; see union merge).", 1 );
+            if ( AAPP::Paths::is_shared_doc($t) || AAPP::Paths::is_shared_doc( $c->{target} ) ) {
+                my $both = AAPP::Paths::overlap_name( $t, $c->{target} );
+                AAPP::Logger::print_msg( RETURN_OK, "[Shared Doc] $me and $c->{plan} both update '$both' (shared docs never block; see union merge).", 1 );
                 next;
             }
-            return ( RETURN_FAIL, "[Activation Gate] Cannot activate $me:\n   Shares Target File '$t' with $holder!\n   Finish $c->{plan} first or isolate on a separate git worktree/branch." );
+            my $entry = $c->{target} eq $t ? '' : " (its '$c->{target}')";
+            return ( RETURN_FAIL, "[Activation Gate] Cannot activate $me:\n   Shares Target File '$t' with $holder$entry!\n   Finish $c->{plan} first or isolate on a separate git worktree/branch." );
         }
     }
     my $ledger = AAPP::Paths::issues_ledger();
@@ -813,10 +815,9 @@ sub activation_gate
         return ( RETURN_OK, '' );
     }
     require AAPP::Issue;
-    my %mine = map { $_ => 1 } @mine;
     foreach my $qid ( AAPP::Issue::queued_blockers() ) {
         foreach my $qf ( AAPP::Issue::location_paths( AAPP::Issue::issue_row($qid) ) ) {
-            if ( !AAPP::Paths::is_shared_doc($qf) && $mine{$qf} ) {
+            if ( !AAPP::Paths::is_shared_doc($qf) && AAPP::Paths::match_pattern_list( $qf, @mine ) ) {
                 return ( RETURN_FAIL, "[Activation Gate] $qf has a pending fix (#$qid); fix it first ('aapp issue fix next-blocker') or start another plan." );
             }
         }
@@ -1580,21 +1581,22 @@ sub member_record
 }
 
 # Usage     : freed_notice(@paths)
-# Purpose   : After a done, an abort or a landing frees files: for each file no longer held, the pending
-#             request for it with the lowest R number, in any open ledger, is named as approvable (§2.4.4).
+# Purpose   : After a done, an abort or a landing frees Target Files entries: for each requested file they
+#             cover that is no longer held, the pending request with the lowest R number, in any open
+#             ledger, is named as approvable.
 # Returns   : 1.
 sub freed_notice
 {
     my (@paths) = @_;
     my %seen;
     foreach my $path ( grep { $_ ne '' && !$seen{$_}++ } @paths ) {
-        next if AAPP::Amend::claims_for_path($path);
         foreach my $ledger ( AAPP::Amend::open_ledgers() ) {
-            my ($w) = sort { $a->{n} <=> $b->{n} } grep { $_->{path} eq $path && $_->{state} eq 'pending' } AAPP::Amend::requests($ledger);
-            next if !defined $w;
-            my $id = id_of( $ledger->{file} );
-            AAPP::Logger::print_msg( RETURN_OK, "`$path` is free: R$w->{n} ($w->{requester}) can be approved now: aapp amend approve $id $w->{n}", 1 );
-            last;
+            my @waiting = sort { $a->{n} <=> $b->{n} } grep { $_->{state} eq 'pending' && AAPP::Paths::patterns_overlap( $_->{path}, $path ) } AAPP::Amend::requests($ledger);
+            foreach my $w (@waiting) {
+                next if $seen{"request $w->{path}"}++ || AAPP::Amend::claims_for_path( $w->{path} );
+                my $id = id_of( $ledger->{file} );
+                AAPP::Logger::print_msg( RETURN_OK, "`$w->{path}` is free: R$w->{n} ($w->{requester}) can be approved now: aapp amend approve $id $w->{n}", 1 );
+            }
         }
     }
     return 1;
@@ -1913,8 +1915,8 @@ sub correction_set
 }
 
 # ------------------------------------------------------------------------------
-# Conflict analysis: which plans can run at the same time. Targets compare exactly; shared docs
-# never collide.
+# Conflict analysis: which plans can run at the same time. Two Target Files collide when one path can
+# match both; shared docs never collide.
 # ------------------------------------------------------------------------------
 
 # Usage     : my @paths = targets($plan_file, 'code' | 'shared')
@@ -1932,14 +1934,17 @@ sub targets
 }
 
 # Usage     : my @paths = compare_targets($plan_a, $plan_b)
-# Purpose   : The non-shared Target Files both plans name.
+# Purpose   : Where the plans' non-shared Target Files overlap, each named by AAPP::Paths::overlap_name.
 # Returns   : Sorted list; empty when the plans are disjoint.
 sub compare_targets
 {
     my ( $pa, $pb ) = @_;
-    my %in_b = map { $_ => 1 } targets( $pb, 'code' );
-    my %seen;
-    my @both = sort grep { $in_b{$_} && !$seen{$_}++ } targets( $pa, 'code' );
+    my @theirs = targets( $pb, 'code' );
+    my %both;
+    foreach my $mine ( targets( $pa, 'code' ) ) {
+        $both{$_} = 1 foreach grep {defined} map { AAPP::Paths::overlap_name( $mine, $_ ) } @theirs;
+    }
+    my @both = sort keys %both;
     return @both;
 }
 

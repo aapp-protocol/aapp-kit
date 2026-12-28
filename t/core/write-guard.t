@@ -468,6 +468,7 @@ EOF
         [ '? matches one character',             'ALLOW', 'scripts/a.sh' ],
         [ '? rejects two characters',            'DENY',  'scripts/ab.sh' ],
         [ 'a bracket class matches a digit',     'ALLOW', 'migrations/001_init.sql' ],
+        [ 'a range matches a digit inside it',   'ALLOW', 'migrations/5_x.sql' ],
         [ 'a bracket class rejects a non-digit', 'DENY',  'migrations/test.sql' ],
         [ 'a directory prefix matches its files', 'ALLOW', 'docs/guide.md' ],
         [ 'and nested files',                    'ALLOW', 'docs/api/v1/spec.md' ],
@@ -672,6 +673,78 @@ EOF
     );
     verb_ok( $self, 'pause', 'resume' );
     decision( $self, 'after resume: the target', 'ALLOW', 'src/paused_target.py' );
+    return 1;
+}
+
+# Usage     : link_to($name, $file)
+# Purpose   : A symbolic link; what it names may not exist.
+# Returns   : 1; dies when it cannot be made.
+sub link_to { my ( $name, $file ) = @_; symlink( $file, $name ) or die "cannot link $name: $!\n"; return 1; }
+
+sub test_links_decide_by_real_file
+{
+    my ($self) = @_;
+    # An existing folder outside every allowlist entry; nothing is written there.
+    my $outside = '/usr/share';
+    plan( 'p.md', radius_body( [],
+        [ map { [ $_, 'target' ] } qw(src/a.py src/link_out.py src/link_oob.py src/link_dangling.py src/out/ src/loop.py src/link_ssh.py) ],
+        [ [ 'src/secret.py', 'excluded' ] ] ) );
+    link_to( 'src/link_target.py',   'a.py' );
+    link_to( 'src/link_oob.py',      'secret.py' );
+    link_to( 'src/link_plain.py',    'other.py' );
+    link_to( 'src/link_out.py',      "$outside/file.py" );
+    link_to( 'src/link_dangling.py', '/var/data/none/file.py' );
+    link_to( 'src/out',              $outside );
+    link_to( 'src/loop.py',          'loop.py' );
+    link_to( 'src/link_ssh.py',      "$ENV{HOME}/.ssh/authorized_keys" );
+    link_to( 'src/link_tmp.py',      '/tmp/scratchpad_aapp_test.py' );
+    File::Path::make_path( 'docs', '.agents/skills/aapp-done', '.claude' );
+    link_to( 'docs/page.md',   '../src/secret.py' );
+    link_to( '.claude/skills', '../.agents/skills' );
+    decisions(
+        $self,
+        [ 'a link to a target',                       'ALLOW', 'src/link_target.py', 'target' ],
+        [ 'a link to an Out of Bounds file',          'DENY',  'src/link_oob.py', 'out_of_bounds' ],
+        [ 'a link to an undeclared file',             'DENY',  'src/link_plain.py', 'out_of_bounds' ],
+        [ 'a shared doc linked to Out of Bounds',     'DENY',  'docs/page.md', 'out_of_bounds' ],
+        [ 'a target linked outside',                  'DENY',  'src/link_out.py', 'out_of_bounds' ],
+        [ 'a target linked to a missing file outside', 'DENY', 'src/link_dangling.py', 'out_of_bounds' ],
+        [ 'a file in a target folder linked outside', 'DENY',  'src/out/new/file.py', 'out_of_bounds' ],
+        [ 'a link into an allowlisted folder',        'ALLOW', 'src/link_tmp.py', 'external_allow' ],
+        [ 'a link to a credentials file',             'DENY',  'src/link_ssh.py', 'hard_deny' ],
+        [ 'a loop',                                   'DENY',  'src/loop.py', 'out_of_bounds' ],
+        [ 'a governance skill bridged by a link',     'DENY',  '.claude/skills/aapp-done/SKILL.md', 'self_protection' ],
+    );
+    my $r = guard_call( $self, 'src/link_out.py' );
+    $self->true_or_die( index( $r->{err}, "File 'src/link_out.py' (a link to '$outside/file.py') is outside repository" ) >= 0, 'the denial names both paths', $r->{err} );
+    $r = guard_call( $self, 'src/other.py' );
+    $self->true_or_die( index( $r->{err}, 'a link to' ) < 0, 'a plain path is named alone', $r->{err} );
+    return 1;
+}
+
+sub test_linked_roots_still_match
+{
+    my ($self) = @_;
+    simple_plan();
+    my $repo = Cwd::realpath( Cwd::getcwd() );
+    my $via  = "$self->{scratch}/repo-link";
+    link_to( $via, $repo );
+    decisions(
+        $self,
+        [ 'through a linked root: a target',         'ALLOW', "$via/src/a.py", 'target' ],
+        [ 'through a linked root: Out of Bounds',    'DENY',  "$via/src/secret.py", 'out_of_bounds' ],
+        [ 'through a linked root: a plan',           'ALLOW', "$via/.plans/current/new.md" ],
+        [ 'through a linked root: a hook',           'DENY',  "$via/.githooks/pre-commit", 'self_protection' ],
+        [ 'a folder not on the allowlist yet',       'DENY',  '/var/data/allowed/note.md', 'out_of_bounds' ],
+    );
+    my $allowed = "$self->{scratch}/allow-link";
+    link_to( $allowed, '/var/data/allowed' );
+    $self->ok_cmd( 'git', 'config', '--add', 'aapp.allowPath', $allowed );
+    decisions(
+        $self,
+        [ 'an allowPath link, by its own name',      'ALLOW', "$allowed/note.md", 'external_allow' ],
+        [ 'an allowPath link, by the folder it names', 'ALLOW', '/var/data/allowed/note.md', 'external_allow' ],
+    );
     return 1;
 }
 

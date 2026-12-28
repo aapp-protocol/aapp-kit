@@ -84,6 +84,7 @@ When an agent writes to a file inside a companion:
 
 - **The companion is an AAPP repository** (it has `.githooks/blast-radius-guard`): the decision is handed to the companion's own guard, which applies the plan active there. A write outside that plan's Target Files is refused as it would be in the companion itself. This covers the hosted folder, the companion's primary checkout and its plan worktrees.
 - **The companion is not an AAPP repository:** the write is allowed, as for any path in `aapp.allowPath`.
+- **Links are followed first:** a link in your repository that leads into a companion is decided by the companion, and a link in a companion that leads out of it is not covered by the companion's plan.
 
 Commits stay separate: a commit in your repository stages only its own files, and the companion's commits go through the companion's own hooks.
 

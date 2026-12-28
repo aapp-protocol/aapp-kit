@@ -102,8 +102,8 @@ sub hotfix
     # Every file named is one of the plan's Target Files: the fix belongs to the plan's line of work.
     my $target = $opt->{branch};
     if ( $target eq '' && @files ) {
-        my %own = map { $_ => 1 } AAPP::Doc::Targets::paths( $doc, 'targets' );
-        if ( !grep { !$own{$_} } @files ) {
+        my @own = AAPP::Doc::Targets::paths( $doc, 'targets' );
+        if ( !grep { !AAPP::Paths::match_pattern_list( $_, @own ) } @files ) {
             $target = AAPP::Issue::issue_plan_parent($pf) // '';
         }
     }

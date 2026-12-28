@@ -22,6 +22,7 @@
     - `summary "<text>"`: resolution summary (default: `Direct fix (no plan)`, or `Closed (no commit)` when no commit is recorded; the *Target Plan / Fix* cell is never read, P-66); `|` is escaped
 - list cap: bare `<n>` sets it, `all` removes it; default 20
 - reads config: `aapp.issueFixWait` (minutes `fix` and the issue lock wait, default 5; `0` = fail fast), `aapp.maxEmergencyHotfixes` (hotfixes a plan may take, default 2; the next one blocks it permanently) (P-52)
+- a plan lists a file when one of its Target Files covers it, a folder or a pattern included: for the collision at `fix`, the plans `close` names and the branch a `hotfix` takes; the files a fix declares are exact paths
 - reads config: `aapp.fixMaxFiles` (max changed files for an issue fix, default 3; `0` disables), `aapp.fixMaxLines` (max changed lines, default 25; `0` disables), `aapp.fixCollision` (collision behavior on active plan overlap: `notice` [default] | `refuse`) (P-82)
 - reads config: `aapp.issueId` (the kit's counter: the next id `log` and `hotfix` give when no provider numbers the issue); when unset (always in a fresh clone), seeded from both ledgers on first use, template example rows ignored. `aapp.issueSyncWindow` (minutes between two syncs at `aapp status`, default 15), `aapp.issueCacheMax` (open issues kept from a listing, default 200), `aapp.pluginTimeout`
 - reads: the kit's store of descriptions and notes, `${AAPP_STATE_DIR:-~/.local/state}/aapp/<key>/issues-data.md` (`<key>` from the remote URL, or the folder name without a remote), outside Git
@@ -237,6 +238,7 @@ Run: `aapp test verb issue`
 - `t/verb/issue.t::test_no_branch_means_dev_branch` -> an empty cell, and a ledger without the column, read as the development branch (P-78)
 - `t/verb/issue.t::test_branch_token_adds_column` -> `hotfix … branch <name>` writes the cell and adds the column; every row keeps the header's cell count (P-78)
 - `t/verb/issue.t::test_hotfix_takes_plan_parent_branch` -> a hotfix whose files are the plan's own Target Files carries the plan's parent branch; none is written for the development branch (P-78, P-83)
+- `t/verb/issue.t::test_hotfix_own_pattern_targets_parent` -> a hotfix on a file under the plan's own pattern carries the plan's parent branch
 - `t/verb/issue.t::test_hotfix_outside_plan_files_names_no_branch` -> a hotfix naming a file outside the plan's Target Files, or no file, leaves the cell empty (P-83)
 - `t/verb/issue.t::test_refine_sets_branch` -> `issue branch <num> <name>` changes the cell; a branch that does not exist is refused, nothing committed (P-78)
 - `t/verb/issue.t::test_fix_opens_on_issue_branch` -> a fix opens in `.workspace/fix-<num>` cut from the issue's branch; `close` lands it there and the archive keeps the branch (P-78)
@@ -329,6 +331,7 @@ Run: `aapp test verb issue`
 - `t/verb/issue.t::test_fix_one_reason_for_its_files` -> one `reason` covers every file `fix` declares: recorded beside each in the mini plan and mirrored to the issue as one note; a reason without a file is refused (P-210)
 - `t/verb/issue.t::test_close_refuses_undeclared_file` -> changed file neither in row nor declared refuses `close`, naming it (P-82)
 - `t/verb/issue.t::test_collision_notice` -> `fix` notices a plan in development that lists one of its files and opens (P-82)
+- `t/verb/issue.t::test_collision_by_pattern` -> `fix` and `close` name a plan in development whose pattern covers the file, and the file itself
 - `t/verb/issue.t::test_collision_refuse_setting` -> `aapp.fixCollision refuse` refuses on active plan collision; `force` allows it through (P-82)
 - `t/verb/issue.t::test_blocked_plan_is_no_collision` -> plan a hotfix blocks listing the hotfix's file neither warns nor refuses, while an unrelated fix collides with a halted (`was ⚡`) plan (P-82)
 - `t/verb/issue.t::test_protected_file_refused` -> `fix <n> file` of a protected file is refused with nothing written (P-82)

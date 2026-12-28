@@ -456,10 +456,14 @@ sub test_companion_remove_worktree_guards_unpushed
     return 1;
 }
 
-sub test_companion_guard_delegation_aapp
+# Usage     : my $comp = guarded_companion($self, $name)
+# Purpose   : An AAPP repository in the scratch folder with a bound plan whose one target is
+#             src/allowed.py, added as a companion.
+# Returns   : Its path.
+sub guarded_companion
 {
-    my ($self) = @_;
-    my $comp = "$self->{scratch}/comp_guard.$$";
+    my ( $self, $name ) = @_;
+    my $comp = "$self->{scratch}/$name.$$";
     File::Path::make_path($comp);
     $self->in_dir(
         $comp,
@@ -480,10 +484,22 @@ sub test_companion_guard_delegation_aapp
             AAPP::Tests::write_text( "$cgd/aapp_active_plan", "P-1\n" );
         }
     );
-    $self->verb_call( 'companion', 'add', 'comp_guard', $comp );
+    $self->verb_call( 'companion', 'add', $name, $comp );
+    return $comp;
+}
+
+# Usage     : my $r = guard_line($self, $path)
+# Purpose   : The parent repository's write guard asked for a path on stdin.
+# Returns   : The call result.
+sub guard_line { my ( $self, $path ) = @_; return $self->perl_call( { stdin => "$path\n" }, 'AAPP::Hooks::WriteGuard', 'run', 'AAPP::Hooks::WriteGuard' ); }
+
+sub test_companion_guard_delegation_aapp
+{
+    my ($self) = @_;
+    my $comp   = guarded_companion( $self, 'comp_guard' );
     my $hosted = Cwd::getcwd() . '/.workspace/companion/comp_guard';
     $self->true_or_die( -d $hosted, 'hosted by a plain add' );
-    my $guard = sub { return $self->perl_call( { stdin => "$_[0]\n" }, 'AAPP::Hooks::WriteGuard', 'run', 'AAPP::Hooks::WriteGuard' ); };
+    my $guard = sub { return guard_line( $self, $_[0] ); };
 
     my $ok  = $guard->("$comp/src/allowed.py");
     my $bad = $guard->("$comp/src/disallowed.py");
@@ -496,6 +512,29 @@ sub test_companion_guard_delegation_aapp
     $bad = $guard->("$hosted/src/disallowed.py");
     $self->eq_or_die( $ok->{exit}, 0, "allowed target in the hosted worktree permitted: $ok->{out} $ok->{err}" );
     $self->true_or_die( $bad->{exit} != 0, "disallowed target there refused: out=$bad->{out} err=$bad->{err}" );
+    return 1;
+}
+
+sub test_companion_guard_follows_links
+{
+    my ($self) = @_;
+    my $comp = guarded_companion( $self, 'comp_links' );
+    my $here = Cwd::getcwd();
+    File::Path::make_path( 'src', "$comp/src" );
+    my %link = (
+        'src/to_allowed.py'    => "$comp/src/allowed.py",
+        'src/to_disallowed.py' => "$comp/src/disallowed.py",
+        "$comp/src/out.py"     => '/var/data/none/file.py',
+    );
+    foreach my $name ( sort keys %link ) {
+        symlink( $link{$name}, $name ) or die "cannot link $name: $!\n";
+    }
+    my $r = guard_line( $self, "$here/src/to_allowed.py" );
+    $self->eq_or_die( $r->{exit}, 0, "a link to the companion plan's target: $r->{err}" );
+    $r = guard_line( $self, "$here/src/to_disallowed.py" );
+    $self->eq_or_die( $r->{exit}, 2, "a link to another file of the companion: $r->{err}" );
+    $r = guard_line( $self, "$comp/src/out.py" );
+    $self->eq_or_die( $r->{exit}, 2, "a companion's link leading out of it: $r->{err}" );
     return 1;
 }
 

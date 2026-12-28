@@ -17,6 +17,7 @@ Run: `aapp test plan_resolver`
 - `t/core/plan_resolver.t::test_pair5_self_protection` -> pair 5 refuses a plan targeting a self-protected path
 - `t/core/plan_resolver.t::test_pair6_recorded_sha_integrity` -> pair 6 refuses a commit in the archive ledger or the changelog that the repository does not hold
 - `t/core/plan_resolver.t::test_pair7_counts_implemented_plans` -> pair 7 counts a `🏁 Implemented` plan as in flight: a code file it shares with a plan in development is refused
+- `t/core/plan_resolver.t::test_pair7_matches_patterns` -> pair 7 refuses a path under another plan's pattern, naming the path, and a folder that holds the pattern; a pattern beside another path and a shared docs folder pass
 - `t/core/plan_resolver.t::test_pair7_shared_docs_exempt` -> pair 7 lets plans share shared docs with a notice and refuses a shared code file; `AAPP::Paths::is_shared_doc` tells them apart
 - `t/core/plan_resolver.t::test_pair8_issue_id_integrity` -> pair 8 refuses an issue id used twice in the active ledger or in the archive, naming it
 - `t/core/plan_resolver.t::test_planning_health_overall` -> `check_planning_health` passes consistent ledgers and refuses an issue id found in both the active ledger and the archive

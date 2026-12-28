@@ -12,7 +12,7 @@
     - no word: the advisory `aapp review <word>: draft, flag, fix, check; see 'aapp help review'`, exit 0
 - `<id>`: `P-<N>`, bare `<N>`, the filename stem, or a slug prefix, as every plan verb takes it
 - line formats:
-    - finding: `- **F<n>** <date> · <reviewer> · ` + (`` `<path>` · `` inside the Target Files, `` `<path>` (outside targets: needs an amendment) · `` outside them, nothing without `file`) + `<finding> — <state>`; `<state>` is `open`, `planned`, `done` or `declined: <reason>`; only the state ever changes
+    - finding: `- **F<n>** <date> · <reviewer> · ` + (`` `<path>` · `` inside the Target Files, `` `<path>` (outside targets: needs an amendment) · `` outside them, nothing without `file`; a folder or a pattern among the Target Files covers what it matches) + `<finding> — <state>`; `<state>` is `open`, `planned`, `done` or `declined: <reason>`; only the state ever changes
     - fix: `- [ ] F<n>: <task>`, ticked `- [x] F<n>: <task>`
     - `F<n>` continues from the highest number in §7; findings are never renumbered
 - `<reviewer>`: the agent identity (`AAPP::Attribution::resolve_ai_identity`: agent tokens, `AAPP_AGENT_*`, the worktree's `aapp.aiAgent`), else `git config user.name`
@@ -63,6 +63,7 @@ Run: `aapp test verb review`
 - `t/verb/review.t::test_draft_refusals` -> an existing RFC, an empty slug and a ⚡ plan are refused; nothing written
 - `t/verb/review.t::test_flag_appends_signed_finding` -> on a ⚡ plan the §7 heading and `F1` with date, reviewer and `open` are written; one plans commit of the plan file only
 - `t/verb/review.t::test_flag_numbers_and_marks_outside_targets` -> a second finding is `F2`; a `file` outside the Target Files is marked as needing an amendment, one inside is not
+- `t/verb/review.t::test_flag_file_under_pattern` -> a finding on a file a target pattern covers is taken as the plan's own; one beside the pattern is marked outside
 - `t/verb/review.t::test_flag_and_fix_refuse_by_status` -> on a 🟣 plan both name the RFC; on a 🔷 plan both name the Status; nothing written
 - `t/verb/review.t::test_fix_task_plans_finding` -> from the owning checkout the §8 heading and the task are written and the finding becomes `planned`
 - `t/verb/review.t::test_fix_refuses_non_owner` -> from a checkout that does not own the plan `fix` is refused naming the owner; nothing written

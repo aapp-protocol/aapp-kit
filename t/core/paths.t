@@ -345,6 +345,130 @@ sub test_lock_max_age_outlives_issue_fix_wait
     return 1;
 }
 
+# Usage     : my $real = kit_real($self, $path)
+# Purpose   : What AAPP::Paths::real_path gives for a path.
+# Returns   : The path, or undef.
+sub kit_real { my ( $self, $path ) = @_; return $self->lib_call( 'paths', 'real_path', $path )->{ret}[0]; }
+
+sub test_real_path_follows_links
+{
+    my ($self) = @_;
+    my $out  = Cwd::realpath( $self->{scratch} ) . '/real-out';
+    my $here = Cwd::realpath( Cwd::getcwd() );
+    File::Path::make_path( 'src', "$out/deep" );
+    AAPP::Tests::write_text( "$out/deep/file.txt", "x\n" );
+    my %link = (
+        'src/file'     => "$out/deep/file.txt",
+        'src/dir'      => "$out/deep",
+        'src/chain'    => 'file',
+        'src/relative' => '../a.txt',
+        'src/dangling' => "$out/none/new.txt",
+        'src/loop-a'   => 'loop-b',
+        'src/loop-b'   => 'loop-a',
+    );
+    foreach my $name ( sort keys %link ) {
+        symlink( $link{$name}, $name ) or die "cannot link $name: $!\n";
+    }
+    my @rows = (
+        [ 'a plain file',                  'a.txt',                "$here/a.txt" ],
+        [ 'a linked file',                 'src/file',             "$out/deep/file.txt" ],
+        [ 'a file in a linked folder',     'src/dir/file.txt',     "$out/deep/file.txt" ],
+        [ 'a new file in a linked folder', 'src/dir/x/new.txt',    "$out/deep/x/new.txt" ],
+        [ 'a chain of links',              'src/chain',            "$out/deep/file.txt" ],
+        [ 'a relative link',               'src/relative',         "$here/a.txt" ],
+        [ 'a dangling link',               'src/dangling',         "$out/none/new.txt" ],
+        [ 'a new file in a new folder',    'src/new/deep/new.txt', "$here/src/new/deep/new.txt" ],
+        [ '.. folded as written',          'src/dir/../b.txt',     "$here/src/b.txt" ],
+    );
+    foreach my $row (@rows) {
+        $self->eq_or_die( kit_real( $self, $row->[1] ), $row->[2], $row->[0] );
+    }
+    $self->true_or_die( !defined kit_real( $self, 'src/loop-a' ),       'a loop has no real path' );
+    $self->true_or_die( !defined kit_real( $self, 'src/loop-a/x.txt' ), 'nor has a file below one' );
+    return 1;
+}
+
+sub test_glob_classes
+{
+    my ($self) = @_;
+    my @rows = (
+        [ 'm/[0-9]_x.sql',  'm/5_x.sql',     1 ],
+        [ 'm/[0-9]_x.sql',  'm/-_x.sql',     0 ],
+        [ 'm/[0-9-]_x.sql', 'm/-_x.sql',     1 ],
+        [ 'm/[!a].c',       'm/b.c',         1 ],
+        [ 'm/[!a].c',       'm/a.c',         0 ],
+        [ 'm/[!a].c',       'm/!.c',         1 ],
+        [ 'm/[^a-c].c',     'm/b.c',         0 ],
+        [ 'm/[^a-c].c',     'm/d.c',         1 ],
+        [ 'm/[]x].c',       'm/].c',         1 ],
+        [ 'm[!a]x',         'm/x',           0 ],
+        [ 'm[+-9]x',        'm/x',           0 ],
+        [ 'm/[9-0].c',      'm/5.c',         0 ],
+        [ 'm/a[b*',         'm/a[bc',        1 ],
+        [ 'm/a[b*',         'm/ab',          0 ],
+        [ 'm/[]*',          'm/[]x',         1 ],
+        [ 'm/[!]*',         'm/[!]x',        1 ],
+        [ 'app/[id]/p.ts',  'app/[id]/p.ts', 1 ],
+    );
+    foreach my $row (@rows) {
+        my ( $pattern, $path, $want ) = @{$row};
+        $self->eq_or_die( $self->lib_call( 'paths', 'match_pattern_list', $path, $pattern )->{ret}[0], $want, "'$pattern' against '$path'" );
+    }
+    return 1;
+}
+
+sub test_patterns_overlap
+{
+    my ($self) = @_;
+    my @rows = (
+        [ 'src/a.sh',      'src/a.sh',      1 ],
+        [ 'src/a.sh',      'src/b.sh',      0 ],
+        [ 'src/a.sh',      'src/*.sh',      1 ],
+        [ 'src/x/a.sh',    'src/*.sh',      0 ],
+        [ 'src/a.sh',      'src/',          1 ],
+        [ 'srcs/a.sh',     'src/',          0 ],
+        [ 'src/',          'src/lib/',      1 ],
+        [ 'src/',          'lib/',          0 ],
+        [ 'src/',          'src/x/*.sh',    1 ],
+        [ 'src/',          '*.sh',          0 ],
+        [ 'src/a*.sh',     'src/*b.sh',     1 ],
+        [ 'src/a*.sh',     'src/b*.sh',     0 ],
+        [ 'src/*.sh',      'src/*.pl',      0 ],
+        [ 'src/?.sh',      'src/ab*.sh',    0 ],
+        [ 'src/??.sh',     'src/ab*.sh',    1 ],
+        [ 'm/[0-4]*.sql',  'm/[5-9]*.sql',  0 ],
+        [ 'm/[0-5]*.sql',  'm/[5-9]*.sql',  1 ],
+        [ 'm/[!0-9].sql',  'm/[0-9].sql',   0 ],
+        [ 'm/[!a].sql',    'm/[!b].sql',    1 ],
+        [ 'm/[é].sql',     'm/[à-ü].sql',   1 ],
+        [ 'src/**',        'src/x/y/*.sh',  1 ],
+        [ 'src/**/a.sh',   'src/a.sh',      1 ],
+        [ 'src/**/a.sh',   'src/*.sh',      1 ],
+        [ 'src/**/a.sh',   'src/*/b.sh',    0 ],
+        [ '**/a.sh',       'src/x/a.*',     1 ],
+        [ '**/*.sh',       'lib/**/*.pl',   0 ],
+        [ 'lib/x*/a.sh',   'lib/xy/',       1 ],
+        [ 'app/[id]/p.ts', 'app/[id]/*.ts', 1 ],
+        [ 'app/[id]/p.ts', 'app/',          1 ],
+    );
+    foreach my $row (@rows) {
+        my ( $x, $y, $want ) = @{$row};
+        $self->eq_or_die( $self->lib_call( 'paths', 'patterns_overlap', $x, $y )->{ret}[0], $want, "'$x' and '$y'" );
+        $self->eq_or_die( $self->lib_call( 'paths', 'patterns_overlap', $y, $x )->{ret}[0], $want, "'$y' and '$x'" );
+    }
+    return 1;
+}
+
+sub test_overlap_name
+{
+    my ($self) = @_;
+    foreach my $row ( [ 'src/*.sh', 'src/a.sh', 'src/a.sh' ], [ 'src/a.sh', 'src/', 'src/a.sh' ], [ 'src/a*.sh', 'src/*b.sh', 'src/a*.sh' ], [ 'src/a.sh', 'src/b.sh', undef ] ) {
+        my ( $x, $y, $want ) = @{$row};
+        $self->eq_or_die( $self->lib_call( 'paths', 'overlap_name', $x, $y )->{ret}[0] // 'undef', $want // 'undef', "'$x' and '$y'" );
+    }
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

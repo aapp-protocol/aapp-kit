@@ -1,5 +1,12 @@
 # write-guard
 
+- **Two paths:** the written path (`AAPP::Paths::abs_path`) and the real path (`real_path`), the file the
+  write lands in. Self-protection reads the written path, the credentials list both, every later
+  decision the real path only; the folders it is compared with are real paths too.
+- **Links:** a link is decided as the file it leads to: another file of the repository by the plan, a
+  companion's file by the companion's guard, anything else by the allowlist. Listing the link as a
+  Target File grants nothing. A loop is denied. A denial names both paths when they differ.
+
 ## Tests
 Run: `aapp test write-guard`
 
@@ -25,3 +32,5 @@ Run: `aapp test write-guard`
 - `t/core/write-guard.t::test_workspace_worktree_reads_its_buffer` -> a `.workspace` worktree and the primary each follow their own binding, for files in subdirectories too
 - `t/core/write-guard.t::test_plans_as_linked_worktree` -> with `.plans` a linked worktree, planning writes inside it are allowed and code outside the plan still denied
 - `t/core/write-guard.t::test_pause_blocks_code_writes` -> while paused only pickup, issues and `current/` plans (and external scratch) are writable; after resume the targets are allowed again
+- `t/core/write-guard.t::test_links_decide_by_real_file` -> a link to a target is allowed; one to an Out of Bounds, undeclared or outside file (dangling or through a linked folder too), to a credentials file, or in a loop is denied, though the link is a target; the denial names both paths; a bridged governance skill stays denied
+- `t/core/write-guard.t::test_linked_roots_still_match` -> a repository opened through a link and an `aapp.allowPath` folder that is a link decide as their real folders do

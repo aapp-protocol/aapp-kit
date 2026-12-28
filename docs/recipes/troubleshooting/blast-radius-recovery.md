@@ -56,6 +56,12 @@ Configure the path authorization key in Git:
 git config aapp.allowPath "$HOME/.custom-scratch"
 ```
 
+#### Scenario D: The Refused File Is a Link
+The message names two paths: `'<link>' (a link to '<file>')`. The write would change `<file>`, so that is the file the plan must allow:
+1. If `<file>` belongs to the change, add `<file>` itself under `### 📂 Target Files`, as in Scenario A. Listing the link has no effect.
+2. If `<file>` lies outside the repository, allow its folder as in Scenario C.
+3. If you meant to replace the link by a file of its own, remove the link first, then write the file.
+
 ## ⚠️ Critical Invariants & Gotchas
 - **Do NOT Bypass with Shell Heredocs**: Never use bash scripts (`cat <<EOF > ...`), `sed -i`, or Python scripts to write files that write-guard refused. Layer 2 (`pre-commit`) will block the commit anyway, and intentional bypasses violate protocol integrity.
 - **Section 2 Self-Protection**: Infrastructure files (`.githooks/*`, `.agents/skills/aapp-*`) cannot be added to `### 📂 Target Files`. They are protected to prevent autonomous self-modification.

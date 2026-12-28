@@ -311,6 +311,44 @@ sub test_shared_code_file_still_blocks_start
     return 1;
 }
 
+sub test_pattern_target_blocks_start
+{
+    my ($self) = @_;
+    $self->fresh_repo('start-pattern-target');
+    my $holder = AAPP::T::Actions::E0::draft( $self, 'holder' );
+    AAPP::T::Actions::E0::prep( $self, $holder, '*.py' );
+    AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $holder );
+    AAPP::T::Actions::E0::verb_ok( $self, 'active',       'clear' );
+    my $next = AAPP::T::Actions::E0::draft( $self, 'next-one' );
+    AAPP::T::Actions::E0::prep( $self, $next, 'a.py' );
+    AAPP::T::Actions::E0::verb_ok( $self, 'freeze', $next );
+    my $r   = $self->verb_call( 'start', $next );
+    my $all = AAPP::Tests::output_text($r);
+    $self->eq_or_die( $r->{exit}, 1, 'a file under another plan\'s pattern refuses the start', $all );
+    $self->true_or_die( has( $all, "Shares Target File 'src/a.py' with in-flight plan '$holder' (its 'src/*.py')!" ), 'both entries named', $all );
+    return 1;
+}
+
+sub test_pending_fix_under_pattern_blocks_start
+{
+    my ($self) = @_;
+    $self->fresh_repo('start-pattern-pending-fix');
+    my $incub  = AAPP::Config::issue_status_render('incubated');
+    my $row    = "| #80 | `High` | `CORE` | 2026-09-01 | `src/l05.py` | Q breaks. |  | $incub |  |\n";
+    my $issues = AAPP::Tests::read_text('.plans/ISSUES.md')          =~ s/(\n\| :---[^\n]*\n)/$1$row/r;
+    my $queue  = AAPP::Tests::read_text('.plans/issues_road_map.md') =~ s/^(## 🧱 Plan Blockers\n)/$1- [ ] #80 -> Q breaks. (blocks P-1)\n/mr;
+    AAPP::Tests::write_text( '.plans/ISSUES.md',          $issues );
+    AAPP::Tests::write_text( '.plans/issues_road_map.md', $queue );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: blocker #80' );
+    my $id = AAPP::T::Actions::E0::draft( $self, 'by-pattern' );
+    AAPP::T::Actions::E0::prep( $self, $id, '*.py' );
+    AAPP::T::Actions::E0::verb_ok( $self, 'freeze', $id );
+    my $r   = $self->verb_call( 'start', $id );
+    my $all = AAPP::Tests::output_text($r);
+    $self->eq_or_die( $r->{exit}, 1, 'a pending fix under the plan\'s pattern refuses the start', $all );
+    $self->true_or_die( has( $all, 'src/l05.py has a pending fix (#80)' ), 'naming the file and its fix', $all );
+    return 1;
+}
 
 # Usage     : rolled_back($self, $case)
 # Purpose   : A worktree start that failed and left no worktree, branch, plans commit or plan change.

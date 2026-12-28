@@ -1,5 +1,18 @@
 # paths
 
+- **`real_path($path)`:** the file a write to `$path` lands in: `abs_path`, then every symbolic link
+  followed, part by part. A part that does not exist is kept as written, so a new file and a dangling
+  link have a real path too; undef for a loop (more than `LINK_MAX_HOPS` links).
+- **Patterns:** a Target Files entry is an exact path, a folder ending in `/`, or a glob. `glob_tokens`
+  is the one reading of a glob: `*` and `?` stay in one folder, `**` crosses folders, `**/` also matches
+  no folder, a class (`[0-9]`, `[!a]`, `[^a]`) never matches `/`, a `[` without its `]` is a plain
+  character. `glob_to_regex` and `patterns_overlap` are built on it.
+- **`match_pattern_list($path, @patterns)`:** whether an entry covers a path.
+- **`patterns_overlap($a, $b)`:** whether one path can match both entries, in either order; it reads no
+  file, so files that do not exist yet count.
+- **`overlap_name($a, $b)`:** what two overlapping entries are named by: the plain path when one is one, else
+  `$a`; undef when they do not overlap.
+
 ## Tests
 Run: `aapp test paths`
 
@@ -21,3 +34,7 @@ Run: `aapp test paths`
 - `t/core/paths.t::test_lock_refusal_names_lock_wait` -> `lock_acquire` without a limit waits `aapp.lockWait`, and its refusal names `aapp.lockWait`
 - `t/core/paths.t::test_eperm_holder_alive` -> a holder whose `kill 0` fails with `EPERM` (another user's process) counts as alive, so its lock stays held
 - `t/core/paths.t::test_lock_max_age_outlives_issue_fix_wait` -> `lock_max_age` is `LOCK_MAX_AGE`, or `aapp.issueFixWait` plus the margin when that is longer
+- `t/core/paths.t::test_real_path_follows_links` -> `real_path` follows a linked file, a linked folder, a chain, a relative and a dangling link, keeps new files and folders as written, and gives undef for a loop
+- `t/core/paths.t::test_glob_classes` -> `match_pattern_list` reads ranges and negated classes as a shell does; no class matches `/`, an unclosed `[` is a plain character
+- `t/core/paths.t::test_patterns_overlap` -> `patterns_overlap` decides a table of plain, folder, `*`, `?`, class and `**` pairs, the same in both orders
+- `t/core/paths.t::test_overlap_name` -> `overlap_name` gives the plain path when one entry is one, else the first entry, and undef for entries that do not overlap

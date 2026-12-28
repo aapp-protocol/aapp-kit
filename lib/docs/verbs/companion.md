@@ -83,5 +83,6 @@ Run: `aapp test verb companion`
 - `t/verb/companion.t::test_companion_remove_checkout_unlinks_only` -> remove on checkout preserves directory and unregisters config
 - `t/verb/companion.t::test_companion_remove_worktree_guards_unpushed` -> remove on worktree refuses unpushed commits unless force specified
 - `t/verb/companion.t::test_companion_guard_delegation_aapp` -> the companion's own guard decides a write in the hosted worktree and in the companion's primary checkout
+- `t/verb/companion.t::test_companion_guard_follows_links` -> a link into an AAPP companion is decided by the companion's plan; a companion's link that leads out of it is denied
 - `t/verb/companion.t::test_add_path_or_url` -> a path (its result naming mode and path), a path with `worktree` and a URL are added; a third value is refused
 - `t/verb/companion.t::test_companion_list_and_bare_advisory` -> `companion list` lists the added companions; a bare `aapp companion` answers the advisory

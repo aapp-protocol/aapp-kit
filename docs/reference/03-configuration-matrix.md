@@ -287,6 +287,7 @@ What the write guard lets an agent write outside the plan's Target Files. Backgr
 ### `aapp.allowPath`
 Paths, multi-valued · default none · read by the write guard, `aapp companion` · allowed in system and user files
 - Each value is a folder outside the repository that agents may write to, added to the guard's built-in list: `~/.claude`, `~/.gemini`, `~/.codex`, `~/.cursor`, `$XDG_CONFIG_HOME` (`~/.config`), `$XDG_DATA_HOME` (`~/.local/share`), `$TMPDIR`, `/tmp` and, on macOS, `/var/folders`.
+- A link is decided by the file it leads to: a link inside an allowed folder does not open the place it points at, and a value that is itself a link allows the folder it leads to.
 - Credentials, shell start-up files and `~/.local/bin` are always refused, whatever this list says (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.gitconfig`, `~/.bashrc`, `~/.zshrc`, crontab, …).
 - `aapp companion add` adds a companion's path here and `remove` takes it off.
 
