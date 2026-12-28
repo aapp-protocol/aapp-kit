@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-28
 * **Target Issue:** #347
 * **Plan ID:** P-262
-* **Changelog:** Changed: the last §3 tick, deviation or review answer of a plan is refused while its Target Files hold uncommitted changes, `.agents` files included; `aapp done` checks the same files
+* **Changelog:** Changed: the last §3 tick, deviation or review answer of a plan is refused while its Target Files hold uncommitted changes, `.agents` files included; `aapp done` warns of them
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -54,7 +54,7 @@ The last line fits the command: a deviation or a review answer is only run again
 - A tick that leaves another task open is committed as before.
 
 ### `aapp done`
-`done` asks the same check before its gates and refuses naming the files. This adds the kit worktrees, and plans without a worktree of their own. Its check of the whole plan worktree stays.
+`done` asks `uncommitted_work` before its gates and prints one warning naming the files, then goes on: the exit code and the archive stay the same. This covers the kit worktrees, and plans without a worktree of their own. Its refusal of uncommitted changes in the plan's own worktree stays.
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break` (Default)
@@ -72,12 +72,12 @@ The last line fits the command: a deviation or a review answer is only run again
 - [ ] Task 2.1: `aapp plan commit`: `test_commit_refuses_last_tick_uncommitted` in `t/verb/plan/commit.t`, seen failing first (refused in both commit modes, files named, no plans commit, Status and plan file unchanged; a tick with another task open passes; after the commit the same tick turns the plan Implemented), then `lib/AAPP/Runner/Plan/Commit.pm`.
 - [ ] Task 2.2: `aapp amend deviation … task`: `test_deviation_refuses_last_task_uncommitted` in `t/verb/amend.t`, seen failing first (no `DEV-<n>` line written), then `lib/AAPP/Runner/Amend.pm`.
 - [ ] Task 2.3: `aapp review fix … done` and `decline`: `test_fix_refuses_last_item_uncommitted` in `t/verb/review.t`, seen failing first (the finding's state unchanged), then `lib/AAPP/Runner/Review/Fix.pm`.
-- [ ] Task 2.4: `aapp done`: `test_done_refuses_uncommitted_targets` in `t/verb/plan/done.t`, seen failing first (`.agents/CODEMAP.md` uncommitted; a plan without a worktree with an uncommitted Target File; nothing moves), then `lib/AAPP/Runner/Plan/Done.pm`.
+- [ ] Task 2.4: `aapp done`: `test_done_warns_uncommitted_targets` in `t/verb/plan/done.t`, seen failing first (`.agents/CODEMAP.md` uncommitted; a plan without a worktree with an uncommitted Target File; each named in a warning, the plan archived, exit 0; no warning when all is committed), then `lib/AAPP/Runner/Plan/Done.pm`.
 
 ### Phase 3: Documentation & Verification
 - [ ] Task 3.1: Contracts: `lib/docs/core/implemented.md`, `lib/docs/verbs/plan.md` (`commit`, `done`), `lib/docs/verbs/amend.md`, `lib/docs/verbs/review.md`, each with its test line.
 - [ ] Task 3.2: User pages: `MANUAL.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/16-group-amendments.md`, `docs/reference/21-review-process.md`.
-- [ ] Task 3.3: Skill templates: `templates/skills/aapp-start/SKILL.md` (commit everything, `.agents` files included, then the last tick) and `templates/skills/aapp-done/SKILL.md` (the new refusal).
+- [ ] Task 3.3: Skill templates: `templates/skills/aapp-start/SKILL.md` (commit everything, `.agents` files included, then the last tick) and `templates/skills/aapp-done/SKILL.md` (the warning is reported to the user).
 - [ ] Task 3.4: `ARCHITECTURE.md` (the `Implemented.pm` line) and `.agents/CODEMAP.md` (the two functions).
 - [ ] Task 3.5: Run the test files of Phases 1 and 2, then the full `aapp test`; all pass.
 
@@ -91,14 +91,14 @@ The last line fits the command: a deviation or a review answer is only run again
 - [ ] `lib/AAPP/Runner/Plan/Commit.pm` -> The last tick asks before it is recorded.
 - [ ] `lib/AAPP/Runner/Amend.pm` -> A deviation closing the last task asks first.
 - [ ] `lib/AAPP/Runner/Review/Fix.pm` -> The last review answer asks first.
-- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> The same check before the gates.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> The warning before the gates.
 - [ ] `t/core/implemented.t` -> `test_uncommitted_work`.
 - [ ] `t/verb/plan/commit.t` -> `test_commit_refuses_last_tick_uncommitted`.
 - [ ] `t/verb/amend.t` -> `test_deviation_refuses_last_task_uncommitted`.
 - [ ] `t/verb/review.t` -> `test_fix_refuses_last_item_uncommitted`.
-- [ ] `t/verb/plan/done.t` -> `test_done_refuses_uncommitted_targets`.
+- [ ] `t/verb/plan/done.t` -> `test_done_warns_uncommitted_targets`.
 - [ ] `lib/docs/core/implemented.md` -> The two functions and their test.
-- [ ] `lib/docs/verbs/plan.md` -> The refusals of `commit` and `done`, and their tests.
+- [ ] `lib/docs/verbs/plan.md` -> The refusal of `commit`, the warning of `done`, and their tests.
 - [ ] `lib/docs/verbs/amend.md` -> The refusal of `deviation` and its test.
 - [ ] `lib/docs/verbs/review.md` -> The refusal of `fix` and its test.
 - [ ] `MANUAL.md` -> When a plan turns Implemented.
@@ -107,7 +107,7 @@ The last line fits the command: a deviation or a review answer is only run again
 - [ ] `docs/reference/16-group-amendments.md` -> A deviation closing the last task.
 - [ ] `docs/reference/21-review-process.md` -> The last finding settled.
 - [ ] `templates/skills/aapp-start/SKILL.md` -> The last tick comes after every commit.
-- [ ] `templates/skills/aapp-done/SKILL.md` -> The new refusal.
+- [ ] `templates/skills/aapp-done/SKILL.md` -> The new warning.
 - [ ] `ARCHITECTURE.md` -> The `Implemented.pm` line.
 - [ ] `.agents/CODEMAP.md` -> The `Implemented.pm` entry.
 
@@ -123,4 +123,4 @@ The last line fits the command: a deviation or a review answer is only run again
 ---
 
 ## 📦 6. Change Log & Refinement History
-* **2026-12-28:** Drafted from #347. Decided by the developer: the last tick is refused and not recorded, and the command prints the reason; recording it is the last step.
+* **2026-12-28:** Drafted from #347. Decided by the developer: the last tick is refused and not recorded, and the command prints the reason; recording it is the last step. `aapp done` only warns.
