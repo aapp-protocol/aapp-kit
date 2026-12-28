@@ -7,6 +7,7 @@
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
+* **Also Closes:** #349
 * **Base:** `a6f9c1a7` (develop)
 * **Worktree:** .workspace/P262 (plan/P262-last-tick-needs-committed-work)
 * **Commits:** `36141872`
