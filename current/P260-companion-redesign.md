@@ -4,12 +4,12 @@
 * **Target Issue:** none
 * **Plan ID:** P-260
 * **Changelog:** Changed: `aapp companion add` hosts an AAPP repository as a linked worktree under `.workspace/companion/<name>`, known to both repositories; `aapp status` shows companions and parents
-* **Commit Mode:** atomic
+* **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
 * **Base:** `0c76f75d` (develop)
 * **Worktree:** .workspace/P260 (plan/P260-companion-redesign)
-* **Commits:** none
+* **Commits:** `8226cade`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
@@ -191,6 +191,7 @@ This plan redesigns companion repositories so that working on a companion from a
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-28:** Commit Mode switched to microcommits (config) for 8226cade.
 * **2026-12-28:** Plan frozen and activated into ⚡ In Development via freeze-start.
 * **2026-12-27:** Plan initialized via `aapp draft companion-redesign`.
 * **2026-12-27:** Authored blueprint for hosted AAPP companion worktrees, portable two-way `PROJECT.MD` + local git config links, `aapp status` companion visibility and mismatch warnings, and four open questions.
