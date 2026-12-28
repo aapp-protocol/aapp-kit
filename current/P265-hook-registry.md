@@ -1,9 +1,9 @@
 # 🗺️ Plan P-265: Hook Registry
 * **Created:** 2026-12-28
 * **Last Refined:** 2026-12-28
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-265
-* **Changelog:** Changed: Hook Registry
+* **Changelog:** Changed: the hook registry left the project for a folder of the `aapp` user (a home install: the user's settings folder); `aapp hooks add` and `remove` register hooks, with `sudo` on a system install
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,39 +15,89 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+The hook registry decides which programs the kit runs. Today it is `.agents/skills/aapp-hooks/registry.tsv`, in the project and owned by the user, so an agent can change it. `git config aapp.hook.<event>` adds a hook too, without any hash.
+
+**Goal:**
+- The registry lies outside the project. On a system install it belongs to the `aapp` user, and registering a hook needs `sudo`.
+- A project still says in git which hooks it expects, so a missing one is noticed.
+
+**Needs P-263** (the system install, the `aapp` user, switching the user): it starts after that plan is done.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+### 2.1 Where the registry lies
+| Install | File | Owner |
+| :--- | :--- | :--- |
+| System | `<system config folder>/hooks/<project>.tsv` (`/etc/aapp/hooks/` on Linux) | `aapp`; readable by all, writable by the owner only |
+| Home | `<user config folder>/hooks/<project>.tsv` (`~/.config/aapp/hooks/`) | the user |
+
+- The folders come from `AAPP::Paths::sys_conf_dir` and `user_conf_dir`. The `hooks` folder is created by `sudo aapp install`; `main.conf` beside it stays root's.
+- `<project>` is the folder name and the first 12 characters of the SHA-256 of the main checkout's real path; the file's first line holds that path. Linked worktrees use the main checkout's file.
+- One accessor, `AAPP::Hook::registry_file`, and one reader; `HookDispatcher`, `Hook`, `Sync`, `Plan`, `Adoption` and `Init` each build the path or read the file themselves today.
+- The five columns stay; the hash is no longer optional.
+
+### 2.2 Registering
+- `aapp hooks add <path> event <event> [ timeout <seconds> ] [ mode <gate|notify> ]` takes the script's hash and writes its line, replacing the one of the same script and event.
+- `aapp hooks add` alone registers every hook of the project's list (2.3), printing each: the one command for a new clone or CI.
+- `aapp hooks remove <path> event <event>` takes the line out.
+- **On a system install both need `sudo`** and join the commands allowed under it. The user's process reads the project and takes the hash; a process that is `aapp`, real and effective, writes the registry. Root only starts the two.
+- `aapp hooks hash`, which prints a line to append by hand, is dropped.
+
+### 2.3 The hooks a project expects
+- `.agents/hooks/expected.tsv`, in git: event, path, timeout, mode. `add` and `remove` keep it and commit it.
+- It runs nothing. When an event has an expected hook that is not registered on this machine, the step refuses, naming `aapp hooks add`; a `post-*` event warns.
+- A registered hook runs whether or not the list names it, so removing a line there switches nothing off.
+- This also catches a project folder that was moved: its registry is not found under the new path.
+
+### 2.4 Running
+- The script's hash is compared before each run, as today: a changed script is refused until it is registered again.
+- `aapp.hook.<event>` in the git config: on a system install it is not run, and `aapp hooks list` says so; on a home install it works as today.
+
+### 2.5 What it does not stop
+- On a home install an agent with a shell can write the registry; the write guard refuses its edit tools.
+- `sudo` without a password (many containers) registers for an agent as well.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`: `init` removes `.agents/skills/aapp-hooks/`; nothing reads it. A project registers its hooks again.
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up. A task given up is closed by a deviation (`aapp amend deviation <id> task <n.m> "<reason>"`, written `[-]`); `aapp done` refuses open tasks.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The registry
+- [ ] Task 1.1: `registry_file` and the one reader; every reader uses them. Tests: `test_registry_place`, `test_registry_readers`.
+- [ ] Task 1.2: The test helper `AAPP::Tests` registers through them; the suites that write the old path follow.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Commands
+- [ ] Task 2.1: `hooks add` and `hooks remove`; `hooks hash` goes. Tests: `test_hooks_add`, `test_hooks_remove`, `test_hooks_add_all_expected`.
+- [ ] Task 2.2: On a system install: `sudo`, the owner, the two processes. Test: `test_hooks_add_on_system_install`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: Running
+- [ ] Task 3.1: The expected list. Test: `test_expected_hook_missing`.
+- [ ] Task 3.2: Git config hooks on a system install. Test: `test_config_hooks_not_run_on_system_install`.
+- [ ] Task 3.3: `init` ships and seeds no `aapp-hooks` folder and removes the old one. Test: `test_init_removes_project_registry`.
 
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+### Phase 4: Verification & Documentation
+- [ ] Task 4.1: Update the documents in Target Files.
+- [ ] Task 4.2: In a throwaway container with `sudo`: add, run, change the script (refused), add again, remove; the file belongs to `aapp` and the user cannot write it.
+- [ ] Task 4.3: The full suite passes (`aapp test`).
+- [ ] Task 4.4: The developer registers this repository's own hooks (`test-gate.sh`, `kit-on-release.sh`) again.
+- [ ] Task 4.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
+
+### Required Tests
+*The suite never runs as root: the user switch is passed in, as in P-263.*
+- `t/core/hooks.t::test_registry_place` (new): the file for a system and a home install; the same from a linked worktree; two projects of one name differ.
+- `t/core/hooks.t::test_registry_readers` (new): a registered `on-sync` and `on-integrate` handler is found by sync and by `done`; a line without a hash is refused.
+- `t/verb/hooks.t::test_hooks_add` (new): the line has the script's hash and the defaults; adding again replaces it; an unknown event, a missing script and a bad mode refuse, writing nothing.
+- `t/verb/hooks.t::test_hooks_remove` (new): only that line goes, from both files; an unknown one refuses.
+- `t/verb/hooks.t::test_hooks_add_all_expected` (new): each expected hook is registered; with no list it refuses, naming the form with a path.
+- `t/verb/hooks.t::test_hooks_add_on_system_install` (new): refused without `sudo`; with it the hash is taken as the user and the file written as `aapp`.
+- `t/core/hooks.t::test_expected_hook_missing` (new): a `pre-*` and an `on-*` step refuse, a `post-*` warns; a registered hook missing from the list still runs.
+- `t/core/hooks.t::test_config_hooks_not_run_on_system_install` (new): not run, and the list says so; run on a home install.
+- `t/core/install.t::test_init_removes_project_registry` (new).
 
 ---
 
@@ -58,12 +108,60 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Hooks/Add.pm` -> `aapp hooks add`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Hooks/Remove.pm` -> `aapp hooks remove`.
+- [ ] `lib/AAPP/Runner/Hooks/Hash.pm` -> removed.
+- [ ] `lib/AAPP/Runner/Hooks.pm` -> the words; the list.
+- [ ] `lib/AAPP/Hook.pm` -> the accessor, the reader, the expected list.
+- [ ] `lib/AAPP/HookDispatcher.pm` -> the reader, the expected list, git config hooks.
+- [ ] `lib/AAPP/Sync.pm` -> the reader.
+- [ ] `lib/AAPP/Plan.pm` -> the reader.
+- [ ] `lib/AAPP/Adoption.pm` -> the reader; its setup tasks.
+- [ ] `lib/AAPP/Runner/Init.pm` -> no `aapp-hooks` folder.
+- [ ] `lib/AAPP/Runner/Install.pm` -> the `hooks` folder.
+- [ ] `lib/AAPP/Runner/Status.pm` -> expected hooks that are not registered.
+- [ ] `aapp` -> `hooks add` and `hooks remove` under `sudo`; `hooks hash` leaves the plugin reads.
+- [ ] `lib/AAPP/Tests.pm` -> the test helper.
+- [ ] `templates/skills/aapp-hooks/` -> removed.
+- [ ] `examples/hooks/test-gate.sh.sample` -> how it is registered.
+- [ ] `t/core/hooks.t` -> tests above.
+- [ ] `t/verb/hooks.t` -> tests above.
+- [ ] `t/core/install.t` -> tests above.
+- [ ] `t/actions/E1.pm` -> the registry's place in its fixtures.
+- [ ] `t/actions/E3.pm` -> the registry's place in its fixtures.
+- [ ] `t/actions/E6.pm` -> the registry's place in its fixtures.
+- [ ] `t/core/event_telemetry.t` -> the registry's place in its fixtures.
+- [ ] `t/core/integrate.t` -> the registry's place in its fixtures.
+- [ ] `t/core/release.t` -> the registry's place in its fixtures.
+- [ ] `t/core/sync.t` -> the registry's place in its fixtures.
+- [ ] `t/verb/amend.t` -> the registry's place in its fixtures.
+- [ ] `t/verb/commit.t` -> the registry's place in its fixtures.
+- [ ] `t/verb/group.t` -> the registry's place in its fixtures.
+- [ ] `t/verb/issue.t` -> the registry's place in its fixtures.
+- [ ] `t/verb/plan/commit.t` -> the registry's place in its fixtures.
+- [ ] `t/verb/plan/draft.t` -> the registry's place in its fixtures.
+- [ ] `t/verb/plan/freeze-start.t` -> the registry's place in its fixtures.
+- [ ] `lib/docs/core/hooks.md` -> test contract.
+- [ ] `lib/docs/core/install.md` -> test contract.
+- [ ] `lib/docs/verbs/hooks.md` -> test contract.
+- [ ] `MANUAL.md` -> the registry's place and the commands.
+- [ ] `CHEATSHEET.md` -> the registry's place and the commands.
+- [ ] `ARCHITECTURE.md` -> the registry's place and the commands.
+- [ ] `.agents/CODEMAP.md` -> the registry's place and the commands.
+- [ ] `docs/concepts/04-security-and-threat-model.md` -> the registry's place and the commands.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> the registry's place and the commands.
+- [ ] `docs/reference/03-configuration-matrix.md` -> the registry's place and the commands.
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> the registry's place and the commands.
+- [ ] `docs/reference/09-event-telemetry.md` -> the registry's place and the commands.
+- [ ] `docs/reference/14-agent-skills-and-slash-commands.md` -> the registry's place and the commands.
+- [ ] `docs/recipes/getting-started/adopt-existing-repo.md` -> the registry's place and the commands.
+- [ ] `docs/recipes/integrations/github-actions-ci.md` -> the registry's place and the commands.
+- [ ] `docs/recipes/plugins-and-hooks/01-deploy-on-done-hook.md` -> the registry's place and the commands.
+- [ ] `docs/recipes/plugins-and-hooks/02-custom-pre-gate-hooks.md` -> the registry's place and the commands.
+- [ ] `docs/recipes/workflows/plan-and-code-review.md` -> the registry's place and the commands.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/plugins.tsv` -> the kit's plugin registry is another file and stays.
 
 ---
 
@@ -71,12 +169,13 @@
 *Use this section ONLY for genuine, unresolved decisions requiring human input. Write `*(None — design is fully specified)*` only when a plan has no open questions at draft time.*
 *Do NOT invent already-decided questions or answer questions yourself.*
 *Once the developer answers a question, do NOT delete it — check it off and record the decision taken (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-28:** Designed: the registry outside the project, owned by `aapp`; `hooks add` and `remove`; the expected list.
 * **2026-12-28:** Plan initialized from `pickup.md`.
 * **2026-12-28:** Refined blast radius and locked module boundaries.
 
