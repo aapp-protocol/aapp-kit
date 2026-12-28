@@ -6,7 +6,7 @@
 * **Changelog:** Changed: the last §3 tick, deviation or review answer of a plan is refused while its Target Files hold uncommitted changes, `.agents` files included; `aapp done` warns of them
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `a6f9c1a7` (develop)
 * **Worktree:** .workspace/P262 (plan/P262-last-tick-needs-committed-work)
 * **Commits:** `2fda314b`
@@ -81,21 +81,21 @@ The last line fits the command: a deviation or a review answer is only run again
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: The check
-- [ ] Task 1.1: Add `test_uncommitted_work` to `t/core/implemented.t`, seen failing first: a changed, a staged, a deleted and a new Target File are named; a file outside the targets is not; `.agents/CODEMAP.md` is read in `.agents`; an approved request's file counts; a plan with a worktree is read there; a group plan gives none.
-- [ ] Task 1.2: Add `uncommitted_work` and `closing_refusal` to `lib/AAPP/Implemented.pm`.
+- [x] Task 1.1: Add `test_uncommitted_work` to `t/core/implemented.t`, seen failing first: a changed, a staged, a deleted and a new Target File are named; a file outside the targets is not; `.agents/CODEMAP.md` is read in `.agents`; an approved request's file counts; a plan with a worktree is read there; a group plan gives none.
+- [x] Task 1.2: Add `uncommitted_work` and `closing_refusal` to `lib/AAPP/Implemented.pm`.
 
 ### Phase 2: The commands
-- [ ] Task 2.1: `aapp plan commit`: `test_commit_refuses_last_tick_uncommitted` in `t/verb/plan/commit.t`, seen failing first (refused in both commit modes, files named, no plans commit, Status and plan file unchanged; a tick with another task open passes; after the commit the same tick turns the plan Implemented), then `lib/AAPP/Runner/Plan/Commit.pm`.
-- [ ] Task 2.2: `aapp amend deviation … task`: `test_deviation_refuses_last_task_uncommitted` in `t/verb/amend.t`, seen failing first (no `DEV-<n>` line written), then `lib/AAPP/Runner/Amend.pm`.
-- [ ] Task 2.3: `aapp review fix … done` and `decline`: `test_fix_refuses_last_item_uncommitted` in `t/verb/review.t`, seen failing first (the finding's state unchanged), then `lib/AAPP/Runner/Review/Fix.pm`.
-- [ ] Task 2.4: `aapp done`: `test_done_warns_uncommitted_targets` in `t/verb/plan/done.t`, seen failing first (`.agents/CODEMAP.md` uncommitted; a plan without a worktree with an uncommitted Target File; each named in a warning, the plan archived, exit 0; no warning when all is committed), then `lib/AAPP/Runner/Plan/Done.pm`.
+- [x] Task 2.1: `aapp plan commit`: `test_commit_refuses_last_tick_uncommitted` in `t/verb/plan/commit.t`, seen failing first (refused in both commit modes, files named, no plans commit, Status and plan file unchanged; a tick with another task open passes; after the commit the same tick turns the plan Implemented), then `lib/AAPP/Runner/Plan/Commit.pm`.
+- [x] Task 2.2: `aapp amend deviation … task`: `test_deviation_refuses_last_task_uncommitted` in `t/verb/amend.t`, seen failing first (no `DEV-<n>` line written), then `lib/AAPP/Runner/Amend.pm`.
+- [x] Task 2.3: `aapp review fix … done` and `decline`: `test_fix_refuses_last_item_uncommitted` in `t/verb/review.t`, seen failing first (the finding's state unchanged), then `lib/AAPP/Runner/Review/Fix.pm`.
+- [x] Task 2.4: `aapp done`: `test_done_warns_uncommitted_targets` in `t/verb/plan/done.t`, seen failing first (`.agents/CODEMAP.md` uncommitted; a plan without a worktree with an uncommitted Target File; each named in a warning, the plan archived, exit 0; no warning when all is committed), then `lib/AAPP/Runner/Plan/Done.pm`.
 
 ### Phase 3: Documentation & Verification
-- [ ] Task 3.1: Contracts: `lib/docs/core/implemented.md`, `lib/docs/verbs/plan.md` (`commit`, `done`), `lib/docs/verbs/amend.md`, `lib/docs/verbs/review.md`, each with its test line.
-- [ ] Task 3.2: User pages: `MANUAL.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/16-group-amendments.md`, `docs/reference/21-review-process.md`.
-- [ ] Task 3.3: Skill templates: `templates/skills/aapp-start/SKILL.md` (commit everything, `.agents` files included, then the last tick) and `templates/skills/aapp-done/SKILL.md` (the warning is reported to the user).
-- [ ] Task 3.4: `ARCHITECTURE.md` (the `Implemented.pm` line) and `.agents/CODEMAP.md` (the two functions).
-- [ ] Task 3.5: Run the test files of Phases 1 and 2, then the full `aapp test`; all pass.
+- [x] Task 3.1: Contracts: `lib/docs/core/implemented.md`, `lib/docs/verbs/plan.md` (`commit`, `done`), `lib/docs/verbs/amend.md`, `lib/docs/verbs/review.md`, each with its test line.
+- [x] Task 3.2: User pages: `MANUAL.md`, `docs/reference/01-lifecycle-state-machine.md`, `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/16-group-amendments.md`, `docs/reference/21-review-process.md`.
+- [x] Task 3.3: Skill templates: `templates/skills/aapp-start/SKILL.md` (commit everything, `.agents` files included, then the last tick) and `templates/skills/aapp-done/SKILL.md` (the warning is reported to the user).
+- [x] Task 3.4: `ARCHITECTURE.md` (the `Implemented.pm` line) and `.agents/CODEMAP.md` (the two functions).
+- [x] Task 3.5: Run the test files of Phases 1 and 2, then the full `aapp test`; all pass.
 
 ---
 
