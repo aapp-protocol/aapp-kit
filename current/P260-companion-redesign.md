@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-27
 * **Target Issue:** none
 * **Plan ID:** P-260
-* **Changelog:** Changed: host AAPP companions as linked worktrees under .workspace/companion/<name>, support opt-in two-way PROJECT.MD links, and show companions and mismatch notices in aapp status
+* **Changelog:** Changed: `aapp companion add` hosts an AAPP repository as a linked worktree under `.workspace/companion/<name>`, known to both repositories; `aapp status` shows companions and parents
 * **Commit Mode:** atomic
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -26,20 +26,23 @@ This plan redesigns companion repositories so that working on a companion from a
 
 ## 2. Technical Blueprint
 
-### 2.1 Hosted AAPP Companion Worktrees (`Add.pm`, `Remove.pm`, `Plan.pm`, `Start.pm`, `WriteGuard.pm`)
+### 2.1 Hosted AAPP Companion Worktrees (`Add.pm`, `Remove.pm`, `Plan.pm`, `Issue.pm`, `State.pm`, `WriteGuard.pm`)
 - **Mode selection (`Add.pm`):**
   - Plain `aapp companion add <name> <path> [ track ] [ parent <parent-name> ]`: detects whether `<path>` is an AAPP repository (`-d "$from/.plans" && -d "$from/.agents"`). For an AAPP source, hosts it with mode `worktree` at `<parent-primary>/.workspace/companion/<name>` (resolved against `AAPP::Paths::resolve()->{primary_root}`, never `cwd`).
+  - The `worktree` token on an AAPP source gives the same hosted worktree; a source that is itself a linked worktree of an AAPP repository is hosted from that repository.
   - A URL source stays mode `clone`, outside the two-way link.
+  - `track` with a URL source, and `parent <parent-name>` with any source that is not an AAPP repository, are refused.
   - Non-AAPP sources keep today's `checkout`, `worktree`, and `clone` modes unchanged (and record `* **Companion:** <name>` in parent's `.agents/PROJECT.MD` only when `track` is passed).
 - **Parent name derivation (`<parent-name>`):**
   - Derived from the parent's primary checkout folder basename, normalized to `$NAME_RE` (`^[a-z0-9_-]+$`), or overridden with `parent <parent-name>`.
   - Refuses if `<parent-name>` is already held in the companion's git config (`aapp.companionParent.<parent-name>.path`) by a different parent path.
 - **Branch rule (`companion/<parent-name>`):**
   - Hosted worktree uses branch `companion/<parent-name>`, always cut from the companion's developing branch (resolved from the companion's `aapp.devBranch`, falling back to its default working branch such as `main` when none exists — never from an arbitrary checked-out feature/plan branch).
+  - The lookup is the kit's one development-branch lookup (`AAPP::Issue::issue_dev_branch` over `AAPP::State::dev_branch` and `branch_ref`), given an optional folder; no second copy.
   - If `companion/<parent-name>` already exists, `add` fast-forwards it to the companion's developing branch and refuses if it has diverged.
 - **Kit links & plan worktree placement:**
   - Generalize `AAPP::Plan::link_kit` to accept explicit `$primary_root` and `$common_dir`, and link `.plans`, `.agents`, `.githooks`, and `.claude` into `<parent-primary>/.workspace/companion/<name>` (updating the companion's `info/exclude`).
-  - `aapp start` run from a hosted companion folder always creates a plan worktree (even when `aapp.planWorktrees = off`), keeping `start`'s standard placement under `<companion-primary>/.workspace/P<n>` so `done` lands cleanly on the plan's base.
+  - `aapp start` and `aapp freeze-start` run from a hosted companion folder (a folder below `<parent path>/.workspace/companion/` of a registered `aapp.companionParent.<parent-name>.path`; decided in `AAPP::Plan::wt_request`, which both share) always creates a plan worktree (even when `aapp.planWorktrees = off`), keeping `start`'s standard placement under `<companion-primary>/.workspace/P<n>` so `done` lands cleanly on the plan's base.
   - `lib/AAPP/Hooks/WriteGuard.pm` delegates to `<companion-primary>/.githooks/blast-radius-guard` for writes targeting either the hosted worktree (`aapp.companion.<name>.path`) or the companion's primary root (resolved via the worktree's common git dir / stored companion root), so edits inside `<companion-primary>/.workspace/P<n>` are authorized through the companion's guard.
 - **Transactional `add` order & rollback:**
   1. Validate both repos, parent name collision, branch fast-forward/creation readiness, and (if `track`) clean `.agents/PROJECT.MD` in both repos.
@@ -74,9 +77,10 @@ This plan redesigns companion repositories so that working on a companion from a
 ### 2.4 Rules Template (`templates/seeds/AGENTS.md`)
 - Add one concise sentence stating that work inside a companion folder follows that companion's own `.agents/AGENTS.md` and `aapp` commands.
 
-### 2.5 Test Inventory (`t/verb/companion.t`, `t/verb/status.t`)
+### 2.5 Test Inventory (`t/verb/companion.t`, `t/verb/status.t`, `t/verb/plan/start.t`, `t/core/output_json.t`)
 - **Reversed:** `test_companion_add_worktree_refuses_aapp_repo` → now verifies plain `add` hosts an AAPP repo as a linked `worktree` at `<parent-primary>/.workspace/companion/<name>`.
 - **Updated:** `test_companion_guard_delegation_aapp` → updated for plain `add` hosting mode and delegation for both hosted worktree and companion primary root.
+- **Altered:** the documented-fields check of `status json` in `t/core/output_json.t` covers `companions` and `parent`.
 - **Unchanged (kept):** `test_companion_remove_worktree_guards_unpushed` for non-AAPP worktrees.
 - **New tests:**
   - Reused `companion/<parent-name>` branch (fast-forwards cleanly when behind; refuses when diverged).
@@ -84,6 +88,8 @@ This plan redesigns companion repositories so that working on a companion from a
   - WriteGuard delegation for a write inside `<companion-primary>/.workspace/P<n>` from the parent repo.
   - Opt-in `track` writing/removing `## Companions` in both `PROJECT.MD` files (and refusing dirty `PROJECT.MD`).
   - `aapp status` Companions block, companion-side `Parent:` line, zero `post-companion-status` side effects, and mismatch notices (`not linked here` showing `add` only; missing folder showing `add`/`remove`).
+  - `start` from a hosted companion folder makes a plan worktree with `aapp.planWorktrees = off` (`t/verb/plan/start.t`).
+  - A failure after the worktree was made rolls everything back.
   - Full user flow: `add`, `start` (plan worktree created even with `planWorktrees = off`), `commit`, `done`, `remove` without `force` (deleting clean `companion/<parent-name>` branch).
 
 ### 🔄 Migration & Compatibility Strategy
@@ -96,9 +102,9 @@ This plan redesigns companion repositories so that working on a companion from a
 
 ### Phase 1: Shared Helpers (Kit Links, Active Plans Reader, Guard Delegation)
 - [ ] Task 1.1: Generalize `link_kit` in `lib/AAPP/Plan.pm` to accept explicit `$primary_root` and `$common_dir`.
-- [ ] Task 1.2: Add a folder-taking active-plans reader in `lib/AAPP/State.pm` for offline inspection of a companion's `.plans/current/`.
+- [ ] Task 1.2: Add a folder-taking active-plans reader in `lib/AAPP/State.pm` for offline inspection of a companion's `.plans/current/`, and an optional folder for the development-branch lookup (`lib/AAPP/State.pm`, `lib/AAPP/Issue.pm`).
 - [ ] Task 1.3: Update `lib/AAPP/Hooks/WriteGuard.pm` so companion guard delegation covers both the hosted worktree path and the companion's primary root (covering `<companion-primary>/.workspace/P<n>`).
-- [ ] Task 1.4: Update `lib/AAPP/Runner/Plan/Start.pm` so starting a plan from a hosted companion worktree always creates a plan worktree.
+- [ ] Task 1.4: Update `wt_request` in `lib/AAPP/Plan.pm` so `start` and `freeze-start` from a hosted companion worktree always create a plan worktree; test in `t/verb/plan/start.t`.
 
 ### Phase 2: Companion Add / Remove / Status & Main Briefing
 - [ ] Task 2.1: Add `.agents/PROJECT.MD` `## Companions` reader/writer (editing only that section, refusing dirty `PROJECT.MD`), `<parent-name>` normalizer/collision check, and mismatch detector in `lib/AAPP/Runner/Companion.pm`.
@@ -108,10 +114,10 @@ This plan redesigns companion repositories so that working on a companion from a
 - [ ] Task 2.5: Add the companion working-rules sentence to `templates/seeds/AGENTS.md`.
 
 ### Phase 3: Tests & Documentation
-- [ ] Task 3.1: Update and add all §2.5 test cases in `t/verb/companion.t` and `t/verb/status.t`.
-- [ ] Task 3.2: Update `lib/docs/verbs/companion.md`, `lib/docs/verbs/status.md`, `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/17-companion-development.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/08-output-json.md`, and `CHEATSHEET.md`.
+- [ ] Task 3.1: Update and add all §2.5 test cases in `t/verb/companion.t`, `t/verb/status.t` and `t/core/output_json.t`.
+- [ ] Task 3.2: Update `lib/docs/verbs/companion.md`, `lib/docs/verbs/status.md`, `lib/docs/verbs/plan.md`, `MANUAL.md`, `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/17-companion-development.md`, `docs/reference/03-configuration-matrix.md`, `docs/reference/08-output-json.md`, and `CHEATSHEET.md`.
 - [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` for the generalized kit-link helper, companion guard delegation, and status integration.
-- [ ] Task 3.4: Run `t/verb/companion.t`, `t/verb/status.t`, and `t/core/verb_contracts.t` and verify `CHANGELOG.md`.
+- [ ] Task 3.4: Run the changed test files, then the full `aapp test`, on the committed work; verify `CHANGELOG.md`.
 
 ---
 
@@ -119,10 +125,10 @@ This plan redesigns companion repositories so that working on a companion from a
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
-- [ ] `lib/AAPP/Plan.pm` -> Generalize `link_kit` for explicit repo root and common git dir.
-- [ ] `lib/AAPP/State.pm` -> Add folder-taking active-plans reader for offline companion inspection.
+- [ ] `lib/AAPP/Plan.pm` -> Generalize `link_kit` for explicit repo root and common git dir; `wt_request` always makes a plan worktree from a hosted companion folder.
+- [ ] `lib/AAPP/Issue.pm` -> `issue_dev_branch` takes an optional repository folder.
+- [ ] `lib/AAPP/State.pm` -> Add folder-taking active-plans reader for offline companion inspection; optional folder for `dev_branch` and `branch_ref`.
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> Delegate guard checks for both hosted companion worktree and companion primary root.
-- [ ] `lib/AAPP/Runner/Plan/Start.pm` -> Always create a plan worktree when starting a plan from a hosted companion worktree.
 - [ ] `lib/AAPP/Runner/Companion.pm` -> Add `PROJECT.MD` `## Companions` reader/writer, `<parent-name>` normalizer, two-way config helpers, and mismatch detector.
 - [ ] `lib/AAPP/Runner/Companion/Add.pm` -> Host AAPP companions at `<parent-primary>/.workspace/companion/<name>` on `companion/<parent-name>`, opt-in `track` and `parent <name>`, transactional rollback.
 - [ ] `lib/AAPP/Runner/Companion/Remove.pm` -> Count `<dev-branch>..HEAD`, delete clean `companion/<parent-name>` (keep & name under `force`), clean two-way config and tracked `PROJECT.MD`.
@@ -131,6 +137,10 @@ This plan redesigns companion repositories so that working on a companion from a
 - [ ] `templates/seeds/AGENTS.md` -> Add one sentence stating work in a companion folder follows that companion's own `.agents/AGENTS.md` and `aapp` commands.
 - [ ] `t/verb/companion.t` -> Reverse/update existing tests and add §2.5 test inventory (reused branch, parent-name collision, guard delegation, `track`, full user flow).
 - [ ] `t/verb/status.t` -> Add tests for parent `Companions` block, companion `Parent:` line, zero hook side effects, and mismatch notices.
+- [ ] `t/verb/plan/start.t` -> Test that `start` from a hosted companion folder makes a plan worktree.
+- [ ] `t/core/output_json.t` -> Cover `companions` and `parent` of `status json`.
+- [ ] `lib/docs/verbs/plan.md` -> Contract of `start` and `freeze-start` from a hosted companion folder.
+- [ ] `MANUAL.md` -> Update the companion chapter's summary line.
 - [ ] `lib/docs/verbs/companion.md` -> Update verb contract for hosted AAPP worktrees, `track`, and `parent <name>`.
 - [ ] `lib/docs/verbs/status.md` -> Document `Companions` section, `Parent:` line, and mismatch notices.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> Update `aapp companion` and `aapp status` entries.
@@ -166,3 +176,4 @@ This plan redesigns companion repositories so that working on a companion from a
 * **2026-12-27:** Resolved Question 4: non-AAPP companions keep `checkout`, `worktree`, and `clone` modes unchanged, with parent-side `PROJECT.MD` entry.
 * **2026-12-27:** Resolved Question 3: companion's own `aapp status` prints a one-line `Parent: <name> (<path>)` header plus mismatch warnings. All §5 open questions are now resolved.
 * **2026-12-27:** Carried RFC review decisions D1–D8 (C1–C12) into §1–§4: kept standard plan worktree placement with `WriteGuard.pm` primary-root delegation, forced plan worktrees on `start` from hosted companions, fast-forward/refuse on reused `companion/<parent-name>`, `<dev-branch>..HEAD` unmerged check + branch cleanup on `remove`, opt-in `track` for `PROJECT.MD` with `add`-only notice, `<parent-name>` normalization + collision check, side-effect-free `companion_read`, primary-checkout path resolution, transactional rollback, dropped `Config.pm`, and added `State.pm`, `Start.pm`, `WriteGuard.pm`, `CHEATSHEET.md`, `02-cli-commands-and-verbs.md`, and §2.5 test inventory.
+* **2026-12-28:** Checked against the code: the forced plan worktree moves to `AAPP::Plan::wt_request` (shared by `start` and `freeze-start`; `Start.pm` dropped), the development-branch lookup takes a folder (`Issue.pm` added), refusals for `track` and `parent` where they mean nothing, and the missing tests, contract and `MANUAL.md` added to §4.
