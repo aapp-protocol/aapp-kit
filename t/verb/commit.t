@@ -670,6 +670,21 @@ sub test_amend_commit_takes_its_file_once
     return 1;
 } ## end sub test_amend_commit_takes_its_file_once
 
+sub test_request_file_commits_alone
+{
+    my ($self) = @_;
+    seed_plan( $self, 'P1-demo.md', 'P-1', amends => [ [ 1, 'P-1', 'src/extra.py', 'need extra', 'approved (human)' ] ] );
+    bind_plan( $self, 'P-1' );
+    stage_code( $self, $_, "x=1\n" ) for qw(src/extra.py src/a.py);
+    my $try = sub { my $r = $self->verb_call( 'commit', @_ ); return "$r->{exit} $r->{out}$r->{err}"; };
+    $self->match_or_die( $try->('feat: both'), qr/^1 .*`src\/extra\.py`.*aapp commit request/s, 'a plain commit refuses the file' );
+    $self->ok_cmd( 'git', 'reset', '-q', 'HEAD', '--', 'src/a.py' );
+    $self->match_or_die( $try->( 'request', '1', 'feat: R1' ), qr/^0 /, 'its own commit takes it' );
+    stage_code( $self, 'src/a.py', "a=1\n" );
+    $self->match_or_die( $try->('amend'), qr/^1 .*R1's/s, 'amend leaves that commit alone' );
+    return 1;
+}
+
 sub test_amend_land_now_lands_through_its_mini_plan
 {
     my ($self) = @_;

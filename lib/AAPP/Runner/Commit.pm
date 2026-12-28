@@ -7,6 +7,7 @@ use 5.026;
 
 use File::Basename ();
 use File::Temp     ();
+use AAPP::Amend ();
 use AAPP::Attribution ();
 use AAPP::CommitEngine ();
 use AAPP::Config      ();
@@ -274,11 +275,16 @@ sub verified_shas
 
 # Usage     : my $answer = commit_staged(\%c)
 # Purpose   : The commit form and amend outside an amendment's mini plan: the fix's changelog entry, the
-#             identity, then the commit.
+#             identity, then the commit. A request's file, or its commit, is refused: it is made alone.
 # Returns   : The result.
 sub commit_staged
 {
     my ($c) = @_;
+    my %granted = map { ( $_ => 1 ) } AAPP::Amend::granted_paths( AAPP::Doc::Head->plan_doc( $c->{pf} ) );
+    my ($file) = grep { $granted{$_} } @{ ( AAPP::Git::Index::staged_paths() )[1] };
+    return answer( $c, RETURN_FAIL, "`$file` is an approved request's file; unstage it here and commit it alone: aapp commit request <n> \"<msg>\"." ) if defined $file;
+    my ($record) = $c->{amend} ? ( AAPP::Git::History::message('HEAD') )[1] =~ /^Amendment: (R[0-9]+)$/m : ();
+    return answer( $c, RETURN_FAIL, "The last commit is $record\'s and holds its file only; commit other work with 'aapp commit \"<msg>\"' (a second commit of the plan needs aapp.commitMode=microcommits)." ) if defined $record;
     foreach my $step ( \&changelog_token, \&identity ) {
         my ( $rc, $why ) = $step->($c);
         if ( $rc != RETURN_OK ) {
