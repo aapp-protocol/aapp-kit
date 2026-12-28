@@ -99,8 +99,8 @@ A plan started before this lands keeps running; an overlap by pattern shows at t
 *New tests are written first and seen to fail.*
 
 ### Phase 1: Path helpers
-- [ ] Task 1.1: `real_path` and `LINK_MAX_HOPS` (§2.1). Tests: Required Tests, Task 1.1.
-- [ ] Task 1.2: `glob_tokens`, `glob_to_regex` built from it, `patterns_overlap` (§2.3). Tests: Required Tests, Task 1.2.
+- [x] Task 1.1: `real_path` and `LINK_MAX_HOPS` (§2.1). Tests: Required Tests, Task 1.1.
+- [x] Task 1.2: `glob_tokens`, `glob_to_regex` built from it, `patterns_overlap` (§2.3). Tests: Required Tests, Task 1.2.
 
 ### Phase 2: The write guard
 - [ ] Task 2.1: the written and the real path: `canonicalize_path` removed, self-protection kept on the written path, credentials on both, every later decision on the real path with the compared folders resolved too, denials naming both paths (§2.2). Tests: Required Tests, Task 2.1.
