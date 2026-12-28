@@ -68,12 +68,12 @@ aapp issue queue <num> [ urgent | low | remove ]
   - `test_verb_text_wrapped_one_form_per_line`: `aapp help issue` opens with its forms, each starting in column 0 and none missing or repeated; no line is wider than the width; the contract's first line is not printed whole.
   - `test_help_verb_is_short` and `test_help_verb_full`: the output opens with the contract's forms, compared without wrapping, in place of the synopsis on line 1.
 - [ ] Task 1.2: Alter `test_daily_verbs_in_agent_reference` in `t/core/verb_contracts.t`: `aapp help <verb>` prints every form of its contract, compared without wrapping.
-- [ ] Task 1.3: `verb_view` in `lib/AAPP/Runner/Help.pm`.
+- [ ] Task 1.3: Add `test_every_verb_fits_width` to `t/verb/help.t`, seen failing first: for every verb of `lib/verbs.tsv`, short and `full`, no line of several words is wider than the width.
+- [ ] Task 1.4: `verb_view` in `lib/AAPP/Runner/Help.pm`.
 
 ### Phase 2: The catalog
 - [ ] Task 2.1: Add `test_catalog_wrapped` to `t/verb/help.t`, seen failing first: no line of `aapp help` is wider than the default width; at width 60 the descriptions still keep to it, their further lines start in column 17, and each verb's whole description is there.
-- [ ] Task 2.2: Add `test_every_verb_fits_width` to `t/verb/help.t`, seen failing first against the code before Task 1.3: for every verb of `lib/verbs.tsv`, short and `full`, no line of several words is wider than the width.
-- [ ] Task 2.3: `catalog_view` in `lib/AAPP/Runner/Help.pm`.
+- [ ] Task 2.2: `catalog_view` in `lib/AAPP/Runner/Help.pm`.
 
 ### Phase 3: Documentation & Verification
 - [ ] Task 3.1: Contracts: `lib/docs/verbs/help.md` (Ingress, Effects, the altered and new test lines) and `lib/docs/core/verb_contracts.md` (its test line).
