@@ -24,20 +24,27 @@ sub fixture
     return 1;
 }
 
-# Usage     : seed_solo_and_group($self)
+# Usage     : seed_solo_and_group($self [, steps => [@lines]])
 # Purpose   : A lone plan P-1 and group P-10 with members P-2 and P-3, each in development; P-1, P-2 and
-#             P-3 in their own worktrees, bound there.
+#             P-3 in their own worktrees, bound there. Steps given: P-1's §3 lines and a recorded commit.
 # Returns   : 1
 sub seed_solo_and_group
 {
-    my ($self) = @_;
+    my ( $self, %opt ) = @_;
     my $radius = sub {
         my ( $path, $why ) = @_;
         return [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => $path, why => $why } ) ];
     };
     my @dev = ( 'Target Issue' => 'none' );
     AAPP::Tests::plan_write( $SOLO,
-        AAPP::Tests::plan_fixture( 'Plan P-1: Solo', [ @dev, 'Plan ID' => 'P-1', Status => '⚡ In Development', Base => 'main' ], [ 'Technical Blueprint', 'Solo text.' ], $radius->( 'src/a.py', 'owned' ) ) );
+        AAPP::Tests::plan_fixture(
+            'Plan P-1: Solo',
+            [ @dev, 'Plan ID' => 'P-1', Status => '⚡ In Development', Base => 'main', ( $opt{steps} ? ( Commits => '`abc1234`' ) : () ) ],
+            [ 'Technical Blueprint', 'Solo text.' ],
+            ( $opt{steps} ? [ 'Implementation Steps', @{ $opt{steps} } ] : () ),
+            $radius->( 'src/a.py', 'owned' )
+        )
+    );
     AAPP::Tests::plan_write(
         $GROUP,
         AAPP::Tests::plan_fixture(
@@ -185,6 +192,57 @@ sub test_withdraw_deviation
     ok_call( $self, amend_in( $self, '.workspace/P2', 'withdraw', 'P-2', 'DEV-1', 'undone' ), 'a member withdraws it' );
     my ($m1) = AAPP::Tests::plan_entries( $M1, 'deviation' );
     $self->eq_or_die( $m1->{state}, 'withdrawn: undone', "in the member's own amendments, not the group ledger" );
+    return 1;
+}
+
+sub test_deviation_closes_task
+{
+    my ($self) = @_;
+    seed_solo_and_group( $self, steps => [ '- [x] Task 1.1: done.', '- [ ] Task 1.2: dropped.', '- [ ] Task 1.3: kept.' ] );
+    my $before = plans_head($self);
+    my @cases  = (
+        [ 'an unknown task', [ 'task', '9.9', 'why' ], 'P-1 has no §3 task 9.9' ],
+        [ 'a ticked task',   [ 'task', '1.1', 'why' ], 'Task 1.1 of P-1 is closed' ],
+        [ 'no task number',  [ 'task', 'x',   'why' ], "'x' names no task" ],
+    );
+    foreach my $case (@cases) {
+        my ( $what, $args, $says ) = @{$case};
+        my $r = amend_in( $self, '.workspace/P1', 'deviation', 'P-1', @{$args} );
+        $self->true_or_die( $r->{exit} != 0 && index( $r->{all}, $says ) >= 0, "$what is refused", $r->{all} );
+    }
+    $self->eq_or_die( plans_head($self), $before, 'no refusal committed' );
+    $self->eq_or_die( scalar( AAPP::Tests::plan_entries( $SOLO, 'deviation' ) ), 0, 'no deviation written' );
+
+    my $r = ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'task', '1.2', 'not needed' ), 'DEV-1 closes task 1.2' );
+    $self->true_or_die( index( $r->{all}, 'task 1.2 closed' ) >= 0, 'the message names the task', $r->{all} );
+    $self->true_or_die( AAPP::Tests::plan_text($SOLO) =~ /^- \[-\] Task 1\.2: dropped\. \(DEV-1\)$/m, 'the task line is dropped, naming DEV-1', AAPP::Tests::plan_text($SOLO) );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'rev-list', '--count', "$before..HEAD" )->{out} =~ s/\s+\z//r, '1', 'one commit' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'log', '-1', '--format=%s' )->{out} =~ s/\s+\z//r, 'amend(deviation): P-1 DEV-1', 'the commit subject' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $SOLO, 'Status' ), '⚡ In Development', 'a task stays open: still in development' );
+    my $again = amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'task', '1.2', 'twice' );
+    $self->true_or_die( $again->{exit} != 0 && index( $again->{all}, 'Task 1.2 of P-1 is closed' ) >= 0, 'a dropped task is refused', $again->{all} );
+
+    my $last = ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'task', '1.3', 'out of scope' ), 'DEV-2 closes the last task' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $SOLO, 'Status' ), '🏁 Implemented', 'the last task closed turns the plan Implemented' );
+    $self->true_or_die( index( $last->{all}, 'P-1 is now 🏁 Implemented' ) >= 0, 'the message names the switch', $last->{all} );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'the switch is in the commit' );
+    return 1;
+}
+
+sub test_withdraw_reopens_task
+{
+    my ($self) = @_;
+    seed_solo_and_group( $self, steps => [ '- [ ] Task 1.1: dropped.', '- [ ] Task 1.2: dropped too.' ] );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'task', '1.1', 'not needed' ), 'DEV-1 closes task 1.1' );
+    ok_call( $self, amend_in( $self, '.workspace/P1', 'deviation', 'P-1', 'task', '1.2', 'not needed' ), 'DEV-2 closes task 1.2' );
+    $self->eq_or_die( AAPP::Tests::plan_value( $SOLO, 'Status' ), '🏁 Implemented', 'every task closed: Implemented' );
+    my $r = ok_call( $self, amend_in( $self, '.workspace/P1', 'withdraw', 'P-1', 'DEV-2', 'needed after all' ), 'DEV-2 withdrawn' );
+    my $text = AAPP::Tests::plan_text($SOLO);
+    $self->true_or_die( $text =~ /^- \[ \] Task 1\.2: dropped too\.$/m, 'task 1.2 open again, its DEV mark gone', $text );
+    $self->true_or_die( $text =~ /^- \[-\] Task 1\.1: dropped\. \(DEV-1\)$/m, 'task 1.1 stays closed', $text );
+    $self->eq_or_die( AAPP::Tests::plan_value( $SOLO, 'Status' ), '⚡ In Development', 'the plan is back in development' );
+    $self->true_or_die( index( $r->{all}, 'task 1.2 reopened' ) >= 0 && index( $r->{all}, 'P-1 is back ⚡ In Development' ) >= 0, 'the message names the task and the switch', $r->{all} );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'status', '--porcelain' )->{out}, '', 'one commit carries it all' );
     return 1;
 }
 

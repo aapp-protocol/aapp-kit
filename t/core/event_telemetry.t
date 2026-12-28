@@ -103,6 +103,7 @@ sub ready_to_freeze
 sub posted
 {
     my ( $self, $step, @args ) = @_;
+    AAPP::Tests::tasks_ticked( $args[1] ) if $args[0] eq 'done';
     $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
     my $r = $self->verb_call(@args);
     $self->true_or_die( $r->{exit} == 0, "aapp @args exits 0", "exit $r->{exit}: $r->{out}$r->{err}" );

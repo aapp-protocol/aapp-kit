@@ -189,6 +189,36 @@ EOF
     return 1;
 }
 
+sub test_task_boxes_closed_by_deviation
+{
+    my ($self) = @_;
+    AAPP::Tests::plan_hand_edit( 'plan_dropped.md', $HEAD . <<'EOF' );
+## 🔨 3. Implementation Steps & Execution Checklist
+### Phase 1: Readers
+- [x] Task 1.1: Ticked
+- [-] Task 1.2: Dropped in force (DEV-1)
+- [-] Task 1.3: Dropped, withdrawn (DEV-2)
+- [-] Task 1.4: Dropped, no deviation (DEV-9)
+- [-] Task 1.5: Dropped, no mark
+- [ ] Task 1.6: Open
+## 💥 4. Blast Radius & System Boundaries
+### Amendments
+- **DEV-1** 2026-12-27 · not needed
+- **DEV-2** 2026-12-27 · undone — withdrawn: needed after all
+EOF
+    my $doc = file_doc('plan_dropped.md');
+    $self->eq_or_die( join( ',', map { $_->{closed} } AAPP::Doc::Plan::task_boxes($doc) ), '1,1,0,0,0,0', 'ticked, and dropped with a deviation in force, are closed' );
+    $self->eq_or_die( join( ',', AAPP::Doc::Plan::task_counts($doc) ), '2,6', 'task_counts counts closed boxes' );
+    $self->eq_or_die( join( '|', AAPP::Doc::Plan::open_tasks($doc) ),
+        'Task 1.3: Dropped, withdrawn (DEV-2)|Task 1.4: Dropped, no deviation (DEV-9)|Task 1.5: Dropped, no mark|Task 1.6: Open', 'open_tasks lists the others' );
+    $self->eq_or_die( AAPP::Doc::Plan::next_task($doc), 'Task 1.3: Dropped, withdrawn (DEV-2)', 'next_task skips closed boxes' );
+    my $box = AAPP::Doc::Plan::task_parse("- [-] Task 1.2: Gone  (DEV-3) \n");
+    $self->eq_or_die( "$box->{n}|$box->{dev}|$box->{body}", '1.2|3|Task 1.2: Gone', 'task_parse: the task number, the mark apart from the body' );
+    $self->eq_or_die( AAPP::Doc::Plan::task_render( { %{$box}, dropped => 0, dev => undef } ), '- [ ] Task 1.2: Gone', 'task_render opens it without its mark' );
+    $self->eq_or_die( AAPP::Doc::Plan::task_render( { %{ AAPP::Doc::Plan::task_parse('- [ ] Task 2.1: Open') }, dropped => 1, dev => 4 } ), '- [-] Task 2.1: Open (DEV-4)', 'task_render drops it with its mark' );
+    return 1;
+}
+
 sub test_validate_tdd_correspondence_matches
 {
     my ($self) = @_;

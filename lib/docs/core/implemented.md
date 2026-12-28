@@ -3,7 +3,7 @@
 `AAPP::Implemented` (`lib/AAPP/Implemented.pm`): the status 🏁 Implemented, an informal step between In Development and `done`. A plan whose work is finished turns Implemented and goes back In Development when it is not; no verb sets it by hand. It holds its Target Files and writes no code.
 
 - `implemented_ready($pf)`: no open review item (no §7 finding `open` or `planned`, no §8 fix unticked; a finding `declined` or `done` is settled), and:
-  - a plan or a member: at least one §3 task, every one ticked; in atomic commit mode (`AAPP::Config::commit_mode`) also at least one recorded commit (`* **Commits:**`), since its one commit ends its work;
+  - a plan or a member: at least one §3 task, every one closed (`AAPP::Doc::Plan::task_counts`: ticked, or dropped by a deviation in force, `- [-] … (DEV-<k>)`); in atomic commit mode (`AAPP::Config::commit_mode`) also at least one recorded commit (`* **Commits:**`), since its one commit ends its work;
   - a group plan: at least one member, every member archived (in `done/` or a release folder); a member Implemented has not landed and keeps its group open;
   - a mini plan: never (it lands through `aapp issue close`).
 - `implemented_sync($pf, $trigger)`: a plan In Development that is ready turns Implemented; an Implemented plan that is not goes back In Development; any other status is left alone. It writes the Status line for the caller's commit, logs `plan.implemented` or `plan.reopened` (`plan_id`, `trigger`) and returns the change (undef for none).
@@ -11,7 +11,7 @@
 - `holds_targets($pf_or_slug)`: true for In Development and Implemented; every check that keeps another plan off a plan's Target Files asks it.
 - `may_write($pf_or_slug)`: true for In Development only; the write guard, the pre-commit gate and `aapp commit` ask it.
 
-The switch runs in `plan commit`, `review flag`, `review fix`, a member's `done` (on its group), `group add` (the target group and the old one), `group remove` and `aapp commit` (its `plan(record):` commit, for the commit form, `amend`, `adopt` and `record`), each in the commit of the change that triggered it.
+The switch runs in `plan commit`, `review flag`, `review fix`, a member's `done` (on its group), `group add` (the target group and the old one), `group remove`, `aapp commit` (its `plan(record):` commit, for the commit form, `amend`, `adopt` and `record`), `amend deviation` and `amend withdraw` (of a deviation; triggers `amend deviation`, `amend withdraw`), each in the commit of the change that triggered it.
 
 ## Tests
 Run: `aapp test implemented`

@@ -1020,6 +1020,7 @@ sub test_done_of_promoted_plan_unblocks
     AAPP::Tests::plan_set( $pf2, Status => '⚡ In Development', Commits => "`$sha`" );
     $self->git_or_die( 'st', AAPP::Git::Index::stage( [ $pf2 =~ s{^\.plans/}{}r ], { dir => '.plans' } ) );
     $self->git_or_die( 'cm', AAPP::Git::Index::commit( 'plan: P-2 ready', { dir => '.plans', hooks => 0 } ) );
+    AAPP::Tests::tasks_ticked('P-2');
     my $d = $self->verb_call( 'plan', 'done', 'P-2' );
     $self->eq_or_die( $d->{exit}, 0, 'done P-2 succeeds: ' . $d->{err} );
     $self->true_or_die( has_archived(13), '#13 archived' );

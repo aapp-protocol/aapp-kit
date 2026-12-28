@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- `done` refuses a plan with open §3 tasks; a dropped task is closed by `aapp amend deviation <id> task <n.m>` (`P-261`)
 - in atomic commit mode a plan turns Implemented only once its one commit is recorded; `aapp commit`, `adopt` and `record` run the switch (`P-259`)
 - sync skill and plan templates and hook registry header with current CLI contracts and tighten ambiguous agent instructions (`P-257`)
 - `aapp install` copies `CHEATSHEET.md`; `aapp note pull` fetches only the notes refs the remote holds, so one missing ref no longer stops the other; `aapp init` checks a custom issue ledger through the ledger module (`P-250`)

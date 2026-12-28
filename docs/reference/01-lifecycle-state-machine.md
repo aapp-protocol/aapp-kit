@@ -82,7 +82,7 @@ Lifecycle verbs commit their own changes; `aapp plan commit` commits hand/agent 
 - **Content:** `aapp plan commit <id> "<what changed>"` commits only that plan file, with the configured attribution, as `plan(refine): <id> <what changed>`, and prints `📝 [Plan] <id> committed (<sha>): <what changed>`. It refuses a missing message, an unknown plan and a plan with no changes.
 - **One line, within the limit:** the message becomes the commit subject, so `plan(refine): <id> <msg>` must fit `aapp.subjectMaxLen` (default 72). The overrun is named before any Git work: `Commit subject is 81 characters; the limit is 72 (aapp.subjectMaxLen).` and `Shorten the message by 9 characters`.
 - **Owner only:** a plan in development, or an in-development group plan itself, is amended only from its owning checkout (its recorded worktree, else a bound checkout). Unstarted members of an in-development group may still be refined from any checkout. Elsewhere the refusal names what to do instead: tell the developer, log an issue, or add a pickup line.
-- **Design lock:** on a frozen, in-development or implemented plan, `aapp plan commit` refuses changes outside checkbox ticks (`[ ]` ↔ `[x]`) and lines appended to `## 6. Change Log`.
+- **Design lock:** on a frozen, in-development or implemented plan, `aapp plan commit` refuses changes outside checkbox ticks (`[ ]` ↔ `[x]`) and lines appended to `## 6. Change Log`. A task is dropped (`[-]`) only through `aapp amend deviation <id> task <n.m>`.
 - **Blocking:** `aapp plan block <id> <num>` sets the Status to `🟥 BLOCKED` and adds `#<num>` to `* **Blocked On:**` (the first block records the previous status, e.g. `#41 (was ⚡ In Development)`), committed as `plan(block): <id> on #<num>`; an unknown or archived issue is refused. `aapp plan unblock <id> <num>` takes a closed issue off (`plan(unblock): <id> from #<num>`), for a fix that reached the plan's parent branch as another commit (squash, cherry-pick, rebase), which `aapp issue close` and `aapp status` cannot recognise.
 - **Renaming:** `aapp plan rename <id> <new-slug>` renames `current/P<N>-<old>.md` (the `P<N>-` prefix and Plan ID never change). In one commit, `plan(rename): <id> file renamed` with the new name in the body, it repairs every issue and work-queue link to the file, follows the active buffer and logs `File renamed from <old> to <new>` in the plan's §6. It refuses an empty slug, an existing target and a plan with uncommitted edits. The title line is content: reword it with `aapp plan commit`.
 - **Also closes:** `aapp plan closes <id> ( add | remove ) <num>` updates `* **Also Closes:**`; `aapp done` closes those issues with the plan's commit.
@@ -118,9 +118,9 @@ Settings: [Commits & Changelog](03-configuration-matrix.md#commits--changelog).
 ### 3.4b Implemented (`🏁 Implemented`)
 No verb sets it: the switch runs inside the commit of the change that triggers it, both ways.
 
-- **Ready:** a plan or member with at least one §3 task, every one ticked, in atomic commit mode its commit recorded (`* **Commits:**`), and no review item open (no §7 finding `open` or `planned`, no §8 fix unticked); a group plan with at least one member, every member archived. A mini plan never turns implemented.
-- **Triggers:** `aapp plan commit`, `aapp commit` (its `plan(record):` commit, also for `amend`, `adopt` and `record`), `aapp review flag`, `aapp review fix`, a member's `aapp done` (on its group), `aapp group add` and `aapp group remove`. The command's message names the switch: `P-3 is now 🏁 Implemented.` or `P-3 is back ⚡ In Development.`
-- **Back:** an unticked task or a new finding takes the plan back `⚡ In Development`.
+- **Ready:** a plan or member with at least one §3 task, every one closed (ticked, or `- [-] … (DEV-<k>)` with that deviation in force), in atomic commit mode its commit recorded (`* **Commits:**`), and no review item open (no §7 finding `open` or `planned`, no §8 fix unticked); a group plan with at least one member, every member archived. A mini plan never turns implemented.
+- **Triggers:** `aapp plan commit`, `aapp commit` (its `plan(record):` commit, also for `amend`, `adopt` and `record`), `aapp review flag`, `aapp review fix`, a member's `aapp done` (on its group), `aapp group add`, `aapp group remove`, `aapp amend deviation` and `aapp amend withdraw` (of a deviation). The command's message names the switch: `P-3 is now 🏁 Implemented.` or `P-3 is back ⚡ In Development.`
+- **Back:** an unticked task, a withdrawn deviation that closed a task, or a new finding takes the plan back `⚡ In Development`.
 - **Held, not writable:** the plan keeps its Target Files from other plans (start, conflict checks, claims, the write guard's held scan) but the write guard, the pre-commit gate and `aapp commit` refuse its code, and `aapp amend request` refuses new requests.
 - **Events:** `plan.implemented` and `plan.reopened` (`plan_id`, `trigger`); hooks `post-implemented` and `post-reopened`.
 
@@ -131,6 +131,7 @@ No verb sets it: the switch runs inside the commit of the change that triggers i
   - At least one valid commit SHA must be recorded in `* **Commits:**` header.
   - Recorded commits must be reachable from git references.
   - All TDD failure assertions (if declared) must be completed (`[x]`).
+  - Every §3 task of a plan or member must be closed: ticked, or dropped by `aapp amend deviation <id> task <n.m>`; `done` lists each open one.
   - Pre-done hook dispatch must exit 0.
 - **Mutations**:
   - Moves blueprint file to `.plans/done/`.

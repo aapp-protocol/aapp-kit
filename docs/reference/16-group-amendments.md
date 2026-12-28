@@ -117,15 +117,17 @@ From its start to its `done`, a group holds every section it takes over or remov
 
 When the work departs from the plan's own §2, log when and why without rewriting it:
 ```bash
-aapp amend deviation <pid> [ file <path> ] "<reason>"
+aapp amend deviation <pid> [ file <path> ] [ task <n.m> ] "<reason>"
 ```
 The line `DEV-<n>` goes to the plan's own `### Amendments`, a member's too; a file named is one of its Target Files.
+
+A task given up is closed by its deviation: `task <n.m>` names an open §3 line `Task <n.m>:`, which becomes `- [-] Task <n.m>: … (DEV-<n>)` in the deviation's commit. `aapp done` refuses a plan with an open task, so this is how a dropped task stops blocking it; closing the last open task can turn the plan `🏁 Implemented`. A hand edit to `[-]` is refused by the design lock.
 
 A deviation logged by mistake, or made obsolete by later work, is withdrawn from the plan's own checkout while the plan is `⚡ In Development` or `🏁 Implemented`:
 ```bash
 aapp amend withdraw <pid> DEV-<n> "<reason>"
 ```
-The line stays, ending ` — withdrawn: <reason>`, so the ledger keeps the record; `plan status` counts only the deviations in force. A done plan's deviations are never changed: after `done` squashes its commits, nothing else would show the deviation held.
+The line stays, ending ` — withdrawn: <reason>`, so the ledger keeps the record; `plan status` counts only the deviations in force. A task the deviation closed goes back to `- [ ]` in the same commit (an Implemented plan goes back `⚡ In Development`). A done plan's deviations are never changed: after `done` squashes its commits, nothing else would show the deviation held.
 
 **Leftovers of a group (best practice).** A member sometimes cannot finish what the group set out to do, because the rest lies in a file outside its bounds (for example a forwarder kept in a module another member owns). It logs that leftover as a deviation naming it, and it becomes a task of the group's clean-up member: the group's last member, whose `### Clean-up` lists one task per leftover (`P-<n>` DEV-<k>), with room for those files in its Target Files. A large group ends with a dedicated clean-up member instead. A leftover is never left as an issue for the group's own work. Work that can run only after the group lands (a one-off rewrite of the project's own files once the new code is live) goes to a plan outside the group, run right after the group's `done`; a member's task is never left unticked for it. This is advice: no verb, gate or health check enforces it.
 

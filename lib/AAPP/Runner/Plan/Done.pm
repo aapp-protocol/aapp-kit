@@ -13,6 +13,7 @@ use AAPP::Amend ();
 use AAPP::Cache ();
 use AAPP::Doc::Body ();
 use AAPP::Doc::Head ();
+use AAPP::Doc::Plan ();
 use AAPP::Doc::Targets ();
 use AAPP::Implemented ();
 use AAPP::Issue  ();
@@ -134,7 +135,7 @@ sub done_steps
     if ( defined $d{wt} && -d $d{wt} && ( AAPP::Git::Index::has_changes( { dir => $d{wt} } ) )[1] ) {
         return ( RETURN_FAIL, "The plan's worktree $d{wt_rel} has uncommitted changes; commit or discard them first." );
     }
-    foreach my $gate ( \&tdd_gate, \&commits_gate ) {
+    foreach my $gate ( \&tdd_gate, \&tasks_gate, \&commits_gate ) {
         my ( $t_rc, $t_why ) = $gate->( \%d );
         if ( $t_rc != RETURN_OK ) {
             return ( RETURN_FAIL, $t_why );
@@ -264,6 +265,20 @@ sub read_commits
     $d->{sha}     = @shas ? $shas[-1] : ( AAPP::Git::Refs::short( 'HEAD', { len => 7 } ) )[1] || '0000000';
     $d->{kind}{commits}->($d) if $d->{kind} && $d->{kind}{commits};
     return 1;
+}
+
+# Usage     : my ( $rc, $message ) = tasks_gate(\%d)
+# Purpose   : A plan (not a group plan) is archived only with every §3 task closed: ticked, or dropped
+#             by a deviation in force (AAPP::Doc::Plan::open_tasks).
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) listing the open tasks and the ways to close them.
+sub tasks_gate
+{
+    my ($d) = @_;
+    return ( RETURN_OK, '' ) if $d->{group};
+    my @open = AAPP::Doc::Plan::open_tasks( AAPP::Doc::Head->plan_doc( $d->{pf} ) );
+    return ( RETURN_OK, '' ) if !@open;
+    return ( RETURN_FAIL, join( "\n", 'Plan has open §3 tasks:', ( map {"     $_"} @open ),
+            "   Tick each finished task (aapp plan commit), or close a dropped one with 'aapp amend deviation $d->{pid} task <n.m> \"<reason>\"'." ) );
 }
 
 # Usage     : my ( $rc, $message ) = commits_gate(\%d)

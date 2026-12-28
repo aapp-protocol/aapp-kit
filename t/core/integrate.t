@@ -163,7 +163,7 @@ sub verb_ok
 # Usage     : my $r = done($self, @args)
 # Purpose   : Runs aapp done.
 # Returns   : The call result.
-sub done { my ( $self, @args ) = @_; return $self->verb_call( 'done', @args ); }
+sub done { my ( $self, @args ) = @_; AAPP::Tests::tasks_ticked( $args[0] ); return $self->verb_call( 'done', @args ); }
 
 # Usage     : my $r = group_done($self, $gid)
 # Purpose   : Runs aapp group done.
@@ -180,13 +180,14 @@ sub done_asked
     require AAPP::Logger;
     no warnings 'redefine';
     local *AAPP::Logger::terminal = sub { return 1 };
+    AAPP::Tests::tasks_ticked( $args[0] );
     return $self->verb_call( { stdin => $answer }, 'done', @args );
 }
 
 # Usage     : my $r = done_ok($self, @args)
 # Purpose   : Runs aapp done, which must succeed.
 # Returns   : The call result; dies naming the output when it fails.
-sub done_ok { my ( $self, @args ) = @_; return verb_ok( $self, 'done', @args ); }
+sub done_ok { my ( $self, @args ) = @_; AAPP::Tests::tasks_ticked( $args[0] ); return verb_ok( $self, 'done', @args ); }
 
 # Usage     : done_events($self, $r, %want)
 # Purpose   : The post-done event of a done call, with the data wanted, once done is ported.
@@ -384,6 +385,7 @@ act(
     sub {
         my ($self) = @_;
         set( $self, 'aapp.integrate' => undef );
+        AAPP::Tests::tasks_ticked('P-54');
         my $plans = rev( $self, 'plans' );
         my $r     = done_asked( $self, "later\n", 'P-54' );
         return with_facts( $r, where => where_is('P-54'), plans_kept => rev( $self, 'plans' ) eq $plans ? 1 : 0 );
@@ -441,6 +443,7 @@ act(
     sub {
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'squash' );
+        AAPP::Tests::tasks_ticked('P-50');
         my $plans =trim( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} );
         on_branch( $self, 'develop', 'moved.txt', "d=1\n", 'develop moves' );
         my $r = done( $self, 'P-50' );
@@ -874,6 +877,7 @@ act(
     sub {
         my ($self) = @_;
         set( $self, 'aapp.integrate' => 'ff' );
+        AAPP::Tests::tasks_ticked('P-59');
         my ( $mod, $fb, $plans ) = ( rev( $self, $MODULE ), rev( $self, feature_of($GROUP) ), rev( $self, 'plans' ) );
         my ( %r, $first );
         foreach my $id ( $GROUP, 'P-59' ) {
@@ -1815,6 +1819,7 @@ sub parent_scene
         $must->( 'refuse', $self->verb_call( 'amend', 'refuse', $gid, '1', 'not needed' ) );
     }
     if ( $opt{member_done} ) {
+        AAPP::Tests::tasks_ticked('P-90');
         $must->( 'member done', $self->verb_call( 'plan', 'done', 'P-90', 'squash' ) );
     }
     return { gid => $gid, gfile => $gfile, parent => $parent, member => $member };

@@ -230,33 +230,86 @@ sub tdd_correspondence
     return ( RETURN_OK, '' );
 }
 
+# Usage     : my $box = task_parse('- [-] Task 1.2: gone (DEV-3)')
+# Purpose   : One §3 checkbox line: checkbox_parse's answer, the line as it reads (endings aside), the
+#             text trimmed, the task number of a 'Task <n.m>:' line, and a dropped box's deviation mark '(DEV-<k>)' apart
+#             from its body.
+# Returns   : { ticked, dropped, text, line, n, dev, body }, n and dev undef when absent; undef for no
+#             checkbox.
+sub task_parse
+{
+    my ($line) = @_;
+    my $box = AAPP::Doc::Body::checkbox_parse($line) // return;
+    my $text = $box->{text} =~ s/\s+\z//r;
+    my ($n) = $text =~ /^Task ([0-9]+\.[0-9]+):/;
+    my ( $body, $dev ) = $box->{dropped} && $text =~ /^(.*?)\s*\(DEV-([0-9]+)\)\z/ ? ( $1, $2 + 0 ) : ( $text, undef );
+    return { %{$box}, text => $text, line => AAPP::Doc::bare($line), n => $n, dev => $dev, body => $body };
+}
+
+# Usage     : my $line = task_render({ ticked, dropped, body, dev })
+# Purpose   : A §3 checkbox line: '- [x] ', '- [-] ' or '- [ ] ', its body, and a dropped box's
+#             ' (DEV-<k>)'.
+# Returns   : The line.
+sub task_render
+{
+    my ($box) = @_;
+    my $tick = $box->{ticked} ? 'x' : $box->{dropped} ? '-' : ' ';
+    return "- [$tick] $box->{body}" . ( $box->{dropped} && defined $box->{dev} ? " (DEV-$box->{dev})" : '' );
+}
+
+# Usage     : my @boxes = task_boxes($doc)
+# Purpose   : The checkboxes of §3 (Implementation Steps), each read by task_parse, with whether it is
+#             closed: ticked, or dropped with its deviation in force in the plan's '### Amendments'.
+# Returns   : List of task_parse's hashes, each with closed.
+sub task_boxes
+{
+    my ($doc) = @_;
+    my $list = $doc->section_list('Implementation Steps') // return ();
+    my $in_force;
+    my @boxes;
+    foreach my $line ( AAPP::Doc::Body::body_lines($list) ) {
+        my $box    = task_parse($line) // next;
+        my $closed = $box->{ticked};
+        if ( $box->{dropped} ) {
+            if ( !defined $in_force ) {
+                require AAPP::Amend;
+                $in_force = { map { ( $_->{n} => 1 ) } grep { $_->{state} eq '' } AAPP::Amend::deviations($doc) };
+            }
+            $closed = defined $box->{dev} && $in_force->{ $box->{dev} } ? 1 : 0;
+        }
+        push @boxes, { %{$box}, closed => $closed };
+    }
+    return @boxes;
+}
+
 # Usage     : my ($done, $total) = task_counts($doc)
-# Purpose   : The checkboxes of §3 (Implementation Steps): how many are ticked, and how many there are.
+# Purpose   : The checkboxes of §3: how many are closed (task_boxes), and how many there are.
 # Returns   : (done, total).
 sub task_counts
 {
     my ($doc) = @_;
-    my ( $done, $total ) = ( 0, 0 );
-    my $list = $doc->section_list('Implementation Steps') // return ( 0, 0 );
-    foreach my $line ( AAPP::Doc::Body::body_lines($list) ) {
-        my $box = AAPP::Doc::Body::checkbox_parse($line) // next;
-        $total++;
-        $done++ if $box->{ticked};
-    }
-    return ( $done, $total );
+    my @boxes = task_boxes($doc);
+    return ( scalar( grep { $_->{closed} } @boxes ), scalar(@boxes) );
+}
+
+# Usage     : my @open = open_tasks($doc)
+# Purpose   : The §3 checkboxes not closed (task_boxes), their text as written.
+# Returns   : List of texts.
+sub open_tasks
+{
+    my ($doc) = @_;
+    return map { $_->{text} } grep { !$_->{closed} } task_boxes($doc);
 }
 
 # Usage     : my $text = next_task($doc)
-# Purpose   : The first unticked 'Task' checkbox of §3 (Implementation Steps), its text as written.
-# Returns   : The text ('Task 3.3: …'); undef when every task is ticked or §3 has none.
+# Purpose   : The first open 'Task' checkbox of §3 (task_boxes), its text as written.
+# Returns   : The text ('Task 3.3: …'); undef when every task is closed or §3 has none.
 sub next_task
 {
     my ($doc) = @_;
-    my $list = $doc->section_list('Implementation Steps') // return;
-    foreach my $line ( AAPP::Doc::Body::body_lines($list) ) {
-        my $box = AAPP::Doc::Body::checkbox_parse($line) // next;
-        next if $box->{ticked} || $box->{text} !~ /^Task\b/;
-        return $box->{text} =~ s/\s+\z//r;
+    foreach my $box ( task_boxes($doc) ) {
+        next if $box->{closed} || $box->{text} !~ /^Task\b/;
+        return $box->{text};
     }
     return;
 }

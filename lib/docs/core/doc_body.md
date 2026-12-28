@@ -28,7 +28,8 @@ of no type is read into it.
   `AAPP::Doc::Targets::has_required_test_files`, `AAPP::Doc::Plan::task_counts` and the `AAPP::Amend`
   claims read through it; readers by position keep their own walks.
 - **Checkbox lines:** `AAPP::Doc::Body::checkbox_parse($line)`: a `- [ ]` or `* [ ]` line after any
-  indent, ticked by `x` or `X`: `{ ticked, text }`, or undef.
+  indent, ticked by `x` or `X`, dropped by `-`: `{ ticked, dropped, text }`, or undef. A dropped
+  box is not ticked; whether it closes a task is `AAPP::Doc::Plan::task_boxes`'s answer.
 - **Line edits:** `replace_line`, `remove_line`.
 - **Sections every type has:** `open_questions` (unchecked questions, fences skipped), `change_log_add`.
 
@@ -47,4 +48,5 @@ Run: `aapp test doc_body`
 - `t/core/doc_body.t::test_nested_section_reads_as_parsed` -> after `add_sub` and `sub_append` on a group plan, `sub_lines`, `open_questions`, `AAPP::Amend::requests`, `AAPP::Doc::Plan::task_counts` and `AAPP::Doc::Targets::has_required_test_files` give what they give on `text()` read fresh
 - `t/core/doc_body.t::test_body_lines_walk` -> `body_lines` descends sub-blocks and skips fence items, lines as they stand
 - `t/core/doc_body.t::test_checkbox_parse` -> `- [ ]`, `- [x]`, `- [X]` (indented) and `* [ ]` lines parse; other lines give undef
+- `t/core/doc_body.t::test_checkbox_dropped` -> `- [-]` parses dropped and not ticked, its text whole; `- [x]` and `- [ ]` are not dropped
 - `t/core/doc_body.t::test_section_table_drives_both_types` -> `section_key`, `default_heading` and `add_section` answer from each type's own table, for a plan and a group; a document of no type has none

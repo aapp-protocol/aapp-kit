@@ -247,6 +247,7 @@ act(
     ['A581'],
     sub {
         my ($self) = @_;
+        AAPP::Tests::tasks_ticked($PLAN);
         my ( %results, %facts );
         my $refused = sub {
             my ( $name, $lines, $before ) = @_;

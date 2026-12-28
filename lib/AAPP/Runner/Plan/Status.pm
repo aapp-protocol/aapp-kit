@@ -315,14 +315,13 @@ sub section_tasks
     return if $ctx->{kind} eq 'group';
     my ( $done, $total ) = AAPP::Doc::Plan::task_counts( $ctx->{doc} );
     my $next = $ctx->{live} ? AAPP::Doc::Plan::next_task( $ctx->{doc} ) : undef;
-    my $list = $ctx->{doc}->section_list('Implementation Steps');
     my ( @list, @json );
-    foreach my $l ( defined $list ? AAPP::Doc::Body::body_lines($list) : () ) {
-        my $box = AAPP::Doc::Body::checkbox_parse($l) // next;
-        my $text = $box->{text} =~ s/\s+\z//r;
-        push @list, ( $box->{ticked} ? '[x] ' : '[ ] ' ) . $text;
+    foreach my $box ( AAPP::Doc::Plan::task_boxes( $ctx->{doc} ) ) {
+        my $text = $box->{text};
+        push @list, ( $box->{ticked} ? '[x] ' : $box->{dropped} ? '[-] ' : '[ ] ' ) . $text;
         my %t;
-        AAPP::JSON::set_key( \%t, done => $box->{ticked} ? $AAPP::JSON::true : $AAPP::JSON::false );
+        AAPP::JSON::set_key( \%t, done => $box->{closed} ? $AAPP::JSON::true : $AAPP::JSON::false );
+        AAPP::JSON::set_key( \%t, dropped => $AAPP::JSON::true ) if $box->{dropped};
         AAPP::JSON::set_key( \%t, text => $text );
         push @json, \%t;
     }

@@ -15,6 +15,7 @@ use AAPP::Config       ();
 use AAPP::Doc::Group   ();
 use AAPP::Doc::Head    ();
 use AAPP::Doc::Ledger  ();
+use AAPP::Doc::Plan    ();
 use AAPP::Doc::Targets ();
 use AAPP::Governance   ();
 use AAPP::Implemented  ();
@@ -54,7 +55,7 @@ our %SPECS = (
     refuse   => { verb => 'amend refuse',   targets => [ $PLAN, { name => 'n', count => 'one', check => $CHECK_NUMBER } ], texts => 1 },
     withdraw => { verb => 'amend withdraw', targets => [ $PLAN, { name => 'n', count => 'one', check => $CHECK_NUMBER } ], texts => 1 },
     decision => { verb => 'amend decision', targets => [ $PLAN, { name => 'n', count => 'optional', check => $CHECK_NUMBER } ], keywords => { heading => 'optional' }, texts => 1 },
-    deviation => { verb => 'amend deviation', targets => [$PLAN], keywords => { file => 'optional' }, texts => 1 },
+    deviation => { verb => 'amend deviation', targets => [$PLAN], keywords => { file => 'optional', task => 'optional' }, texts => 1 },
     status    => { verb => 'amend status',    targets => [$PLAN] },
 );
 
@@ -301,10 +302,34 @@ sub _verify
 # Deviations
 # ------------------------------------------------------------------------------
 
-# Usage     : deviation($c)   # aapp amend deviation <pid> [ file <path> ] "<reason>"
+# Usage     : my $box = _task_box($c, sub { $_[0]{n} eq '3.1' })
+# Purpose   : The first §3 checkbox of the plan (AAPP::Doc::Plan::task_boxes) the test accepts.
+# Returns   : The box, or undef.
+sub _task_box
+{
+    my ( $c, $test ) = @_;
+    my ($box) = grep { $test->($_) } AAPP::Doc::Plan::task_boxes( AAPP::Doc::Head->plan_doc( $c->{pf} ) );
+    return $box;
+}
+
+# Usage     : my $rc = _task_set($c, $box, dropped => 1, dev => 3)
+# Purpose   : Rewrites a §3 checkbox with the values given (AAPP::Doc::Plan::task_render); when it cannot,
+#             puts the plan file back as it was before this command wrote it.
+# Returns   : RETURN_OK, or RETURN_FAIL.
+sub _task_set
+{
+    my ( $c, $box, %set ) = @_;
+    return RETURN_OK if _set_line( $c->{pf}, $box->{line}, AAPP::Doc::Plan::task_render( { %{$box}, %set } ) ) == RETURN_OK;
+    _restore( AAPP::State::plans_root(), $c->{rel} );
+    AAPP::Cache::forget( $c->{lf} );
+    return RETURN_FAIL;
+}
+
+# Usage     : deviation($c)   # aapp amend deviation <pid> [ file <path> ] [ task <n.m> ] "<reason>"
 # Purpose   : Logs when and why the plan departs from its §2, under its own '### Amendments' (a group's
-#             member too); a file named must be one of its Target Files. Under 'strict' governance it
-#             passes verify_amendment.
+#             member too); a file named must be one of its Target Files; a task named, an open §3 line
+#             'Task <n.m>:', becomes '- [-] … (DEV-<k>)' in the same commit, with the implemented switch.
+#             Under 'strict' governance it passes verify_amendment.
 # Returns   : The result.
 sub deviation
 {
@@ -318,6 +343,20 @@ sub deviation
     if ( $path ne '' && !grep { $_ eq $path } AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc( $c->{pf} ), 'targets' ) ) {
         return _fail("`$path` is not one of $c->{id}'s Target Files; a deviation names its own files only.");
     }
+    my $task = $c->{keywords}{task};
+    my $box;
+    if ( defined $task ) {
+        if ( $task !~ /^[0-9]+\.[0-9]+\z/ ) {
+            return _fail("'$task' names no task: task takes the number of a §3 line 'Task <n.m>:'$SEE");
+        }
+        $box = _task_box( $c, sub { ( $_[0]{n} // '' ) eq $task } );
+        if ( !defined $box ) {
+            return _fail("$c->{id} has no §3 task $task.");
+        }
+        if ( $box->{ticked} || $box->{dropped} ) {
+            return _fail("Task $task of $c->{id} is closed; a deviation closes an open task only.");
+        }
+    }
     my ( $own, $msg ) = AAPP::Plan::owner_check( $c->{pf}, $c->{id} );
     return _fail($msg) if $own != RETURN_OK;
     if ( AAPP::Governance::governance_mode() eq 'strict' ) {
@@ -330,9 +369,14 @@ sub deviation
     if ( $a_rc != RETURN_OK ) {
         return _fail("$a_why\nCould not write $c->{rel}.");
     }
+    if ( defined $box && _task_set( $c, $box, dropped => 1, dev => $k ) != RETURN_OK ) {
+        return _fail("Could not write $c->{rel}; nothing changed.");
+    }
+    my $change = AAPP::Implemented::implemented_sync( $c->{pf}, 'amend deviation' );
     my ( $sha, $why ) = _commit( $c, "amend(deviation): $c->{id} DEV-$k", { record => 'deviation', record_id => "DEV-$k", reason => $reason, file => $path } );
     return _fail($why) if !defined $sha;
-    return _done("DEV-$k logged in $c->{id} ($sha).");
+    AAPP::Implemented::dispatch($change);
+    return _done( AAPP::Implemented::note( "DEV-$k logged in $c->{id} ($sha)" . ( defined $task ? "; task $task closed." : '.' ), $change ) );
 }
 
 # Usage     : deviation_withdraw($c)   # aapp amend withdraw <pid> DEV-<n> "<reason>"
@@ -362,9 +406,16 @@ sub deviation_withdraw
     if ( _set_line( $c->{lf}, $d->{line}, AAPP::Doc::Ledger::deviation_render( { %{$d}, state => "withdrawn: $reason" } ) ) != RETURN_OK ) {
         return _fail("Could not write $c->{rel}.");
     }
+    my $box = _task_box( $c, sub { $_[0]{dropped} && ( $_[0]{dev} // 0 ) == $n } );
+    if ( defined $box && _task_set( $c, $box, dropped => 0, dev => undef ) != RETURN_OK ) {
+        return _fail("Could not write $c->{rel}; nothing changed.");
+    }
+    my $change = AAPP::Implemented::implemented_sync( $c->{pf}, 'amend withdraw' );
     my ( $sha, $why ) = _commit( $c, "amend(withdraw): $c->{id} DEV-$n", { record => 'deviation', record_id => "DEV-$n", reason => $reason, file => $d->{path} } );
     return _fail($why) if !defined $sha;
-    return _done("DEV-$n withdrawn ($sha): $reason");
+    AAPP::Implemented::dispatch($change);
+    my $task = defined $box ? $box->{n} : undef;
+    return _done( AAPP::Implemented::note( "DEV-$n withdrawn ($sha)" . ( defined $task ? ", task $task reopened" : '' ) . ": $reason", $change ) );
 }
 
 # ------------------------------------------------------------------------------

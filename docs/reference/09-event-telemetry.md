@@ -264,7 +264,7 @@ Dispatched after the commit that turned a plan `🏁 Implemented` (`post-impleme
 | `command` | string | `"plan"` |
 | `event` | string | `"implemented"` or `"reopened"` |
 | `plan_id` | string | the plan that switched (a group, for a member's `done`) |
-| `trigger` | string | the command that switched it: `"plan commit"`, `"commit"`, `"review flag"`, `"review fix"`, `"done"`, `"group add"`, `"group remove"` |
+| `trigger` | string | the command that switched it: `"plan commit"`, `"commit"`, `"review flag"`, `"review fix"`, `"done"`, `"group add"`, `"group remove"`, `"amend deviation"`, `"amend withdraw"` |
 
 **Settings on this page:** [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins)
 

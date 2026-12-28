@@ -69,6 +69,7 @@ sub started_plan
     my $file = AAPP::T::Actions::E0::plan_file($id);
     my $sha  = git_out( $self, 'rev-parse', '--short', 'HEAD' );
     AAPP::T::Actions::E0::prep_edit( $id, "$slug.py" );
+    AAPP::Tests::plan_change( $file, \&AAPP::Tests::tick_tasks );
     set_fields( $file, 'Target Issue' => '#42', Commits => "`$sha`" );
     $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', "prepare $id" );
     AAPP::T::Actions::E0::verb_ok( $self, 'freeze-start', $id );
@@ -110,13 +111,24 @@ sub set_fields { return AAPP::Tests::plan_set(@_); }
 # Returns   : The value, or '' (also when the file is missing).
 sub field_of { my ( $file, $name ) = @_; return AAPP::Tests::plan_value( $file, $name ) // ''; }
 
+# Usage     : my $r = done_call($self, 'P-3', @tokens)
+# Purpose   : A done of a plan whose work is finished: its §3 tasks ticked first (AAPP::Tests::tasks_ticked).
+# Returns   : The call result.
+sub done_call
+{
+    my ( $self, @args ) = @_;
+    AAPP::Tests::tasks_ticked( $args[0] );
+    return $self->verb_call( 'done', @args );
+}
+
 # Usage     : my $c = done_case($self, $plan, @args)
-# Purpose   : Runs done on a plan and records where the plan is afterwards.
+# Purpose   : Runs done on a plan, its tasks ticked first, and records where the plan is afterwards.
 # Returns   : { call, id, archived (in done/), current (still in current/), done_text, text_before (the plan
 #             before), same (current/ unchanged), scratch_before, scratch (whether the scratch file exists before / after) }.
 sub done_case
 {
     my ( $self, $p, @args ) = @_;
+    AAPP::Tests::tasks_ticked( $p->{id} );
     my $before  = AAPP::Tests::plan_text( $p->{file} );
     my $scratch = AAPP::Tests::scratch_file( $p->{id} );
     my $had     = -f $scratch ? 1 : 0;
@@ -165,7 +177,7 @@ AAPP::Tests::register_action(
                 my %c;
                 my $count = sub { scalar( () = glob('.plans/done/P*.md') ) };
                 my $n0    = $count->();
-                $c{unknown} = { call => $self->verb_call( 'done', 'P-999' ) };
+                $c{unknown} = { call => done_call( $self, 'P-999' ) };
                 $c{unknown}{moved} = $count->() - $n0;
 
                 my $draft = AAPP::T::Actions::E0::draft( $self, 'not-started' );
@@ -614,7 +626,7 @@ AAPP::Tests::register_action(
                 work( $self, $pa, 'alpha', 1 );
                 work( $self, $pa, 'alpha', 2 );
                 my $dev0 = git_out( $self, 'rev-parse', 'develop' );
-                $c{alpha} = { call => $self->verb_call( 'done', $pa->{id} ), id => $pa->{id}, branch => $pa->{branch} };
+                $c{alpha} = { call => done_call( $self, $pa->{id} ), id => $pa->{id}, branch => $pa->{branch} };
                 $c{alpha}{tip}       = git_out( $self, 'rev-parse', '--short', 'develop' );
                 $c{alpha}{ledger}    = ledger_sha( $pa->{id} );
                 $c{alpha}{commits}   = plan_commits( $pa->{id} );
@@ -639,7 +651,7 @@ AAPP::Tests::register_action(
                 my $b = mk_plan( $self, 'beta', 'issue', $n1 );
                 work( $self, $b, 'beta', 1 );
                 work( $self, $b, 'beta', 2 );
-                $c{beta} = { call => $self->verb_call( 'done', $b->{id} ), id => $b->{id} };
+                $c{beta} = { call => done_call( $self, $b->{id} ), id => $b->{id} };
                 File::Path::remove_tree($pdir);
                 my $tip = git_out( $self, 'rev-parse', '--short', 'develop' );
                 $c{beta}{tip}         = $tip;
@@ -666,7 +678,7 @@ AAPP::Tests::register_action(
             $self, 'squash',
             sub {
                 my %c;
-                my $runner = sub { my ($id) = @_; local @ENV{qw(AAPP_AGENT_NAME AAPP_AGENT_VENDOR AAPP_AGENT_MODEL)} = qw(Runner Other zero); return $self->verb_call( 'done', $id ); };
+                my $runner = sub { my ($id) = @_; local @ENV{qw(AAPP_AGENT_NAME AAPP_AGENT_VENDOR AAPP_AGENT_MODEL)} = qw(Runner Other zero); return done_call( $self, $id ); };
                 my $g = mk_plan( $self, 'gamma' );
                 work( $self, $g, 'gamma', 1, 'agent', 'First Bot', 'vendor', 'Acme', 'model', 'one' );
                 work( $self, $g, 'gamma', 2, 'agent', 'Last Bot',  'vendor', 'Acme', 'model', 'two' );
@@ -680,7 +692,7 @@ AAPP::Tests::register_action(
                 my $o = mk_plan( $self, 'omicron' );
                 work( $self, $o, 'omicron', 1, 'agent', 'First Bot', 'vendor', 'Acme', 'model', 'one', 'note', 'first audit' );
                 work( $self, $o, 'omicron', 2, 'agent', 'Last Bot',  'vendor', 'Acme', 'model', 'two', 'note', 'second audit' );
-                $c{omicron} = { call => $self->verb_call( 'done', $o->{id} ), id => $o->{id}, msg => git_out( $self, 'log', '-1', '--format=%B', 'develop' ) };
+                $c{omicron} = { call => done_call( $self, $o->{id} ), id => $o->{id}, msg => git_out( $self, 'log', '-1', '--format=%B', 'develop' ) };
                 $c{omicron}{ai}      = $self->run_cmd( 'git', 'notes', '--ref=refs/notes/ai',      'show', 'develop' )->{out};
                 $c{omicron}{commits} = $self->run_cmd( 'git', 'notes', '--ref=refs/notes/commits', 'show', 'develop' )->{out};
                 $self->ok_cmd( 'git', 'config', 'aapp.aiAttribution', 'lax' );
@@ -688,6 +700,7 @@ AAPP::Tests::register_action(
                 my $e = mk_plan( $self, 'epsilon' );
                 work( $self, $e, 'epsilon', 1 );
                 work( $self, $e, 'epsilon', 2 );
+                AAPP::Tests::tasks_ticked( $e->{id} );
                 my %was = ( tip => git_out( $self, 'rev-parse', $e->{branch} ), dev => git_out( $self, 'rev-parse', 'develop' ), plans => git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' ) );
                 $self->ok_cmd( 'git', 'config', 'commit.gpgsign', 'true' );
                 $self->ok_cmd( 'git', 'config', 'gpg.program',    'false' );
@@ -723,7 +736,7 @@ AAPP::Tests::register_action(
                 work( $self, $z, 'zeta', 2 );
                 my ( $f1, $f2 ) = ( git_out( $self, 'rev-parse', "$z->{branch}~1" ), git_out( $self, 'rev-parse', $z->{branch} ) );
                 my $dev0 = git_out( $self, 'rev-parse', 'develop' );
-                $c{zeta} = { call => $self->verb_call( 'done', $z->{id} ), id => $z->{id} };
+                $c{zeta} = { call => done_call( $self, $z->{id} ), id => $z->{id} };
                 $c{zeta}{f1_on_dev} = $self->run_cmd( 'git', 'merge-base', '--is-ancestor', $f1, 'develop' )->{exit} == 0 ? 1 : 0;
                 $c{zeta}{dev_is_f2} = git_out( $self, 'rev-parse', 'develop' ) eq $f2 ? 1 : 0;
                 $c{zeta}{count}     = git_out( $self, 'rev-list', '--count', "$dev0..develop" );
@@ -735,7 +748,7 @@ AAPP::Tests::register_action(
                 work( $self, $g, 'eta', 1 );
                 work( $self, $g, 'eta', 2 );
                 $dev0 = git_out( $self, 'rev-parse', 'develop' );
-                $c{eta} = { call => $self->verb_call( 'done', $g->{id} ), id => $g->{id} };
+                $c{eta} = { call => done_call( $self, $g->{id} ), id => $g->{id} };
                 @{ $c{eta} }{qw(count tip row ledger msg)} = ( git_out( $self, 'rev-list', '--count', "$dev0..develop" ), git_out( $self, 'rev-parse', '--short', 'develop' ),
                     row_sha($n2), ledger_sha( $g->{id} ), git_out( $self, 'log', '-1', '--format=%B', 'develop' ) );
 
@@ -747,7 +760,7 @@ AAPP::Tests::register_action(
                 work( $self, $h, 'theta', 2 );
                 my $h2 = git_out( $self, 'rev-parse', $h->{branch} );
                 $dev0 = git_out( $self, 'rev-parse', 'develop' );
-                $c{theta} = { call => $self->verb_call( 'done', $h->{id} ), id => $h->{id} };
+                $c{theta} = { call => done_call( $self, $h->{id} ), id => $h->{id} };
                 @{ $c{theta} }{qw(count dev_is_h2 row h2)} = ( git_out( $self, 'rev-list', '--count', "$dev0..develop" ), git_out( $self, 'rev-parse', 'develop' ) eq $h2 ? 1 : 0,
                     row_sha($n3), git_out( $self, 'rev-parse', '--short', $h2 ) );
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(%c);
@@ -773,7 +786,7 @@ AAPP::Tests::register_action(
                 work( $self, $i, 'iota', 1 );
                 work( $self, $i, 'iota', 2 );
                 my $dev0 = git_out( $self, 'rev-parse', 'develop' );
-                $c{iota} = { call => $self->verb_call( 'done', $i->{id}, 'no-integrate' ), id => $i->{id} };
+                $c{iota} = { call => done_call( $self, $i->{id}, 'no-integrate' ), id => $i->{id} };
                 @{ $c{iota} }{qw(dev_same count tip row ledger wt_kept msg)} = (
                     git_out( $self, 'rev-parse', 'develop' ) eq $dev0 ? 1 : 0, git_out( $self, 'rev-list', '--count', "develop..$i->{branch}" ),
                     git_out( $self, 'rev-parse', '--short', $i->{branch} ), row_sha($n4), ledger_sha( $i->{id} ), -d $i->{wt} ? 1 : 0,
@@ -790,7 +803,7 @@ AAPP::Tests::register_action(
                 my $old = row_sha($n5);
                 my $ph0 = git_out( $self, '-C', '.plans', 'rev-parse', 'HEAD' );
                 $dev0 = git_out( $self, 'rev-parse', 'develop' );
-                $c{later} = { call => $self->verb_call( 'done', $k->{id}, 'squash' ), id => $k->{id}, old_row => $old, k2 => $k2 };
+                $c{later} = { call => done_call( $self, $k->{id}, 'squash' ), id => $k->{id}, old_row => $old, k2 => $k2 };
                 @{ $c{later} }{qw(count tip ledger row commits plans_count porcelain)} = (
                     git_out( $self, 'rev-list', '--count', "$dev0..develop" ), git_out( $self, 'rev-parse', '--short', 'develop' ), ledger_sha( $k->{id} ), row_sha($n5),
                     plan_commits( $k->{id} ), git_out( $self, '-C', '.plans', 'rev-list', '--count', "$ph0..HEAD" ), git_out( $self, '-C', '.plans', 'status', '--porcelain' ) );
@@ -880,7 +893,7 @@ AAPP::Tests::register_action(
                 AAPP::Tests::write_text( "$pdir/run", "#!/bin/sh\ntr -d '\\n' >> \"$log\"; echo >> \"$log\"\necho '{\"status\": \"declined\"}'\n" );
                 chmod( 0755, "$pdir/run" );
                 AAPP::Tests::write_text( $log, '' );
-                $c{done} = { call => $self->verb_call( 'done', $p->{id} ), id => $p->{id}, n1 => $n[0], n2 => $n[1] };
+                $c{done} = { call => done_call( $self, $p->{id} ), id => $p->{id}, n1 => $n[0], n2 => $n[1] };
                 File::Path::remove_tree($pdir);
                 my $arch = sub { my ($n) = @_; return ( grep {/^\| #$n \|/} split( /\n/, AAPP::Tests::read_text('.plans/done/000-issues-archive.md') ) )[0] // ''; };
                 @{ $c{done} }{qw(tip a1 a2 a1_row row1 row2 archived_in waiter_text sent count c1_on_dev dev_is_c2)} = (
@@ -898,7 +911,7 @@ AAPP::Tests::register_action(
                 work( $self, $g, 'cl-gamma', 1 );
                 $closes->( $g->{id}, 'add', $_ ) for $n5, $n6;
                 AAPP::T::Actions::E0::verb_ok( $self, 'issue', 'abort', $n5, 'reason', 'Withdrawn meanwhile' );
-                $c{left} = { call => $self->verb_call( 'done', $g->{id} ), id => $g->{id}, n5 => $n5, n6 => $n6 };
+                $c{left} = { call => done_call( $self, $g->{id} ), id => $g->{id}, n5 => $n5, n6 => $n6 };
                 $c{left}{row6} = $row->($n6);
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(%c);
                 return { results => $r, facts => $f };
@@ -1233,7 +1246,7 @@ AAPP::Tests::register_action(
                 my $hn = () = AAPP::Tests::plan_entries( $af, 'request' );
                 AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'approve', $gid, $hn );
                 $self->in_dir( $m1->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'request', $m1->{id}, 'heading', 'Goal', 'heading pending' ) } );
-                my %r    = ( ff => $self->verb_call( 'done', $m1->{id}, 'ff' ) );
+                my %r    = ( ff => done_call( $self, $m1->{id}, 'ff' ) );
                 my $grep = sub { ( split( /\n/, git_out( $self, 'log', '--format=%h', "--grep=^Amendment: $_[0]\$", $fb ) ) )[0] // '' };
                 my $done = sub { my ($id) = @_; my ($file) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num($id) . '-*.md' ); return AAPP::Tests::plan_text($file); };
                 my %f    = ( ff => { id => $m1->{id}, group => $gid, s1 => $grep->('R1'), s3 => $grep->('R3'), ledger => AAPP::Tests::plan_text($af), done_text => $done->( $m1->{id} ) } );
@@ -1243,7 +1256,7 @@ AAPP::Tests::register_action(
                 $self->in_dir( $m2->{wt}, sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'request', $m2->{id}, 'file', 'src/nope.sh', 'not wanted' ) } );
                 my $nope = () = AAPP::Tests::plan_entries( $af, 'request' );
                 AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'refuse', $gid, $nope, 'another way' );
-                $r{squash} = $self->verb_call( 'done', $m2->{id}, 'squash' );
+                $r{squash} = done_call( $self, $m2->{id}, 'squash' );
                 $f{squash} = { id => $m2->{id}, s2 => git_out( $self, 'log', '-1', '--format=%h', $fb ), files => git_out( $self, 'show', '--name-only', '--format=', $fb ),
                     ledger => AAPP::Tests::plan_text($af), done_text => $done->( $m2->{id} ) };
 
@@ -1254,7 +1267,7 @@ AAPP::Tests::register_action(
                 $self->ok_cmd( 'git', '-C', '.plans', 'mv', 'done/' . File::Basename::basename($m2_file), $m2_rel );
                 $self->git_or_die( 'release m2', AAPP::Git::Index::commit( "release: $m2->{id} to v0.1", { dir => '.plans', hooks => 0 } ) );
                 my $ledger_before = AAPP::Tests::plan_text($af);
-                $r{group} = $self->verb_call( 'done', $gid );
+                $r{group} = done_call( $self, $gid );
                 my ($gdone) = glob( '.plans/done/P' . AAPP::T::Actions::E1::num($gid) . '-*.md' );
                 my $archive = git_out( $self, '-C', '.plans', 'log', '-1', '--format=%h', "--grep=^group(done): archive $gid to done/" );
                 $f{group} = { id => $gid, m1 => $m1->{id}, m2 => $m2->{id}, ledger_before => $ledger_before, group_text => defined $gdone ? AAPP::Tests::plan_text($gdone) : '',

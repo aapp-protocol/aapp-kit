@@ -183,13 +183,35 @@ sub test_done_records_own_request_once
     return 1;
 }
 
-# Usage     : my ($id, $pf) = done_ready($self, $name)
-# Purpose   : A fresh project with a plan in its own worktree (from develop) and one recorded commit:
-#             ready for done.
+sub test_done_refuses_open_tasks
+{
+    my ($self) = @_;
+    my ( $id, $pf ) = done_ready( $self, 'open-tasks', open => 1 );
+    my $plans = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out};
+    my $r     = $self->verb_call( 'done', $id, 'no-integrate' );
+    my $all   = $r->{out} . $r->{err};
+    $self->true_or_die( $r->{exit} != 0 && has( $all, 'Plan has open §3 tasks:' ), 'done is refused', $all );
+    my $first = AAPP::Doc::Plan::next_task( AAPP::Doc::Head->plan_doc($pf) );
+    $self->true_or_die( has( $all, "     $first" ), 'each open task listed', $all );
+    $self->true_or_die( has( $all, "'aapp amend deviation $id task <n.m> \"<reason>\"'" ), 'naming the way to close a dropped task', $all );
+    $self->true_or_die( -f $pf, 'still in current/' );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out}, $plans, 'nothing committed' );
+
+    my ($n) = $first =~ /^Task ([0-9]+\.[0-9]+):/;
+    $self->in_dir( '.workspace/P' . ( $id =~ s/^P-//r ), sub { AAPP::T::Actions::E0::verb_ok( $self, 'amend', 'deviation', $id, 'task', $n, 'not needed' ) } );
+    AAPP::Tests::tasks_ticked($id);
+    AAPP::T::Actions::E0::verb_ok( $self, 'done', $id, 'no-integrate' );
+    $self->true_or_die( !-f $pf, 'a deviation-closed task passes: archived' );
+    return 1;
+}
+
+# Usage     : my ($id, $pf) = done_ready($self, $name [, open => 1])
+# Purpose   : A fresh project with a plan in its own worktree (from develop), one recorded commit and
+#             its tasks ticked (open: left as they are): ready for done.
 # Returns   : The plan id and its file.
 sub done_ready
 {
-    my ( $self, $name ) = @_;
+    my ( $self, $name, %opt ) = @_;
     $self->fresh_repo($name);
     $self->ok_cmd( 'git', 'config', 'aapp.commitMode', 'microcommits' );
     my $id = AAPP::T::Actions::E0::worktree_plan( $self, $name, "$name.sh" );
@@ -202,6 +224,7 @@ sub done_ready
             AAPP::T::Actions::E0::verb_ok( $self, 'commit', "feat: $name" );
         }
     );
+    AAPP::Tests::tasks_ticked($id) if !$opt{open};
     return ( $id, AAPP::T::Actions::E0::plan_file($id) );
 }
 

@@ -14,7 +14,7 @@ use AAPP::Tests ();
 our %NEEDS = map { ( $_ => ['A002'] ) } qw(test_single_plan_lists_targets test_refuses_unknown_plan test_plan_status_lists_requests
     test_member_summary test_plan_in_no_group_summary test_group_summary_and_members test_review_counts test_blocked_plan_issues_line
     test_target_held_by_another_plan test_detail_tokens test_commits_token test_all_token test_token_of_another_kind_refused
-    test_json_sections test_archived_plans test_status_needs_a_plan test_targets_by_amendment);
+    test_json_sections test_archived_plans test_status_needs_a_plan test_targets_by_amendment test_tasks_show_dropped);
 
 # Usage     : my $r = run($self, 'summary')
 # Purpose   : One `plan` call of A002; 'all' holds stdout and stderr.
@@ -167,6 +167,19 @@ sub test_detail_tokens
     $self->true_or_die( has( run( $self, 'deviating' )->{all}, 'Targets' ), 'the other lines stay' );
     my $none = run( $self, 'release' )->{all};
     $self->true_or_die( has( $none, '• [x] Task 1.1: first' ), 'an archived plan lists its tasks', $none );
+    return 1;
+}
+
+sub test_tasks_show_dropped
+{
+    my ($self) = @_;
+    my $out = run( $self, 'dropped' )->{all};
+    $self->true_or_die( has( $out, '• [-] Task 9.1: dropped in force (DEV-1)' ) && has( $out, '• [-] Task 9.2: dropped, withdrawn (DEV-2)' ), 'a dropped task lists as [-]', $out );
+    my %t = map { ( $_->{text} => $_ ) } @{ json( $self, 'dropped_json' )->{tasks}{tasks} };
+    my $in   = $t{'Task 9.1: dropped in force (DEV-1)'}   // {};
+    my $gone = $t{'Task 9.2: dropped, withdrawn (DEV-2)'} // {};
+    $self->eq_or_die( ( $in->{done} ? 1 : 0 ) . ( $in->{dropped} ? 1 : 0 ), '11', 'json: dropped with its deviation in force is done' );
+    $self->eq_or_die( ( $gone->{done} ? 1 : 0 ) . ( $gone->{dropped} ? 1 : 0 ), '01', 'json: dropped with its deviation withdrawn stays open' );
     return 1;
 }
 

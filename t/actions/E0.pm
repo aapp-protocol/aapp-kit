@@ -70,6 +70,7 @@ sub draft
 sub verb_ok
 {
     my ( $self, @args ) = @_;
+    AAPP::Tests::tasks_ticked( $args[1] ) if $args[0] eq 'done';
     my $r = $self->verb_call(@args);
     die AAPP::Tests::where() . ": aapp @args exited $r->{exit}\n" . AAPP::Tests::output_text($r) if $r->{exit} != 0;
     return $r;
@@ -137,18 +138,9 @@ sub targets_to
 }
 
 # Usage     : tick_questions($doc)
-# Purpose   : Ticks every '* [ ] **Question' line of the Open Questions section.
+# Purpose   : Ticks every '* [ ] **Question' line of the Open Questions section (AAPP::Tests::tick_boxes).
 # Returns   : 1
-sub tick_questions
-{
-    my ($doc) = @_;
-    my $list = $doc->section_list('Open Questions') // [];
-    foreach my $i ( 1 .. $#{$list} ) {
-        next if ref( $list->[$i] ) || index( $list->[$i], '* [ ] **Question' ) != 0;
-        AAPP::Doc::replace( $list, undef, $i, 1, '* [x]' . substr( $list->[$i], 5 ) );
-    }
-    return 1;
-}
+sub tick_questions { my ($doc) = @_; AAPP::Tests::tick_boxes( $doc, 'Open Questions', '* [ ] **Question' ); return 1; }
 
 # Usage     : restore_committed($self, $file)
 # Purpose   : Sets a plan file back to its text in the plans worktree's HEAD, through AAPP::Doc's save
@@ -456,6 +448,8 @@ AAPP::Tests::register_action(
                     plan_file($plan),
                     sub {
                         my ($doc) = @_;
+                        my $steps = $doc->section_list('Implementation Steps') or die "no §3\n";
+                        AAPP::Doc::insert( $steps, undef, AAPP::Doc::content_end($steps), "- [-] Task 9.1: dropped in force (DEV-1)\n", "- [-] Task 9.2: dropped, withdrawn (DEV-2)\n" );
                         $doc->add_sub( 'Blast Radius', '### Amendments' );
                         $doc->sub_append( 'Blast Radius', 'Amendments',
                             AAPP::Doc::Ledger::deviation_render( { n => 1, date => '2026-10-18', path => 'src/b.sh', why => 'kept the old reader' } ) );
@@ -531,6 +525,8 @@ AAPP::Tests::register_action(
                     member_json     => $call->( 'status', $member, 'targets', 'json' ),
                     deviating       => $call->( 'status', $plan, 'amendments' ),
                     deviating_sum   => $call->( 'status', $plan ),
+                    dropped         => $call->( 'status', $plan, 'tasks' ),
+                    dropped_json    => $call->( 'status', $plan, 'tasks', 'json' ),
                     review          => $call->( 'status', $plan, 'review' ),
                     blocked         => $call->( 'status', $stuck ),
                     done            => $call->( 'status', 'P-90' ),

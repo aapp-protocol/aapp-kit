@@ -1640,6 +1640,50 @@ sub plan_change
     return $file;
 }
 
+# Usage     : my $n = tick_boxes($doc, 'Open Questions', '* [ ] **Question')
+# Purpose   : Ticks every line of a section of a plan document (unsaved) that begins with the unticked
+#             prefix given ('[ ]' becomes '[x]').
+# Returns   : How many it ticked.
+sub tick_boxes
+{
+    my ( $doc, $section, $prefix ) = @_;
+    my $list = $doc->section_list($section) or return 0;
+    my $n = 0;
+    foreach my $i ( 1 .. $#{$list} ) {
+        next if ref( $list->[$i] ) || index( $list->[$i], $prefix ) != 0;
+        AAPP::Doc::replace( $list, undef, $i, 1, substr( $list->[$i], 0, 3 ) . 'x' . substr( $list->[$i], 4 ) );
+        $n++;
+    }
+    return $n;
+}
+
+# Usage     : my $n = tick_tasks($doc)
+# Purpose   : Ticks every unticked '- [ ] Task' line of a plan document's §3 (tick_boxes).
+# Returns   : How many it ticked.
+sub tick_tasks { my ($doc) = @_; return tick_boxes( $doc, 'Implementation Steps', '- [ ] Task' ); }
+
+# Usage     : tasks_ticked('P-12')
+# Purpose   : Before a test's done: ticks the plan's open tasks (tick_tasks) in current/ and commits that
+#             file alone in the plans worktree, unsigned and without hooks. A plan with nothing to tick,
+#             a group plan or an id that names no plan in current/ is left alone; a plan file with an
+#             uncommitted edit dies (tick before the edit).
+# Returns   : 1 when it ticked a task, else 0.
+sub tasks_ticked
+{
+    my ($id) = @_;
+    my ($n) = ( $id // '' ) =~ /^P-?([0-9]+)\z/ or return 0;
+    my ($file) = glob(".plans/current/P$n-*.md");
+    return 0 if !defined $file || read_text($file) !~ /^- \[ \] Task/m || ( AAPP::Doc::Head->plan_doc($file)->type() // '' ) eq 'group';
+    my $rel = 'current/' . File::Basename::basename($file);
+    my ( undef, $dirty ) = AAPP::Git::Index::has_changes( { dir => '.plans', paths => [$rel] } );
+    die where() . ": P-$n has an uncommitted edit; tick its tasks before the edit\n" if $dirty;
+    plan_change( $file, sub { tick_tasks( $_[0] ); return 1; } );
+    my ($s_rc) = AAPP::Git::Index::stage( [$rel], { dir => '.plans' } );
+    my ($c_rc) = AAPP::Git::Index::commit( "test: tick P-$n tasks", { dir => '.plans', paths => [$rel], hooks => 0, sign => 0 } );
+    die where() . ": cannot commit the ticks of P-$n: " . ( AAPP::Git::last_error() // '' ) . "\n" if $s_rc != RETURN_OK || $c_rc != RETURN_OK;
+    return 1;
+}
+
 # Usage     : plan_set($file, Status => '⚡ In Development', Commits => '`abc1234`', …)
 # Purpose   : Sets a document's doc-header values through AAPP::Doc::Head (undef takes one away).
 # Returns   : The file; dies when it cannot be read or written, or on a name that is no item of its type.

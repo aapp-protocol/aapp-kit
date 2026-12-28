@@ -381,8 +381,8 @@ sub checkbox_parse
     my $item = AAPP::Doc::bare($line) =~ s/^\s+//r;
     return if length($item) < 5 || index( '-*', substr( $item, 0, 1 ) ) < 0 || substr( $item, 1, 2 ) ne ' [' || substr( $item, 4, 1 ) ne ']';
     my $tick = substr( $item, 3, 1 );
-    return if index( ' xX', $tick ) < 0;
-    return { ticked => $tick eq ' ' ? 0 : 1, text => substr( $item, 5 ) =~ s/^ //r };
+    return if index( ' xX-', $tick ) < 0;
+    return { ticked => index( 'xX', $tick ) >= 0 ? 1 : 0, dropped => $tick eq '-' ? 1 : 0, text => substr( $item, 5 ) =~ s/^ //r };
 }
 
 # ------------------------------------------------------------------------------

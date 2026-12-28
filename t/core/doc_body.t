@@ -301,6 +301,17 @@ sub test_checkbox_parse
     return 1;
 }
 
+sub test_checkbox_dropped
+{
+    my ($self) = @_;
+    my %want = ( '- [-] Task 1.2: gone (DEV-1)' => '0 1 Task 1.2: gone (DEV-1)', '- [x] done' => '1 0 done', '- [ ] open' => '0 0 open' );
+    foreach my $line ( sort keys %want ) {
+        my $box = AAPP::Doc::Body::checkbox_parse($line);
+        $self->eq_or_die( $box ? "$box->{ticked} $box->{dropped} $box->{text}" : 'undef', $want{$line}, "'$line' parses" );
+    }
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;
