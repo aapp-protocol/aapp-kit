@@ -351,6 +351,21 @@ EOF
     return 1;
 }
 
+sub test_lock_takes_withdrawn_deviation
+{
+    my ($self) = @_;
+    my $dev  = '- **DEV-1** 2026-12-29 · `src/a.py` · needed';
+    my $lock = sub {
+        my @docs = map { ( AAPP::Doc::Plan->from_text( "$SECTION4\n### Amendments\n$_\n## end\n", '' ) )[1] } @_;
+        return AAPP::Hooks::PreCommit::_lock_amendments_only(@docs);
+    };
+    $self->eq_or_die( $lock->( $dev, "$dev — withdrawn: not needed" ), 1, 'in force to withdrawn' );
+    $self->eq_or_die( $lock->( $dev, '' ), 0, 'taken away' );
+    $self->eq_or_die( $lock->( $dev, ( $dev =~ s/needed/other/r ) . ' — withdrawn: no' ), 0, 'reworded while withdrawn' );
+    $self->eq_or_die( $lock->( "$dev — withdrawn: no", $dev ), 0, 'back in force' );
+    return 1;
+}
+
 sub test_blocked_plan_refused
 {
     my ($self) = @_;

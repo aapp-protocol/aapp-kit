@@ -215,7 +215,7 @@ sub _split_amendments
 #             a plan's own requests and their states, an owner's landed records), and Target Files lines
 #             '- [x] `<path>` -> R<n> (by P-<id>)' whose record is there too (an owner's record, or the
 #             plan's own request line closed landed, P-246). No deviation or record is
-#             taken away; the rest of §4 is as it was.
+#             taken away, a deviation may turn withdrawn; the rest of §4 is as it was.
 # Returns   : 1 or 0.
 sub _lock_amendments_only
 {
@@ -244,6 +244,9 @@ sub _lock_amendments_only
         return 0 if !defined AAPP::Doc::Ledger::deviation_parse($line) && !defined AAPP::Amend::parse_request($line) && !defined AAPP::Doc::Ledger::owner_record_parse($line);
     }
     my %now = map { $_ => 1 } @i_am;
+    foreach my $d ( grep { defined && $_->{state} ne '' } map { AAPP::Doc::Ledger::deviation_parse($_) } @i_am ) {
+        $now{ AAPP::Doc::Ledger::deviation_render( { %{$d}, state => '' } ) } = 1;
+    }
     foreach my $line ( grep { $_ !~ /^\s*$/ && !defined AAPP::Amend::parse_request($_) } @h_am ) {
         return 0 if !$now{$line};
     }

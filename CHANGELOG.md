@@ -133,6 +133,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- `aapp amend withdraw` of a deviation is no longer refused by the pre-commit design lock (`#356`)
 - commands that commit in `.plans` at the same time wait for each other (up to `aapp.lockWait`) instead of failing on Git's `index.lock` (`P-254`)
 - `aapp plan rebase` and `aapp group merge` refuse a staged file that still has conflict markers, naming its lines (`P-266`)
 - a conflict of `aapp plan rebase` waits in the plan's worktree, naming its lines and the parent's commits; run again it finishes, `aapp plan rebase <id> abort` undoes it (`P-252`)

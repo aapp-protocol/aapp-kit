@@ -9,6 +9,7 @@ Run: `aapp test pre-commit`
 - `t/core/pre-commit.t::test_own_out_of_bounds_wins` -> a plan's own Out of Bounds wins over its broad target
 - `t/core/pre-commit.t::test_out_of_bounds_only_plan` -> with no targets, Out of Bounds still refuses and other files commit
 - `t/core/pre-commit.t::test_decides_from_text` -> the pre-commit decision, given plan text and staged paths, refuses and grants with no repository
+- `t/core/pre-commit.t::test_lock_takes_withdrawn_deviation` -> the design lock takes a deviation going from in force to withdrawn; removed, reworded or back in force is refused
 - `t/core/pre-commit.t::test_blocked_plan_refused` -> work bound to a blocked plan, or unbound work targeting a halted (`was ⚡ In Development`) plan, is refused (`blocked`)
 - `t/core/pre-commit.t::test_implemented_plan_refused` -> work bound to a `🏁 Implemented` plan, or unbound work adopting it, is refused (`implemented`): the plan writes and commits no code
 - `t/core/pre-commit.t::test_blocked_plan_does_not_block_active_plan` -> a `🟥 BLOCKED` plan (pre-start or halted) does not block a different active `⚡ In Development` plan from committing its own targets
