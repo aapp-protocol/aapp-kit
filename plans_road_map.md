@@ -12,6 +12,5 @@
 ### 🔺 Top
 ### Normal
 ### Low
-- `P-254` Plans Write Lock (queued 2026-12-27)
 - `P-255` Help Terminal Formatting (queued 2026-12-27)
 - `P-256` Upgrade Release Ref (queued 2026-12-27)
