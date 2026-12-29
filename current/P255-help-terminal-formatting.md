@@ -6,7 +6,7 @@
 * **Changelog:** Changed: `aapp help <verb>` prints each form of the verb once, on its own, in place of all forms on one line; forms and the catalog's descriptions are wrapped to `aapp.statusOutputWidth`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `960b727a` (develop)
 * **Worktree:** .workspace/P255 (plan/P255-help-terminal-formatting)
 * **Commits:** `eba9ca46`, `e45ffa9e`
@@ -80,22 +80,22 @@ aapp issue queue <num> [ urgent | low | remove ]
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: One verb
-- [ ] Task 1.1: Alter the tests in `t/verb/help.t`, seen failing first:
+- [x] Task 1.1: Alter the tests in `t/verb/help.t`, seen failing first:
   - `test_verb_text_wrapped_one_form_per_line`: `aapp help issue` opens with its forms, each starting in column 0 and none missing or repeated; no line is wider than the width; the contract's first line is not printed whole.
   - `test_help_verb_is_short` and `test_help_verb_full`: the output opens with the contract's forms, compared without wrapping, in place of the synopsis on line 1.
-- [ ] Task 1.2: Alter `test_daily_verbs_in_agent_reference` in `t/core/verb_contracts.t`: `aapp help <verb>` prints every form of its contract, compared without wrapping.
-- [ ] Task 1.3: Add `test_every_verb_fits_width` to `t/verb/help.t`, seen failing first: for every verb of `lib/verbs.tsv`, short and `full`, no line of several words is wider than the width.
-- [ ] Task 1.4: `verb_view` in `lib/AAPP/Runner/Help.pm`.
+- [x] Task 1.2: Alter `test_daily_verbs_in_agent_reference` in `t/core/verb_contracts.t`: `aapp help <verb>` prints every form of its contract, compared without wrapping.
+- [x] Task 1.3: Add `test_every_verb_fits_width` to `t/verb/help.t`, seen failing first: for every verb of `lib/verbs.tsv`, short and `full`, no line of several words is wider than the width.
+- [x] Task 1.4: `verb_view` in `lib/AAPP/Runner/Help.pm`.
 
 ### Phase 2: The catalog
-- [ ] Task 2.1: Add `test_catalog_wrapped` to `t/verb/help.t`, seen failing first: no line of `aapp help` is wider than the default width; at width 60 the descriptions still keep to it, their further lines start in column 17, and each verb's whole description is there.
-- [ ] Task 2.2: `catalog_view` in `lib/AAPP/Runner/Help.pm`.
+- [x] Task 2.1: Add `test_catalog_wrapped` to `t/verb/help.t`, seen failing first: no line of `aapp help` is wider than the default width; at width 60 the descriptions still keep to it, their further lines start in column 17, and each verb's whole description is there.
+- [x] Task 2.2: `catalog_view` in `lib/AAPP/Runner/Help.pm`.
 
 ### Phase 3: Documentation & Verification
-- [ ] Task 3.1: Contracts: `lib/docs/verbs/help.md` (Ingress, Effects, the altered and new test lines) and `lib/docs/core/verb_contracts.md` (its test line).
-- [ ] Task 3.2: User pages: `CHEATSHEET.md` (the `aapp help <verb>` row), `docs/reference/02-cli-commands-and-verbs.md` (`aapp help`), `docs/reference/03-configuration-matrix.md` (`aapp.statusOutputWidth` is read by `aapp help` too).
-- [ ] Task 3.3: `ARCHITECTURE.md` (its sentence that `aapp help` never renders contracts becomes: it renders the verb's contract) and `.agents/CODEMAP.md` (the `AAPP::Runner::Help` entry).
-- [ ] Task 3.4: Run the unchanged readers of help output: `t/verb/amend.t`, `t/core/install.t`, `t/core/runner.t`, `t/core/test_engine.t`; then the full `aapp test`; all pass.
+- [x] Task 3.1: Contracts: `lib/docs/verbs/help.md` (Ingress, Effects, the altered and new test lines) and `lib/docs/core/verb_contracts.md` (its test line).
+- [x] Task 3.2: User pages: `CHEATSHEET.md` (the `aapp help <verb>` row), `docs/reference/02-cli-commands-and-verbs.md` (`aapp help`), `docs/reference/03-configuration-matrix.md` (`aapp.statusOutputWidth` is read by `aapp help` too).
+- [x] Task 3.3: `ARCHITECTURE.md` (its sentence that `aapp help` never renders contracts becomes: it renders the verb's contract) and `.agents/CODEMAP.md` (the `AAPP::Runner::Help` entry).
+- [x] Task 3.4: Run the unchanged readers of help output: `t/verb/amend.t`, `t/core/install.t`, `t/core/runner.t`, `t/core/test_engine.t`; then the full `aapp test`; all pass.
 
 ---
 
