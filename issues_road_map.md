@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #210 -> Perl execute_with_watchdog writes a plugin's stdin payload raw, not UTF-8: non-ASCII text (é) reaches the plugin as a broken byte (queued 2026-12-27)
 ### Low
