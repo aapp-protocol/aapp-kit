@@ -142,3 +142,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-28 | `P-262` | [`P262-last-tick-needs-committed-work.md`](P262-last-tick-needs-committed-work.md) | #347 | `0c76f75d` | Last Tick Needs Committed Work |
 | 2026-12-28 | `P-260` | [`P260-companion-redesign.md`](P260-companion-redesign.md) | none | `1605342f` | Companion Redesign (Hosted AAPP Worktrees & Two-Way Visibility) |
 | 2026-12-28 | `P-251` | [`P251-guard-and-blast-radius-hardening.md`](P251-guard-and-blast-radius-hardening.md) | #169 | `3e6340d5` | Guard And Blast Radius Hardening |
+| 2026-12-29 | `P-252` | [`P252-rebase-conflict-recovery.md`](P252-rebase-conflict-recovery.md) | #327 | `bcceb749` | Rebase Conflict Recovery (tdd (10/10)) |
