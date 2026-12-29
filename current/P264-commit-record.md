@@ -1,6 +1,6 @@
 # 🗺️ Plan P-264: Commit Record
 * **Created:** 2026-12-28
-* **Last Refined:** 2026-12-28
+* **Last Refined:** 2026-12-29
 * **Target Issue:** none
 * **Plan ID:** P-264
 * **Changelog:** Added: the kit records the hash of every commit that passed its checks; `aapp done` checks the plan's hashes and the landing hash, so a commit made with `--no-verify` or other hooks is found
@@ -24,11 +24,11 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 **What git does** (tried with git 2.43):
 | Commit | `pre-commit`, `commit-msg` | `post-commit` |
 | :--- | :--- | :--- |
-| normal, `--amend`, `--allow-empty`, `-- <path>` | run | runs; the commit's tree is the one `commit-msg` saw |
-| `--no-verify` | skipped | runs |
+| normal, `--amend`, `--allow-empty`, `-- <path>` | run | runs; the commit's tree is the one `commit-msg` saw; after `--amend` also `post-rewrite` |
+| `--no-verify` | skipped | runs; with `--amend` also `post-rewrite` |
 | cherry-pick and revert without a conflict | skipped | runs |
 | cherry-pick after a conflict | run | runs |
-| rebase, also after a conflict | skipped | runs; then `post-rewrite` with old and new hashes |
+| rebase, also after a conflict | skipped | runs; then `post-rewrite` with old and new hashes; a squash or fixup lists each old commit with the same new hash |
 | `git merge` | only `commit-msg` | skipped (`post-merge` runs) |
 | another `core.hooksPath` | skipped | skipped |
 
@@ -40,13 +40,17 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 - Code branches only; the kit's own worktrees (`.plans`, `.agents`, `.githooks`, `.offline`: `AAPP::Git::Worktree::is_kit_mount`) are not recorded.
 - `add(@hashes)`, `has($hash)`, `missing(@hashes)`. A commit whose committer date is the start second or earlier counts as recorded, so plans in development when the record starts are not stopped. While there is no record file, nothing is missing.
 - Starting the file and adding to it hold a lock, since several worktrees may commit at once.
+- The file and its lock follow `core.sharedRepository`, so in a repository shared by a group each member can add to them.
+- It belongs to one clone. A commit made in another clone has no record here: `aapp commit adopt` checks and records it.
 
 ### 2.2 Who writes it
 1. `pre-commit` clears the mark of this worktree (`<git dir>/aapp-commit-mark`), and sets it when its checks pass, an empty commit included. With `SKIP_BLAST_RADIUS=1` it sets none: the check was not made.
-2. `commit-msg` adds the index tree to the mark, when it passes. The tree is read here (`AAPP::Git::Index::write_tree`) because a hook may still change files after the kit's check. Its early returns, as for a revert message, add the tree too.
+2. `commit-msg` adds the index tree to the mark, when it passes. The tree is read here (`AAPP::Git::Index::write_tree`) because a hook may still change files after the kit's check. Its early returns, as for a revert message, add the tree too. Without a mark it writes nothing: `pre-commit` did not run, as for `git merge`.
 3. `post-commit` records `HEAD` when its tree is the marked one, and clears the mark. Without a matching mark it prints one line: the commit was not checked, with the command that checks it (2.4). A clean cherry-pick or revert gets this line too. It is silent during a rebase.
-4. `post-rewrite` records each new hash whose old one was recorded, before any of its early returns, and only when the new commit touches no file the old one did not: a conflict may have been resolved in it.
+4. `post-rewrite` carries the record after a rebase, before any of its early returns. It takes the lines by new hash, since a squash or fixup joins several old commits: the new one is recorded when every old one was, and when it touches no file outside those of all of them together (a conflict may have been resolved in it).
+    - After `--amend` it carries nothing: the hooks of the amend decide, so `--amend --no-verify` of a recorded commit has no record.
 5. **Commits the kit makes without hooks** record themselves: the squash of `done`, a mini plan's landing commit, its merges. A merge that only moved the branch forward made no commit and records nothing.
+    - A mini plan's landing commit is recorded only when every commit of the fix has a record. Else `aapp issue close` lands it as today and warns, naming those without.
 
 ### 2.3 `aapp done`
 - **The plan's hashes, before anything is written:** every hash in `* **Commits:**`, and every commit on the plan's own branch that is neither in its base nor on the parent branch (`rev-list <branch> --not <base> <parent-branch>`, all ancestry): what others landed on the parent is left out, what came from a side branch is not. Checked again after an automatic rebase; a refusal there releases the parent's integration lock.
@@ -86,7 +90,7 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 - [ ] Task 1.3: List every commit the kit makes without hooks on a code branch; each records itself. Test: `test_kit_commits_recorded`.
 
 ### Phase 2: Looking back
-- [ ] Task 2.1: `adopt` checks and records. Test: `test_adopt_checks_unrecorded`.
+- [ ] Task 2.1: `adopt` checks and records. Tests: `test_merge_own_files`, `test_adopt_checks_unrecorded`.
 - [ ] Task 2.2: `done`: the plan's hashes, then the landing hash. Tests: `test_done_refuses_unrecorded`, `test_done_checks_landing`, `test_done_checks_later_landing`, `test_group_done_refuses_unrecorded`.
 - [ ] Task 2.3: The status line. Test: `test_status_names_unrecorded`.
 
@@ -97,16 +101,17 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 
 ### Required Tests
 - `t/core/commit_record.t::test_record_add_and_missing` (new): added hashes are found from every worktree of the clone; an unknown one is missing; one of the start second or before is not, by committer date; without the file nothing is missing; two writers at once lose no line.
-- `t/core/commit_record.t::test_checked_commit_recorded` (new): a normal commit, an amend, an empty one, a cherry-pick after a conflict, a hand-made revert message, a commit of one path with others staged, and one whose hook reformats a file are recorded.
-- `t/core/commit_record.t::test_skipped_checks_not_recorded` (new): `--no-verify`, a clean cherry-pick and a clean revert are not recorded and print the line; `SKIP_BLAST_RADIUS=1` is not recorded; a commit with another `core.hooksPath` is not recorded; a mark left by a refused commit does not record the next one.
-- `t/core/commit_record.t::test_rewrite_carries_record` (new): after a rebase a recorded commit's new hash is recorded, an unrecorded one's is not, nor one that touches another file after a conflict; nothing is printed for each step; it works with no plan bound.
-- `t/core/commit_record.t::test_kit_commits_recorded` (new): the squash, a mini plan's landing and the kit's merges; a merge that only moved forward records nothing.
+- `t/core/commit_record.t::test_checked_commit_recorded` (new): a normal commit, an amend, an empty one, a cherry-pick after a conflict, a hand-made revert message, a commit of one path with others staged, and one whose hook reformats a file are recorded; with `core.sharedRepository` set to group the file is writable by the group.
+- `t/core/commit_record.t::test_skipped_checks_not_recorded` (new): `--no-verify`, `--amend --no-verify` of a recorded commit, a clean cherry-pick and a clean revert are not recorded and print the line; `commit-msg` without a mark leaves none; `SKIP_BLAST_RADIUS=1` is not recorded; a commit with another `core.hooksPath` is not recorded; a mark left by a refused commit does not record the next one.
+- `t/core/commit_record.t::test_rewrite_carries_record` (new): after a rebase a recorded commit's new hash is recorded, an unrecorded one's is not, nor one that touches another file after a conflict; a squash and a fixup are recorded when all their commits were, and not when one was not; nothing is printed for each step; it works with no plan bound.
+- `t/core/commit_record.t::test_kit_commits_recorded` (new): the squash, a mini plan's landing and the kit's merges; the landing of a fix with an unrecorded commit is not, and the warning names that commit; a merge that only moved forward records nothing.
 - `t/verb/commit.t::test_adopt_checks_unrecorded` (new): files inside the plan are adopted and recorded; one outside refuses, naming it, with nothing recorded; a listed commit without a record is checked; a merge with a change of its own outside the plan refuses, a clean one from the parent passes; one bad commit of several records none.
 - `t/verb/plan/done.t::test_done_refuses_unrecorded` (new): a listed commit and an unlisted one on the plan's branch each refuse before anything changes; after `adopt`, `done` passes. A commit merged from a side branch is found; others' commits merged from the parent are not named.
 - `t/verb/plan/done.t::test_done_checks_landing` (new): squash and fast-forward pass; a landing with another tree or parent refuses, and both branches are where they were.
 - `t/verb/plan/done.t::test_done_checks_later_landing` (new): an archived plan landed later refuses on a hash without a record; a refusal after an automatic rebase leaves no lock; a retry after a refused cleanup passes.
 - `t/verb/group.t::test_group_done_refuses_unrecorded` (new): with a worktree and with a feature branch alone.
 - `t/core/git/index.t::test_write_tree` (new).
+- `t/core/git/history.t::test_merge_own_files` (new): a clean merge has none; one with a change of its own names that file.
 - `t/verb/status.t::test_status_names_unrecorded` (new): for both statuses.
 
 ---
@@ -124,13 +129,14 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 - [ ] `lib/AAPP/Git/Index.pm` -> `write_tree`.
 - [ ] `lib/AAPP/Git/History.pm` -> the files a merge changed itself.
 - [ ] `t/core/git/index.t` -> test above.
+- [ ] `t/core/git/history.t` -> test above.
 - [ ] `lib/docs/core/git.md` -> test contract.
 - [ ] `lib/AAPP/Hooks/PreCommit.pm` -> the mark.
 - [ ] `lib/AAPP/Hooks/CommitMsg.pm` -> the tree in the mark.
 - [ ] `lib/AAPP/Hooks/PostCommit.pm` -> records, or prints the line.
 - [ ] `lib/AAPP/Hooks/PostRewrite.pm` -> carries the record.
 - [ ] `lib/AAPP/Plan.pm` -> the squash and merges record themselves; the landing check.
-- [ ] `lib/AAPP/MiniPlan.pm` -> the landing commit records itself.
+- [ ] `lib/AAPP/MiniPlan.pm` -> the landing commit records itself, or the warning.
 - [ ] `lib/AAPP/Runner/Group/Merge.pm` -> the merge records itself.
 - [ ] `lib/AAPP/Runner/Commit/Adopt.pm` -> checks and records.
 - [ ] `lib/AAPP/Runner/Plan/Done.pm` -> both checks.
@@ -142,14 +148,17 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 - [ ] `lib/docs/verbs/commit.md` -> `adopt`, test contract.
 - [ ] `lib/docs/verbs/plan.md` -> `done`, test contract.
 - [ ] `lib/docs/verbs/group.md` -> `done`, test contract.
+- [ ] `lib/docs/verbs/issue.md` -> the warning of `close`.
 - [ ] `lib/docs/verbs/status.md` -> the line, test contract.
 - [ ] `ARCHITECTURE.md` -> `AAPP::CommitRecord`.
 - [ ] `.agents/CODEMAP.md` -> `AAPP::CommitRecord`.
 - [ ] `MANUAL.md` -> the record and `adopt`.
 - [ ] `CHEATSHEET.md` -> `adopt`.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `commit adopt`, `done`.
-- [ ] `docs/reference/12-git-plumbing.md` -> the record file and the hooks' part.
+- [ ] `docs/reference/12-git-plumbing.md` -> the record file, that it belongs to one clone, and the hooks' part.
 - [ ] `docs/concepts/04-security-and-threat-model.md` -> what `--no-verify` leaves behind, and the level.
+
+Shares files with P-263 and P-268: not in development at the same time.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Git.pm` -> the git layer learns nothing of the record.
@@ -167,6 +176,7 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-29:** Second review carried in: nothing carried on amend, squash and fixup by new hash, a fix with unrecorded commits, shared repositories, one record per clone.
 * **2026-12-28:** Review carried in: what git runs for cherry-pick, revert and merge; merges in `adopt`; later landings and groups; the start of the record.
 * **2026-12-28:** Designed: the record of checked hashes; `done` checks the plan's hashes and the landing hash.
 * **2026-12-28:** Plan initialized from `pickup.md`.
