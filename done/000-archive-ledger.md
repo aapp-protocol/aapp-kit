@@ -146,3 +146,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-29 | `P-266` | [`P266-staged-conflict-markers.md`](P266-staged-conflict-markers.md) | #353 | `7c35cb04` | Staged Conflict Markers (tdd (4/4)) |
 | 2026-12-29 | `P-253` | [`P253-adopter-precommit-language-checks.md`](P253-adopter-precommit-language-checks.md) | #159 | `0cec34d6` | Adopter Precommit Language Checks |
 | 2026-12-29 | `P-254` | [`P254-plans-write-lock.md`](P254-plans-write-lock.md) | #251 | `0129aada` | Plans Write Lock |
+| 2026-12-29 | `P-255` | [`P255-help-terminal-formatting.md`](P255-help-terminal-formatting.md) | #233 | `09610edb` | Help Terminal Formatting |
