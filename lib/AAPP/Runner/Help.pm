@@ -39,8 +39,8 @@ our @TIERS = (
 );
 
 # Usage     : AAPP::Runner::Help->run([ $verb [, 'full'] ])
-# Purpose   : The catalog of verbs, or one verb's help: its synopsis, its forms one per line and its
-#             arguments, the whole contract with 'full'.
+# Purpose   : The catalog of verbs, or one verb's help: its forms and its arguments, the whole contract
+#             with 'full'.
 # Returns   : The result: legend and tiers for the catalog; verb, synopsis, forms, full and text for a
 #             verb; a refusal for an unknown verb or a missing catalog or contract.
 sub run
@@ -141,7 +141,8 @@ sub help_width
 }
 
 # Usage     : my @lines = catalog_view($data)
-# Purpose   : The catalog as text: the usage line, the legend wrapped, each tier's verbs, examples.
+# Purpose   : The catalog as text: the usage line, the legend, each tier's verbs, wrapped to the
+#             output width with a description under its first word, then the examples as they are.
 # Returns   : The view's lines.
 sub catalog_view
 {
@@ -149,10 +150,10 @@ sub catalog_view
     my $width = help_width();
     my @lines = ( 'Usage: aapp <command> [arguments...]', '' );
     push @lines, AAPP::Text::out_wrap( $data->{legend}, 0, 0, $width );
-    push @lines, '', "Run 'aapp help <command>' for command options (or 'full' for complete contract spec).", '';
+    push @lines, '', AAPP::Text::out_wrap( "Run 'aapp help <command>' for command options (or 'full' for complete contract spec).", 0, 0, $width ), '';
     foreach my $tier ( @{ $data->{tiers} } ) {
         push @lines, "$tier->{title}:";
-        push @lines, map { sprintf( '  %-14s %s', $_->{verb}, $_->{description} ) } @{ $tier->{verbs} };
+        push @lines, map { AAPP::Text::out_wrap( sprintf( '%-14s %s', $_->{verb}, $_->{description} ), 2, 17, $width ) } @{ $tier->{verbs} };
         push @lines, '';
     }
     push @lines, 'Examples:',
@@ -250,8 +251,9 @@ sub forms_of
 }
 
 # Usage     : my @lines = verb_view($data)
-# Purpose   : One verb's help as text: the kit's version for 'version', the synopsis whole, then the forms one per line when there are
-#             several, then the text wrapped to the output width; the short help names 'full' last.
+# Purpose   : One verb's help as text, wrapped to the output width: the kit's version for 'version', each
+#             form from column 0 (the synopsis for a verb without a contract), then the text; the short
+#             help names 'full' last.
 # Returns   : The view's lines.
 sub verb_view
 {
@@ -259,9 +261,8 @@ sub verb_view
     my $width = help_width();
     my @lines;
     push @lines, "aapp version $data->{kit_version}" if exists $data->{kit_version};
-    push @lines, $data->{synopsis};
     my @forms = @{ $data->{forms} };
-    push @lines, '', map {"  $_"} @forms if @forms > 1;
+    push @lines, AAPP::Text::out_wrap( $_, 0, 4, $width ) foreach @forms ? @forms : $data->{synopsis};
     if ( $data->{text} ne '' ) {
         push @lines, '';
         push @lines, wrapped( $_, $width ) foreach split( /\n/, $data->{text} );

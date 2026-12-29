@@ -352,8 +352,8 @@ Whole number · default `1000` · read by `aapp offline`
 The briefing and the JSON documents. Background: [08. JSON Output Schemas](08-output-json.md).
 
 ### `aapp.statusOutputWidth`
-Characters, at least `40` · default `85` · read by `aapp status`, `aapp issue list`
-- The longest a line of the briefing may be. Below 40 or not a whole number is refused, naming the key.
+Characters, at least `40` · default `85` · read by `aapp status`, `aapp issue list`, `aapp help`
+- The longest a line of the briefing, the issue list or the help may be. Below 40 or not a whole number is refused, naming the key; `aapp help` warns instead and uses 85.
 
 ### `aapp.statusItemsMax`
 Whole number, at least `1` · default `5` · read by `aapp status`

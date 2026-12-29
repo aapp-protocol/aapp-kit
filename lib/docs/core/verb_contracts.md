@@ -10,7 +10,7 @@ Run: `aapp test verb_contracts`
 - `t/core/verb_contracts.t::test_every_verb_test_named_by_contract` -> every test a verb suite reports is named by its verb's contract
 - `t/core/verb_contracts.t::test_core_contract_per_suite` -> every `t/core/<suite>.t` has `lib/docs/core/<suite>.md` and the other way round, each with `# <suite>`, one `## Tests` heading and its `Run:` line
 - `t/core/verb_contracts.t::test_every_core_test_named_by_contract` -> a core contract names only tests its suite reports, and a core suite reports only `test_<name>` results its contract names
-- `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` -> every daily verb has a line in the rules file's CLI Reference and `aapp help <verb>` prints its contract's synopsis
+- `t/core/verb_contracts.t::test_daily_verbs_in_agent_reference` -> every daily verb has a line in the rules file's CLI Reference and `aapp help <verb>` prints every form of its contract, compared without wrapping
 - `t/core/verb_contracts.t::test_rules_file_has_no_walkthroughs` -> the rules file holds no verb walkthroughs and keeps the planning invariant
 - `t/core/verb_contracts.t::test_rules_file_points_to_help` -> the rules file names `/aapp` and `aapp help <verb>`
 - `t/core/verb_contracts.t::test_every_skill_in_rules_index` -> every kit skill has a row in the rules file's skill index

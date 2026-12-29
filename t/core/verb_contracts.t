@@ -197,11 +197,11 @@ sub test_daily_verbs_in_agent_reference
             if $reference !~ /aapp \Q$verb\E(?:[^a-z-]|$)/;
         if ( $r->{contract} ne '' && -f "$kit/$r->{contract}" ) {
             my ($first) = split /\n/, AAPP::Tests::read_text("$kit/$r->{contract}"), 2;
-            my $want    = 'aapp ' . ( $first =~ s/^# //r );
-            my $res     = $self->verb_call( 'help', $verb );
-            my @out     = split /\n/, $res->{out};
-            push @errors, "'aapp help $verb' does not print $r->{contract}'s synopsis"
-                if !grep { $_ eq $want } @out;
+            my $shown   = $self->verb_call( 'help', $verb )->{out} =~ s/\s+/ /gr;
+            for my $form ( map { s/`//gr } _forms_of($first) ) {
+                push @errors, "'aapp help $verb' does not print $r->{contract}'s form '$form'"
+                    if index( $shown, $form =~ /^\Q$verb\E(?: |$)/ ? "aapp $form" : "aapp $verb $form" ) < 0;
+            }
         }
     }
     $self->eq_or_die( join( "\n", @errors ), '', 'daily verbs in agent reference' );

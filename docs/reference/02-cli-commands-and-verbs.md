@@ -350,7 +350,7 @@ aapp test file <name> [ <name> ]... [ list ] [ strict ] [ bail ] [ jobs <n> ]
 ```text
 aapp help [ <verb> [ full ] ]
 ```
-- The catalog of verbs, after the legend of the notation; `<verb>` its synopsis, each of its forms on a line of its own and its arguments, wrapped to the width (`aapp.statusOutputWidth`); `full` its refusals, effects and tests; an unknown verb is refused. With `json`: the verb, its synopsis, its forms and the text ([08. JSON Output](08-output-json.md#a-commands-document)). `aapp -h` and `aapp --help` print the catalog too.
+- The catalog of verbs, after the legend of the notation; `<verb>` each of its forms and its arguments; `full` its refusals, effects and tests; an unknown verb is refused. The text is wrapped to `aapp.statusOutputWidth`. With `json`: the verb, its synopsis, its forms and the text ([08. JSON Output](08-output-json.md#a-commands-document)). `aapp -h` and `aapp --help` print the catalog too.
 
 ### `aapp ai`
 ```text
