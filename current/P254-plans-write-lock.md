@@ -173,6 +173,7 @@ The kit does not restrict a plain `git commit`: it asks for no kit lock and meet
 
 ### Amendments
 - **DEV-1** 2026-12-29 · a commit made in a pre-commit hook leaves the hook's file staged once git refuses the outer commit; that is git's doing, so it is documented with its fix (git -C .plans reset -q), not cleaned by the kit
+- **DEV-2** 2026-12-29 · task 3.4 found one more writer of the .plans index, the stashes of pause and resume; they stay outside the lock like sync: git's own lock guards them and a refused stash undoes the pause
 
 ---
 
