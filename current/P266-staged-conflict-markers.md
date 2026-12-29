@@ -6,7 +6,7 @@
 * **Changelog:** Fixed: `aapp plan rebase` and `aapp group merge` refuse a staged file that still has conflict markers, naming its lines
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `bcceb749` (develop)
 * **Worktree:** .workspace/P266 (plan/P266-staged-conflict-markers)
 * **Commits:** `0228db48`, `cdad77f9`
@@ -78,22 +78,22 @@ The rebase in .workspace/P3 still has conflict markers in staged files:
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Each new or altered assertion is seen failing before its task's code; the number is its task.
 
-- [ ] `t/core/git/tree.t::test_staged_markers` -> asserts only files that conflicted are listed, with their lines, from the staged content; a deleted and a binary file are not (1.1)
-- [ ] `t/core/rebase.t::test_resume_refuses_staged_markers` -> asserts the file and lines are named, the rebase still waits, the branch is unchanged; once resolved it finishes (1.2)
-- [ ] `t/verb/plan/rebase.t::test_rebase_refuses_staged_markers` -> asserts exit 1, the file, lines and both commands named, the plan untouched (1.2)
-- [ ] `t/verb/group.t::test_merge_refuses_staged_markers` -> asserts the merge still waits, also when the file is corrected on disk but not staged again; once staged it is committed (1.3)
+- [x] `t/core/git/tree.t::test_staged_markers` -> asserts only files that conflicted are listed, with their lines, from the staged content; a deleted and a binary file are not (1.1)
+- [x] `t/core/rebase.t::test_resume_refuses_staged_markers` -> asserts the file and lines are named, the rebase still waits, the branch is unchanged; once resolved it finishes (1.2)
+- [x] `t/verb/plan/rebase.t::test_rebase_refuses_staged_markers` -> asserts exit 1, the file, lines and both commands named, the plan untouched (1.2)
+- [x] `t/verb/group.t::test_merge_refuses_staged_markers` -> asserts the merge still waits, also when the file is corrected on disk but not staged again; once staged it is committed (1.3)
 
 ### Phase 1: The check and its callers
-- [ ] Task 1.1: `AAPP::Git::Tree`: `marker_lines`, `staged_markers`. The test, seen failing first, in a rebase and in a merge.
-- [ ] Task 1.2: `AAPP::Rebase::resume`, and `_marker_lines` over the shared matcher. The tests, seen failing first. Checked unchanged: the other tests of `t/core/rebase.t` and `t/verb/plan/rebase.t`.
-- [ ] Task 1.3: `aapp group merge` (`_conclude`). The test, seen failing first. Checked unchanged: `test_merge_conflict_kept_then_finished`; a merge finished by hand is picked up by the next run.
+- [x] Task 1.1: `AAPP::Git::Tree`: `marker_lines`, `staged_markers`. The test, seen failing first, in a rebase and in a merge.
+- [x] Task 1.2: `AAPP::Rebase::resume`, and `_marker_lines` over the shared matcher. The tests, seen failing first. Checked unchanged: the other tests of `t/core/rebase.t` and `t/verb/plan/rebase.t`.
+- [x] Task 1.3: `aapp group merge` (`_conclude`). The test, seen failing first. Checked unchanged: `test_merge_conflict_kept_then_finished`; a merge finished by hand is picked up by the next run.
 
 ### Phase 2: Documentation & Verification
-- [ ] Task 2.1: Contracts, each with its test lines: `lib/docs/core/git.md`, `lib/docs/core/rebase.md`, `lib/docs/verbs/plan.md`, `lib/docs/verbs/group.md`.
-- [ ] Task 2.2: User pages: `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/10-integration-and-rebase.md`, `CHEATSHEET.md`.
-- [ ] Task 2.3: `ARCHITECTURE.md` (the rebase and feature-branch merge sections) and `.agents/CODEMAP.md`.
-- [ ] Task 2.4: Run the test files of Phase 1, then the full `aapp test`; all pass.
-- [ ] Task 2.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 2.1: Contracts, each with its test lines: `lib/docs/core/git.md`, `lib/docs/core/rebase.md`, `lib/docs/verbs/plan.md`, `lib/docs/verbs/group.md`.
+- [x] Task 2.2: User pages: `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/10-integration-and-rebase.md`, `CHEATSHEET.md`.
+- [x] Task 2.3: `ARCHITECTURE.md` (the rebase and feature-branch merge sections) and `.agents/CODEMAP.md`.
+- [x] Task 2.4: Run the test files of Phase 1, then the full `aapp test`; all pass.
+- [x] Task 2.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
