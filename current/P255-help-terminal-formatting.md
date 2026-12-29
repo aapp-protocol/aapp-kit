@@ -6,7 +6,7 @@
 * **Changelog:** Changed: `aapp help <verb>` prints each form of the verb once, on its own, in place of all forms on one line; forms and the catalog's descriptions are wrapped to `aapp.statusOutputWidth`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -111,5 +111,6 @@ aapp issue queue <num> [ urgent | low | remove ]
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-29:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-12-28:** Blueprint written from #233, limited to what help does not wrap yet.
 * **2026-12-27:** Plan drafted from #233.
