@@ -87,7 +87,7 @@
 
 ### 🛑 Layer 2 Commit-Time Gate (`templates/aapp-pre-commit`, `lib/AAPP/Hooks/PreCommit.pm`)
 * **Purpose:** Authoritative git pre-commit gate evaluating staged changes in a single pass, each plan document read once (circuit breaker, blast radius, frozen §2/§4 design lock, the group design lock per Architecture & Codemap entry (section or `### Remove` line, by file and heading), `CHANGELOG.md` rule, roadmap auto-prune, `ISSUES.md` relocation invariant, portability check, and atomic commit mode).
-* **Develop Gate (`templates/aapp-pre-commit-develop`, `lib/AAPP/Hooks/PreCommitDevelop.pm`):** Seeded by `aapp develop` to verify bidirectional correspondence between `lib/verbs.tsv`, `lib/docs/verbs/*.md`, `lib/docs/core/*.md`, and `t/{verb,core}/*.t`.
+* **Develop Gate (`templates/aapp-pre-commit-develop`, `lib/AAPP/Hooks/PreCommitDevelop.pm`):** Seeded by `aapp develop` to check the syntax of the kit's staged Perl and shell files and verify bidirectional correspondence between `lib/verbs.tsv`, `lib/docs/verbs/*.md`, `lib/docs/core/*.md`, and `t/{verb,core}/*.t`.
 
 ### 🔏 Signing Required (`lib/AAPP/Signing.pm`, P-148)
 * **Purpose:** `aapp.requireGpgSigning` (upper-level `main.conf`; the repository can add it, not lift it): `required`, `will_sign` (effective `commit.gpgsign` with its level and file, `AAPP::Git::Config::config_origin`), `is_signed` (a `gpgsig` header, one `cat-file --batch`), `unsigned_local` (per branch through `AAPP::Git::History::local_only`, the `offline` branch left out), and the one wording the pre-commit refusal, the post-commit report and `aapp status` print.
