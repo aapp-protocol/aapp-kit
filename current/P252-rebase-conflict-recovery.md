@@ -6,7 +6,7 @@
 * **Changelog:** Fixed: a conflict of `aapp plan rebase` waits in the plan's worktree, naming its lines and the parent's commits; run again it finishes, `aapp plan rebase <id> abort` undoes it
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `ae1ac99a` (develop)
 * **Worktree:** .workspace/P252 (plan/P252-rebase-conflict-recovery)
 * **Commits:** `73f53f47`, `f0134047`, `854f1192`
@@ -99,32 +99,32 @@ Steps 1 (`resume`) and 3 go on to step 4. So the Base line never names a commit 
 ### 🧪 Required Tests (Failure & Boundary Assertions)
 > Each new or altered assertion is seen failing before its task's code; the number is its task.
 
-- [ ] `t/core/git/tree.t::test_rebase_keep_continue_abort` -> asserts a kept conflict waits, continue stops at the next one or finishes, abort restores the tip (1.1)
-- [ ] `t/core/rebase.t::test_kept_conflict_names_lines_and_commits` -> asserts the message names marker lines, files without markers and the parent's commits (1.2)
-- [ ] `t/core/rebase.t::test_resume_refuses_unmerged_then_finishes` -> asserts an unmerged file is refused; once staged the rebase ends and the work is back (1.2)
-- [ ] `t/core/rebase.t::test_give_up_restores_branch_and_work` -> asserts the branch is at its tip and the work is back (1.2)
-- [ ] `t/core/rebase.t::test_rebase_conflict_leaves_branch_and_work` -> asserts altered: the undone rebase names the parent's commits too (1.2)
-- [ ] `t/verb/plan/rebase.t::test_rebase_conflict_waits_then_finishes` -> asserts two conflicting commits are resolved in two runs, Base at the parent (2.1)
-- [ ] `t/verb/plan/rebase.t::test_rebase_parent_moved_while_waiting` -> asserts Base names a commit the branch holds (2.1)
-- [ ] `t/verb/plan/rebase.t::test_rebase_abort_undoes_waiting_rebase` -> asserts branch and work are restored; refused with no rebase in progress (2.1)
-- [ ] `t/core/worktree_hooks.t::test_plan_worktree_commit_record_follows_rewrites` -> asserts altered: the record holds the new commits after a continued rebase (2.1)
-- [ ] `t/verb/issue.t::test_close_rebase_conflict_names_commands` -> asserts the refusal names the git commands and the retry, both branches unchanged (2.2)
+- [x] `t/core/git/tree.t::test_rebase_keep_continue_abort` -> asserts a kept conflict waits, continue stops at the next one or finishes, abort restores the tip (1.1)
+- [x] `t/core/rebase.t::test_kept_conflict_names_lines_and_commits` -> asserts the message names marker lines, files without markers and the parent's commits (1.2)
+- [x] `t/core/rebase.t::test_resume_refuses_unmerged_then_finishes` -> asserts an unmerged file is refused; once staged the rebase ends and the work is back (1.2)
+- [x] `t/core/rebase.t::test_give_up_restores_branch_and_work` -> asserts the branch is at its tip and the work is back (1.2)
+- [x] `t/core/rebase.t::test_rebase_conflict_leaves_branch_and_work` -> asserts altered: the undone rebase names the parent's commits too (1.2)
+- [x] `t/verb/plan/rebase.t::test_rebase_conflict_waits_then_finishes` -> asserts two conflicting commits are resolved in two runs, Base at the parent (2.1)
+- [x] `t/verb/plan/rebase.t::test_rebase_parent_moved_while_waiting` -> asserts Base names a commit the branch holds (2.1)
+- [x] `t/verb/plan/rebase.t::test_rebase_abort_undoes_waiting_rebase` -> asserts branch and work are restored; refused with no rebase in progress (2.1)
+- [x] `t/core/worktree_hooks.t::test_plan_worktree_commit_record_follows_rewrites` -> asserts altered: the record holds the new commits after a continued rebase (2.1)
+- [x] `t/verb/issue.t::test_close_rebase_conflict_names_commands` -> asserts the refusal names the git commands and the retry, both branches unchanged (2.2)
 
 ### Phase 1: The modules
-- [ ] Task 1.1: `AAPP::Git::Tree`: `keep`, `commit`, `rebase_continue`, `rebase_abort`. The test, seen failing first: a kept conflict is in progress; continue stops at the next conflict with the same hash; a commit emptied by its resolution is dropped; abort puts the branch at its tip. Checked unchanged: `test_squash_merge_rebase`.
-- [ ] Task 1.2: `AAPP::Rebase`: `keep`, `resume`, `give_up`, `_marker_lines`, the clash list, and `REBASE_CLASH_COMMITS` in `AAPP::Constants`. The tests, seen failing first: marker lines and parent commits named, a deleted file named without lines, the commit list cut at the limit; `resume` refuses an unmerged file with and without markers; set-aside work back after `resume` and after `give_up`; the undone rebase names the parent's commits too. Checked unchanged: the other tests of `t/core/rebase.t`.
+- [x] Task 1.1: `AAPP::Git::Tree`: `keep`, `commit`, `rebase_continue`, `rebase_abort`. The test, seen failing first: a kept conflict is in progress; continue stops at the next conflict with the same hash; a commit emptied by its resolution is dropped; abort puts the branch at its tip. Checked unchanged: `test_squash_merge_rebase`.
+- [x] Task 1.2: `AAPP::Rebase`: `keep`, `resume`, `give_up`, `_marker_lines`, the clash list, and `REBASE_CLASH_COMMITS` in `AAPP::Constants`. The tests, seen failing first: marker lines and parent commits named, a deleted file named without lines, the commit list cut at the limit; `resume` refuses an unmerged file with and without markers; set-aside work back after `resume` and after `give_up`; the undone rebase names the parent's commits too. Checked unchanged: the other tests of `t/core/rebase.t`.
 
 ### Phase 2: The commands
-- [ ] Task 2.1: `aapp plan rebase <id> [ abort ]` in `lib/AAPP/Runner/Plan/Rebase.pm`. The tests, seen failing first: two conflicting commits resolved in two runs, uncommitted work back at the end, Base at the parent; the parent moved during the wait, Base names a commit the branch holds; `abort` restores branch and work, and is refused with no rebase in progress; with the hooks on, `* **Commits:**` holds the new commits after a continued rebase. Checked unchanged: the other tests of `t/verb/plan/rebase.t`, `t/core/integrate.t::test_auto_rebase_conflict_aborts_cleanly`.
-- [ ] Task 2.2: The refusal of a landing in `lib/AAPP/MiniPlan.pm`. The test, seen failing first: `aapp issue close` on a conflicting fix names the git commands and `aapp issue close <n>`, the fix branch and the parent unchanged.
+- [x] Task 2.1: `aapp plan rebase <id> [ abort ]` in `lib/AAPP/Runner/Plan/Rebase.pm`. The tests, seen failing first: two conflicting commits resolved in two runs, uncommitted work back at the end, Base at the parent; the parent moved during the wait, Base names a commit the branch holds; `abort` restores branch and work, and is refused with no rebase in progress; with the hooks on, `* **Commits:**` holds the new commits after a continued rebase. Checked unchanged: the other tests of `t/verb/plan/rebase.t`, `t/core/integrate.t::test_auto_rebase_conflict_aborts_cleanly`.
+- [x] Task 2.2: The refusal of a landing in `lib/AAPP/MiniPlan.pm`. The test, seen failing first: `aapp issue close` on a conflicting fix names the git commands and `aapp issue close <n>`, the fix branch and the parent unchanged.
 
 ### Phase 3: Documentation & Verification
-- [ ] Task 3.1: Contracts, each with its test lines: `lib/docs/core/git.md`, `lib/docs/core/rebase.md`, `lib/docs/core/worktree_hooks.md`, `lib/docs/verbs/plan.md`, `lib/docs/verbs/issue.md`.
-- [ ] Task 3.2: User pages: `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/10-integration-and-rebase.md`, `CHEATSHEET.md` (a row for `plan rebase`), `README.md` (its rebase line names `aapp plan rebase <id>`).
-- [ ] Task 3.3: Skill templates: `templates/skills/aapp-start/SKILL.md` and `templates/skills/aapp-done/SKILL.md` (a conflict waits: resolve, stage, run the command again).
-- [ ] Task 3.4: `ARCHITECTURE.md` (the rebase section and the `Rebase.pm` line) and `.agents/CODEMAP.md` (`Rebase.pm`, `Git::Tree`).
-- [ ] Task 3.5: Run the test files of Phases 1 and 2, then the full `aapp test`; all pass.
-- [ ] Task 3.6: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+- [x] Task 3.1: Contracts, each with its test lines: `lib/docs/core/git.md`, `lib/docs/core/rebase.md`, `lib/docs/core/worktree_hooks.md`, `lib/docs/verbs/plan.md`, `lib/docs/verbs/issue.md`.
+- [x] Task 3.2: User pages: `docs/reference/02-cli-commands-and-verbs.md`, `docs/reference/10-integration-and-rebase.md`, `CHEATSHEET.md` (a row for `plan rebase`), `README.md` (its rebase line names `aapp plan rebase <id>`).
+- [x] Task 3.3: Skill templates: `templates/skills/aapp-start/SKILL.md` and `templates/skills/aapp-done/SKILL.md` (a conflict waits: resolve, stage, run the command again).
+- [x] Task 3.4: `ARCHITECTURE.md` (the rebase section and the `Rebase.pm` line) and `.agents/CODEMAP.md` (`Rebase.pm`, `Git::Tree`).
+- [x] Task 3.5: Run the test files of Phases 1 and 2, then the full `aapp test`; all pass.
+- [x] Task 3.6: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
 
 ---
 
