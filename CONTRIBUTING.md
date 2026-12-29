@@ -11,8 +11,11 @@ Requirements: Git, Bash, Perl 5.26 or later.
 ```bash
 git clone https://github.com/aapp-protocol/aapp-kit.git aapp-develop-kit
 cd aapp-develop-kit
+./aapp init
 ./aapp develop
 ```
+
+`./aapp init` comes first: it creates `.githooks/`, where `develop` puts the kit's own pre-commit checks.
 
 `aapp develop` makes your clone the installed kit: it links `~/.local/bin/aapp` and `${XDG_DATA_HOME:-~/.local/share}/aapp-kit` to the clone, so every edit to `lib/`, `templates/` and the hooks is live at once in every repository on your machine. It offers to add `~/.local/bin` to your `PATH` when it is missing.
 
@@ -20,7 +23,7 @@ Keep the clone's folder name `aapp-develop-kit` (or `agent-planning-kit`). `aapp
 
 To go back to a normal install, run `./aapp install` from a fresh clone, which replaces the links with copies; `aapp uninstall` removes the kit.
 
-The clone itself uses the kit: run `aapp init` once in it, then `/aapp` (or `aapp status`) at the start of each session.
+The clone itself uses the kit: run `/aapp` (or `aapp status`) at the start of each session.
 
 ---
 
