@@ -72,3 +72,4 @@
 | #348 | `Medium` | `CORE` | 2026-12-28 | `lib/AAPP/Runner/Review/Fix.pm` | declining a planned review finding leaves its §8 fix task unticked, so the plan never turns Implemented |  | 🟡 `Incubated` |  |
 | #350 | `Medium` | `CORE` | 2026-12-28 | `lib/AAPP/Hooks/WriteGuard.pm` | Write guard self-protection does not match kit hooks and skills when .githooks and .agents are mounted worktrees: edits are allowed |  | 🟡 `Incubated` |  |
 | #351 | `Low` | `CORE` | 2026-12-28 | `lib/AAPP/Runner.pm`, `lib/AAPP/Tests.pm` | A test file run alone as its header says (perl -Ilib t/verb/plan/start.t) fails with "unknown verb 'draft'" |  | 🟡 `Incubated` |  |
+| #352 | `Medium` | `CORE` | 2026-12-29 | `lib/AAPP/Runner/Issue/Close.pm`, `lib/AAPP/MiniPlan.pm` | aapp issue close run inside the fix's own worktree lands the fix and removes that worktree, then fails with 'Archive not found': the issue stays open with its mini plan and branch left behind |  | 🟡 `Incubated` |  |
