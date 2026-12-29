@@ -40,7 +40,7 @@ One table names every `aapp.*` key with its type and its place. It replaces `%UP
 
 | Place | Keys | System install | Home install |
 | :--- | :--- | :--- | :--- |
-| **guarded** | `governance`, `governanceHandler`, `governanceTimeout`, `amendmentApprovalRequired`, `issueAutoClose`, `integrate`, `testCommand`, `protectStable`, `protectedBranches`, `devBranch`, `requireGpgSigning`, `fixMaxFiles`, `fixMaxLines`, `maxEmergencyHotfixes`, `allowPath`, `logFile` | the system `main.conf`, else the default | system, user, git config, as today |
+| **guarded** | `governance`, `governanceHandler`, `governanceTimeout`, `amendmentApprovalRequired`, `issueAutoClose`, `integrate`, `testCommand`, `protectStable`, `protectedBranches`, `devBranch`, `requireGpgSigning`, `fixMaxFiles`, `fixMaxLines`, `maxEmergencyHotfixes`, `allowPath`, `logFile`, `allowLocalHooks` | the system `main.conf`, else the default | system, user, git config, as today |
 | **either** | `aiAttribution`, `aiNotes`, `subjectMaxLen`, `commitLineMaxLen`, `bodyMaxLen`, `quarantineIgnored` | system, user, git config, as today | the same |
 | **project** | every other key (counters, `companion.*`, `planState.*`, ways of working) | git config | the same |
 
@@ -52,6 +52,7 @@ One table names every `aapp.*` key with its type and its place. It replaces `%UP
     - That key is a project setting. On a system install a companion without the kit's own guard is therefore open only when its folder is in the system `allowPath`; one with the guard is decided by that guard, as today.
     - The report of `init` counts the entries in effect.
 - `logFile`: the table takes over P-263's rule that on a system install only the system `main.conf` names the log. The default there is `kit.log`; on a home install P-263's check of a git config path stays.
+- `allowLocalHooks`: the table takes over P-265's rule for it.
 - **Types:** boolean, whole number, words, text (one line). The words of `governance` and `integrate` move to `AAPP::Constants`, where their readers take them too. Another setting with fixed words is checked by its reader, as today.
 - Whether this is a system install is answered by `AAPP::Paths` (P-263), whichever kit is running.
 
@@ -248,6 +249,7 @@ Shares files with P-263, P-264 and P-265: not in development at the same time.
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-29:** `allowLocalHooks` is a guarded key.
 * **2026-12-29:** Review carried in: `allowPath` and `logFile` guarded, companions without `allowPath`, escapes in quoted values, the place `project`, the limit of git's own settings.
 * **2026-12-29:** Designed: the settings table, guarded keys on a system install, the writer and `aapp config`.
 * **2026-12-29:** Plan initialized from `pickup.md`.
