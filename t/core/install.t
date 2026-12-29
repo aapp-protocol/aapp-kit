@@ -551,6 +551,11 @@ sub test_develop_links_live_clone
     AAPP::Tests::write_text( "$kit/lib/verbs.tsv", text("$kit/lib/verbs.tsv") . "# test_live_marker=1\n" );
     $self->match_or_die( text("$share/lib/verbs.tsv"), qr/test_live_marker=1/, 'an edit in the clone is live' );
     $self->true_or_die( -d $kit, 'the clone is not consumed' );
+    $r = run_in( $self, $kit, { home_env( $home, "$home/.local/bin:$SYSTEM_PATH" ) }, 'aapp', 'develop' );
+    $self->true_or_die( $r->{exit} == 0 && readlink($share) eq Cwd::realpath($kit), 'run through the link, it links the clone again', $r->{all} );
+    ( $home, $r ) = install_into( $self, 't34_copy' );
+    $r = run_in( $self, $kit, { home_env( $home, "$home/.local/bin:$SYSTEM_PATH" ) }, 'aapp', 'develop' );
+    $self->true_or_die( $r->{exit} == 1 && -f "$home/.local/share/aapp-kit/lib/AAPP/Runner.pm", 'an installed copy is refused and kept', $r->{all} );
     return 1;
 }
 

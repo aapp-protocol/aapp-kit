@@ -5,6 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd            ();
 use File::Basename ();
 use File::Copy     ();
 use File::Path     ();
@@ -32,8 +33,8 @@ sub stream { return 1; }
 # Purpose   : 'aapp develop': links the kit clone this aapp runs from into the share and bin folders,
 #             so its edits are live; seeds the develop-only pre-commit engine and its wrapper block in
 #             the clone's .githooks (never done by 'aapp init').
-# Returns   : The result: the links it made (link, target); a refusal for an argument, a source that is
-#             not a kit, or a failed link.
+# Returns   : The result: the links it made (link, target); a refusal for an argument, an installed
+#             copy, or a failed link.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -41,12 +42,11 @@ sub run
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($parsed);
     }
-    my $src   = $ENV{AAPP_SCRIPT_DIR} // '';
+    my $src   = AAPP::Paths::kit_dir() // '';
     my $share = AAPP::Paths::install_dir();
     my $bin   = AAPP::Paths::bin_dir();
-    if ( $src eq '' || !-d "$src/templates" || !-f "$src/templates/pre-commit" || !-d "$src/lib" ) {
-        return AAPP::Runner::refusal( "AAPP development signatures (templates/ and lib/) not found in '$src'.\n"
-                . "   Run 'aapp develop' from the root of an AAPP development repository (e.g., aapp-develop-kit)." );
+    if ( $src eq '' || ( defined $share && !-l $share && $src eq ( Cwd::realpath($share) // '' ) ) ) {
+        return AAPP::Runner::refusal("This aapp runs from an installed copy, not a clone. Run './aapp develop' in the root of a kit clone.");
     }
     if ( !defined $share || !defined $bin ) {
         return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was linked.');
