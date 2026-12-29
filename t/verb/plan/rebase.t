@@ -185,6 +185,24 @@ sub test_rebase_conflict_waits_then_finishes
     return 1;
 }
 
+sub test_rebase_refuses_staged_markers
+{
+    my ($self) = @_;
+    my $pf  = clashing_plan($self);
+    my $old = AAPP::Tests::read_text($pf);
+    my $tip = rev_of( $self, 'plan/P1-rb' );
+    $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->ok_cmd( 'git', '-C', '.workspace/P1', 'add', 'a.txt' );
+    my $r = $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->true_or_die( $r->{exit} != 0, 'staged markers are refused', $r->{out} . $r->{err} );
+    foreach my $part ( "still has conflict markers in staged files:\n     a.txt (line 1)\n", "'aapp plan rebase P-1' again", "'aapp plan rebase P-1 abort'" ) {
+        $self->true_or_die( index( $r->{err}, $part ) >= 0, "the message holds: $part", $r->{err} );
+    }
+    $self->eq_or_die( rev_of( $self, 'plan/P1-rb' ), $tip, 'the branch is untouched' );
+    $self->eq_or_die( AAPP::Tests::read_text($pf), $old, 'so is the plan' );
+    return 1;
+}
+
 sub test_rebase_parent_moved_while_waiting
 {
     my ($self) = @_;

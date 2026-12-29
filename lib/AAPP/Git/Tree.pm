@@ -9,6 +9,7 @@ use Exporter qw(import);
 use File::Temp ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Git ();
+use AAPP::Git::History ();
 
 # The most conflicts git merge-file's exit code counts; above it the code is a failure.
 use constant MERGE_FILE_MAX => 127;
@@ -18,7 +19,7 @@ use constant MERGE_FILE_MAX => 127;
 # resolved and concluded with merge_continue or rebase_continue. Contract: lib/docs/core/git.md.
 
 our @EXPORT_OK = qw(stash_push stash_apply stash_drop merge merge_file merging merge_continue squash rebase rebase_continue rebase_abort
-    checkout reset_hard reset_soft conflicted_paths);
+    checkout reset_hard reset_soft conflicted_paths staged_markers marker_lines lines_label);
 
 # Usage     : my @entries = stash_entries($opt)
 # Purpose   : The stash list: each entry's position, commit id and subject.
@@ -49,6 +50,53 @@ sub conflicted_paths
     AAPP::Git::list_only();
     my ($opt) = @_;
     return ( RETURN_OK, conflicted($opt) );
+}
+
+# Usage     : my @lines = marker_lines($text)
+# Purpose   : Where a text's conflicts open: the numbers of its '<<<<<<<' lines.
+# Returns   : List of line numbers; empty without one.
+sub marker_lines
+{
+    my ($text) = @_;
+    my ( $n, @lines ) = (0);
+    foreach my $line ( split( /\n/, $text ) ) {
+        $n++;
+        push @lines, $n if $line =~ /^<{7}(?: |\r?$)/;
+    }
+    return @lines;
+}
+
+# Usage     : my $label = lines_label( marker_lines($text) )
+# Purpose   : Line numbers for a message.
+# Returns   : 'line 7' or 'lines 2, 19'.
+sub lines_label
+{
+    my (@lines) = @_;
+    return ( @lines > 1 ? 'lines ' : 'line ' ) . join( ', ', @lines );
+}
+
+# Usage     : my ($rc, $files) = staged_markers({ dir => $wt })
+# Purpose   : The files that conflicted (the index's resolve-undo record, kept by git add and git rm)
+#             and whose staged content still opens a conflict.
+# Returns   : ($rc, array ref of { path, lines => [numbers] }).
+sub staged_markers
+{
+    AAPP::Git::list_only();
+    my ($opt) = @_;
+    # --full-name: paths from the top, as ':<path>' reads them.
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'ls-files', '--resolve-undo', '--full-name', '-z' );
+    if ( $code != 0 ) {
+        return ( RETURN_FAIL, [] );
+    }
+    # '<mode> <blob> <stage>\t<path>', once per side.
+    my %seen;
+    my @paths = grep { !$seen{$_}++ } map { s/\A[^\t]*\t//r } grep { $_ ne '' } split( /\0/, $out );
+    my ( $rc, $staged ) = AAPP::Git::History::show_many( [ map {":$_"} @paths ], { dir => $opt->{dir} } );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, [] );
+    }
+    my @files = map { +{ path => $_, lines => [ marker_lines( $staged->{":$_"} // '' ) ] } } @paths;
+    return ( RETURN_OK, [ grep { @{ $_->{lines} } } @files ] );
 }
 
 # Usage     : my ($rc) = checkout('main', { force => 1, show => 1, dir => $wt })

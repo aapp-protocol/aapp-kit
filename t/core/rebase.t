@@ -341,6 +341,38 @@ sub test_resume_refuses_unmerged_then_finishes
     return 1;
 }
 
+sub test_resume_refuses_staged_markers
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p      = clash_pair( $self, 'staged' );
+            my $resume = sub { return $self->lib_call( 'rebase', 'resume', $p->{wt}, $p->{parent}, $p->{id}, "again $p->{id}" )->{ret}; };
+            my $tip    = head_of( $self, $p->{wt} );
+            rebase_kept( $self, $p );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'add', '-A' );
+            my $ret  = $resume->();
+            my $want = join(
+                "\n",
+                'The rebase in .workspace/rb-staged still has conflict markers in staged files:',
+                "     $p->{shared} (lines 2, 19)",
+                "   Resolve these files there and 'git add' (or 'git rm') them; do not commit.",
+                "   Then run 'again rb-staged' again, or 'again rb-staged abort' to undo the rebase."
+            );
+            $self->eq_or_die( "$ret->[0] $ret->[1]", "0 $want", 'staged markers refuse, only their file named' );
+            $self->eq_or_die( $self->lib_call( 'rebase', 'in_progress', $p->{wt} )->{ret}[0], 1, 'the rebase still waits' );
+            $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', $p->{branch} )->{out}, "$tip\n", 'the branch is at its tip' );
+            AAPP::Tests::write_text( "$p->{wt}/$p->{shared}", "resolved\n" );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'add', $p->{shared} );
+            $ret = $resume->();
+            $self->eq_or_die( "$ret->[0] '$ret->[1]'", "1 ''", 'once resolved the rebase ends' );
+            on_parent( $self, $p );
+        }
+    );
+    return 1;
+}
+
 sub test_give_up_restores_branch_and_work
 {
     my ($self) = @_;

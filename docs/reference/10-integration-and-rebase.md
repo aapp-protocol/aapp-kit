@@ -29,7 +29,7 @@ The integration mode determines how `aapp done` merges code from the plan's bran
 | `ff` | `aapp done <id> ff` | Fast-forwards the parent branch, preserving individual microcommits. Deletes branch and worktree upon success. |
 | `hook` | `aapp done <id> hook` | Delegates merge execution to a registered `on-integrate` hook. |
 
-A group's feature branch takes its parent by merge, never by rebase: `aapp group merge <gid>` merges the parent into it in `.workspace/P<n>`, and the group's `done` makes the same merge first. A conflict waits in `.workspace/P<n>`; once its files are resolved and staged, `aapp group merge <gid>` again commits the merge. The members in development then rebase onto the feature branch (`aapp plan rebase <id>`). `aapp plan rebase <gid>` is refused, naming `aapp group merge`.
+A group's feature branch takes its parent by merge, never by rebase: `aapp group merge <gid>` merges the parent into it in `.workspace/P<n>`, and the group's `done` makes the same merge first. A conflict waits in `.workspace/P<n>`; once its files are resolved and staged, `aapp group merge <gid>` again commits the merge. A file staged with its conflict markers is refused, as in a rebase. The members in development then rebase onto the feature branch (`aapp plan rebase <id>`). `aapp plan rebase <gid>` is refused, naming `aapp group merge`.
 
 After a landing, the cleanup removes the plan's worktree and its branch, from the main checkout whatever directory `done` ran in. A branch with commits the parent lacks is kept, and the warning says how many, with `git log --oneline <parent>..<branch>` to see them and `git branch -D <branch>` to drop them; a check git could not make says so, with git's message.
 
@@ -85,9 +85,11 @@ The rebase of plan/P3-widget onto develop waits in .workspace/P3, at 4c1d2e3 fea
    Resolve these files there and 'git add' (or 'git rm') them; do not commit.
    Then run 'aapp plan rebase P-3' again, or 'aapp plan rebase P-3 abort' to undo the rebase.
 ```
-1. Resolve the files in the worktree and stage them. A file counts as resolved once it is staged; do not commit.
+1. Resolve the files in the worktree and stage them. A file counts as resolved once it is staged with no conflict marker left in it; do not commit.
 2. Run `aapp plan rebase <id>` again. It goes on to the next commit, which may stop the same way. After the last one, the uncommitted work is put back and the plan's `* **Base:**` is updated. If the parent moved meanwhile, the branch is rebased onto its new tip too.
 3. To undo the rebase instead, run `aapp plan rebase <id> abort`: the branch is at its old tip again and the uncommitted work is back.
+
+Only files that conflicted are checked for markers, and their staged content counts: a file corrected on disk must be staged again. If such a file is meant to hold a line starting with `<<<<<<<`, go on with git's own `git rebase --continue` in the worktree (for a group's merge, `git commit`), then run the command again.
 
 When putting the uncommitted work back conflicts, the markers stay and the work is kept; once they are resolved, `aapp plan rebase <id>` again finishes and drops the kept work.
 

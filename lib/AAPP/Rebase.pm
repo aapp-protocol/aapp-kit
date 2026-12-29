@@ -117,8 +117,8 @@ sub rebase_onto
 }
 
 # Usage     : my ($rc, $message) = resume($worktree, 'feature/x', 'P-118', 'aapp plan rebase P-118')
-# Purpose   : Goes on with the rebase that waits in the worktree once every file is staged, then puts
-#             the work set aside back. The next conflict waits the same way.
+# Purpose   : Goes on with the rebase that waits in the worktree once every file is staged with no
+#             conflict marker left, then puts the work set aside back. The next conflict waits the same way.
 # Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message), the rebase or the put-back still waiting.
 sub resume
 {
@@ -126,6 +126,14 @@ sub resume
     my @files = _unmerged($wt);
     if (@files) {
         return ( RETURN_FAIL, 'The rebase in ' . _shown($wt) . " still has unmerged files:\n" . join( '', map {"     $_\n"} @files ) . _way_on($again) );
+    }
+    my ( $m_rc, $marked ) = AAPP::Git::Tree::staged_markers( { dir => $wt } );
+    if ( $m_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, 'The staged files in ' . _shown($wt) . ' could not be checked for conflict markers: ' . AAPP::Git::last_error() );
+    }
+    if ( @{$marked} ) {
+        return ( RETURN_FAIL, 'The rebase in ' . _shown($wt) . " still has conflict markers in staged files:\n"
+                . join( '', map { "     $_->{path} (" . AAPP::Git::Tree::lines_label( @{ $_->{lines} } ) . ")\n" } @{$marked} ) . _way_on($again) );
     }
     my ( $rc, $stop ) = AAPP::Git::Tree::rebase_continue( { dir => $wt } );
     if ( $rc == RETURN_OK ) {
@@ -176,7 +184,7 @@ sub _waits
     my $text  = 'The rebase of ' . _rebased_branch($wt) . " onto $parent waits in " . _shown($wt) . ", at $stop->{stopped}:\n";
     foreach my $file ( @{ $stop->{conflicts} } ) {
         my @lines = _marker_lines("$wt/$file");
-        my $where = @lines ? ( @lines > 1 ? 'lines ' : 'line ' ) . join( ', ', @lines ) : 'no markers: deleted or binary';
+        my $where = @lines ? AAPP::Git::Tree::lines_label(@lines) : 'no markers: deleted or binary';
         $text .= "     $file ($where)$clash->{$file}\n";
     }
     return $text . _way_on($again);
@@ -331,12 +339,9 @@ sub _marker_lines
 {
     my ($path) = @_;
     open( my $fh, '<', $path ) or return ();
-    my @lines;
-    while ( my $line = <$fh> ) {
-        push @lines, $. if $line =~ /^<{7}(?: |$)/;
-    }
+    my $text = do { local $/; <$fh> } // '';
     close($fh);
-    return @lines;
+    return AAPP::Git::Tree::marker_lines($text);
 }
 
 1;

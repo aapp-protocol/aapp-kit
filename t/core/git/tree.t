@@ -189,6 +189,54 @@ sub test_rebase_keep_continue_abort
     return 1;
 }
 
+sub test_staged_markers
+{
+    my ($self) = @_;
+    require AAPP::Git::Tree;
+    my $main   = TEST_DEFAULT_BRANCH;
+    my $sample = "<<<<<<< a sample\n";
+    my $lines  = join( '', map {"$_\n"} 1 .. 20 );
+    $self->commit_in( '.', 'a.txt',    $lines,   'a is there' );
+    $self->commit_in( '.', 'bin.dat',  "\0one",  'bin is there' );
+    $self->commit_in( '.', 'gone.txt', "gone\n", 'gone is there' );
+    $self->ok_cmd( 'git', 'checkout', '-q', '-b', 'mine' );
+    AAPP::Tests::write_text( 'a.txt',    $lines =~ s/^2$/mine/mr =~ s/^15$/mine/mr );
+    AAPP::Tests::write_text( 'bin.dat',  "\0mine" );
+    AAPP::Tests::write_text( 'gone.txt', "mine\n" );
+    $self->ok_cmd( 'git', 'add', '-A' );
+    $self->commit_in( '.', 'sample.txt', $sample, 'mine' );
+    $self->ok_cmd( 'git', 'checkout', '-q', $main );
+    AAPP::Tests::write_text( 'a.txt',   $lines =~ s/^2$/main/mr =~ s/^15$/main/mr );
+    AAPP::Tests::write_text( 'bin.dat', "\0main" );
+    $self->ok_cmd( 'git', 'add', '-A' );
+    $self->ok_cmd( 'git', 'rm',  '-q', 'gone.txt' );
+    $self->commit_in( '.', 'other.txt', "other\n", 'main' );
+    $self->ok_cmd( 'git', 'checkout', '-q', 'mine' );
+
+    my %stop = (
+        rebase => sub { return AAPP::Git::Tree::rebase( $main, { keep => 1 } ); },
+        merge  => sub { return AAPP::Git::Tree::merge( $main, { keep => 1 } ); },
+    );
+    foreach my $how (qw(rebase merge)) {
+        my ($rc) = $stop{$how}->();
+        $self->eq_or_die( $rc, RETURN_FAIL, "the $how waits on its conflicts" );
+        $self->ok_cmd( 'git', 'rm',  '-q', 'gone.txt' );
+        $self->ok_cmd( 'git', 'add', '-A' );
+        my $found;
+        ( $rc, $found ) = AAPP::Git::Tree::staged_markers();
+        $self->eq_or_die( "$rc " . join( ';', map {"$_->{path}: @{ $_->{lines} }"} @{$found} ), RETURN_OK . ' a.txt: 2 19', "$how: only the file with markers, not the deleted, binary or sample one" );
+        AAPP::Tests::write_text( 'a.txt', "both\n" );
+        ( undef, $found ) = AAPP::Git::Tree::staged_markers();
+        $self->eq_or_die( scalar( @{$found} ), 1, "$how: corrected on disk only, the staged content still counts" );
+        $self->ok_cmd( 'git', 'add', 'a.txt' );
+        ( $rc, $found ) = AAPP::Git::Tree::staged_markers();
+        $self->eq_or_die( "$rc " . scalar( @{$found} ), RETURN_OK . ' 0', "$how: none once staged again" );
+        $self->ok_cmd( 'git', $how, '--abort' );
+    }
+    $self->eq_or_die( AAPP::Git::Tree::lines_label(7) . '; ' . AAPP::Git::Tree::lines_label( 2, 19 ), 'line 7; lines 2, 19', 'the label of one line and of more' );
+    return 1;
+}
+
 sub test_resets_and_conflicts
 {
     my ($self) = @_;

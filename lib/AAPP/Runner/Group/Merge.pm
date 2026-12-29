@@ -103,7 +103,8 @@ sub run
 }
 
 # Usage     : return _conclude($gid, $wt, $wt_rel, \%data, $gdoc)
-# Purpose   : A merge left in progress: refused while files are unmerged, else committed (no hooks).
+# Purpose   : A merge left in progress: refused while files are unmerged or staged with conflict markers,
+#             else committed (no hooks).
 # Returns   : The result, or a refusal.
 sub _conclude
 {
@@ -112,6 +113,15 @@ sub _conclude
     if ( @{$left} ) {
         return AAPP::Runner::refusal( "The merge in $wt_rel still has unmerged files:\n"
                 . join( '', map {"   $_\n"} @{$left} )
+                . "   Resolve them, 'git add' them, then run 'aapp group merge $gid' again." );
+    }
+    my ( $m_rc, $marked ) = AAPP::Git::Tree::staged_markers( { dir => $wt } );
+    if ( $m_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal( "The staged files in $wt_rel could not be checked for conflict markers: " . AAPP::Git::last_error() );
+    }
+    if ( @{$marked} ) {
+        return AAPP::Runner::refusal( "The merge in $wt_rel still has conflict markers in staged files:\n"
+                . join( '', map { "   $_->{path} (" . AAPP::Git::Tree::lines_label( @{ $_->{lines} } ) . ")\n" } @{$marked} )
                 . "   Resolve them, 'git add' them, then run 'aapp group merge $gid' again." );
     }
     my ($c_rc) = AAPP::Git::Tree::merge_continue( { dir => $wt, hooks => 0 } );

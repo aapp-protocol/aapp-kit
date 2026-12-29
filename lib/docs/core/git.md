@@ -65,6 +65,7 @@
 - `rebase($onto, \%opt)` (`keep`) -> hash ref `{ conflicts => [paths], stopped => '<short id> <subject>', commit => '<full id>' }` of the commit it stopped at; all empty on success. `keep` leaves a rebase whose files conflict in progress, to be resolved there; one that stops without a conflicting file is aborted all the same.
 - `rebase_continue(\%opt)` -> the same hash: goes on once the files are staged, with no editor (`hooks`); it stops at the next conflict and never aborts. `rebase_abort(\%opt)` -> `''`: the branch checked out at its tip again; fails with no rebase in progress.
 - `reset_hard($rev, \%opt)`, `reset_soft($rev, \%opt)` -> `''`; `conflicted_paths(\%opt)` -> array ref of the paths left in conflict.
+- `staged_markers(\%opt)` -> array ref of `{ path, lines }`: the files that conflicted (the index's resolve-undo record) and whose staged content still opens a conflict, with the line numbers. A file that did not conflict, a deleted one and a binary one are not in it. `marker_lines($text)` -> list of the lines that open a conflict (`<<<<<<<`), the one matcher; `lines_label(@lines)` -> `line 7` or `lines 2, 19` (P-266).
 - A merge or rebase (without `keep`) or a squash that conflicts fails and leaves no operation in progress: it is aborted and the branch is where it was; `last_error` keeps git's message of the failed step. `hooks => 0` runs them with no hook.
 
 ## AAPP::Git::Worktree
@@ -109,6 +110,7 @@ Run: `aapp test git`
 - `t/core/git/tree.t::test_merge_file_clean_and_conflict` -> `merge_file` merges three texts, clean or with labelled conflict markers, and tells clean, conflict and a git error apart
 - `t/core/git/tree.t::test_squash_merge_rebase` -> squash, merge and rebase land the expected commits; a conflict returns failure and leaves no operation in progress
 - `t/core/git/tree.t::test_rebase_keep_continue_abort` -> a rebase with `keep` waits at its conflict; continue stops at the next one with the same hash, or finishes and drops an emptied commit; abort puts the branch at its tip, and fails with no rebase in progress
+- `t/core/git/tree.t::test_staged_markers` -> in a rebase and in a merge, only a file that conflicted and is staged with markers is listed, with its lines, from the staged content and not the disk; deleted, binary and never conflicting files are not
 - `t/core/git/worktree.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
 - `t/core/git/worktree.t::test_kit_mounts_apart` -> `mount_orphan` creates and mounts an orphan branch on both git paths; `worktree_remove` refuses a kit mount, named relative to `dir` from another folder or through a link too; `mount_orphan` refuses a code branch; `worktree_list` tells the two kinds apart; a mount says how it was made (new orphan, already mounted, local branch)
 - `t/core/git/remote.t::test_push_and_fetch` -> a bare repository made and added as a remote (not twice); a commit pushed to it is fetched back into a clone and pulled there; the upstream none, then the one the push set; a refused push returns failure

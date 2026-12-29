@@ -1241,6 +1241,28 @@ sub test_merge_conflict_kept_then_finished
     return 1;
 }
 
+sub test_merge_refuses_staged_markers
+{
+    my ($self) = @_;
+    my $g = merging_group( $self, 'mmark' );
+    commit_on( $self, $g->{feature}, 'c.txt', "feature\n" );
+    commit_on( $self, $g->{parent},  'c.txt', "parent\n" );
+    group( $self, 'merge', $g->{gid} );
+    $self->ok_cmd( 'git', '-C', $g->{wt}, 'add', 'c.txt' );
+    my $r = group( $self, 'merge', $g->{gid} );
+    $self->true_or_die( $r->{exit} != 0, 'staged markers are refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/still has conflict markers in staged files:\n\s+c\.txt \(line 1\)$/m, 'naming the file and the line' );
+    AAPP::Tests::write_text( "$g->{wt}/c.txt", "both\n" );
+    $r = group( $self, 'merge', $g->{gid} );
+    $self->true_or_die( $r->{exit} != 0, 'corrected on disk but not staged again: refused', $r->{all} );
+    $self->eq_or_die( $self->run_cmd( 'git', '-C', $g->{wt}, 'rev-parse', '-q', '--verify', 'MERGE_HEAD' )->{exit}, 0, 'the merge still waits' );
+    $self->ok_cmd( 'git', '-C', $g->{wt}, 'add', 'c.txt' );
+    $r = group( $self, 'merge', $g->{gid} );
+    $self->eq_or_die( $r->{exit}, 0, 'staged again: the merge is committed', $r->{all} );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'show', "$g->{feature}:c.txt" )->{out}, "both\n", 'with the resolution' );
+    return 1;
+}
+
 sub test_refresh_line_makes_missing_ledger
 {
     my ($self) = @_;
