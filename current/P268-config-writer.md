@@ -1,9 +1,9 @@
-# 🗺️ Plan P-268: Configuration Manager CLI (`aapp config`)
+# 🗺️ Plan P-268: Config Writer
 * **Created:** 2026-12-29
 * **Last Refined:** 2026-12-29
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-268
-* **Changelog:** Changed: Configuration Manager CLI (`aapp config`)
+* **Changelog:** Added: `aapp config` shows and writes settings; on a system install the settings that decide approvals, the test command, branch protection and limits count from the system `main.conf` only
 * **Commit Mode:** atomic
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,39 +15,138 @@
 ---
 
 ## 1. Context & Architectural Goal
-Add manifest-backed `config.tsv` and `aapp config` command (`list`, `get`, `set`) with type validation to inspect and manage `git config aapp.*` repository settings.
+Every `aapp.*` setting can stand in the project's `.git/config`, which anyone working in the project can write, an agent included. Some settings decide who approves work or which program runs, so an agent can loosen its own rules there.
+
+**Where it matters most:** `aapp-loop` with two users. The repository is shared by group, so the agent's user can write `.git/config`. The loop decides by `aapp.governance`, `aapp.issueAutoClose` and `aapp.integrate` whether it lands work itself, and runs `aapp.testCommand` as its own user.
+
+**What exists:** the system `main.conf` (`/etc/aapp/` on Linux) wins over git config and can hold a section per repository. It refuses `issueAutoClose`, `integrate`, `testCommand` and the branch protection keys, a value it does not hold falls back to git config, and nothing writes it.
+
+**Goal:**
+- On a system install the settings that guard the work count from the system `main.conf` only.
+- One writer puts each setting where it belongs: a command for people, a module for admin scripts.
+- A home install works as today.
+
+**Level:** as P-263. A process can point its own `aapp` commands at another settings folder (`AAPP_SYS_CONF_DIR`); it cannot change what another user's process reads.
+
+**Needs P-263** (the system install, the user switch, what root may read) **and P-265** (hooks leave `main.conf`): it starts after both are done.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+### 2.1 The settings table (`AAPP::Settings`)
+One table names every `aapp.*` key with its type and its place. It replaces `%UPPER_ALLOWLIST`.
+
+| Place | Keys | System install | Home install |
+| :--- | :--- | :--- | :--- |
+| **guarded** | `governance`, `governanceHandler`, `governanceTimeout`, `amendmentApprovalRequired`, `issueAutoClose`, `integrate`, `testCommand`, `protectStable`, `protectedBranches`, `devBranch`, `requireGpgSigning`, `fixMaxFiles`, `fixMaxLines`, `maxEmergencyHotfixes` | the system `main.conf`, else the default | system, user, git config, as today |
+| **either** | `aiAttribution`, `aiNotes`, `subjectMaxLen`, `commitLineMaxLen`, `bodyMaxLen`, `quarantineIgnored`, `logFile`, `allowPath` | system, user, git config, as today | the same |
+| **project** | every other key (counters, `companion.*`, `planState.*`, ways of working) | git config | the same |
+
+- `devBranch` is guarded because branch protection holds only while that branch exists: a name that does not exist turns it off.
+- `requireGpgSigning`: `true` at any level turns it on; a lower level never turns it off.
+- `issueAutoClose` was a repository setting only (P-258); it moves because it decides whether a fix lands without a person.
+- **Types:** boolean, whole number, words, text (one line). The words of `governance` and `integrate` move to `AAPP::Constants`, where their readers take them too. Another setting with fixed words is checked by its reader, as today.
+- Whether this is a system install is answered by `AAPP::Paths` (P-263), whichever kit is running.
+
+### 2.2 Reading (`AAPP::Config`)
+- On a system install `load` takes a guarded key from the system file only. A value it leaves out is kept with its origin, for `list` and `status`.
+- The user's `main.conf` does not count for guarded keys there: it belongs to the same user as the agent.
+- `AAPP::Config::set` and `add` refuse a guarded key on a system install, so no command of the kit writes a value nobody reads.
+- `init` does not seed guarded keys there (`integrate` and `maxEmergencyHotfixes` today).
+
+### 2.3 The writer (`AAPP::ConfigWriter`)
+- `set`, `add` (one more value of a key with several) and `unset` take the key, the value, the place and the repository. They answer a return number and a message: no prompt, no exit, no `sudo`. An admin script calls them directly.
+- **A value is checked before anything is written:** a known key, its type, a place the key may stand in.
+
+| Belongs in | Effective user 0 | Any other user |
+| :--- | :--- | :--- |
+| the system `main.conf` | writes it | refuses, nothing changed |
+| the user's `main.conf` | refuses: root has no such file to answer for | writes it |
+| the project's git config | writes it as the project's owner | writes it, as today |
+
+- **As the project's owner:** the user and group of the project's git folder, from the file system and not from `sudo`, so a script running as root needs no caller. A child process switches with P-263's one implementation and runs git there. The file keeps its owner, and a link in the project leads no further than its owner could go. When root owns the project, root writes.
+- **Writing a `main.conf`:**
+    - only the line concerned changes; comments, order and other sections stay
+    - the new text goes to a file beside it, is read back with the kit's own parser and must give exactly the value asked for; then it takes the old one's place
+    - the system file is owned by root, mode 0644, its folder 0755; the user's keeps its mode
+    - it refuses a file or folder that is a link, and a system folder others can write
+    - a lock on a file beside it, so two writers lose nothing
+    - a `main.conf` that cannot be parsed is not touched; the message names the file and line
+- **One repository or all:** a section `[aapp "repo:<path>"]` or the plain `[aapp]`. The path is the main checkout, as its real path; a folder without its own git folder is refused.
+
+### 2.4 The command
+```
+aapp config set <key> <value> [ system | user ] [ repo <path> | all ]
+aapp config add <key> <value> [ system | user ] [ repo <path> | all ]
+aapp config unset <key> [ system | user ] [ repo <path> | all ]
+aapp config get <key>
+aapp config list [ all ]
+```
+- `<key>` without `aapp.`, or with it.
+- **The place** comes from the table. An **either** key goes to git config unless `system` or `user` is given; a **guarded** key on a system install goes to the system file, and `user` is refused.
+- **The repository** is the one the command stands in; `repo <path>` names another; `all` is every repository of the machine, in a `main.conf` only.
+- **As root** the command asks git for no repository: `repo <path>` or `all` is given, else it refuses naming both.
+- When the module refuses because of the user, the command prints the whole line to run, the path filled in: `sudo /usr/local/bin/aapp config set integrate squash repo /srv/projects/shop`. It never starts `sudo` itself.
+- `get` prints the value, where it comes from, and a value that is set but not read. `list` prints the settings that are set; `all` adds the defaults.
+- `set`, `add` and `unset` join the commands allowed under `sudo` (P-263 §2.3). `get` and `list` are reads a plugin step may run; the others are not.
+
+### 2.5 Status
+- One line in `aapp status` while the project's git config or the user's file sets a guarded key that is not read and differs from the value in effect, naming the keys and `aapp config set`.
+
+### 2.6 What `aapp-loop` gets
+- Its calls of `AAPP::Config::get`, `issue_auto_close` and the governance readers give the guarded values without a change, `testCommand` included.
+- The agent's `aapp` commands read the same system file, so no value has to be handed to them for the rules to hold.
+- Its own changes (read once at the start, name the useful limits in the prompt, run the tests as the agent's user) are planned in its own repository.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`: on a system install a guarded value in git config does not count; it is set again with `aapp config set`.
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up. A task given up is closed by a deviation (`aapp amend deviation <id> task <n.m> "<reason>"`, written `[-]`); `aapp done` refuses open tasks.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The table and reading
+- [ ] Task 1.1: `AAPP::Settings` with every key, type and place; `AAPP::Config` uses it in place of its own list; the two word lists in `AAPP::Constants`. Tests: `test_table_covers_every_key`, `test_value_types`.
+- [ ] Task 1.2: Guarded keys on a system install in `load`, `set` and `add`; `init` seeds none. Tests: `test_guarded_keys_on_system_install`, `test_signing_only_turned_on`, `test_init_seeds_no_guarded_key`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The writer
+- [ ] Task 2.1: `AAPP::ConfigWriter` for a `main.conf`. Tests: `test_write_keeps_the_rest`, `test_write_reads_back`, `test_write_refusals`, `test_two_writers`.
+- [ ] Task 2.2: Who may write what, and git config as the project's owner. Tests: `test_effective_user`, `test_git_config_as_owner`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
+### Phase 3: The command
+- [ ] Task 3.1: `config set`, `add` and `unset`; allowed under `sudo`. Tests: `test_config_set_places`, `test_config_set_prints_sudo_line`, `test_config_as_root`.
+- [ ] Task 3.2: `config get` and `list`. Test: `test_config_get_and_list`.
+- [ ] Task 3.3: The status line. Test: `test_status_names_unread_settings`.
+- [ ] Task 3.4: Messages that tell a person to set a guarded key name `aapp config set`: the adoption tasks and the branch protection refusal.
 
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+### Phase 4: Verification & Documentation
+- [ ] Task 4.1: Update the documents in Target Files.
+- [ ] Task 4.2: In a throwaway container with `sudo`: a guarded key refused as the user with the line to run; that line works; a script running as root calls the module; root sets a git config value and the file still belongs to the user; an agent's value in `.git/config` does not count.
+- [ ] Task 4.3: The full suite passes (`aapp test`).
+- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
+
+### Required Tests
+*The suite never runs as root: the effective user and the user switch are passed in, as in P-263. A system install is `AAPP_SYSTEM_PREFIX` and `AAPP_SYS_CONF_DIR` in the sandbox.*
+- `t/core/settings.t::test_table_covers_every_key` (new): every `aapp.*` key the code reads is in the table, and every key of the configuration reference.
+- `t/core/settings.t::test_value_types` (new): each type takes its values and refuses others, naming the key; an unknown key is refused.
+- `t/core/config.t::test_guarded_keys_on_system_install` (new): git config and the user's file do not count, the default stands; the system file counts, its section for this repository first; `set` refuses; on a home install all as today.
+- `t/core/config.t::test_signing_only_turned_on` (new): `true` at any level holds; a lower `false` changes nothing.
+- `t/core/config.t::test_disallowed_key_refusal` (checked): a counter in a `main.conf` is still refused with file, line and key.
+- `t/core/config.t::test_issue_auto_close` (checked): unchanged on a home install.
+- `t/core/install.t::test_init_seeds_no_guarded_key` (new): on a system install only.
+- `t/core/config_writer.t::test_write_keeps_the_rest` (new): comments, order and other sections stay; a new section and a new file are made; `unset` takes out its line only.
+- `t/core/config_writer.t::test_write_reads_back` (new): values with `#`, `;`, spaces and quotes come back as given; one the parser cannot give back is refused.
+- `t/core/config_writer.t::test_write_refusals` (new): a link, a folder others can write, a file that does not parse, a path that is no main checkout; the file is as it was.
+- `t/core/config_writer.t::test_two_writers` (new): both values are there.
+- `t/core/config_writer.t::test_effective_user` (new): user 0 and another user, for each of the three places.
+- `t/core/config_writer.t::test_git_config_as_owner` (new): the switch is asked for the owner of the git folder, and for none when that is root; a failed switch writes nothing.
+- `t/verb/config.t::test_config_set_places` (new): each kind of key lands in its place on both installs; `system`, `user`, `repo` and `all`; `all` for git config refuses.
+- `t/verb/config.t::test_config_set_prints_sudo_line` (new): the line holds the full path of `aapp`, the value quoted for the shell and the main checkout, also from a linked worktree.
+- `t/verb/config.t::test_config_as_root` (new): without `repo` or `all` it refuses; with one it runs no git as root.
+- `t/verb/config.t::test_config_get_and_list` (new): value, origin and a value that is not read, as text and as `json`.
+- `t/verb/status.t::test_status_names_unread_settings` (new): the line for a value that differs, none for the same value or on a home install.
 
 ---
 
@@ -58,12 +157,58 @@ Add manifest-backed `config.tsv` and `aapp config` command (`list`, `get`, `set`
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `NEW FILE` -> `lib/AAPP/Settings.pm` -> the table.
+- [ ] `NEW FILE` -> `t/core/settings.t` -> its tests.
+- [ ] `NEW FILE` -> `lib/docs/core/settings.md` -> its contract.
+- [ ] `NEW FILE` -> `lib/AAPP/ConfigWriter.pm` -> the writer.
+- [ ] `NEW FILE` -> `t/core/config_writer.t` -> its tests.
+- [ ] `NEW FILE` -> `lib/docs/core/config_writer.md` -> its contract.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Config.pm` -> the noun `config`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Config/Set.pm` -> `config set`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Config/Add.pm` -> `config add`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Config/Unset.pm` -> `config unset`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Config/Get.pm` -> `config get`.
+- [ ] `NEW FILE` -> `lib/AAPP/Runner/Config/List.pm` -> `config list`.
+- [ ] `NEW FILE` -> `t/verb/config.t` -> the command's tests.
+- [ ] `NEW FILE` -> `lib/docs/verbs/config.md` -> the command's contract.
+- [ ] `lib/AAPP/Config.pm` -> the table in place of the list; guarded keys; the parser open to the writer.
+- [ ] `lib/AAPP/Constants.pm` -> the words of `governance` and `integrate`.
+- [ ] `lib/AAPP/Governance.pm` -> its words from `AAPP::Constants`.
+- [ ] `lib/AAPP/Plan.pm` -> the words of `integrate` from `AAPP::Constants`.
+- [ ] `lib/AAPP/SystemInstall.pm` -> the user switch callable for another user than the caller (P-263 creates the file).
+- [ ] `lib/AAPP/Runner/Init.pm` -> no guarded key seeded on a system install.
+- [ ] `lib/AAPP/Runner/Status.pm` -> the line.
+- [ ] `lib/AAPP/Adoption.pm` -> the command in its setup tasks.
+- [ ] `lib/AAPP/Hooks/PreCommit.pm` -> the command in the branch protection refusal.
+- [ ] `aapp` -> `config` under `sudo` and as a plugin step's read.
+- [ ] `lib/verbs.tsv` -> `config`.
+- [ ] `t/core/config.t` -> tests above.
+- [ ] `t/core/install.t` -> test above.
+- [ ] `t/core/pre-commit.t` -> the refusal's text, where a test reads it.
+- [ ] `t/core/adoption.t` -> the tasks' text, where a test reads it.
+- [ ] `t/verb/status.t` -> test above.
+- [ ] `lib/docs/core/config.md` -> guarded keys, `issue_auto_close`, test contract.
+- [ ] `lib/docs/core/install.md` -> test contract.
+- [ ] `lib/docs/verbs/status.md` -> the line, test contract.
+- [ ] `MANUAL.md` -> `aapp config`; the governance settings.
+- [ ] `CHEATSHEET.md` -> `aapp config`.
+- [ ] `ARCHITECTURE.md` -> the table and the writer.
+- [ ] `.agents/CODEMAP.md` -> the new modules.
+- [ ] `docs/concepts/04-security-and-threat-model.md` -> which settings a project cannot loosen.
+- [ ] `docs/guides/01-troubleshooting.md` -> `testCommand`.
+- [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `aapp config`.
+- [ ] `docs/reference/03-configuration-matrix.md` -> each key's place.
+- [ ] `docs/reference/08-output-json.md` -> the `config` documents.
+- [ ] `docs/reference/15-configuration-hierarchy.md` -> the three places and the writer.
+- [ ] `docs/reference/20-lifecycle-governance.md` -> where governance is set.
+- [ ] `docs/recipes/getting-started/adopt-existing-repo.md` -> the settings to agree on.
+- [ ] `templates/skills/aapp-release/SKILL.md` -> where `testCommand` is set.
+
+Shares files with P-263, P-264 and P-265: not in development at the same time.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Git/Config.pm` -> git's own layer knows nothing of places.
+- [ ] `lib/AAPP/HookDispatcher.pm` -> hooks and `main.conf` are P-265's.
 
 ---
 
@@ -71,12 +216,13 @@ Add manifest-backed `config.tsv` and `aapp config` command (`list`, `get`, `set`
 *Use this section ONLY for genuine, unresolved decisions requiring human input. Write `*(None — design is fully specified)*` only when a plan has no open questions at draft time.*
 *Do NOT invent already-decided questions or answer questions yourself.*
 *Once the developer answers a question, do NOT delete it — check it off and record the decision taken (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+* [x] **Question 1 (Where the settings lie):** stay in the project's git config, or outside it? — **Decision:** those that decide approvals or run programs move outside; a home install keeps them in git config, a system install (which `aapp-loop` needs) does not.
+* [x] **Question 2 (Who may write):** — **Decision:** the effective user decides, not `sudo`; the writer is a module admin scripts reuse; root may write everywhere and leaves the right permissions.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-29:** Designed: the settings table, guarded keys on a system install, the writer and `aapp config`.
 * **2026-12-29:** Plan initialized from `pickup.md`.
-* **2026-12-29:** Refined blast radius and locked module boundaries.
 
