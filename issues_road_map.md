@@ -12,5 +12,6 @@
 
 ## 📋 Queued
 ### 🔺 Urgent
+- [ ] #356 -> aapp amend withdraw <pid> DEV-<n> is refused by the pre-commit design lock (Section 4): _lock_amendments_only takes a deviation line's changed state for a removed line (queued 2026-12-29)
 ### Normal
 ### Low
