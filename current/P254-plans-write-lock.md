@@ -1,9 +1,9 @@
 # 🗺️ Plan P-254: Plans Write Lock
 * **Created:** 2026-12-27
-* **Last Refined:** 2026-12-27
+* **Last Refined:** 2026-12-29
 * **Target Issue:** #251
 * **Plan ID:** P-254
-* **Changelog:** Changed: Plans Write Lock
+* **Changelog:** Fixed: commands that commit in `.plans` at the same time wait for each other (up to `aapp.lockWait`) instead of failing on Git's `index.lock`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,67 +15,153 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+Commands that write in `.plans` already lease each plan and ledger file from its first write to its commit, so none works from a stale read. The worktree's Git index is shared and has no such guard: two commands that commit different files at the same moment meet on Git's `index.lock`. The commit step retries, the stage step does not, so the second command fails and rolls back or leaves its edit uncommitted. The clean-up after a failure hits the same lock, and the one in `aapp done` resets the whole index, another command's staged file included.
+
+**Goal:** commands that commit in `.plans` take turns. The second waits for the first, up to `aapp.lockWait`, and then commits. An `aapp` that a git hook runs inside such a commit borrows the locks of the command that is committing.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+
+### The lock
+One named lock, `plans-index`, taken with `AAPP::Paths::lock_acquire`: the wait (`aapp.lockWait`), the take-over of a holder that is gone and the refusal text are the ones every named lock has.
+
+`AAPP::CommitEngine::with_plans_index($code)` is the only place that takes it. It runs `$code` under the lock, releases it, also when the code dies (the error is passed on), and returns what the code returns; `(RETURN_FAIL, $message)` when the lock is still held at the limit, the code not run. A nested call runs its code at once, under the outer call's lock.
+
+### Lock order
+The index lock is the innermost lock: code that holds it takes no lease and no other named lock. `plans_commit` therefore keeps this order:
+1. the lease gate (`commit_leases`), which may wait for another command;
+2. the commit message with its attribution trailers;
+3. under the lock: stage, commit, and on failure unstage;
+4. after the lock: the leases released, the log event.
+
+`AAPP::Git::Index` does not know the lock. The pre-commit hook stages through it while its own `aapp` command holds the lock, and must not wait for it.
+
+### Git's own `index.lock`
+A person's `git` or an editor may still hold it. The present retry (`PLANS_COMMIT_ATTEMPTS`, `PLANS_COMMIT_RETRY_DELAY`) stays for them and covers the stage step too, through one private helper used by both steps.
+
+### Unstaging
+`AAPP::CommitEngine::plans_unstage(\@paths)` (no paths: the whole index) replaces every direct unstage in the plans worktree. With nothing staged it returns at once, without the lock, so a command refused at the wait limit does not wait a second time while it rolls back. It returns `(RETURN_OK, '')`, or a failure with its message, which the callers print in their warning.
+
+### Other writers of the index
+- `AAPP::Issue::_record_switch` (the tracker becomes the record): from its check for staged changes to its commit or its undo, under one `with_plans_index`; the confirmation prompt comes before it.
+- `AAPP::Lease::lease_recover`: its `git restore --staged --worktree` runs under the lock. When the lock is refused or git fails it warns and does not say "restored"; the commit gate then refuses the file as edited.
+
+### The wait step
+`lock_acquire` waits in steps of 2, 3, 4 … seconds, long for a commit that takes under a second. It takes an optional fifth argument, the first step in seconds (default `LOCK_FIRST_STEP`), and sleeps fractions. `with_plans_index` passes `PLANS_INDEX_FIRST_STEP` (0.2). The other named locks keep their steps.
+
+### Locks lent to git hooks
+Git runs the hooks of `.plans` (`pre-commit`, `commit-msg`, `post-commit`) while the command that commits holds the index lock and waits for them. An `aapp` in such a hook cannot queue behind it: each would wait for the other. It borrows the locks instead, as an `aapp` in a lifecycle hook borrows the file leases.
+
+- **The loan:** `with_plans_index` sets `AAPP_PLANS_INDEX_LENDER` (its PID) for the time its code runs; `plans_commit` also gives the commit's environment the file leases, `AAPP_LOCK_LEASES` (`AAPP::Lease::lease_records_json`), and takes them back with `leases_back` after the commit, refused or not.
+- **The check:** `AAPP::Paths::lock_lent($name)` is true when the lender named in the environment is another process, alive, and the present holder of the lock. It is asked at each use, never remembered.
+- **The borrower:** `with_plans_index` runs its code at once when the lock is lent. It takes no lock, releases none, and leaves the lender's PID in the environment for its own hooks.
+- **A loan that has ended:** a command the hook left running in the background finds the lock released or held by another. It queues like any command. A file lease that has ended is refused, as today.
+- **No waiting on a loan:** while the index lock is lent to it, a command waits for no other lock of the kit. The holder may itself be waiting for the index, which is free only after the hook. `lock_wait` returns 0 and `lock_acquire` caps its limit at 0, the issue lock's own wait included; the refusal names the holder and says the command runs in a git hook of a `.plans` commit.
+- **Every other command** queues for the index lock, up to `aapp.lockWait`.
+
+What a hook can do:
+
+| Hook | `aapp`, or plain `git commit`, that commits in `.plans` |
+|---|---|
+| `post-commit` | Both commits land. |
+| `pre-commit`, `commit-msg` | The hook's commit lands, then git refuses the outer one, because the branch has moved. This is git's behaviour, with or without the lock; commit from `post-commit`. |
+
+The kit does not restrict a plain `git commit`: it asks for no kit lock and meets only git's own. A hook that commits must stop its own recursion, since its commit runs the hook again.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break` (Default)
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
-*Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The lock
+- [ ] Task 1.1: `t/core/paths.t`: `test_lock_first_step`, seen failing first (a first step of 0.2 takes a lock let go after 0.5 seconds in under 2 seconds; without the argument the first step is `LOCK_FIRST_STEP`); then the argument in `lib/AAPP/Paths.pm` and its line in `lib/docs/core/paths.md`.
+- [ ] Task 1.2: New suite `t/core/commit_engine.t` with its contract `lib/docs/core/commit_engine.md`, each test seen failing first:
+  - `test_parallel_commits_all_land`: with a slow pre-commit hook in `.plans`, four commands committing four files at once all exit 0, one commit each, nothing left staged or changed.
+  - `test_held_index_refuses_at_limit`: held by a live process with `aapp.lockWait` 0, the commit is refused naming `aapp.lockWait`; nothing is staged, the edit stays.
+  - `test_dead_holder_taken_over`: a lock whose holder is gone is taken over and the commit lands.
+  - `test_foreign_index_lock_retried`: an `index.lock` removed after one second does not fail the stage step; one that stays does, with git's message.
+  - `test_lock_released_after_failure`: a commit refused by a hook, and code that dies, leave no lock and no staged path.
+  - `test_lease_wait_holds_no_index`: while one command waits for a leased plan file, another commits a different file.
+  - `test_unstage`: nothing staged returns at once while the lock is held; a staged path is unstaged only after the holder lets go.
+- [ ] Task 1.3: In `t/core/paths.t`, `test_lock_lent`, seen failing first: true for a live lender that holds the lock; false for this process, a dead lender, a released lock and another holder; while lent, `lock_wait` is 0 and a held lock is refused at once, the issue lock included. Then `lock_lent` and the two limits in `lib/AAPP/Paths.pm`, the refusal in `lib/AAPP/Lease.pm`, and the lines in `lib/docs/core/paths.md`.
+- [ ] Task 1.4: `with_plans_index`, `plans_unstage`, the retry helper and the new order of `plans_commit` in `lib/AAPP/CommitEngine.pm`; `PLANS_INDEX_FIRST_STEP` in `lib/AAPP/Constants.pm`.
+- [ ] Task 1.5: The loan in `lib/AAPP/CommitEngine.pm`, its tests in `t/core/commit_engine.t`, each seen failing first:
+  - `test_post_commit_hook_borrows`: a `post-commit` hook in `.plans` runs an `aapp` that commits another file, and one that commits the file being committed; all commits land without a wait, and the lock is free afterwards.
+  - `test_borrower_keeps_lock`: while the hook runs, after its `aapp` has ended, a third command still waits.
+  - `test_background_child_queues`: a command the hook leaves in the background, starting its commit after the outer one ended, takes the lock as its own; held by another, it waits.
+  - `test_borrower_never_waits`: the hook's `aapp` needs a file that a second command holds while that one waits for the index; the hook's is refused at once, the outer and the second commit land.
+  - `test_pre_commit_nested_commit`: the hook's commit lands, the outer one is refused with git's message; no lock, lease or staged path is left.
+  - `test_plain_git_in_hook`: a plain `git commit` in `post-commit` lands.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: The other writers
+- [ ] Task 2.1: `plans_unstage` in place of the direct unstage in `lib/AAPP/Plan.pm` (the start rollback, the refresh lines, the restore), `lib/AAPP/Runner/Plan/Done.pm`, `lib/AAPP/Runner/Plan/Abort.pm`, `lib/AAPP/Runner/Amend.pm` and `lib/AAPP/Runner/Group/Refresh.pm`. The suites `plan`, `amend` and `group` pass unchanged, their cases with a locked index included.
+- [ ] Task 2.2: `_record_switch` in `lib/AAPP/Issue.pm` under `with_plans_index`; the suites `issue` and `offline` pass unchanged.
+- [ ] Task 2.3: `t/core/lease.t`: `test_recovery_waits_for_index`, seen failing first (a gone holder's plan file is restored only after the index lock is let go; at the limit a warning, and the commit is refused); then `lease_recover` in `lib/AAPP/Lease.pm` and its lines in `lib/docs/core/lease.md`.
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
-
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+### Phase 3: Documentation & Verification
+- [ ] Task 3.1: For agents:
+  - `templates/seeds/AGENTS.md`, under the `.plans` commit conventions: commands that commit in `.plans` queue by themselves, so a wait is not a failure and `index.lock` is never deleted by hand; an `aapp` in a git hook borrows the lock; commit from `post-commit`, never from `pre-commit`.
+  - `lib/docs/verbs/hooks.md` (printed by `aapp help hooks full`): what a git hook of `.plans` may run, and the refusal on a loan.
+  - `lib/docs/verbs/commit.md`: the index lock line under Failure modes.
+- [ ] Task 3.2: For people:
+  - `docs/reference/04-plugin-and-hook-engine.md`, section "Lent Locks": the loan to git hooks, `AAPP_PLANS_INDEX_LENDER`, the table of §2, background commands, the recursion guard, and a short `post-commit` example.
+  - `docs/reference/03-configuration-matrix.md`: `aapp.lockWait` names the `.plans` index lock, and that a borrower does not wait.
+  - `docs/guides/01-troubleshooting.md`: a new section with the symptoms (a wait or refusal for the `.plans` index; a hook's command refused; a commit refused because a `pre-commit` hook committed), each with its cause and fix.
+  - `CHEATSHEET.md`, the hooks section: one line with the rule and a link.
+- [ ] Task 3.3: `ARCHITECTURE.md` (plan and ledger file writes; the commit engine) and `.agents/CODEMAP.md` (`CommitEngine.pm`, `Lease.pm`, `Paths.pm`): the lock, its owner, the lock order and the loan.
+- [ ] Task 3.4: Search `lib/` for index writes in the plans worktree outside `AAPP::CommitEngine`: only those §4 names as out of bounds are left.
+- [ ] Task 3.5: Run the full `aapp test`; all pass.
 
 ---
 
 ## 💥 4. Blast Radius & System Boundaries
-*Defines exactly what files may be modified or created. Serves as a strict boundary wall for execution.*
 
 ### 📂 Target Files (Modifications & Additions)
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
->
-> **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `lib/AAPP/CommitEngine.pm` -> `with_plans_index`, `plans_unstage`, the retry helper, the order of `plans_commit`, the loan to git hooks.
+- [ ] `lib/AAPP/Paths.pm` -> The first step of `lock_acquire`; `lock_lent` and the limits on a loan.
+- [ ] `lib/AAPP/Constants.pm` -> `PLANS_INDEX_FIRST_STEP`.
+- [ ] `lib/AAPP/Lease.pm` -> `lease_recover` under the lock; the refusal on a loan.
+- [ ] `lib/AAPP/Issue.pm` -> `_record_switch` under the lock.
+- [ ] `lib/AAPP/Plan.pm` -> `plans_unstage` in three rollbacks.
+- [ ] `lib/AAPP/Runner/Plan/Done.pm` -> `plans_unstage` in the rollback.
+- [ ] `lib/AAPP/Runner/Plan/Abort.pm` -> `plans_unstage` in the rollback.
+- [ ] `lib/AAPP/Runner/Amend.pm` -> `plans_unstage` after a refused decision.
+- [ ] `lib/AAPP/Runner/Group/Refresh.pm` -> `plans_unstage` after a refused refresh.
+- [ ] `t/core/commit_engine.t` -> The new suite.
+- [ ] `t/core/paths.t` -> `test_lock_first_step`, `test_lock_lent`.
+- [ ] `t/core/lease.t` -> `test_recovery_waits_for_index`.
+- [ ] `lib/docs/core/commit_engine.md` -> The contract of the engine and its tests.
+- [ ] `lib/docs/core/paths.md` -> `lock_lent`, the limits and the new tests' lines.
+- [ ] `lib/docs/core/lease.md` -> The recovery and its test's line.
+- [ ] `lib/docs/verbs/commit.md` -> The failure line.
+- [ ] `lib/docs/verbs/hooks.md` -> Git hooks of `.plans` that run `aapp`.
+- [ ] `templates/seeds/AGENTS.md` -> The rule for agents.
+- [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.lockWait`.
+- [ ] `docs/reference/04-plugin-and-hook-engine.md` -> The loan to git hooks.
+- [ ] `docs/guides/01-troubleshooting.md` -> The new section.
+- [ ] `CHEATSHEET.md` -> The rule in one line.
+- [ ] `ARCHITECTURE.md` -> The lock, the lock order and the loan.
+- [ ] `.agents/CODEMAP.md` -> The three modules' entries.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Git/Index.pm` -> It stays free of kit locks; the pre-commit hook uses it under the lock.
+- [ ] `lib/AAPP/LockBroker.pm` -> The file leases are complete as they are.
+- [ ] `lib/AAPP/Runner/Init.pm` -> Setup commits several worktrees and only warns when one fails.
+- [ ] `lib/AAPP/Sync.pm` -> A pull or push would hold the lock over the network; git's own lock guards it.
+- [ ] `lib/AAPP/Runner/Release.pm` -> Its restore of the `.plans` checkout is part of a release's undo, run alone.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
-*Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
-*Tracks how the plan evolved across sessions.*
-* **2026-12-27:** Plan initialized from `pickup.md`.
-* **2026-12-27:** Refined blast radius and locked module boundaries.
-
+* **2026-12-28:** Design written. #251's lost updates are prevented by the file leases (P-180, P-166); the plan covers the shared index, the part that is left.
+* **2026-12-29:** A git hook's `aapp` borrows the locks of the command that commits; this replaces the limit on `post-commit` hooks. Agent and user documentation extended.
