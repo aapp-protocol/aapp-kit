@@ -7,7 +7,7 @@ use 5.026;
 
 use POSIX ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL STASH_MESSAGE_PREFIX
-    STASH_REF_PREFIX STASH_APPLIED_REF_PREFIX STASH_LOCK_NAME);
+    STASH_REF_PREFIX STASH_APPLIED_REF_PREFIX STASH_LOCK_NAME REBASE_CLASH_COMMITS);
 use AAPP::Logger ();
 use AAPP::Paths  ();
 use AAPP::Git    ();
@@ -81,14 +81,14 @@ sub put_back
         . 'Resolve them' . ( defined $again ? ", then run '$again' again." : '.' ) );
 }
 
-# Usage     : my ($rc, $message) = rebase_onto($worktree, 'feature/x', 'P-118', 'aapp plan rebase P-118')
+# Usage     : my ($rc, $message) = rebase_onto($worktree, 'feature/x', 'P-118', 'aapp plan rebase P-118', { keep => 1 })
 # Purpose   : Rebases the worktree's branch onto the parent, its uncommitted work set aside first and
-#             put back after. A rebase that stops is aborted, so the branch is at its tip again, and the
-#             conflicting commit and files are named. $again goes to put_back.
+#             put back after. A conflict is undone, the branch at its tip and the work back; with 'keep'
+#             it waits in the worktree, the work still set aside, for resume or give_up.
 # Returns   : (RETURN_OK, '') (also when the branch holds the parent's tip); (RETURN_FAIL, $message).
 sub rebase_onto
 {
-    my ( $wt, $parent, $id, $again ) = @_;
+    my ( $wt, $parent, $id, $again, $opt ) = @_;
     if ( in_progress($wt) ) {
         return ( RETURN_FAIL, "An unfinished rebase is in $wt; nothing was changed." );
     }
@@ -100,13 +100,54 @@ sub rebase_onto
     if ( $rc != RETURN_OK ) {
         return ( RETURN_FAIL, $sha );
     }
-    my ( $r_rc, $stop ) = AAPP::Git::Tree::rebase( $parent, { dir => $wt } );
+    my ( $r_rc, $stop ) = AAPP::Git::Tree::rebase( $parent, { keep => $opt->{keep}, dir => $wt } );
     if ( $r_rc != RETURN_OK ) {
         my @files = @{ $stop->{conflicts} };
+        if ( $opt->{keep} && @files ) {
+            return ( RETURN_FAIL, _waits( $wt, $parent, $stop, $again ) );
+        }
         my $at    = $stop->{stopped};
-        my $why   = "The rebase onto $parent stops" . ( $at ne '' ? " at $at" : '' ) . ( @files ? " with conflicts in @files" : '' ) . '; it was undone, and the branch is as it was.';
+        my $clash = _clash_commits( $wt, $parent, $stop );
+        my $why   = "The rebase onto $parent stops" . ( $at ne '' ? " at $at" : '' ) . ( @files ? " with conflicts in @files" : '' ) . '; it was undone, and the branch is as it was.'
+            . join( '', map {"\n     $_$clash->{$_}"} grep { $clash->{$_} ne '' } @files );
         my ( $p_rc, $p_why ) = put_back( $wt, $id, $again );
         return ( RETURN_FAIL, $p_rc == RETURN_OK ? $why : "$why\n   $p_why" );
+    }
+    return put_back( $wt, $id, $again );
+}
+
+# Usage     : my ($rc, $message) = resume($worktree, 'feature/x', 'P-118', 'aapp plan rebase P-118')
+# Purpose   : Goes on with the rebase that waits in the worktree once every file is staged, then puts
+#             the work set aside back. The next conflict waits the same way.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message), the rebase or the put-back still waiting.
+sub resume
+{
+    my ( $wt, $parent, $id, $again ) = @_;
+    my @files = _unmerged($wt);
+    if (@files) {
+        return ( RETURN_FAIL, 'The rebase in ' . _shown($wt) . " still has unmerged files:\n" . join( '', map {"     $_\n"} @files ) . _way_on($again) );
+    }
+    my ( $rc, $stop ) = AAPP::Git::Tree::rebase_continue( { dir => $wt } );
+    if ( $rc == RETURN_OK ) {
+        return put_back( $wt, $id, $again );
+    }
+    if ( @{ $stop->{conflicts} } ) {
+        return ( RETURN_FAIL, _waits( $wt, $parent, $stop, $again ) );
+    }
+    return ( RETURN_FAIL, 'The rebase in ' . _shown($wt) . ' cannot go on and still waits: ' . ( AAPP::Git::last_error() =~ s/\n/\n   /gr )
+            . "\n   Settle that there, then run '$again' again, or '$again abort' to undo the rebase." );
+}
+
+# Usage     : my ($rc, $message) = give_up($worktree, 'P-118', 'aapp plan rebase P-118')
+# Purpose   : Undoes the rebase that waits in the worktree: the branch is at its tip again and the work
+#             set aside is put back.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message).
+sub give_up
+{
+    my ( $wt, $id, $again ) = @_;
+    my ($rc) = AAPP::Git::Tree::rebase_abort( { dir => $wt } );
+    if ( $rc != RETURN_OK ) {
+        return ( RETURN_FAIL, 'The rebase in ' . _shown($wt) . ' could not be undone: ' . AAPP::Git::last_error() );
     }
     return put_back( $wt, $id, $again );
 }
@@ -122,6 +163,81 @@ sub in_progress
         return 0;
     }
     return ( -d "$dir/rebase-merge" || -d "$dir/rebase-apply" ) ? 1 : 0;
+}
+
+# Usage     : my $message = _waits($worktree, $parent, $stop, $again)
+# Purpose   : The message of a conflict that waits: the worktree, the stopping commit, each file with its
+#             marker lines and the parent's commits on it, and the commands that finish or undo.
+# Returns   : The text.
+sub _waits
+{
+    my ( $wt, $parent, $stop, $again ) = @_;
+    my $clash = _clash_commits( $wt, $parent, $stop );
+    my $text  = 'The rebase of ' . _rebased_branch($wt) . " onto $parent waits in " . _shown($wt) . ", at $stop->{stopped}:\n";
+    foreach my $file ( @{ $stop->{conflicts} } ) {
+        my @lines = _marker_lines("$wt/$file");
+        my $where = @lines ? ( @lines > 1 ? 'lines ' : 'line ' ) . join( ', ', @lines ) : 'no markers: deleted or binary';
+        $text .= "     $file ($where)$clash->{$file}\n";
+    }
+    return $text . _way_on($again);
+}
+
+# Usage     : my $text = _way_on('aapp plan rebase P-118')
+# Purpose   : What to do with a rebase that waits on unmerged files.
+# Returns   : The text's two lines.
+sub _way_on
+{
+    my ($again) = @_;
+    return "   Resolve these files there and 'git add' (or 'git rm') them; do not commit.\n"
+        . "   Then run '$again' again, or '$again abort' to undo the rebase.";
+}
+
+# Usage     : my $clash = _clash_commits($worktree, $parent, $stop)
+# Purpose   : Per conflicting file, the parent's commits on it since the stopping commit's fork, newest
+#             first, at most REBASE_CLASH_COMMITS and how many more.
+# Returns   : Hash ref: file to its indented lines, each led by a newline; '' when none is known.
+sub _clash_commits
+{
+    my ( $wt, $parent, $stop ) = @_;
+    my %clash = map { $_ => '' } @{ $stop->{conflicts} };
+    if ( !%clash || $stop->{commit} eq '' ) {
+        return \%clash;
+    }
+    my ( $rc, $fork ) = AAPP::Git::History::merge_base( $stop->{commit}, $parent, { dir => $wt } );
+    if ( $rc != RETURN_OK ) {
+        return \%clash;
+    }
+    foreach my $file ( keys %clash ) {
+        my ( undef, $log ) = AAPP::Git::History::log_lines( { range => "$fork..$parent", format => '%h %s', paths => [":(literal)$file"], dir => $wt } );
+        my @shown = splice( @{$log}, 0, REBASE_CLASH_COMMITS );
+        push @shown, 'and ' . scalar( @{$log} ) . ' more' if @{$log};
+        $clash{$file} = join( '', map {"\n        $_"} @shown );
+    }
+    return \%clash;
+}
+
+# Usage     : my $branch = _rebased_branch($worktree)
+# Purpose   : The branch a waiting rebase moves, from git's own state (HEAD is detached meanwhile).
+# Returns   : The branch name; 'the branch' when git names none.
+sub _rebased_branch
+{
+    my ($wt) = @_;
+    my ( undef, $dir ) = AAPP::Git::git_dir( { dir => $wt } );
+    open( my $fh, '<:encoding(UTF-8)', "$dir/rebase-merge/head-name" ) or return 'the branch';
+    my $name = <$fh> // '';
+    close($fh);
+    $name =~ s/\s+\z//;
+    return $name =~ s{^refs/heads/}{} ? $name : 'the branch';
+}
+
+# Usage     : my $shown = _shown($worktree)
+# Purpose   : A worktree's path for a message: from the primary checkout when it is below it.
+# Returns   : The path.
+sub _shown
+{
+    my ($wt) = @_;
+    my $primary = AAPP::Paths::resolve()->{primary_root};
+    return index( $wt, "$primary/" ) == 0 ? substr( $wt, length($primary) + 1 ) : $wt;
 }
 
 # Usage     : my ($rc, $sha) = _push($worktree, $id, $ref, @paths)
@@ -151,7 +267,7 @@ sub _finish
 {
     my ( $wt, $id, $sha, $again ) = @_;
     my @files = _unmerged($wt);
-    my @open  = grep { _has_markers("$wt/$_") } @files;
+    my @open  = grep { my @lines = _marker_lines("$wt/$_"); scalar(@lines) } @files;
     if (@open) {
         return ( RETURN_FAIL, "Conflict markers remain in @open in $wt; resolve them" . ( defined $again ? ", then run '$again' again." : '.' ) );
     }
@@ -208,16 +324,19 @@ sub _unmerged
     return grep { !$seen{$_}++ } @{$paths};
 }
 
-# Usage     : if ( _has_markers($path) ) { ... }
-# Purpose   : Tells whether a file still holds a conflict marker line.
-# Returns   : 1 or 0.
-sub _has_markers
+# Usage     : my @lines = _marker_lines($path)
+# Purpose   : Where a file's conflicts open: the numbers of its '<<<<<<<' lines.
+# Returns   : List of line numbers; empty without one, or when the file is not there.
+sub _marker_lines
 {
     my ($path) = @_;
-    open( my $fh, '<', $path ) or return 0;
-    my $text = do { local $/; <$fh> } // '';
+    open( my $fh, '<', $path ) or return ();
+    my @lines;
+    while ( my $line = <$fh> ) {
+        push @lines, $. if $line =~ /^<{7}(?: |$)/;
+    }
     close($fh);
-    return $text =~ /^(?:<{7}|>{7})(?: |$)/m ? 1 : 0;
+    return @lines;
 }
 
 1;

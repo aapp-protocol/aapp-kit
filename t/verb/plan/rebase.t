@@ -101,6 +101,131 @@ sub hand_edited
     return $text;
 }
 
+# Usage     : my $pf = clashing_plan($self)
+# Purpose   : P-1 in development with two commits, on a.txt and on b.txt, that each clash with a commit
+#             on main, and an uncommitted file dirty.txt.
+# Returns   : The plan file.
+sub clashing_plan
+{
+    my ($self) = @_;
+    $self->commit_in( '.', 'a.txt', "a\n", 'a is there' );
+    $self->commit_in( '.', 'b.txt', "b\n", 'b is there' );
+    $self->git_or_die( 'wt P1', AAPP::Git::Worktree::worktree_add( '.workspace/P1', 'plan/P1-rb', { base => 'main' } ) );
+    my $pf = dev_plan( $self, 'none' );
+    $self->commit_in( '.workspace/P1', 'a.txt', "plan a\n", 'plan on a' );
+    $self->commit_in( '.workspace/P1', 'b.txt', "plan b\n", 'plan on b' );
+    $self->commit_in( '.', 'a.txt', "main a\n", 'main on a' );
+    $self->commit_in( '.', 'b.txt', "main b\n", 'main on b' );
+    AAPP::Tests::write_text( '.workspace/P1/dirty.txt', "keep me\n" );
+    return $pf;
+}
+
+# Usage     : resolve($self, 'a.txt')
+# Purpose   : Resolves a conflict in P-1's worktree: the file written and staged.
+# Returns   : 1
+sub resolve
+{
+    my ( $self, $file ) = @_;
+    AAPP::Tests::write_text( ".workspace/P1/$file", "both\n" );
+    $self->ok_cmd( 'git', '-C', '.workspace/P1', 'add', $file );
+    return 1;
+}
+
+# Usage     : my $sha = rev_of($self, 'plan/P1-rb')
+# Purpose   : The full commit id a revision names.
+# Returns   : The id.
+sub rev_of
+{
+    my ( $self, $rev ) = @_;
+    return $self->ok_cmd( 'git', 'rev-parse', $rev )->{out} =~ s/\s+\z//r;
+}
+
+# Usage     : base_held_or_die($self, $pf)
+# Purpose   : Checks the plan's Base names main's tip and that the plan branch holds it.
+# Returns   : 1
+sub base_held_or_die
+{
+    my ( $self, $pf ) = @_;
+    my ( undef, $main ) = AAPP::Git::Refs::short( 'main', { dir => '.' } );
+    $self->match_or_die( AAPP::Tests::read_text($pf), qr/\*\*Base:\*\*\s+`\Q$main\E`\s+\(main\)/, 'Base names the tip of main' );
+    $self->ok_cmd( 'git', 'merge-base', '--is-ancestor', $main, 'plan/P1-rb' );
+    return 1;
+}
+
+sub test_rebase_conflict_waits_then_finishes
+{
+    my ($self) = @_;
+    my $pf  = clashing_plan($self);
+    my $old = AAPP::Tests::read_text($pf);
+    my $r   = $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->true_or_die( $r->{exit} != 0, 'the first conflict stops', $r->{out} . $r->{err} );
+    foreach my $part ( 'The rebase of plan/P1-rb onto main waits in .workspace/P1', 'plan on a:', 'a.txt (line 1)', 'main on a', "'aapp plan rebase P-1' again", "'aapp plan rebase P-1 abort'" ) {
+        $self->true_or_die( index( $r->{err}, $part ) >= 0, "the message holds: $part", $r->{err} );
+    }
+    $self->match_or_die( AAPP::Tests::read_text('.workspace/P1/a.txt'), qr/^<{7} /m, 'the markers are in the worktree' );
+    $self->true_or_die( !-e '.workspace/P1/dirty.txt', 'the uncommitted work stays set aside' );
+    $self->eq_or_die( AAPP::Tests::read_text($pf), $old, 'the plan is untouched while it waits' );
+
+    $r = $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->true_or_die( $r->{exit} != 0, 'an unresolved run is refused' );
+    $self->match_or_die( $r->{err}, qr/still has unmerged files:\n     a\.txt/, 'naming the file' );
+
+    resolve( $self, 'a.txt' );
+    $r = $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->true_or_die( $r->{exit} != 0, 'the second conflict stops the second run' );
+    $self->match_or_die( $r->{err}, qr/plan on b:\n     b\.txt \(line 1\)\n        [0-9a-f]+ main on b/, 'naming the second commit and its clash' );
+
+    resolve( $self, 'b.txt' );
+    $r = $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->eq_or_die( $r->{exit}, 0, 'the third run finishes: ' . $r->{err} );
+    $self->event_or_die( $r, 'plan', 'rebase', id => 'P-1', moved => 1 );
+    base_held_or_die( $self, $pf );
+    $self->eq_or_die( AAPP::Tests::read_text('.workspace/P1/dirty.txt'), "keep me\n", 'the uncommitted work is back' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'log', '--format=%s', 'main..plan/P1-rb' )->{out}, "plan on b\nplan on a\n", 'both commits are on main' );
+    return 1;
+}
+
+sub test_rebase_parent_moved_while_waiting
+{
+    my ($self) = @_;
+    my $pf = clashing_plan($self);
+    $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->commit_in( '.', 'late.txt', "late\n", 'main moves on' );
+    resolve( $self, 'a.txt' );
+    $self->verb_call( 'plan', 'rebase', 'P-1' );
+    resolve( $self, 'b.txt' );
+    my $r = $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $self->eq_or_die( $r->{exit}, 0, 'the last run finishes: ' . $r->{err} );
+    base_held_or_die( $self, $pf );
+    $self->true_or_die( -f '.workspace/P1/late.txt', "the parent's new commit is in the branch" );
+    $self->eq_or_die( AAPP::Tests::read_text('.workspace/P1/dirty.txt'), "keep me\n", 'the uncommitted work is back' );
+    return 1;
+}
+
+sub test_rebase_abort_undoes_waiting_rebase
+{
+    my ($self) = @_;
+    my $pf  = clashing_plan($self);
+    my $old = AAPP::Tests::read_text($pf);
+    my $tip = rev_of( $self, 'plan/P1-rb' );
+    my $r   = $self->verb_call( 'plan', 'rebase', 'P-1', 'abort' );
+    $self->true_or_die( $r->{exit} != 0, 'abort with no rebase in progress is refused' );
+    $self->match_or_die( $r->{err}, qr/no rebase .*in \.workspace\/P1/i, 'saying so' );
+    $self->eq_or_die( rev_of( $self, 'plan/P1-rb' ), $tip, 'the branch is untouched' );
+    $self->true_or_die( -f '.workspace/P1/dirty.txt', 'so is the work' );
+
+    $self->verb_call( 'plan', 'rebase', 'P-1' );
+    resolve( $self, 'a.txt' );
+    $self->verb_call( 'plan', 'rebase', 'P-1' );
+    $r = $self->verb_call( 'plan', 'rebase', 'P-1', 'abort' );
+    $self->eq_or_die( $r->{exit}, 0, 'abort at the second conflict: ' . $r->{err} );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', '.workspace/P1', 'symbolic-ref', '--short', 'HEAD' )->{out}, "plan/P1-rb\n", 'the branch is checked out' );
+    $self->eq_or_die( rev_of( $self, 'plan/P1-rb' ), $tip, 'at its tip' );
+    $self->eq_or_die( AAPP::Tests::read_text('.workspace/P1/dirty.txt'), "keep me\n", 'the uncommitted work is back' );
+    $self->eq_or_die( AAPP::Tests::read_text($pf), $old, 'the plan is as it was' );
+    return 1;
+}
+
 sub test_rebase_refuses_dirty_plan
 {
     my ($self) = @_;

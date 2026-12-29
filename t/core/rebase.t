@@ -51,6 +51,45 @@ sub rebase
     return $self->lib_call( 'rebase', 'rebase_onto', $p->{wt}, $p->{parent}, $p->{id}, "again $p->{id}" );
 }
 
+# Usage     : my $p = clash_pair($self, 'named')
+# Purpose   : A pair whose branch commit clashes with its parent in two files both had at the fork:
+#             rb-<name>-shared.txt at lines 2 and 15 (four parent commits), and rb-<name>-gone.txt,
+#             which the parent deletes.
+# Returns   : pair's hash ref, with shared and gone (the two files).
+sub clash_pair
+{
+    my ( $self, $name ) = @_;
+    my $p     = pair( $self, $name );
+    my $lines = join( '', map {"$_\n"} 1 .. 20 );
+    @{$p}{qw(shared gone)} = ( "rb-$name-shared.txt", "rb-$name-gone.txt" );
+    commit_in( $self, $p->{pwt}, $p->{shared}, $lines, 'the shared file' );
+    commit_in( $self, $p->{pwt}, $p->{gone}, "gone\n", 'the file to go' );
+    $self->ok_cmd( 'git', '-c', 'core.hooksPath=/dev/null', '-C', $p->{wt}, 'rebase', '-q', $p->{parent} );
+    foreach my $change ( [ 2, 'P-ONE' ], [ 15, 'P-TWO' ], [ 2, 'P-THREE' ], [ 15, 'P-FOUR' ] ) {
+        my @now = split( /\n/, AAPP::Tests::read_text("$p->{pwt}/$p->{shared}") );
+        $now[ $change->[0] - 1 ] = $change->[1];
+        commit_in( $self, $p->{pwt}, $p->{shared}, join( '', map {"$_\n"} @now ), "parent $change->[1]" );
+    }
+    $self->ok_cmd( 'git', '-C', $p->{pwt}, 'rm', '-q', $p->{gone} );
+    $self->ok_cmd( 'git', '-c', 'core.hooksPath=/dev/null', '-C', $p->{pwt}, 'commit', '-qm', 'parent drops the file' );
+    AAPP::Tests::write_text( "$p->{wt}/$p->{gone}", "changed\n" );
+    $self->ok_cmd( 'git', '-C', $p->{wt}, 'add', $p->{gone} );
+    commit_in( $self, $p->{wt}, $p->{shared}, $lines =~ s/^2$/MINE/mr =~ s/^15$/MINE/mr, "branch clash for $name" );
+    return $p;
+}
+
+# Usage     : my $r = rebase_kept($self, $p)
+# Purpose   : rebase_onto with 'keep' on the pair's worktree; dies unless it stops.
+# Returns   : lib_call's answer.
+sub rebase_kept
+{
+    my ( $self, $p ) = @_;
+    my $r = $self->lib_call( 'rebase', 'rebase_onto', $p->{wt}, $p->{parent}, $p->{id}, "again $p->{id}", { keep => 1 } );
+    $self->eq_or_die( $r->{ret}[0], 0, 'a kept conflict fails' );
+    $self->eq_or_die( $self->lib_call( 'rebase', 'in_progress', $p->{wt} )->{ret}[0], 1, 'and the rebase waits' );
+    return $r;
+}
+
 # Usage     : my @refs = kit_refs($self, 'rb-clean')
 # Purpose   : The refs the module keeps for one id (refs/aapp/stash/<id>, refs/aapp/applied/<id>).
 # Returns   : List of ref names.
@@ -220,11 +259,106 @@ sub test_rebase_conflict_leaves_branch_and_work
             my $r   = rebase( $self, $p );
             $self->eq_or_die( $r->{ret}[0], 0, 'a rebase that stops fails' );
             $self->match_or_die( $r->{ret}[1], qr{stops at \S+ branch work for stop with conflicts in rb-stop\.txt; it was undone}, 'the commit and the files are named' );
+            $self->match_or_die( $r->{ret}[1], qr{^     rb-stop\.txt\n        [0-9a-f]{4,} the parent writes the same file$}m, 'so are the parent\'s commits' );
             $self->eq_or_die( head_of( $self, $p->{wt} ), $tip, 'the branch is at its tip' );
             $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/rb-stop-local.txt"), "local\n", 'the work is back' );
             $self->eq_or_die( $self->lib_call( 'rebase', 'in_progress', $p->{wt} )->{ret}[0], 0, 'no rebase is left in progress' );
             $self->eq_or_die( scalar( kit_refs( $self, $p->{id} ) ), 0, 'no ref is kept' );
             unlink("$p->{wt}/rb-stop-local.txt");
+        }
+    );
+    return 1;
+}
+
+sub test_kept_conflict_names_lines_and_commits
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p    = clash_pair( $self, 'named' );
+            my $log  = $self->ok_cmd( 'git', 'log', '--format=%h %s', $p->{parent}, '-5' )->{out};
+            my @last = split( /\n/, $log );
+            my $at   = $self->ok_cmd( 'git', 'log', '-1', '--format=%h %s', $p->{branch} )->{out} =~ s/\s+\z//r;
+            my $r    = rebase_kept( $self, $p );
+            my $want = join(
+                "\n",
+                "The rebase of $p->{branch} onto $p->{parent} waits in .workspace/rb-named, at $at:",
+                "     $p->{gone} (no markers: deleted or binary)",
+                "        $last[0]",
+                "     $p->{shared} (lines 2, 19)",
+                "        $last[1]", "        $last[2]", "        $last[3]",
+                '        and 1 more',
+                "   Resolve these files there and 'git add' (or 'git rm') them; do not commit.",
+                "   Then run 'again rb-named' again, or 'again rb-named abort' to undo the rebase."
+            );
+            $self->eq_or_die( $r->{ret}[1], $want, 'the message' );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'rebase', '--abort' );
+        }
+    );
+    return 1;
+}
+
+sub test_resume_refuses_unmerged_then_finishes
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p      = clash_pair( $self, 'resume' );
+            my $resume = sub { return $self->lib_call( 'rebase', 'resume', $p->{wt}, $p->{parent}, $p->{id}, "again $p->{id}" )->{ret}; };
+            AAPP::Tests::write_text( "$p->{wt}/rb-resume-local.txt", "local\n" );
+            AAPP::Tests::write_text( "$p->{wt}/$p->{file}", "one\ntwo\nthree\nlocal\n" );
+            rebase_kept( $self, $p );
+            $self->eq_or_die( scalar( kit_refs( $self, $p->{id} ) ), 1, 'the work stays set aside' );
+            my $ret = $resume->();
+            $self->eq_or_die( $ret->[0], 0, 'unmerged files refuse' );
+            $self->match_or_die( $ret->[1], qr{\Q$p->{gone}\E.*\Q$p->{shared}\E.*'again rb-resume' again}s, 'naming the one without markers, the one with, and the command' );
+            AAPP::Tests::write_text( "$p->{wt}/$p->{shared}", "resolved\n" );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'rm', '-q', $p->{gone} );
+            $ret = $resume->();
+            $self->eq_or_die( $ret->[0], 0, 'a file without markers, not staged, still refuses' );
+            $self->true_or_die( index( $ret->[1], $p->{shared} ) >= 0 && index( $ret->[1], $p->{gone} ) < 0, 'and only it is named', $ret->[1] );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'add', $p->{shared} );
+
+            AAPP::Tests::write_text( "$p->{wt}/$p->{file}", "not staged\n" );
+            $ret = $resume->();
+            $self->eq_or_die( $ret->[0], 0, 'git cannot go on over an unstaged change' );
+            $self->match_or_die( $ret->[1], qr{still waits: \S.*mark them as resolved.*'again rb-resume abort'}s, "git's own message and the two commands are given" );
+            $self->eq_or_die( $self->lib_call( 'rebase', 'in_progress', $p->{wt} )->{ret}[0], 1, 'and the rebase still waits' );
+            $self->ok_cmd( 'git', '-C', $p->{wt}, 'checkout', '-q', '--', $p->{file} );
+
+            $ret = $resume->();
+            $self->eq_or_die( "$ret->[0] '$ret->[1]'", "1 ''", 'once staged the rebase ends' );
+            on_parent( $self, $p );
+            $self->eq_or_die( $self->ok_cmd( 'git', '-C', $p->{wt}, 'symbolic-ref', '--short', 'HEAD' )->{out}, "$p->{branch}\n", 'on its branch' );
+            $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/$p->{shared}"), "resolved\n", 'the resolution is in it' );
+            $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/rb-resume-local.txt"), "local\n", 'the untracked work is back' );
+            $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/$p->{file}"), "one\ntwo\nthree\nlocal\n", 'the unstaged work is back' );
+            $self->eq_or_die( scalar( kit_refs( $self, $p->{id} ) ), 0, 'no ref is kept' );
+        }
+    );
+    return 1;
+}
+
+sub test_give_up_restores_branch_and_work
+{
+    my ($self) = @_;
+    in_repo(
+        $self,
+        sub {
+            my $p = clash_pair( $self, 'giveup' );
+            AAPP::Tests::write_text( "$p->{wt}/$p->{file}", "one\ntwo\nthree\nlocal\n" );
+            my $tip = head_of( $self, $p->{wt} );
+            rebase_kept( $self, $p );
+            AAPP::Tests::write_text( "$p->{wt}/$p->{shared}", "half resolved\n" );
+            my $r = $self->lib_call( 'rebase', 'give_up', $p->{wt}, $p->{id}, "again $p->{id}" );
+            $self->eq_or_die( "$r->{ret}[0] '$r->{ret}[1]'", "1 ''", 'give_up succeeds' );
+            $self->eq_or_die( $self->lib_call( 'rebase', 'in_progress', $p->{wt} )->{ret}[0], 0, 'no rebase is left in progress' );
+            $self->eq_or_die( $self->ok_cmd( 'git', 'rev-parse', $p->{branch} )->{out}, "$tip\n", 'the branch is at its tip' );
+            $self->eq_or_die( head_of( $self, $p->{wt} ), $tip, 'and checked out there' );
+            $self->eq_or_die( AAPP::Tests::read_text("$p->{wt}/$p->{file}"), "one\ntwo\nthree\nlocal\n", 'the work is back' );
+            $self->eq_or_die( scalar( kit_refs( $self, $p->{id} ) ), 0, 'no ref is kept' );
         }
     );
     return 1;

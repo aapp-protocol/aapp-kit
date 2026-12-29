@@ -142,6 +142,53 @@ sub test_squash_merge_rebase
     return 1;
 }
 
+sub test_rebase_keep_continue_abort
+{
+    my ($self) = @_;
+    require AAPP::Git::Tree;
+    my $main = TEST_DEFAULT_BRANCH;
+    $self->commit_in( '.', 'b.txt', "b\n", 'b is there' );
+    $self->ok_cmd( 'git', 'checkout', '-q', '-b', 'kept' );
+    my $one = $self->commit_in( '.', 'a.txt', "kept a\n", 'kept on a' );
+    my $two = $self->commit_in( '.', 'b.txt', "kept b\n", 'kept on b' );
+    $self->ok_cmd( 'git', 'checkout', '-q', $main );
+    $self->commit_in( '.', 'a.txt', "main a\n", 'main on a' );
+    $self->commit_in( '.', 'b.txt', "main b\n", 'main on b' );
+    $self->ok_cmd( 'git', 'checkout', '-q', 'kept' );
+    my $git_dir = git_out( $self, 'rev-parse', '--absolute-git-dir' );
+
+    my ( $rc, $stop ) = AAPP::Git::Tree::rebase( $main, { keep => 1 } );
+    $self->eq_or_die( "$rc @{ $stop->{conflicts} }", RETURN_FAIL . ' a.txt', 'a kept conflict fails, naming the file' );
+    $self->eq_or_die( $stop->{commit}, $one, 'and the full id of the commit it stopped at' );
+    $self->match_or_die( $stop->{stopped}, qr/\A[0-9a-f]{4,} kept on a\z/, 'and its short form' );
+    $self->true_or_die( -d "$git_dir/rebase-merge", 'the rebase waits' );
+    $self->match_or_die( AAPP::Tests::read_text('a.txt'), qr/^<{7} /m, 'the markers are on disk' );
+
+    AAPP::Tests::write_text( 'a.txt', "both a\n" );
+    $self->ok_cmd( 'git', 'add', 'a.txt' );
+    ( $rc, $stop ) = AAPP::Git::Tree::rebase_continue();
+    $self->eq_or_die( "$rc @{ $stop->{conflicts} } $stop->{commit}", RETURN_FAIL . " b.txt $two", 'continue stops at the next conflict, with the same hash' );
+    $self->true_or_die( -d "$git_dir/rebase-merge", 'and the rebase waits again' );
+
+    AAPP::Tests::write_text( 'b.txt', "main b\n" );
+    $self->ok_cmd( 'git', 'add', 'b.txt' );
+    ( $rc, $stop ) = AAPP::Git::Tree::rebase_continue();
+    $self->eq_or_die( "$rc " . scalar( @{ $stop->{conflicts} } ) . " '$stop->{stopped}$stop->{commit}'", RETURN_OK . " 0 ''", 'the last continue finishes' );
+    no_operation_or_die( $self, 'after the last continue' );
+    $self->eq_or_die( git_out( $self, 'log', '--format=%s', "$main..kept" ), 'kept on a', 'a commit emptied by its resolution is dropped' );
+
+    $self->ok_cmd( 'git', 'checkout', '-q', '-b', 'undone', $two );
+    ($rc) = AAPP::Git::Tree::rebase( $main, { keep => 1 } );
+    $self->eq_or_die( $rc, RETURN_FAIL, 'a second kept conflict' );
+    ($rc) = AAPP::Git::Tree::rebase_abort();
+    $self->eq_or_die( $rc, RETURN_OK, 'abort' );
+    no_operation_or_die( $self, 'after abort' );
+    $self->eq_or_die( git_out( $self, 'rev-parse', 'undone' ) . ' ' . git_out( $self, 'symbolic-ref', '--short', 'HEAD' ), "$two undone", 'the branch is at its tip and checked out' );
+    ($rc) = AAPP::Git::Tree::rebase_abort();
+    $self->eq_or_die( $rc, RETURN_FAIL, 'abort with no rebase in progress fails' );
+    return 1;
+}
+
 sub test_resets_and_conflicts
 {
     my ($self) = @_;

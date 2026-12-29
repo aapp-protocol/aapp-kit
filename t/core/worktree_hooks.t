@@ -290,6 +290,42 @@ AAPP::Tests::register_action(
     }
 );
 
+# A579: aapp plan rebase onto develop, which edited the target (A577): each conflict is resolved and staged
+# and the command run again until it finishes, at most as often as the plan has commits.
+AAPP::Tests::register_action(
+    'A579',
+    epoch   => 'E0',
+    depends => ['A577'],
+    code    => sub {
+        my ($self) = @_;
+        return in_plan(
+            $self,
+            sub {
+                my ($pw) = @_;
+                commit_in( $self, $SECOND, "e = 2\n", 'feat: wt after the conflict' );
+                my @old  = split( /\n/, $self->ok_cmd( 'git', 'log', '--format=%h', 'develop..HEAD' )->{out} );
+                my $runs = 1;
+                my $r    = $self->verb_call( 'plan', 'rebase', $PLAN );
+                while ( $r->{exit} != 0 && $runs <= @old ) {
+                    AAPP::Tests::write_text( $TARGET, "w = 100$runs\n" );
+                    $self->ok_cmd( 'git', 'add', $TARGET );
+                    $r = $self->verb_call( 'plan', 'rebase', $PLAN );
+                    $runs++;
+                }
+                my @new    = split( /\n/, $self->ok_cmd( 'git', 'log', '--format=%h', 'develop..HEAD' )->{out} );
+                my %record = map { $_ => 1 } commits_list($pw);
+                my %facts  = (
+                    runs    => $runs,
+                    on_dev  => $self->run_cmd( 'git', 'merge-base', '--is-ancestor', 'develop', 'HEAD' )->{exit} == 0 ? 1 : 0,
+                    missing => join( ' ', grep { !$record{$_} } @new ),
+                    stale   => join( ' ', grep { $record{$_} } @old ),
+                );
+                return { %{$r}, facts => \%facts };
+            }
+        );
+    }
+);
+
 # Usage     : my @shas = commits_list($pw)
 # Purpose   : The short SHAs the plan's Commits line records, in order.
 # Returns   : List of SHAs.
@@ -485,6 +521,13 @@ sub test_plan_worktree_commit_record_follows_rewrites
 
             $f = $self->action('A578')->{facts};
             $self->true_or_die( ( grep { $_ eq $f->{adopted} } split( / /, $f->{record} ) ), 'a commit adopted from another branch stays through a rebase', $f->{record} );
+
+            my $r = $self->action('A579');
+            $f = $r->{facts};
+            $self->eq_or_die( $r->{exit}, 0, 'the continued rebase finishes: ' . $r->{out} . $r->{err} );
+            $self->true_or_die( $f->{runs} > 1 && $f->{on_dev}, 'after a conflict, on develop', "runs $f->{runs}" );
+            $self->eq_or_die( $f->{missing}, '', 'after a continued rebase the record holds every new SHA' );
+            $self->eq_or_die( $f->{stale},   '', 'and none of the replaced ones' );
         }
     );
     return 1;

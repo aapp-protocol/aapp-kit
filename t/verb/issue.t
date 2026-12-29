@@ -3364,6 +3364,35 @@ sub test_protected_file_refused
     return 1;
 }
 
+sub test_close_rebase_conflict_names_commands
+{
+    my ($self) = @_;
+    sandbox($self);
+    $self->eq_or_die( $self->verb_call( 'issue', 'fix', '10' )->{exit}, 0, 'open fix' );
+    fix_commit( $self, 10, 'fixed' );
+    $self->commit_in( '.', 'a.sh', "a=main\n", 'main edits a.sh' );
+    my $tips = sub { return $self->ok_cmd( 'git', 'rev-parse', 'main', 'fix/10' )->{out}; };
+    my $old  = $tips->();
+
+    my $r = $self->verb_call( 'issue', 'close', '10' );
+    $self->true_or_die( $r->{exit} != 0, 'a conflicting landing is refused', $r->{out} . $r->{err} );
+    my @steps = ( 'main edits a.sh', 'git -C .workspace/fix-10 rebase main', 'git -C .workspace/fix-10 rebase --continue', "'aapp issue close 10' again" );
+    foreach my $part (@steps) {
+        $self->true_or_die( index( $r->{err}, $part ) >= 0, "the refusal names: $part", $r->{err} );
+    }
+    $self->eq_or_die( $tips->(), $old, 'the fix branch and the parent are unchanged' );
+    $self->true_or_die( !$self->lib_call( 'rebase', 'in_progress', Cwd::getcwd() . '/.workspace/fix-10' )->{ret}[0], 'no rebase waits' );
+
+    $self->fail_cmd( 'git', '-C', '.workspace/fix-10', 'rebase', 'main' );
+    AAPP::Tests::write_text( '.workspace/fix-10/a.sh', "a=both\n" );
+    $self->ok_cmd( 'git', '-C', '.workspace/fix-10', 'add', 'a.sh' );
+    $self->ok_cmd( 'git', '-c', 'core.editor=true', '-C', '.workspace/fix-10', 'rebase', '--continue' );
+    $r = $self->verb_call( 'issue', 'close', '10' );
+    $self->eq_or_die( $r->{exit}, 0, 'the commands followed, close lands: ' . $r->{out} . $r->{err} );
+    $self->eq_or_die( AAPP::Tests::read_text('a.sh'), "a=both\n", 'the resolution is on main' );
+    return 1;
+}
+
 sub test_close_runs_pre_done_after_rebase
 {
     my ($self) = @_;

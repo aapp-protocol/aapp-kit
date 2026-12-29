@@ -132,6 +132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Perl 5.26+ foundation modules (`AAPP::Constants`, `AAPP::Paths`, `AAPP::Config`, `AAPP::Logger`, `AAPP::Runner`) with declared return numbers, signal and crash handling, and an optional log file (`aapp.perlLogFile`) (P-127) (`P-127`)
 
 ### Fixed
+- a conflict of `aapp plan rebase` waits in the plan's worktree, naming its lines and the parent's commits; run again it finishes, `aapp plan rebase <id> abort` undoes it (`P-252`)
 - non-ASCII text (é) reaches hooks and plugins as UTF-8, on stdin and in their environment, and their answers are read as UTF-8 (`#210`)
 - `aapp commit` refuses an approved request's file, and `aapp commit amend` a request's commit: a request is committed alone (`#332`)
 - `aapp init` refuses a repository that holds the home folder unless it is run from that repository's root (`#129`)

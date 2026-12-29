@@ -110,7 +110,7 @@ aapp plan block <id> <num>
 aapp plan unblock <id> <num>
 aapp plan closes <id> ( add | remove ) <num>
 aapp plan queue <id> [ top | normal | low | before <id> | remove ]
-aapp plan rebase <id>
+aapp plan rebase <id> [ abort ]
 aapp plan conflict-check <id> [ <id> ]...
 aapp plan conflict-free [ <id> ]
 aapp plan abort <id> [ keep-branch ] [ keep-review ] [ force ] [ force-cleanup ] [ confirm ] [ reason "<text>" ]
@@ -124,7 +124,7 @@ aapp plan list [ queue ]
 - `block <id> <num>` / `unblock <id> <num>`: blocks the plan on an active issue (`plan(block): <id> on #<num>`), or takes a closed issue off by hand (`plan(unblock): <id> from #<num>`).
 - `closes <id> ( add | remove ) <num>`: updates `* **Also Closes:**`; `done` closes those issues with the plan's commit.
 - `queue <id>`: orders `.plans/plans_road_map.md` (a person's decision); one of `top`, `normal` (the default), `low`, `before <id>`, `remove`; its commit is `plan(queue): <id> …`.
-- `rebase <id>`: rebases an in-development or implemented worktree plan onto its parent branch.
+- `rebase <id> [ abort ]`: rebases an in-development or implemented worktree plan onto its parent branch. A conflict waits in the plan's worktree: resolve and stage the files it names, then run it again to go on, or with `abort` to undo the rebase ([10. Integration & Rebase](10-integration-and-rebase.md#resolving-a-conflict)).
 - `conflict-check <id> [ <id> ]...`: can these plans be in development at the same time? It compares the Target Files of the plans named, any status; folders and patterns count by what they can match, so `src/*.sh` collides with `src/a.sh` ([Target Files entries](../concepts/02-blast-radius-engine.md#target-files-entries)). A group id counts as its members: the command first replaces every group id by the group's members, then needs two or more plans in all, so one group id with two members is enough and one plain plan id alone is refused (`needs two or more plans`). Exit 0 when disjoint (shared docs are noted, not counted), 1 naming each colliding file.
 - `conflict-free [ <id> ]`: which plans can start now, in three scopes. With no id, every pending plan against the plans in development. With a plan id, every other plan against that plan. With a group id, the group's members placed in waves: the members of a wave can run side by side, and each wave waits for the one before.
 - `json` (last, on every word): the word's result as one JSON document ([08. Output JSON](08-output-json.md)).

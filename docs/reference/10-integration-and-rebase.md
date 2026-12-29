@@ -72,7 +72,26 @@ If the parent branch moved forward while the plan was in development, the branch
      ```text
      [ ERROR  ] [ plan:done ] Automated rebase encountered merge conflicts; rebase it first: aapp plan rebase P-B
      ```
-   - `aapp plan rebase P-B` rebases in the plan's worktree; when putting the uncommitted work back conflicts, the markers stay and the work is kept; once they are resolved, `aapp plan rebase P-B` again finishes and drops the kept work.
+   - `aapp plan rebase P-B` makes the same rebase and keeps the conflict, to be resolved as below.
+
+### Resolving a conflict
+`aapp plan rebase <id>` leaves a conflict in the plan's worktree, with the uncommitted work still set aside. It names each file, the lines its conflicts start at, and the parent's newest commits on that file:
+```text
+The rebase of plan/P3-widget onto develop waits in .workspace/P3, at 4c1d2e3 feat: widget parser:
+     lib/widget.pl (lines 12, 40)
+        9ab8c7d fix: widget default (#12)
+     lib/old.pl (no markers: deleted or binary)
+        77fe001 refactor: drop old.pl
+   Resolve these files there and 'git add' (or 'git rm') them; do not commit.
+   Then run 'aapp plan rebase P-3' again, or 'aapp plan rebase P-3 abort' to undo the rebase.
+```
+1. Resolve the files in the worktree and stage them. A file counts as resolved once it is staged; do not commit.
+2. Run `aapp plan rebase <id>` again. It goes on to the next commit, which may stop the same way. After the last one, the uncommitted work is put back and the plan's `* **Base:**` is updated. If the parent moved meanwhile, the branch is rebased onto its new tip too.
+3. To undo the rebase instead, run `aapp plan rebase <id> abort`: the branch is at its old tip again and the uncommitted work is back.
+
+When putting the uncommitted work back conflicts, the markers stay and the work is kept; once they are resolved, `aapp plan rebase <id>` again finishes and drops the kept work.
+
+`aapp issue close <num>` and a `land-now` amendment never leave a rebase waiting: a conflict is undone, and the refusal gives the git commands that rebase the fix in its worktree and the command to run again.
 
 ---
 

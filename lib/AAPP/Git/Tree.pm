@@ -14,10 +14,11 @@ use AAPP::Git ();
 use constant MERGE_FILE_MAX => 127;
 
 # Moving a work tree: stash, merge, squash, rebase. A merge, squash or rebase that conflicts is undone,
-# so no operation is left in progress; only a merge asked to 'keep' its conflict stays, to be resolved
-# and concluded with merge_continue. Contract: lib/docs/core/git.md.
+# so no operation is left in progress; only a merge or rebase asked to 'keep' its conflict stays, to be
+# resolved and concluded with merge_continue or rebase_continue. Contract: lib/docs/core/git.md.
 
-our @EXPORT_OK = qw(stash_push stash_apply stash_drop merge merge_file merging merge_continue squash rebase checkout reset_hard reset_soft conflicted_paths);
+our @EXPORT_OK = qw(stash_push stash_apply stash_drop merge merge_file merging merge_continue squash rebase rebase_continue rebase_abort
+    checkout reset_hard reset_soft conflicted_paths);
 
 # Usage     : my @entries = stash_entries($opt)
 # Purpose   : The stash list: each entry's position, commit id and subject.
@@ -238,25 +239,66 @@ sub squash
     return ( $rc, $sha );
 }
 
-# Usage     : my ($rc, $stop) = rebase('develop', { hooks => 0, dir => $wt })
+# Usage     : my ($rc, $stop) = rebase('develop', { keep => 1, hooks => 0, dir => $wt })
 # Purpose   : Rebases the checked-out branch onto another; a rebase that stops is aborted, so the branch
-#             is at its tip again.
-# Returns   : ($rc, hash ref { conflicts => [paths], stopped => '<short id> <subject>' of the commit it
-#             stopped at }); both empty on success.
+#             is at its tip again, or with 'keep' left in progress when files conflict.
+# Returns   : ($rc, hash ref { conflicts => [paths], stopped => '<short id> <subject>', commit => full id
+#             of the commit it stopped at }); all empty on success.
 sub rebase
 {
     AAPP::Git::list_only();
     my ( $onto, $opt ) = @_;
     my ($code) = AAPP::Git::run_git( { dir => $opt->{dir}, hooks => $opt->{hooks} }, 'rebase', '-q', $onto );
     if ( $code == 0 ) {
-        return ( RETURN_OK, { conflicts => [], stopped => '' } );
+        return ( RETURN_OK, { conflicts => [], stopped => '', commit => '' } );
     }
-    my $error     = AAPP::Git::last_error();
-    my $conflicts = conflicted($opt);
-    my ( $s_code, $stopped ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'log', '-1', '--format=%h %s', 'REBASE_HEAD', '--' );
-    AAPP::Git::run_git( { dir => $opt->{dir} }, 'rebase', '--abort' );
+    my $error = AAPP::Git::last_error();
+    my $stop  = _rebase_stop($opt);
+    AAPP::Git::run_git( { dir => $opt->{dir} }, 'rebase', '--abort' ) if !( $opt->{keep} && @{ $stop->{conflicts} } );
     AAPP::Git::set_error($error);
-    return ( RETURN_FAIL, { conflicts => $conflicts, stopped => $s_code == 0 ? $stopped =~ s/\s+\z//r : '' } );
+    return ( RETURN_FAIL, $stop );
+}
+
+# Usage     : my ($rc, $stop) = rebase_continue({ hooks => 0, dir => $wt })
+# Purpose   : Goes on with a rebase in progress whose conflicts are resolved and staged, with git's own
+#             messages, no editor; it stops at the next conflict and never aborts.
+# Returns   : As rebase; RETURN_FAIL with no conflicts when git cannot go on (last_error says why).
+sub rebase_continue
+{
+    AAPP::Git::list_only();
+    my ($opt) = @_;
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir}, hooks => $opt->{hooks}, env => { GIT_EDITOR => 'true' } }, 'rebase', '--continue' );
+    if ( $code == 0 ) {
+        return ( RETURN_OK, { conflicts => [], stopped => '', commit => '' } );
+    }
+    # git tells of unstaged changes on stdout.
+    my $error = AAPP::Git::last_error();
+    $error = $out =~ s/\s+\z//r if $error eq '';
+    my $stop  = _rebase_stop($opt);
+    AAPP::Git::set_error($error);
+    return ( RETURN_FAIL, $stop );
+}
+
+# Usage     : my ($rc) = rebase_abort({ dir => $wt })
+# Purpose   : Undoes a rebase in progress: the branch is checked out at its tip again.
+# Returns   : ($rc, ''); RETURN_FAIL when no rebase is in progress.
+sub rebase_abort
+{
+    AAPP::Git::list_only();
+    my ($opt) = @_;
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'rebase', '--abort' );
+    return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
+}
+
+# Usage     : my $stop = _rebase_stop($opt)
+# Purpose   : Where a stopped rebase is, read before any abort: its conflicting paths and git's REBASE_HEAD.
+# Returns   : Hash ref { conflicts, stopped, commit }; stopped and commit '' when git names no commit.
+sub _rebase_stop
+{
+    my ($opt) = @_;
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'log', '-1', '--format=%H%n%h %s', 'REBASE_HEAD', '--' );
+    my ( $commit, $stopped ) = $code == 0 ? split( /\n/, $out ) : ( '', '' );
+    return { conflicts => conflicted($opt), stopped => $stopped, commit => $commit };
 }
 
 1;

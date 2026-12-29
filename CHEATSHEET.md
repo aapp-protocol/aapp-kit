@@ -35,6 +35,7 @@ AAPP supports both conversational AI agent workflows and pure-human standalone t
 | `aapp plan closes <id> ( add \| remove ) <num>` | **✅ Yes** | List a further issue the plan sorts (`Also Closes:`), or take it off; `aapp done` closes it with the plan's commit (P-86) |
 | `aapp plan block <id> <num>` | **✅ Yes** | Block a plan on active issue `#<num>` (Status + `Blocked On:`) |
 | `aapp plan unblock <id> <num>` | **✅ Yes** | Remove closed issue `#<num>` from a plan's `Blocked On:` by hand: for a fix that reached the plan's parent branch as another commit (squash, cherry-pick, rebase) |
+| `aapp plan rebase <id> [ abort ]` | **✅ Yes** | Rebase a plan's worktree onto its parent branch; a conflict waits there: resolve and `git add` the files, then run it again, or `abort` to undo the rebase |
 | `aapp plan queue <id> [ top \| normal \| low \| before <id> \| remove ]` | **✅ Yes** | Order `.plans/plans_road_map.md` (a person's decision) |
 | `aapp issue branch <num> <name>` | **✅ Yes** | Name the branch issue `#<num>`'s fix must land on (the development branch clears it) |
 | `aapp tdd ( <id> \| <slug> )` | **✅ Yes** | Declare a plan's failure-first tests (§3 identifiers, §4 test files) before freeze |

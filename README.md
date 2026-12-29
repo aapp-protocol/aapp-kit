@@ -57,7 +57,7 @@ The kit is built on plain Git features, and they stay useful on their own:
 * **Safe sync**: `aapp push`, `aapp pull` (`--ff-only` by default) and `aapp sync` move all three worktrees in one step.
 * **Named stashes**: `aapp pause hold` sets in-flight work aside in every worktree as named stashes; `aapp pause resume` restores it.
 * **Notes that survive rewrites**: `aapp note` sets `notes.rewriteRef` so notes in `refs/notes/commits` and `refs/notes/ai` follow amends and rebases.
-* **Rebase, not merge**: plan branches take fixes with `git rebase --autostash <parent>`, which keeps their history linear.
+* **Rebase, not merge**: plan branches take fixes with `aapp plan rebase <id>`, which keeps their history linear; a conflict waits in the plan's worktree until you resolve it.
 
 ---
 

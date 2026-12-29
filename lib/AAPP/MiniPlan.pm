@@ -430,7 +430,11 @@ sub _land_locked
     }
     my ( $rb_rc, $rb_why ) = AAPP::Rebase::rebase_onto( $wt, $ref, $m->{stash_id}, $m->{retry} );
     if ( $rb_rc != RETURN_OK ) {
-        return ( RETURN_FAIL, "$rb_why\n   $m->{branch} does not rebase cleanly onto $fb; resolve it in $m->{wt_rel}, then close again." );
+        return ( RETURN_FAIL, "$rb_why\n   $m->{branch} does not rebase cleanly onto $fb. Rebase it from the main checkout:\n"
+                . "     git -C $m->{wt_rel} rebase $ref\n"
+                . "     (resolve the files there and 'git add' them)\n"
+                . "     git -C $m->{wt_rel} rebase --continue\n"
+                . "   Then run '$m->{retry}' again." );
     }
     my ( undef, $files ) = AAPP::Git::Index::diff_paths( $ref, $br );
     my ( undef, $tip )   = AAPP::Git::Refs::short( 'HEAD', { len => 7, dir => $wt } );

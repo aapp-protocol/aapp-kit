@@ -62,9 +62,10 @@
 - `merging(\%opt)` -> `1`/`0`: a merge is in progress; `merge_continue(\%opt)` -> `''`: concludes it with its prepared message (`hooks`).
 - `checkout($rev, \%opt)` (`force`; `show`) -> `''`: a branch or commit checked out; undef with `force` puts the work tree back as `HEAD` holds it.
 - `squash($branch, $message, \%opt)` -> string: the one commit holding `$branch`'s changes on the current branch.
-- `rebase($onto, \%opt)` -> hash ref `{ conflicts => [paths], stopped => '<short id> <subject>' }` of the commit it stopped at; both empty on success.
+- `rebase($onto, \%opt)` (`keep`) -> hash ref `{ conflicts => [paths], stopped => '<short id> <subject>', commit => '<full id>' }` of the commit it stopped at; all empty on success. `keep` leaves a rebase whose files conflict in progress, to be resolved there; one that stops without a conflicting file is aborted all the same.
+- `rebase_continue(\%opt)` -> the same hash: goes on once the files are staged, with no editor (`hooks`); it stops at the next conflict and never aborts. `rebase_abort(\%opt)` -> `''`: the branch checked out at its tip again; fails with no rebase in progress.
 - `reset_hard($rev, \%opt)`, `reset_soft($rev, \%opt)` -> `''`; `conflicted_paths(\%opt)` -> array ref of the paths left in conflict.
-- A merge (without `keep`), squash or rebase that conflicts fails and leaves no operation in progress: it is aborted and the branch is where it was; `last_error` keeps git's message of the failed step. `hooks => 0` runs them with no hook.
+- A merge or rebase (without `keep`) or a squash that conflicts fails and leaves no operation in progress: it is aborted and the branch is where it was; `last_error` keeps git's message of the failed step. `hooks => 0` runs them with no hook.
 
 ## AAPP::Git::Worktree
 Two kinds of worktree, never mixed:
@@ -107,6 +108,7 @@ Run: `aapp test git`
 - `t/core/git/tree.t::test_stash_by_id` -> a named stash is pushed and applied back by its id, not by position; on a clean tree the answer is empty, even when an older entry carries the message
 - `t/core/git/tree.t::test_merge_file_clean_and_conflict` -> `merge_file` merges three texts, clean or with labelled conflict markers, and tells clean, conflict and a git error apart
 - `t/core/git/tree.t::test_squash_merge_rebase` -> squash, merge and rebase land the expected commits; a conflict returns failure and leaves no operation in progress
+- `t/core/git/tree.t::test_rebase_keep_continue_abort` -> a rebase with `keep` waits at its conflict; continue stops at the next one with the same hash, or finishes and drops an emptied commit; abort puts the branch at its tip, and fails with no rebase in progress
 - `t/core/git/worktree.t::test_worktree_add_list_remove` -> a worktree is added on its branch, listed, and removed
 - `t/core/git/worktree.t::test_kit_mounts_apart` -> `mount_orphan` creates and mounts an orphan branch on both git paths; `worktree_remove` refuses a kit mount, named relative to `dir` from another folder or through a link too; `mount_orphan` refuses a code branch; `worktree_list` tells the two kinds apart; a mount says how it was made (new orphan, already mounted, local branch)
 - `t/core/git/remote.t::test_push_and_fetch` -> a bare repository made and added as a remote (not twice); a commit pushed to it is fetched back into a clone and pulled there; the upstream none, then the one the push set; a refused push returns failure

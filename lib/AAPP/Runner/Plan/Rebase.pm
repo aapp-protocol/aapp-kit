@@ -18,17 +18,18 @@ use AAPP::Runner::Plan ();
 use AAPP::State  ();
 use AAPP::Util   ();
 
-# 'rebase <id>'
+# 'rebase <id> [ abort ]'
 our %SPEC = (
     verb    => 'plan rebase',
     targets => [$AAPP::Runner::Plan::PLAN],
+    tokens  => ['abort'],
     texts   => 0,
 );
 
-# Usage     : AAPP::Runner::Plan::Rebase->run($id)
+# Usage     : AAPP::Runner::Plan::Rebase->run($id [, 'abort'])
 # Purpose   : 'aapp plan rebase': rebases a plan in development onto its parent (its '* **Base:**'
-#             branch) in its worktree, the uncommitted work set aside and put back by id. Run again after
-#             a conflicting put-back was resolved, it finishes and drops the kept work.
+#             branch) in its worktree, the uncommitted work set aside and put back by id. A conflict
+#             waits there: run again once it is resolved, it goes on; 'abort' undoes the rebase.
 # Returns   : The result: plan_id, branch, parent, head, commit (the plans commit of a new Base, '' when
 #             none); a refusal on error.
 sub run
@@ -39,19 +40,20 @@ sub run
         return AAPP::Runner::refusal($parsed);
     }
     my %data;
-    my ( $r_rc, $message ) = rebase( $parsed->{targets}[0], \%data );
+    my ( $r_rc, $message ) = rebase( $parsed->{targets}[0], \%data, $parsed->{tokens}{abort} );
     if ( $r_rc != RETURN_OK ) {
         return AAPP::Runner::refusal( $message, $r_rc );
     }
     return AAPP::Runner::Plan::result( $message, \%data );
 }
 
-# Usage     : my ( $rc, $message ) = rebase($id, \%data)
-# Purpose   : The checks and the rebase (or the put-back's finish); %data gets the plan's branch fields.
+# Usage     : my ( $rc, $message ) = rebase($id, \%data, $abort)
+# Purpose   : The checks, then what the worktree asks for: a waiting rebase undone ($abort) or gone on
+#             with, or kept work put back; then the rebase; %data gets the plan's branch fields.
 # Returns   : (RETURN_OK, message), or (RETURN_FAIL, message).
 sub rebase
 {
-    my ( $query, $data ) = @_;
+    my ( $query, $data, $abort ) = @_;
     my ( $p_rc, $pf ) = AAPP::Plan::plan_file( $query, 'rebase' );
     if ( $p_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $pf );
@@ -86,21 +88,30 @@ sub rebase
         %{$data} = ( plan_id => $pid, branch => $br, parent => $parent, head => AAPP::Plan::full_sha( 'HEAD', $wt ) // '', commit => $now ne $plans_head ? $now : '' );
         return;
     };
-    if ( defined AAPP::Plan::full_sha( STASH_REF_PREFIX . $pid, $wt ) ) {
-        # A kept put-back: finish it.
-        my ( $b_rc, $b_why ) = AAPP::Rebase::put_back( $wt, $pid, $again );
-        if ( $b_rc != RETURN_OK ) {
-            return ( RETURN_FAIL, $b_why );
+    my $waits = AAPP::Rebase::in_progress($wt);
+    if ($abort) {
+        if ( !$waits ) {
+            return ( RETURN_FAIL, "No rebase is in progress in $rel; nothing was changed." );
         }
-        my ( $s_rc, $s_why ) = _sync_base( $pf, $pid, $parent, $ref );
-        if ( $s_rc != RETURN_OK ) {
-            return ( RETURN_FAIL, $s_why );
+        my ( $g_rc, $g_why ) = AAPP::Rebase::give_up( $wt, $pid, $again );
+        if ( $g_rc != RETURN_OK ) {
+            return ( RETURN_FAIL, $g_why );
         }
         $fill->();
-        return ( RETURN_OK, "The work set aside for $pid is back in $rel." );
+        return ( RETURN_OK, "The rebase of $br is undone; the branch is as it was." );
     }
-    my $before = AAPP::Plan::full_sha( 'HEAD', $wt );
-    my ( $rb_rc, $rb_why ) = AAPP::Rebase::rebase_onto( $wt, $ref, $pid, $again );
+    # The branch, not HEAD: HEAD is detached while a rebase waits.
+    my $before = AAPP::Plan::full_sha( "refs/heads/$br", $wt );
+    my $kept   = !$waits && defined AAPP::Plan::full_sha( STASH_REF_PREFIX . $pid, $wt ) ? 1 : 0;
+    my ( $rb_rc, $rb_why ) = ( RETURN_OK, '' );
+    if ($waits) {
+        ( $rb_rc, $rb_why ) = AAPP::Rebase::resume( $wt, $ref, $pid, $again );
+    } elsif ($kept) {
+        ( $rb_rc, $rb_why ) = AAPP::Rebase::put_back( $wt, $pid, $again );
+    }
+    if ( $rb_rc == RETURN_OK ) {
+        ( $rb_rc, $rb_why ) = AAPP::Rebase::rebase_onto( $wt, $ref, $pid, $again, { keep => 1 } );
+    }
     if ( $rb_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $rb_why );
     }
@@ -108,11 +119,11 @@ sub rebase
     if ( $s_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $s_why );
     }
-    my $after = AAPP::Plan::full_sha( 'HEAD', $wt );
+    my $after = AAPP::Plan::full_sha( "refs/heads/$br", $wt );
     AAPP::Logger::log_event( 'plan', 'rebase', { id => $pid, parent => $parent, moved => ( $before // '' ) ne ( $after // '' ) ? 1 : 0 } );
     $fill->();
     if ( ( $before // '' ) eq ( $after // '' ) ) {
-        return ( RETURN_OK, "$br already holds $parent; nothing to rebase." );
+        return ( RETURN_OK, $kept ? "The work set aside for $pid is back in $rel." : "$br already holds $parent; nothing to rebase." );
     }
     return ( RETURN_OK, "$br rebased onto $parent (" . AAPP::Plan::short_sha($ref) . ').' );
 }
