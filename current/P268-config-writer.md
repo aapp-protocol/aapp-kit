@@ -61,7 +61,7 @@ One table names every `aapp.*` key with its type and its place. It replaces `%UP
 | Belongs in | Effective user 0 | Any other user |
 | :--- | :--- | :--- |
 | the system `main.conf` | writes it | refuses, nothing changed |
-| the user's `main.conf` | refuses: root has no such file to answer for | writes it |
+| the user's `main.conf` | writes it as the project's owner, in that user's home | writes it |
 | the project's git config | writes it as the project's owner | writes it, as today |
 
 - **As the project's owner:** the user and group of the project's git folder, from the file system and not from `sudo`, so a script running as root needs no caller. A child process switches with P-263's one implementation and runs git there. The file keeps its owner, and a link in the project leads no further than its owner could go. When root owns the project, root writes.
@@ -85,7 +85,7 @@ aapp config list [ all ]
 - `<key>` without `aapp.`, or with it.
 - **The place** comes from the table. An **either** key goes to git config unless `system` or `user` is given; a **guarded** key on a system install goes to the system file, and `user` is refused.
 - **The repository** is the one the command stands in; `repo <path>` names another; `all` is every repository of the machine, in a `main.conf` only.
-- **As root** the command asks git for no repository: `repo <path>` or `all` is given, else it refuses naming both.
+- **As root** the command asks git for no repository: `repo <path>` or `all` is given, else it refuses naming both. The user's `main.conf` and git config need `repo <path>`, which says whose they are.
 - When the module refuses because of the user, the command prints the whole line to run, the path filled in: `sudo /usr/local/bin/aapp config set integrate squash repo /srv/projects/shop`. It never starts `sudo` itself.
 - `get` prints the value, where it comes from, and a value that is set but not read. `list` prints the settings that are set; `all` adds the defaults.
 - `set`, `add` and `unset` join the commands allowed under `sudo` (P-263 §2.3). `get` and `list` are reads a plugin step may run; the others are not.
