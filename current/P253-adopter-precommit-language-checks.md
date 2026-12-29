@@ -6,7 +6,7 @@
 * **Changelog:** Changed: the pre-commit hook no longer checks the syntax of a project's shell, Python, PHP and `schema/` JSON files; such checks go in the project section of `.githooks/pre-commit`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `7c35cb04` (develop)
 * **Worktree:** .workspace/P253 (plan/P253-adopter-precommit-language-checks)
 * **Commits:** `76db9f74`
@@ -84,18 +84,18 @@ staged 'schema/*.json' python3 -m json.tool >/dev/null || exit 1
 ## 🔨 3. Implementation Steps & Execution Checklist
 
 ### Phase 1: Adopter Hook
-- [ ] Task 1.1: In `t/core/pre-commit.t` remove `test_syntax_check_spaced_path`; add `test_project_files_not_parsed`, seen failing first, and `test_project_section_check_refuses`.
-- [ ] Task 1.2: Remove the syntax check block and `use AAPP::JSON` from `lib/AAPP/Hooks/PreCommit.pm` (§2.1).
+- [x] Task 1.1: In `t/core/pre-commit.t` remove `test_syntax_check_spaced_path`; add `test_project_files_not_parsed`, seen failing first, and `test_project_section_check_refuses`.
+- [x] Task 1.2: Remove the syntax check block and `use AAPP::JSON` from `lib/AAPP/Hooks/PreCommit.pm` (§2.1).
 
 ### Phase 2: Develop Hook
-- [ ] Task 2.1: Add `test_develop_hook_checks_shell` to `t/core/pre-commit.t`, seen failing first.
-- [ ] Task 2.2: Add the `bash -n` check to `lib/AAPP/Hooks/PreCommitDevelop.pm` and name it in the header of `run` (§2.2).
+- [x] Task 2.1: Add `test_develop_hook_checks_shell` to `t/core/pre-commit.t`, seen failing first.
+- [x] Task 2.2: Add the `bash -n` check to `lib/AAPP/Hooks/PreCommitDevelop.pm` and name it in the header of `run` (§2.2).
 
 ### Phase 3: Documentation & Verification
-- [ ] Task 3.1: Update the test lines in `lib/docs/core/pre-commit.md` to match §2.4.
-- [ ] Task 3.2: Update `docs/concepts/02-blast-radius-engine.md` (§2.3), and name the develop hook's Perl and shell syntax checks where it describes that hook.
-- [ ] Task 3.3: Name the syntax checks in the develop hook's line in `ARCHITECTURE.md` and in the Develop Gate entry in `.agents/CODEMAP.md`.
-- [ ] Task 3.4: Run `aapp test pre-commit`, then the full `aapp test`, with the worktree's own `./aapp`; all pass.
+- [x] Task 3.1: Update the test lines in `lib/docs/core/pre-commit.md` to match §2.4.
+- [x] Task 3.2: Update `docs/concepts/02-blast-radius-engine.md` (§2.3), and name the develop hook's Perl and shell syntax checks where it describes that hook.
+- [x] Task 3.3: Name the syntax checks in the develop hook's line in `ARCHITECTURE.md` and in the Develop Gate entry in `.agents/CODEMAP.md`.
+- [x] Task 3.4: Run `aapp test pre-commit`, then the full `aapp test`, with the worktree's own `./aapp`; all pass.
 
 ---
 
