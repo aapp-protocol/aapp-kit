@@ -6,7 +6,9 @@
 * **Changelog:** Changed: Pickup Promote
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** ❌ Aborted
+* **Aborted:** 2026-12-29
+* **Abort Reason:** aapp pickup draft already exists
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -76,6 +78,7 @@
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-29:** Plan aborted: aapp pickup draft already exists
 *Tracks how the plan evolved across sessions.*
 * **2026-12-29:** Plan initialized from `pickup.md`.
 * **2026-12-29:** Refined blast radius and locked module boundaries.

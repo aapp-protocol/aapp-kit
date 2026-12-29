@@ -16,3 +16,4 @@ Append-only ledger of plans abandoned with `aapp plan abort`.
 | 2026-12-27 | `P-183` | [`P183-githooks-integrity-gate.md`](P183-githooks-integrity-gate.md) | none | Abandoned | none |
 | 2026-12-27 | `P-128` | [`P128-bash-commits-record-bare-hashes.md`](P128-bash-commits-record-bare-hashes.md) | none | Obsolete: written for the bash line, which the Perl port replaced | none |
 | 2026-12-27 | `P-109` | [`P109-lifecycle-event-coverage.md`](P109-lifecycle-event-coverage.md) | none | Obsolete: written for the bash line; its open gates move to a new Perl plan | none |
+| 2026-12-29 | `P-267` | [`P267-pickup-promote.md`](P267-pickup-promote.md) | None | aapp pickup draft already exists | none |
