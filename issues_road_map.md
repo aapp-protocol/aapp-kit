@@ -12,7 +12,6 @@
 
 ## 📋 Queued
 ### 🔺 Urgent
-- [ ] #356 -> aapp amend withdraw <pid> DEV-<n> is refused by the pre-commit design lock (Section 4): _lock_amendments_only takes a deviation line's changed state for a removed line (queued 2026-12-29)
 ### Normal
 - [ ] #354 -> aapp develop run through the installed link is refused: it looks for templates/ and lib/ beside the link, not in the kit the link leads to. (queued 2026-12-29)
 - [ ] #355 -> The setup steps run develop before init, so on a fresh clone the develop-only pre-commit checks are not installed. (queued 2026-12-29)
