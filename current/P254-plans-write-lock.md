@@ -6,7 +6,7 @@
 * **Changelog:** Fixed: commands that commit in `.plans` at the same time wait for each other (up to `aapp.lockWait`) instead of failing on Git's `index.lock`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -163,5 +163,6 @@ The kit does not restrict a plain `git commit`: it asks for no kit lock and meet
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-29:** Plan locked and frozen into 🔷 Frozen via freeze.
 * **2026-12-28:** Design written. #251's lost updates are prevented by the file leases (P-180, P-166); the plan covers the shared index, the part that is left.
 * **2026-12-29:** A git hook's `aapp` borrows the locks of the command that commits; this replaces the limit on `post-commit` hooks. Agent and user documentation extended.
