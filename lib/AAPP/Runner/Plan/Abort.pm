@@ -235,8 +235,8 @@ sub archive
     my %snap = map { $_ => AAPP::Plan::snapshot("$plans/$_") } grep { -f "$plans/$_" } @keep;
     @{$ab}{qw(paths new dests issues rc)} = ( [], [], [], [], RETURN_OK );
     my $undo = sub {
-        my ($unstaged) = @{ $ab->{paths} } ? AAPP::Git::Index::unstage( $ab->{paths}, { dir => $plans } ) : (RETURN_OK);
-        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage @{ $ab->{paths} } in $plans: " . AAPP::Git::last_error(), 1 ) if $unstaged != RETURN_OK;
+        my ( $unstaged, $u_why ) = @{ $ab->{paths} } ? AAPP::CommitEngine::plans_unstage( $ab->{paths} ) : ( RETURN_OK, '' );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage @{ $ab->{paths} } in $plans: $u_why", 1 ) if $unstaged != RETURN_OK;
         AAPP::Plan::undo_new( @{ $ab->{new} } );
         AAPP::Plan::rollback_files( $plans, \%snap );
         return RETURN_FAIL;

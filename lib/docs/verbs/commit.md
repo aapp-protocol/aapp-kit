@@ -37,7 +37,7 @@
 - `amend` in an amendment's mini plan with `msg` or `changelog`, or with no commit waiting to land -> exit 1, naming `aapp commit request <n> "<msg>"`
 - the plan's commit mode (`aapp.commitMode`) is `atomic` (default) and the active plan already records a commit -> the commit form exits 1, `aapp.commitMode=atomic: <id> already has commit <sha>. Fold changes in with 'aapp commit amend', or set aapp.commitMode=microcommits.`; `amend`, `adopt` and `request <n>` are not affected (P-51)
 - code commit hook refusal -> exit non-zero with hook output; active plan header remains untouched
-- plan commit index lock timeout -> retry up to 5 times; if exhausted, exit non-zero naming the `aapp commit adopt <sha>` repair command
+- the plan commit waits for another command committing in `.plans` (the `.plans index lock`, up to `aapp.lockWait`), and retries up to 5 times while git's own `index.lock` exists; at either limit -> exit non-zero naming the `aapp commit adopt <sha>` repair command
 - `strict` mode without identity -> exit 1 during pre-flight before code commit
 - `adopt` or `record` with unknown or branchless SHA -> exit 1, active plan header untouched; `record none` with a hash -> exit 1
 - `plan` mode, the plan's rendered changelog bullet exceeds `aapp.changelogMaxLen` -> exit 1 before committing

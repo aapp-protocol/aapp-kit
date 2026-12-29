@@ -1122,8 +1122,8 @@ sub decision
     }
     my ( $committed, $c_why ) = AAPP::CommitEngine::plans_commit( "amend(decision): $c->{ledger} D$k" . ( $rn ne '' ? " ($rn)" : '' ), { approved => 1 }, $c->{rel} );
     if ( $committed != RETURN_OK ) {
-        my ($unstaged) = AAPP::Git::Index::unstage( [ $c->{rel} ], { dir => $plans } );
-        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage $c->{rel}: " . AAPP::Git::last_error(), 1 ) if $unstaged != RETURN_OK;
+        my ( $unstaged, $u_why ) = AAPP::CommitEngine::plans_unstage( [ $c->{rel} ] );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage $c->{rel}: $u_why", 1 ) if $unstaged != RETURN_OK;
         AAPP::Plan::plan_rollback( $c->{lf}, $edited );
         my $expect = $r->{heading} =~ /Architecture & Codemap/i ? "each changed fenced section heading under '$r->{heading}'" : "the section named '$r->{heading}'";
         return _fail( ( $c_why ne '' ? "$c_why\n   " : '' ) . "Nothing committed; $c->{rel} keeps your edit. The lock accepts a change to $expect only." );

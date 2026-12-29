@@ -130,6 +130,8 @@ Centralizes hook triggers and plugin contracts structured around execution timin
 | **Action Delegates** | `on-*` | **Delegating**: Executes or replaces the core operation (e.g. custom transport). | `on-start`, `on-freeze`, `on-done`, `on-refine`, `on-sync`, `on-integrate`, `on-release`, `on-pickup` |
 | **Post-Mutation Observers** | `post-*` | **Observing**: Runs *after* state is securely recorded. Broadcasts telemetry or triggers downstream sync. | `post-freeze`, `post-start`, `post-done`, `post-abort`, `post-refine`, `post-sync`, `post-pause`, `post-resume` |
 
+**`aapp` in a git hook of a `.plans` commit:** use `post-commit`; it borrows the committing command's lock and commits at once. Never commit from `pre-commit`: git then refuses the outer commit ([Lent Locks](docs/reference/04-plugin-and-hook-engine.md#3-lent-locks-p-180)).
+
 ### Extension Management Commands
 
 | Command | Role & Purpose |

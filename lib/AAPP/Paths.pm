@@ -11,7 +11,8 @@ BEGIN {
 
 use Cwd ();
 use POSIX ();
-use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_LOCK_WAIT LOCK_STALE_SECONDS LOCK_FIRST_STEP
+use Time::HiRes ();
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_LOCK_WAIT LOCK_STALE_SECONDS LOCK_FIRST_STEP PLANS_INDEX_LOCK
     LOCK_MAX_AGE LOCK_AGE_MARGIN LINK_MAX_HOPS DEFAULT_ISSUE_FIX_WAIT REVIEW_RFC_DIR
     KIT_DIR_NAME DATA_HOME_DEFAULT BIN_HOME_DEFAULT SYS_CONF_DIR_DEFAULT USER_CONF_DIR_DEFAULT);
 use AAPP::Logger ();
@@ -918,13 +919,39 @@ sub lock_path
 
 # Usage     : my $seconds = lock_wait()
 # Purpose   : How long any lock of the kit is waited for: aapp.lockWait (a non-negative integer of
-#             seconds), else DEFAULT_LOCK_WAIT.
+#             seconds), else DEFAULT_LOCK_WAIT; none while the .plans index lock is lent to this
+#             process, since a holder may itself wait for that index.
 # Returns   : The seconds.
 sub lock_wait
 {
+    return 0 if lock_lent(PLANS_INDEX_LOCK);
     require AAPP::Config;
     my $wait = AAPP::Config::get('aapp.lockWait') // '';
     return $wait =~ /^[0-9]+$/ ? $wait + 0 : DEFAULT_LOCK_WAIT;
+}
+
+# Usage     : my $lender = lock_lent(PLANS_INDEX_LOCK)
+# Purpose   : Whether another command lends this process a named lock: the lender a git hook's
+#             environment names (AAPP_PLANS_INDEX_LENDER) lives and still holds it. Asked at each use:
+#             a loan ends when the lender lets go.
+# Returns   : The lender's PID, or 0.
+sub lock_lent
+{
+    my ($name) = @_;
+    my $lender = $ENV{AAPP_PLANS_INDEX_LENDER} // '';
+    return 0 if $lender !~ /^[1-9][0-9]*$/ || $lender == $$;
+    my $lock = lock_path($name) // return 0;
+    my $pid  = _lock_holder($lock) // return 0;
+    return $pid == $lender && holder_alive($pid) ? $pid : 0;
+}
+
+# Usage     : my $note = loan_note()
+# Purpose   : Why a held lock is not waited for while the .plans index lock is lent to this process.
+# Returns   : The sentence, or '' when it is not lent.
+sub loan_note
+{
+    my $lender = lock_lent(PLANS_INDEX_LOCK) || return '';
+    return "Not waited for: this command runs in a git hook of a .plans commit (PID $lender), and the holder may be waiting for that commit. Run it again after the commit.";
 }
 
 # Usage     : my $seconds = lock_max_age()
@@ -952,16 +979,18 @@ sub holder_alive
     return $!{EPERM} ? 1 : 0;
 }
 
-# Usage     : my ($rc, $message) = lock_acquire('integrate/develop', undef, 'develop integration' [, 'aapp.issueFixWait'])
-# Purpose   : Takes a named lock, waiting up to $limit seconds (default lock_wait) with growing steps,
-#             each wait and each take-over of a lock whose holder is gone printed as a step's warning.
-#             Re-entrant within one process. A refusal names the setting that raises the limit ($key,
-#             default aapp.lockWait).
+# Usage     : my ($rc, $message) = lock_acquire('integrate/develop', undef, 'develop integration' [, 'aapp.issueFixWait' [, 0.2]])
+# Purpose   : Takes a named lock, waiting up to $limit seconds (default lock_wait) with steps growing from
+#             $first (default LOCK_FIRST_STEP), each wait and each take-over of a gone holder's lock printed
+#             as a step's warning. Re-entrant within one process. A refusal names the setting that raises
+#             the limit ($key, default aapp.lockWait), or says why a loan allows no wait (loan_note).
 # Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message) when still held at the limit; (RETURN_ERROR,
 #             $message) outside a repository or when the lock cannot be written.
 sub lock_acquire
 {
-    my ( $name, $limit, $label, $key ) = @_;
+    my ( $name, $limit, $label, $key, $first ) = @_;
+    my $loan = loan_note();
+    $limit = 0 if $loan ne '';
     $limit //= lock_wait();
     $label //= $name;
     $key   //= 'aapp.lockWait';
@@ -973,7 +1002,8 @@ sub lock_acquire
         return ( RETURN_OK, '' );
     }
     my $waited = 0;
-    my $step   = LOCK_FIRST_STEP;
+    my $step   = $first // LOCK_FIRST_STEP;
+    my $grow   = $step < 1 ? $step : 1;
     while ( !mkdir($lock) ) {
         my $pid = _lock_holder($lock);
         if ( !defined $pid ) {
@@ -991,13 +1021,15 @@ sub lock_acquire
         if ( $waited >= $limit ) {
             my $by   = defined $pid ? " by process $pid" : '';
             my $info = _lock_info($lock);
+            return ( RETURN_FAIL, "The $label lock is held$by$info. $loan" ) if $loan ne '';
             return ( RETURN_FAIL, "The $label lock is still held$by$info; waited ${waited}s (limit ${limit}s). Retry when the holder finishes, or raise the limit with 'git config $key <" . ( $key eq 'aapp.lockWait' ? 'seconds' : 'minutes' ) . ">'." );
         }
         my $by = defined $pid ? " by PID $pid" : '';
         AAPP::Logger::print_msg( RETURN_WARN, "The $label lock is held$by; waiting ${step}s (elapsed ${waited}s).", 1 );
-        sleep($step);
-        $waited += $step;
-        $step   += 1;
+        Time::HiRes::sleep($step);
+        # Rounded, so steps of a fraction add up to a readable number.
+        $waited = sprintf( '%.1f', $waited + $step ) + 0;
+        $step   = sprintf( '%.1f', $step + $grow ) + 0;
     }
     my $fh;
     if ( !open( $fh, '>', "$lock/pid" ) ) {

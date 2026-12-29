@@ -7,12 +7,13 @@ use 5.026;
 
 use File::Basename ();
 use AAPP::CommitEngine ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::Amend ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Ledger ();
 use AAPP::Git::Index ();
 use AAPP::GroupDocs ();
+use AAPP::Logger ();
 use AAPP::JSON ();
 use AAPP::Paths ();
 use AAPP::Plan ();
@@ -152,7 +153,8 @@ sub _commit
     my $what  = "$count section" . ( $count == 1 ? '' : 's' ) . ( @{$close} ? ', ' . scalar( @{$close} ) . ' line' . ( @{$close} == 1 ? '' : 's' ) . ' closed' : '' );
     ( $rc, $why ) = AAPP::CommitEngine::plans_commit( "group(refresh): $gid $what", { approved => 1 }, "current/$name" ) if $rc == RETURN_OK;
     if ( $rc != RETURN_OK ) {
-        AAPP::Git::Index::unstage( ["current/$name"], { dir => $plans } );
+        my ( $unstaged, $u_why ) = AAPP::CommitEngine::plans_unstage( ["current/$name"] );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage current/$name: $u_why", 1 ) if $unstaged != RETURN_OK;
         my ( $r_rc, $r_why ) = AAPP::Plan::plan_rollback( $gf, $before );
         return AAPP::Runner::refusal( "Could not commit the refresh of $gid; nothing committed" . ( $r_rc == RETURN_OK ? ", $name as it was" : ". $r_why" ) . ".\n   $why" );
     }

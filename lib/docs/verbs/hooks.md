@@ -26,12 +26,18 @@
 - `hooks hash` with a mode outside `gate notify` -> exit 1, `is not one of: gate, notify`
 - `hooks hash` of a missing file -> exit 1, `File '<path>' does not exist.`
 - `hooks test` where a gate handler refused -> exit 1, `Hook execution failed or rejected '<event>'.`, the handlers in the result
+- an `aapp` in a git hook of a `.plans` commit that needs a file or lock another command holds -> refused at once, `Not waited for: this command runs in a git hook of a .plans commit`; run it again after the commit
 
 ## Effects (happy path)
 - `list`: the list as text: each hook with `VALID`, `INERT SAMPLE`, `MISSING`, `NOT EXECUTABLE` or `SHA MISMATCH`; with none registered, the catalog. Result: `registry`, `hooks` (each `event`, `path`, `mode`, `timeout`, `state`), `local` (each `event`, `path`, `state`), `local_disabled`, `samples` (`dir`, `location`, `names`, `url`)
 - `events`: the catalog as text. Result: `groups` (each `key`, `title`, `events` (each `event`, `description`))
 - `test`: dispatches the event with `"dry_run": true` in its data and `AAPP_DRY_RUN=1` in each handler's environment; only `hooks test` sets them. A handler on a dry run changes nothing, says what it would do and exits as it would for real. The handlers print as they run (stderr under `json`); a warning step says a handler that ignores `dry_run` acts for real, so the result is a warning. Result: `event`, `plan_id`, `handlers` (each `handler`, `source`, `mode`, `status`)
 - `hash`: prints the registry line alone on stdout, so `>> .agents/skills/aapp-hooks/registry.tsv` appends it; a handler that is not executable is a warning step on stderr naming `chmod +x`, and the result a warning. Writes nothing. Result: `event`, `path`, `sha256`, `timeout`, `mode`, `executable`, `line`
+- git's own hooks (`.githooks/post-commit` and the others) are not in the registry; one that runs for a commit in `.plans` may run `aapp`:
+    - `post-commit`: an `aapp` that commits in `.plans` works, and so does a plain `git commit`; both commits land. The `aapp` borrows the locks of the command that commits and never waits
+    - `pre-commit`, `commit-msg`: do not commit there. The hook's commit lands, git refuses the outer one (`cannot lock ref 'HEAD'`), and the hook's file stays staged until `git -C .plans reset -q`
+    - a command left running in the background queues like any other once the outer command has ended
+    - the hook's commit runs the hook again: guard it with a variable of your own
 
 ## Exit
 - 0 on success (a warning included)

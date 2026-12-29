@@ -1718,6 +1718,16 @@ sub _record_switch
             return ( RETURN_FAIL, 'Nothing changed.' );
         }
     }
+    return AAPP::CommitEngine::with_plans_index( sub { return _record_commit($plans) } );
+}
+
+# Usage     : my ( $rc, $message ) = _record_commit($plans_dir)
+# Purpose   : The commit of _record_switch, run under the plans index lock from its check for staged
+#             changes to its commit or its undo.
+# Returns   : (RETURN_OK, what was done), or (RETURN_FAIL, message).
+sub _record_commit
+{
+    my ($plans) = @_;
     my ( undef, $busy ) = AAPP::Git::Index::has_staged( { dir => $plans } );
     if ($busy) {
         return ( RETURN_FAIL, '.plans has other staged changes; commit them first. Nothing changed.' );
@@ -1751,8 +1761,8 @@ sub _record_switch
     my ($committed) = AAPP::Git::Index::commit( $message, { dir => $plans } );
     if ( $committed != RETURN_OK ) {
         my $why = AAPP::Git::last_error();
-        my ($back) = AAPP::Git::Index::unstage( [ '.gitignore', @rels ], { dir => $plans } );
-        AAPP::Logger::print_msg( RETURN_WARN, 'Could not unstage .gitignore and the ledgers.', 1 ) if $back != RETURN_OK;
+        my ( $back, $b_why ) = AAPP::CommitEngine::plans_unstage( [ '.gitignore', @rels ] );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage .gitignore and the ledgers: $b_why", 1 ) if $back != RETURN_OK;
         return ( RETURN_FAIL, "The commit that hands the record to the tracker failed ($why); check 'git -C .plans status'." );
     }
     return ( RETURN_OK, 'The tracker keeps the record; the ledgers in .plans are no longer tracked.' );

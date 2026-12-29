@@ -12,6 +12,12 @@
   file, so files that do not exist yet count.
 - **`overlap_name($a, $b)`:** what two overlapping entries are named by: the plain path when one is one, else
   `$a`; undef when they do not overlap.
+- **Named locks:** `lock_acquire($name, $limit, $label, $key, $first_step)` waits up to `$limit` seconds
+  (default `lock_wait`) in steps that grow from `$first_step` (default `LOCK_FIRST_STEP`), takes over a lock
+  whose holder is gone, and is let go with `lock_release`.
+- **`lock_lent($name)`:** the PID of the command that lends this process a lock it holds
+  (`AAPP_PLANS_INDEX_LENDER`), else 0; asked at each use. While the `.plans` index lock is lent, no lock is
+  waited for: `lock_wait` is 0, `lock_acquire` refuses at once, and `loan_note` says why.
 
 ## Tests
 Run: `aapp test paths`
@@ -32,6 +38,8 @@ Run: `aapp test paths`
 - `t/core/paths.t::test_remove_plan_rfcs` -> `remove_plan_rfcs` removes `p<num>-*-rfc.md` files for the given plan in `review_rfc_dir`, leaving prefix-adjacent plans, topic RFCs and missing directories alone
 - `t/core/paths.t::test_lock_wait_reads_config` -> `lock_wait` is `aapp.lockWait` (seconds, zero included), else 60
 - `t/core/paths.t::test_lock_refusal_names_lock_wait` -> `lock_acquire` without a limit waits `aapp.lockWait`, and its refusal names `aapp.lockWait`
+- `t/core/paths.t::test_lock_first_step` -> `lock_acquire` with a first step of 0.2 takes a lock let go after half a second in under two; without it the first step is `LOCK_FIRST_STEP`
+- `t/core/paths.t::test_lock_lent` -> `lock_lent` gives the lender's PID while a live lender holds the lock, 0 for this process, a dead lender, a released lock and another holder; while the index lock is lent `lock_wait` is 0 and a held lock is refused at once, whatever limit is given
 - `t/core/paths.t::test_eperm_holder_alive` -> a holder whose `kill 0` fails with `EPERM` (another user's process) counts as alive, so its lock stays held
 - `t/core/paths.t::test_lock_max_age_outlives_issue_fix_wait` -> `lock_max_age` is `LOCK_MAX_AGE`, or `aapp.issueFixWait` plus the margin when that is longer
 - `t/core/paths.t::test_real_path_follows_links` -> `real_path` follows a linked file, a linked folder, a chain, a relative and a dangling link, keeps new files and folders as written, and gives undef for a loop

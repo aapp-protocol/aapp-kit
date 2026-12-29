@@ -111,6 +111,29 @@ A verb holds a lock on every plan file it writes, from its first write to its co
 * **After the hook,** the verb reads every locked file fresh and goes on: to its commit, or, when the hook refused, to its rollback.
 * **The timeout** of a hook holding lent locks is capped below the locks' maximum age (`AAPP::Paths::lock_max_age` minus a margin); a higher configured timeout is lowered, with a notice.
 
+#### Git hooks of a `.plans` commit (P-254)
+Commands that commit in `.plans` take turns through one lock, `plans-index`. Git runs your git hooks (`.githooks/post-commit` and the others) while that lock is held, so an `aapp` in such a hook borrows the locks instead of waiting for them:
+* **What it borrows:** the index lock (`AAPP_PLANS_INDEX_LENDER`, the PID of the command that commits) and that command's file locks (`AAPP_LOCK_LEASES`, as above). It commits at once and never releases them. Do not set these variables yourself.
+* **It waits for nothing else.** A file or lock held by a third command is refused at once, since that command may itself be waiting for your commit. Run the hook's command again later.
+* **Background commands** (`… &`): once the outer command has ended the loan is over, and they queue like any other.
+* **Everyone else** waits, up to [`aapp.lockWait`](03-configuration-matrix.md#aapplockwait).
+* **A plain `git commit`** is not restricted; it asks for no kit lock and meets only git's own.
+
+| Git hook | A commit in `.plans` made by the hook |
+| :--- | :--- |
+| `post-commit` | Lands, after the outer commit. |
+| `pre-commit`, `commit-msg` | Lands, and git then refuses the outer commit (`cannot lock ref 'HEAD'`), because the branch moved. The hook's file stays staged until `git -C .plans reset -q`. Commit from `post-commit` instead. |
+
+An example for `.githooks/post-commit`, which adds an idea for every new plan. The hook's own commit runs the hook again, so it needs the guard variable:
+```bash
+if [ -z "$MY_POST_COMMIT" ] && [ "${PWD##*/}" = .plans ]; then
+    export MY_POST_COMMIT=1    # the commit below runs this hook again
+    case "$(git log -1 --format=%s)" in
+        'plan(draft): '*) aapp pickup add "Tell the team" "$(git log -1 --format=%s)" ;;
+    esac
+fi
+```
+
 ---
 
 ## 4. Exit Code Semantics & Watchdog Timeouts

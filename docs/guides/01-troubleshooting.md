@@ -155,6 +155,27 @@ Shared files are only half of it: two plans can also disagree on behaviour. To s
 
 Teams that need shared or signed-off RFCs can build that as a plugin.
 
+---
+
+## 8. Commits in `.plans` That Wait or Are Refused
+
+### A command waits for the `.plans index lock`
+- **Symptom:** `The .plans index lock is held by PID …; waiting …`, or a refusal naming `aapp.lockWait`.
+- **Cause:** another command is committing in `.plans`; commands take turns. A long wait usually means a slow git hook.
+- **Fix:** let it wait. After a refusal run the command again, or raise the limit: `git config aapp.lockWait <seconds>`. The lock of a command that is gone is taken over by itself; never delete it by hand.
+
+### `The .plans index is still locked after 5 attempts`
+- **Cause:** git's own `index.lock` exists: your git or an editor is working in `.plans`, or one of them crashed there.
+- **Fix:** close it and run the command again. If no git is running, remove the file git names.
+
+### `Not waited for: this command runs in a git hook of a .plans commit`
+- **Cause:** an `aapp` in your git hook needs a file that another command holds. Waiting could block both.
+- **Fix:** run the hook's command again after the commit.
+
+### `cannot lock ref 'HEAD'` on a `.plans` commit
+- **Cause:** your `pre-commit` or `commit-msg` hook made a commit in `.plans` itself, so git refused the outer one.
+- **Fix:** move that commit to `post-commit` ([example](../reference/04-plugin-and-hook-engine.md#3-lent-locks-p-180)), run `git -C .plans reset -q` to clear what git left staged (no edit is lost), and run the command again.
+
 **Settings on this page:** [Commits & Changelog](../reference/03-configuration-matrix.md#commits--changelog)
 
 ---

@@ -28,7 +28,7 @@ my %DOMAIN = map { $_ => 1 } @DOMAINS;
 
 # This process's leases: identity => { id, domain, token, file, snapshot (the bytes when the lease
 # began, undef when the file did not exist), owner (the PID that took it), lent (a lease lent by a
-# hook's verb), lender }.
+# hook's verb), lender, adopted (a lent file's SHA-256 when this process took the loan) }.
 our %LEASES;
 
 # Usage     : my $list = lease_list('plans')
@@ -95,8 +95,9 @@ sub _clean_hint
 
 # Usage     : if ( started_clean($plans_root, $lease_entry) ) { ... }
 # Purpose   : Whether a leased file held its committed version when its lease was taken: the start hash
-#             on its lock line against HEAD:<origin> in the plans worktree. A file with no committed
-#             version (a new draft) is clean.
+#             on its lock line against HEAD:<origin> in the plans worktree. A lent file is clean too when it
+#             held its committed version when this process took the loan (the lender has just committed it).
+#             A file with no committed version (a new draft) is clean.
 # Returns   : 1 or 0.
 sub started_clean
 {
@@ -110,7 +111,8 @@ sub started_clean
     return 1 if !defined $committed;
     require Digest::SHA;
     require Encode;
-    return Digest::SHA::sha256_hex( Encode::encode( 'UTF-8', $committed ) ) eq ( $line->{start} // '' ) ? 1 : 0;
+    my $hash = Digest::SHA::sha256_hex( Encode::encode( 'UTF-8', $committed ) );
+    return ( grep { $hash eq ( $_ // '' ) } $line->{start}, $entry->{adopted} ) ? 1 : 0;
 }
 
 # Usage     : my $entry = lease_of($file)
@@ -172,6 +174,8 @@ sub lease
         }
     );
     if ( $answer eq 'timeout' ) {
+        my $loan = AAPP::Paths::loan_note();
+        return ( RETURN_FAIL, "[Lock] $file is held by $value. $loan" ) if $loan ne '';
         return ( RETURN_FAIL, "[Lock] $file is held by $value; waited " . AAPP::Paths::lock_wait() . "s. Retry when it finishes, or raise the limit with 'git config aapp.lockWait <seconds>'." );
     }
     if ( $answer ne 'token' ) {
@@ -206,7 +210,8 @@ sub lease_command
 
 # Usage     : lease_recover($file, $stale_line)
 # Purpose   : The recovery of a gone holder's file: restored from its last commit when tracked, removed
-#             when not (made or moved there by that holder).
+#             when not (made or moved there by that holder). The restore writes the plans index, so it runs
+#             under its lock; when it fails, the file stays as it is and the commit gate refuses it.
 # Returns   : undef
 sub lease_recover
 {
@@ -215,8 +220,14 @@ sub lease_recover
     my $name = File::Basename::basename($file);
     my ($tracked) = AAPP::Git::run_git( { dir => $dir }, 'ls-files', '--error-unmatch', '--', $name );
     if ( $tracked == 0 ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "[Lock] $file was left by a command that is gone; restored from its last commit.", 1 );
-        AAPP::Git::run_git( { dir => $dir }, 'restore', '--staged', '--worktree', '--', $name );
+        require AAPP::CommitEngine;
+        my ( $rc, $why ) = AAPP::CommitEngine::with_plans_index(
+            sub {
+                my ($code) = AAPP::Git::run_git( { dir => $dir }, 'restore', '--staged', '--worktree', '--', $name );
+                return $code == 0 ? ( RETURN_OK, '' ) : ( RETURN_FAIL, AAPP::Git::last_error() );
+            }
+        );
+        AAPP::Logger::print_msg( RETURN_WARN, "[Lock] $file was left by a command that is gone; " . ( $rc == RETURN_OK ? 'restored from its last commit.' : "it could not be restored: $why" ), 1 );
     } else {
         AAPP::Logger::print_msg( RETURN_WARN, "[Lock] $file was left by a command that is gone and was never committed; removed.", 1 );
         unlink($file);
@@ -381,7 +392,8 @@ sub adopt_lent
     my $n = 0;
     foreach my $r ( lease_records_parse($json) ) {
         next if $LEASES{ $r->{identity} };
-        $LEASES{ $r->{identity} } = { id => $r->{identity}, domain => $r->{domain}, token => $r->{token}, file => $r->{path}, origin => $r->{path}, snapshot => undef, owner => $r->{lender}, lent => 1, lender => $r->{lender} };
+        $LEASES{ $r->{identity} } = { id => $r->{identity}, domain => $r->{domain}, token => $r->{token}, file => $r->{path}, origin => $r->{path}, snapshot => undef, owner => $r->{lender}, lent => 1, lender => $r->{lender},
+            adopted => AAPP::LockBroker::file_hash( $r->{path} ) };
         $n++;
     }
     return $n;

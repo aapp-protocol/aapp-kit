@@ -187,6 +187,53 @@ sub test_end_restores_and_releases
     return 1;
 }
 
+# Usage     : killed_writer($self)
+# Purpose   : A command that changed the fixture plan and was killed: its change and its lease are left.
+# Returns   : 1
+sub killed_writer
+{
+    my ($self) = @_;
+    my $ready  = "$self->{scratch}/killed-$$-" . ++$self->{counter};
+    my $pid    = $self->kit_start( set_header( 'Base', 'lost' ) . " open(my \$f, '>', '$ready'); close(\$f); sleep 60;", $ready );
+    kill( 'KILL', $pid );
+    waitpid( $pid, 0 );
+    $self->match_or_die( AAPP::Tests::read_text($LEASE_FILE), qr/Base:\*\* lost/, 'the killed command left its change' );
+    return 1;
+}
+
+sub test_recovery_waits_for_index
+{
+    my ($self) = @_;
+    project($self);
+    killed_writer($self);
+    my $hold = sub {
+        my ( $name, $seconds ) = @_;
+        my $ready = "$self->{scratch}/index-$name-$$";
+        return $self->kit_start( "(AAPP::Paths::lock_acquire('plans-index'))[0] == RETURN_OK or die; open(my \$f, '>', '$ready'); close(\$f); sleep $seconds; AAPP::Paths::lock_release('plans-index');", $ready );
+    };
+    my $change = set_header( 'Commits', 'mine' ) . ' ' . AAPP::Tests::plans_commit_code( 'test: mine', 'current/P7-fixture.md' );
+    my $holder = $hold->( 'short', 2 );
+    my $r      = $self->kit_run($change);
+    waitpid( $holder, 0 );
+    $self->eq_or_die( $r->{exit}, 0, 'the file is recovered and the commit lands', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/index lock is held by PID $holder; waiting.*restored from its last commit/s, 'restored after the index lock is let go' );
+    $self->true_or_die( AAPP::Tests::read_text($LEASE_FILE) !~ /Base:\*\* lost/, 'without the lost change' );
+
+    killed_writer($self);
+    $self->ok_cmd( 'git', 'config', 'aapp.lockWait', '0' );
+    my $head = $self->plans_head();
+    $holder = $hold->( 'long', 60 );
+    $r      = $self->kit_run($change);
+    kill( 'KILL', $holder );
+    waitpid( $holder, 0 );
+    $self->true_or_die( $r->{exit} != 0, 'at the limit the commit is refused', $r->{all} );
+    $self->match_or_die( $r->{all}, qr/could not be restored/, 'the warning says so' );
+    $self->match_or_die( $r->{all}, qr/P7-fixture\.md has uncommitted edits/, 'and the gate names the file' );
+    $self->true_or_die( $r->{all} !~ /restored from its last commit/, 'nothing says it was restored', $r->{all} );
+    $self->eq_or_die( $self->plans_head(), $head, 'nothing is committed' );
+    return 1;
+}
+
 sub test_forked_child_leaves_parent_leases
 {
     my ($self) = @_;

@@ -8,6 +8,8 @@ use 5.026;
 use Cwd            ();
 use File::Basename ();
 use File::Path     ();
+use POSIX ();
+use Time::HiRes ();
 use AAPP::Tests    ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/paths.md. Run alone: prove -l t/core/paths.t
@@ -323,6 +325,68 @@ sub test_lock_refusal_names_lock_wait
     $self->eq_or_die( $r->{ret}[0], AAPP::Constants::RETURN_FAIL, 'a held lock is refused at the limit' );
     $self->true_or_die( index( $r->{ret}[1], "raise the limit with 'git config aapp.lockWait <seconds>'" ) >= 0, 'naming aapp.lockWait', $r->{ret}[1] );
     $self->true_or_die( index( $r->{ret}[1], 'limit 0s' ) >= 0, 'with the wait it read', $r->{ret}[1] );
+    return 1;
+}
+
+sub test_lock_first_step
+{
+    my ($self) = @_;
+    my $lock  = held_by( $self, 'test/step', $$ );
+    my $child = fork() // die "cannot fork: $!\n";
+    if ( $child == 0 ) {
+        Time::HiRes::sleep(0.5);
+        File::Path::remove_tree($lock);
+        POSIX::_exit(0);
+    }
+    my $start = Time::HiRes::time();
+    my $r     = $self->lib_call( 'paths', 'lock_acquire', 'test/step', 10, 'Test', undef, 0.2 );
+    my $took  = Time::HiRes::time() - $start;
+    waitpid( $child, 0 );
+    File::Path::remove_tree($lock);
+    $self->eq_or_die( $r->{ret}[0], AAPP::Constants::RETURN_OK, 'the lock is taken once it is let go', $r->{err} );
+    $self->true_or_die( $took < 2, 'a first step of 0.2 seconds takes it soon after', "took ${took}s" );
+    $lock = held_by( $self, 'test/step', $$ );
+    $r = $self->lib_call( 'paths', 'lock_acquire', 'test/step', 1, 'Test' );
+    File::Path::remove_tree($lock);
+    $self->match_or_die( $r->{out} . $r->{err}, qr/waiting 2s \(elapsed 0s\)/, 'without the argument the first step is LOCK_FIRST_STEP' );
+    return 1;
+}
+
+sub test_lock_lent
+{
+    my ($self) = @_;
+    my $name   = 'test/lent';
+    my $lender = getppid();
+    my $lent   = sub { return $self->lib_call( 'paths', 'lock_lent', $name )->{ret}[0] };
+    my $lock   = held_by( $self, $name, $lender );
+    $self->eq_or_die( $lent->(), 0, 'no lender named: not lent' );
+    local $ENV{AAPP_PLANS_INDEX_LENDER} = $lender;
+    $self->eq_or_die( $lent->(), $lender, 'a live lender that holds the lock: lent, by its PID' );
+    held_by( $self, $name, $$ );
+    $self->eq_or_die( $lent->(), 0, 'another process holds it: not lent' );
+    File::Path::remove_tree($lock);
+    $self->eq_or_die( $lent->(), 0, 'released: not lent' );
+    my $gone = fork() // die "cannot fork: $!\n";
+    POSIX::_exit(0) if $gone == 0;
+    waitpid( $gone, 0 );
+    held_by( $self, $name, $gone );
+    $ENV{AAPP_PLANS_INDEX_LENDER} = $gone;
+    $self->eq_or_die( $lent->(), 0, 'the lender is gone: not lent' );
+    held_by( $self, $name, $$ );
+    $ENV{AAPP_PLANS_INDEX_LENDER} = $$;
+    $self->eq_or_die( AAPP::Paths::lock_lent($name), 0, 'its own lock is not lent to a process' );
+    File::Path::remove_tree($lock);
+
+    $ENV{AAPP_PLANS_INDEX_LENDER} = $lender;
+    my $index = held_by( $self, 'plans-index', $lender );
+    my $other = held_by( $self, 'test/other',  $lender );
+    my $wait  = $self->lib_call( { config => { 'aapp.lockWait' => '7' } }, 'paths', 'lock_wait' )->{ret}[0];
+    my $r     = $self->lib_call( 'paths', 'lock_acquire', 'test/other', 600, 'Test', 'aapp.issueFixWait' );
+    File::Path::remove_tree($_) foreach $index, $other;
+    $self->eq_or_die( $wait,        0,                            'while the index lock is lent, no lock is waited for' );
+    $self->eq_or_die( $r->{ret}[0], AAPP::Constants::RETURN_FAIL, 'a held lock is refused, its own limit set or not' );
+    $self->match_or_die( $r->{ret}[1], qr/held by process $lender.*git hook of a \.plans commit/, 'naming the holder and why' );
+    $self->true_or_die( "$r->{out}$r->{err}" !~ /waiting/, 'at once', $r->{err} );
     return 1;
 }
 

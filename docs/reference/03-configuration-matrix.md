@@ -229,8 +229,9 @@ Boolean · default `true` · read by `aapp done`
 
 ### `aapp.lockWait`
 Seconds · default `60` · read by every verb that takes a lock
-- How long any lock of the kit is waited for: a plan file another command holds from its first write to its commit, a landing's `integrate/<branch>` lock, the stash and amendment locks. A non-negative number of seconds; anything else means the default.
+- How long any lock of the kit is waited for: a plan file another command holds from its first write to its commit, a landing's `integrate/<branch>` lock, the stash and amendment locks, and the `.plans` index lock, which lets one command at a time commit in `.plans`. A non-negative number of seconds; anything else means the default.
 - At the limit the verb refuses, naming the holder and this key. The issue lock keeps its own wait, `aapp.issueFixWait` (minutes).
+- An `aapp` in a git hook of a `.plans` commit borrows that commit's locks and waits for no other, whatever this key says ([Lent Locks](04-plugin-and-hook-engine.md#3-lent-locks-p-180)).
 
 ### `aapp.autoRebase`
 Boolean · default `false` · read by `aapp done`

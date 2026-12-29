@@ -2298,10 +2298,10 @@ sub wt_fail
             AAPP::Logger::print_msg( RETURN_WARN, "Could not delete branch '$wt->{branch}'; delete it with 'git branch -D $wt->{branch}'.", 1 );
         }
     }
-    my $plans = AAPP::State::plans_root();
-    my ($unstaged) = AAPP::Git::Index::unstage( [ 'current/' . File::Basename::basename( $wt->{plan_file} ) ], { dir => $plans } );
+    require AAPP::CommitEngine;
+    my ( $unstaged, $u_why ) = AAPP::CommitEngine::plans_unstage( [ 'current/' . File::Basename::basename( $wt->{plan_file} ) ] );
     if ( $unstaged != RETURN_OK ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage the plan in .plans; check 'git -C .plans status'.", 1 );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage the plan in .plans; check 'git -C .plans status'.\n   $u_why", 1 );
     }
     my ( $r_rc, $r_why ) = plan_rollback( $wt->{plan_file}, $wt->{snap} );
     AAPP::Logger::print_msg( RETURN_WARN, $r_why, 1 ) if $r_rc != RETURN_OK;
@@ -3126,7 +3126,8 @@ sub _refresh_lines_add
     my $subject = "group(refresh): $count for $gid, $lines[0]{by} landed";
     ( $rc, $why ) = AAPP::CommitEngine::plans_commit( $subject, "current/$name" ) if $rc == RETURN_OK;
     if ( $rc != RETURN_OK ) {
-        AAPP::Git::Index::unstage( ["current/$name"], { dir => AAPP::State::plans_root() } );
+        my ( $unstaged, $u_why ) = AAPP::CommitEngine::plans_unstage( ["current/$name"] );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage current/$name: $u_why", 1 ) if $unstaged != RETURN_OK;
         my ( $r_rc, $r_why ) = plan_rollback( $gf, $before );
         return $done->( RETURN_FAIL, "Group $gid: $todo\n   $why" . ( $r_rc == RETURN_OK ? '' : "\n   $r_why" ) );
     }
@@ -3943,8 +3944,9 @@ sub plan_restore
             AAPP::Logger::print_msg( RETURN_WARN, $m_why, 1 ) if $m_rc != RETURN_OK;
         }
         rollback_files( $plans, \%snap );
-        my ($unstaged) = AAPP::Git::Index::unstage( \@paths, { dir => $plans } );
-        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage @paths: " . AAPP::Git::last_error(), 1 ) if $unstaged != RETURN_OK;
+        require AAPP::CommitEngine;
+        my ( $unstaged, $u_why ) = AAPP::CommitEngine::plans_unstage( \@paths );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage @paths: $u_why", 1 ) if $unstaged != RETURN_OK;
         return ( RETURN_FAIL, $why );
     };
     my $cf = "$plans/current/$bname";

@@ -394,8 +394,8 @@ sub archive
     my %snap = map { $_ => AAPP::Plan::snapshot("$plans/$_") } grep { -f "$plans/$_" } @keep;
     my $undo = sub {
         my ($why) = @_;
-        my ($unstaged) = AAPP::Git::Index::unstage( [], { dir => $plans } );
-        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage the plans worktree: " . AAPP::Git::last_error(), 1 ) if $unstaged != RETURN_OK;
+        my ( $unstaged, $u_why ) = AAPP::CommitEngine::plans_unstage( [] );
+        AAPP::Logger::print_msg( RETURN_WARN, "Could not unstage the plans worktree: $u_why", 1 ) if $unstaged != RETURN_OK;
         AAPP::Plan::undo_new($done);
         AAPP::Plan::rollback_files( $plans, \%snap );
         AAPP::Plan::sq_restore($sq)       if $sq->{do};
