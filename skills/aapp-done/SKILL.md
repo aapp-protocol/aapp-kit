@@ -17,7 +17,7 @@ Complete the implementation lifecycle and archive a finished blueprint via the a
 > - Archiving requires explicit instruction from the user.
 > - An agent must never unilaterally invoke `aapp done` after finishing commits without presenting verification results and receiving confirmation to archive.
 
-**Plan in a worktree?** Rebase it onto its parent branch first (the branch in its `* **Base:**`; the development branch unless the plan is a group's member): `aapp plan rebase <plan-id>`. Fixes to its files may have landed since it started; resolve any conflict in its own lines, re-run its tests, then archive.
+**Plan in a worktree?** Rebase it onto its parent branch first (the branch in its `* **Base:**`; the development branch unless the plan is a group's member): `aapp plan rebase <plan-id>`. Fixes to its files may have landed since it started; a conflict waits in the worktree: resolve the files it names, `git add` them without committing, and run the command again until it finishes. Then re-run its tests and archive.
 
 Invoke the deterministic archival verb:
 ```bash
@@ -28,6 +28,8 @@ aapp done <id>
 **Amendment landed now:** an approved request with `land-now` (`aapp amend approve <pid> <n> land-now`) lands on its own at `aapp commit request <n> "<msg>"` in its worktree; every other approved request lands with your `done`.
 
 **Group plan:** `aapp done <group>` is the merge of the feature branch into its parent; never merge it by hand. It refuses while a member is open, when a refresh line is open or a section of its `## Architecture & Codemap` changed in the file since its base line (`aapp group refresh <group>` takes the change in), when `.agents/CODEMAP.md` has uncommitted changes, or when the parent does not merge cleanly (a group-caused fix on the feature branch). Then it applies the sections, runs the gate on the feature branch, and merges.
+
+**Uncommitted files warning:** `aapp done` archives the plan but warns of Target Files left uncommitted in `.agents`, or in the checkout of a plan without its own worktree. Report the files it names to the user; a change in `.agents` may be another session's, so never commit it unless you made it.
 
 **Plan with its own worktree:** `aapp done` refuses while that worktree has uncommitted changes.
 - With `aapp.integrate` = `squash`, `ff` or `hook`, the same command also integrates the plan branch into its parent branch (the one in `* **Base:**`) after archiving, and removes the worktree and branch. Every integration check runs first: a refusal (branch not rebased, dirty main checkout, an open issue fix, too many emergency hotfixes) archives nothing. Fix the cause and run `aapp done` again; never merge by hand to get around it.
