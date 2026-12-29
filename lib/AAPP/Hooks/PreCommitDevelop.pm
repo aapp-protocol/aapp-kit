@@ -12,8 +12,9 @@ use AAPP::Paths ();
 
 # Usage     : my $rc = AAPP::Hooks::PreCommitDevelop->run()
 # Purpose   : Master entrypoint for develop-only kit authoring pre-commit gate.
-#             Verifies kit Perl syntax and correspondence between lib/verbs.tsv and documentation / test suites.
-# Returns   : 0 on success, 1 on compilation or correspondence failure.
+#             Verifies the syntax of the kit's Perl and shell files, and correspondence between
+#             lib/verbs.tsv and documentation / test suites.
+# Returns   : 0 on success, 1 on a syntax or correspondence failure.
 sub run
 {
     my ($class) = @_;
@@ -52,7 +53,17 @@ sub run
         }
     }
 
-    # 2. Verb contract correspondence check
+    # 2. The kit's shell files parse
+    foreach my $sf ( grep {/\.(?:sh|bash)$/} @staged ) {
+        # External bash execution required for the kit's shell syntax check
+        my $rc = system( 'bash', '-n', "$root/$sf" );
+        if ( $rc != 0 ) {
+            AAPP::Logger::print_msg( RETURN_FAIL, "Bash Syntax Error in staged kit file: $sf", 0 );
+            return 1;
+        }
+    }
+
+    # 3. Verb contract correspondence check
     my @touched_contracts = grep { m{^(?:lib/verbs\.tsv|lib/docs/verbs/|lib/docs/core/|t/core/|t/verb/)} } @staged;
     return 0 unless @touched_contracts;
 

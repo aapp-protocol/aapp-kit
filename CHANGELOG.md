@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- the pre-commit hook no longer checks the syntax of a project's shell, Python, PHP and `schema/` JSON files; such checks go in the project section of `.githooks/pre-commit` (`P-253`)
 - `aapp companion add` hosts an AAPP repository as a linked worktree under `.workspace/companion/<name>`, known to both repositories; `aapp status` shows companions and parents (`P-260`)
 - the last §3 tick, deviation or review answer of a plan is refused while its Target Files hold uncommitted changes; files in the shared `.agents` only warn, and `aapp done` warns of both (`P-262`)
 - `done` refuses a plan with open §3 tasks; a dropped task is closed by `aapp amend deviation <id> task <n.m>` (`P-261`)

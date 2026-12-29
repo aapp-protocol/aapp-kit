@@ -83,7 +83,7 @@
 │   ├── pre-commit, commit-msg, post-commit, post-rewrite # Hook wrappers git runs: find their AAPP hook beside them, run no git
 │   ├── blast-radius-guard.sh # Layer 1 PreToolUse write-guard Perl entrypoint
 │   ├── aapp-pre-commit    # Layer 2 Authoritative pre-commit Perl entrypoint
-│   ├── aapp-pre-commit-develop # Develop-only contract correspondence hook entrypoint
+│   ├── aapp-pre-commit-develop # Develop-only hook entrypoint: syntax of the kit's Perl and shell files, contract correspondence
 │   ├── aapp-commit-msg    # Commit-msg conciseness & trailer validator Perl entrypoint
 │   ├── aapp-post-commit   # Post-commit Option C staged note attacher Perl entrypoint
 │   ├── aapp-post-rewrite  # Post-rewrite commit SHA mapper Perl entrypoint

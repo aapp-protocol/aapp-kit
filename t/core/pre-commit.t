@@ -452,12 +452,65 @@ sub test_hook_follows_adopter_statuses
     return 1;
 }
 
-sub test_syntax_check_spaced_path
+sub test_project_files_not_parsed
 {
     my ($self) = @_;
-    simple_plan('src/my dir/bad.py');
-    append( 'src/my dir/bad.py', "def bad(: pass\n" );
-    check( $self, 'broken Python in a spaced path', 'BLOCK', 'src/my dir/bad.py' );
+    my %broken = (
+        'src/bad.sh'      => "if then\n",
+        'src/bad.py'      => "def bad(: pass\n",
+        'src/bad.php'     => "<?php function (\n",
+        'schema/bad.json' => "{ \"a\": \n",
+    );
+    foreach my $file ( sort keys %broken ) {
+        simple_plan($file);
+        append( $file, $broken{$file} );
+        check( $self, "a project's broken $file", 'PASS', $file );
+    }
+    return 1;
+}
+
+sub test_project_section_check_refuses
+{
+    my ($self) = @_;
+    $self->git_or_die( 'unset hooksPath', AAPP::Git::Config::config_unset('core.hooksPath') );
+    simple_plan('src/my dir/run.sh');
+    foreach my $hook (qw(aapp-pre-commit pre-commit)) {
+        File::Copy::copy( "$self->{kit}/templates/$hook", ".git/hooks/$hook" ) or die "cannot copy $hook: $!\n";
+        chmod( 0755, ".git/hooks/$hook" ) or die "cannot chmod $hook: $!\n";
+    }
+    append( '.git/hooks/pre-commit', <<'EOF' );
+staged() {
+    local spec="$1"; shift
+    git diff --cached --name-only -z --diff-filter=ACMR -- "$spec" |
+        while IFS= read -r -d '' f; do "$@" "$f" || exit 1; done
+}
+staged '*.sh'  bash -n || exit 1
+EOF
+    foreach my $case ( [ 'broken', "if then\n", 1 ], [ 'valid', "echo ok\n", 0 ] ) {
+        my ( $label, $text, $refused ) = @{$case};
+        File::Path::make_path('src/my dir');
+        AAPP::Tests::write_text( 'src/my dir/run.sh', $text );
+        bump();
+        $self->ok_cmd( 'git', 'add', 'src/my dir/run.sh', 'CHANGELOG.md' );
+        my $r = $self->run_cmd( 'git', 'commit', '-m', "$label script" );
+        $self->eq_or_die( $r->{exit} == 0 ? 0 : 1, $refused, "a $label script in a spaced path, checked by the project section" );
+        $self->match_or_die( $r->{err}, qr{src/my dir/run\.sh.*syntax error}, 'the refusal is the project check' ) if $refused;
+    }
+    return 1;
+}
+
+sub test_develop_hook_checks_shell
+{
+    my ($self) = @_;
+    foreach my $case ( [ 'scripts/my dir/bad.sh', "if then\n", 1 ], [ 'scripts/bad.bash', "if then\n", 1 ], [ 'scripts/good.sh', "echo ok\n", 0 ] ) {
+        my ( $file, $text, $want ) = @{$case};
+        append( $file, $text );
+        $self->ok_cmd( 'git', 'add', $file );
+        my $r = $self->perl_call( {}, 'AAPP::Hooks::PreCommitDevelop', 'run', 'AAPP::Hooks::PreCommitDevelop' );
+        clean($self);
+        $self->eq_or_die( $r->{ret}[0], $want, "the develop hook on $file" );
+        $self->match_or_die( $r->{out} . $r->{err}, qr/Bash Syntax Error in staged kit file: \Q$file\E/, "the refusal of $file" ) if $want;
+    }
     return 1;
 }
 

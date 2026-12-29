@@ -106,8 +106,7 @@ Located at `.githooks/aapp-pre-commit` (invoked directly or via `.githooks/pre-c
 4. **Blast Radius Verification**: Compares all staged files against the union of `### 📂 Target Files` across all active blueprints in `.plans/current/*.md`.
 5. **Concurrent Plan Support**: If two developers or agents work on separate active plans (`plan-a.md` and `plan-b.md`), files declared in *either* plan are permitted.
 6. **Blocked Plan Refusal**: If a plan's status is `🟥 BLOCKED`, commits targeting its files are rejected until the human unblocks the plan.
-7. **Syntax Validation**: Automatically runs syntax verification on staged files (e.g., Python `python3 -m py_compile`, PHP `php -l`, JSON syntax).
-8. **Roadmap Hygiene**: Automatically prunes resolved issues (`✅` or `Resolved`) from `issues_road_map.md` (<5ms), keeping the work queue strictly focused on active items while permanent records remain in `ISSUES.md`.
+7. **Roadmap Hygiene**: Automatically prunes resolved issues (`✅` or `Resolved`) from `issues_road_map.md` (<5ms), keeping the work queue strictly focused on active items while permanent records remain in `ISSUES.md`.
 
 ---
 
@@ -118,7 +117,23 @@ Located at `.githooks/aapp-pre-commit` (invoked directly or via `.githooks/pre-c
 1. **Entry hooks** (`pre-commit`, `commit-msg`, `post-commit`, `post-rewrite`): what Git runs (`core.hooksPath = .githooks`). They find the kit's engines and run them first, then your own checks, which you add below the marked line in `.githooks/pre-commit`.
 2. **Engines** (`aapp-pre-commit`, `aapp-commit-msg`, `aapp-post-commit`, `aapp-post-rewrite`, `blast-radius-guard`): the kit's checks, copied by `aapp init`; they load their logic from the installed kit, which `aapp upgrade` updates. Do not edit them; they are protected paths.
 
-In the kit's own development clone, `aapp develop` adds a third engine, `aapp-pre-commit-develop`, which checks that every verb has a contract and every contract's tests exist ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
+In the kit's own development clone, `aapp develop` adds a third engine, `aapp-pre-commit-develop`, which checks the syntax of the kit's staged Perl and shell files, and that every verb has a contract and every contract's tests exist ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
+
+### Adding your project's language checks
+The kit's hook checks the protocol, never whether your files parse. Checks for your languages go in `.githooks/pre-commit`, below the line `# 2. Project-Specific Checks`; `aapp init` keeps what you write there. Copy this and keep only the lines your project needs:
+```bash
+# Runs a command on each staged file that matches a pattern; stops at the first failure.
+staged() {
+    local spec="$1"; shift
+    git diff --cached --name-only -z --diff-filter=ACMR -- "$spec" |
+        while IFS= read -r -d '' f; do "$@" "$f" || exit 1; done
+}
+staged '*.sh'  bash -n || exit 1
+staged '*.php' php -l  || exit 1
+staged '*.py'  python3 -c 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")' || exit 1
+staged 'schema/*.json' python3 -m json.tool >/dev/null || exit 1
+```
+A failing check refuses the commit. The patterns match in every folder, paths with spaces included, and the script runs in macOS's Bash 3.2. A check whose program is not installed fails too, so list only what every contributor has.
 
 ### Hooks in linked worktrees
 The planning worktrees (`.plans/`, `.agents/`) and plan worktrees (`.workspace/<id>`) are linked worktrees of one repository, so one set of hooks serves them all:

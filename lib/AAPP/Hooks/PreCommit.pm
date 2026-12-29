@@ -21,7 +21,6 @@ use AAPP::Doc::Ledger ();
 use AAPP::Doc::Targets ();
 use AAPP::Implemented ();
 use AAPP::Text ();
-use AAPP::JSON ();
 use AAPP::Logger ();
 use AAPP::Signals ();
 use AAPP::MiniPlan ();
@@ -957,56 +956,6 @@ sub run
                 }
             }
             AAPP::Logger::print_msg( RETURN_OK, "$active_id is active: record this commit with 'aapp commit adopt <sha>' (or commit through 'aapp commit').", 1 );
-        }
-    }
-
-    # Syntax checks (baseline: bash, python, php, json schema)
-    my %has_bin;
-    my $check_bin = sub {
-        my ($bin) = @_;
-        return $has_bin{$bin} if exists $has_bin{$bin};
-        $has_bin{$bin} = ( grep { -x "$_/$bin" } split( /:/, $ENV{PATH} // '' ) ) ? 1 : 0;
-        return $has_bin{$bin};
-    };
-
-    foreach my $f (@staged_files) {
-        next unless -f $f;
-
-        if ( $f =~ /\.(?:sh|bash)$/ ) {
-            # External bash execution required for shell script syntax check
-            my $rc = system( 'bash', '-n', $f );
-            if ( $rc != 0 ) {
-                return AAPP::Logger::hook_refuse("Bash Syntax Error in staged file: $f");
-            }
-        }
-
-        if ( $f =~ /\.py$/ ) {
-            if ( $check_bin->('python3') ) {
-                # External python3 execution required for python script compilation syntax check
-                my $rc = system( 'python3', '-c', 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")', $f );
-                if ( $rc != 0 ) {
-                    return AAPP::Logger::hook_refuse("Python Syntax Error in staged file: $f");
-                }
-            }
-        }
-
-        if ( $f =~ /\.php$/ ) {
-            if ( $check_bin->('php') ) {
-                # External php execution required for PHP linting syntax check
-                my $rc = system( 'php', '-l', $f );
-                if ( $rc != 0 ) {
-                    return AAPP::Logger::hook_refuse("PHP Syntax Error in staged file: $f");
-                }
-            }
-        }
-
-        if ( $f =~ m{^schema/.*\.json$} ) {
-            # In-process JSON schema validation without external python3 process
-            my $txt = _read_text($f);
-            my ( $j_ok, undef ) = defined $txt ? AAPP::JSON::decode($txt) : ( 0, undef );
-            if ( !$j_ok ) {
-                return AAPP::Logger::hook_refuse("Invalid JSON syntax in schema file: $f");
-            }
         }
     }
 
