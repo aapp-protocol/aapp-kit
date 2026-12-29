@@ -11,6 +11,7 @@
 ## 📋 Queued
 ### 🔺 Top
 ### Normal
+- `P-263` Kit File Integrity (queued 2026-12-29)
 ### Low
 - `P-255` Help Terminal Formatting (queued 2026-12-27)
 - `P-256` Upgrade Release Ref (queued 2026-12-27)
