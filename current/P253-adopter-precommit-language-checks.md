@@ -6,7 +6,7 @@
 * **Changelog:** Changed: the pre-commit hook no longer checks the syntax of a project's shell, Python, PHP and `schema/` JSON files; such checks go in the project section of `.githooks/pre-commit`
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -110,6 +110,7 @@ staged 'schema/*.json' python3 -m json.tool >/dev/null || exit 1
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-29:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-12-27:** Plan drafted for #159.
 * **2026-12-28:** Design, tests and targets written; ready for freeze.
