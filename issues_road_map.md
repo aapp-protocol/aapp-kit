@@ -13,6 +13,5 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #354 -> aapp develop run through the installed link is refused: it looks for templates/ and lib/ beside the link, not in the kit the link leads to. (queued 2026-12-29)
 - [ ] #355 -> The setup steps run develop before init, so on a fresh clone the develop-only pre-commit checks are not installed. (queued 2026-12-29)
 ### Low
