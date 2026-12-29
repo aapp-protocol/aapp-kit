@@ -13,5 +13,4 @@
 ## 📋 Queued
 ### 🔺 Urgent
 ### Normal
-- [ ] #355 -> The setup steps run develop before init, so on a fresh clone the develop-only pre-commit checks are not installed. (queued 2026-12-29)
 ### Low
