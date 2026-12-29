@@ -11,6 +11,7 @@ Run: `aapp test hooks`
 - `t/core/hooks.t::test_gate_hook_failure_halts` -> a gate hook exiting 1 halts the step and shows its stderr
 - `t/core/hooks.t::test_notify_hook_failure_warns` -> a notify hook exiting 1 warns and the step proceeds
 - `t/core/hooks.t::test_handler_output_prints_once_encoded` -> a handler's UTF-8 output prints on a UTF-8 STDOUT encoded once
+- `t/core/hooks.t::test_handler_text_is_utf8_both_ways` -> non-ASCII text reaches a handler or plugin as UTF-8 on stdin and in its environment, its answer is read as UTF-8, and so is `AAPP_ACTOR`
 - `t/core/hooks.t::test_exit_two_warns_in_gate_mode` -> a gate hook exiting 2 warns and the step proceeds
 - `t/core/hooks.t::test_watchdog_timeout` -> a hook past its timeout halts the step in gate mode and warns in notify mode
 - `t/core/hooks.t::test_malformed_registry_line_refused` -> a registry line with a sixth field is refused

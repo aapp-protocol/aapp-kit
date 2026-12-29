@@ -6,7 +6,6 @@ use utf8;
 use 5.026;
 
 use Digest::SHA ();
-use Encode ();
 use File::Spec ();
 use File::Path ();
 use File::Basename ();
@@ -39,6 +38,7 @@ sub compute_file_sha256
 
 # Usage     : my ($rc, $stdout, $stderr) = execute_with_watchdog($max_time, $cmd, \@args, $stdin_str, \%env)
 # Purpose   : Executes an external command in a dedicated process group with a timeout watchdog.
+#             Its stdin and environment go out as UTF-8, its output is read as UTF-8.
 #             TODO (Post-Port): Replace scratchfile redirection with an IPC::Open3 based general module.
 # Returns   : ($exit_code, $stdout, $stderr). Exit code is 124 on timeout.
 sub execute_with_watchdog
@@ -60,6 +60,7 @@ sub execute_with_watchdog
     if ( !open( $fh, '>:raw', $in_f ) ) {
         return ( 1, '', "Cannot write input buffer: $!" );
     }
+    utf8::encode($stdin_str);
     print {$fh} $stdin_str;
     close($fh);
 
@@ -76,6 +77,7 @@ sub execute_with_watchdog
 
         foreach my $k ( keys %$env ) {
             if ( defined $env->{$k} ) {
+                utf8::encode( $env->{$k} ) if utf8::is_utf8( $env->{$k} );    # a value of %ENV is bytes already
                 $ENV{$k} = $env->{$k};
             } else {
                 delete $ENV{$k};
@@ -119,6 +121,7 @@ sub execute_with_watchdog
     my $stdout    = -f $out_f ? do { open( my $f, '<:raw', $out_f ); local $/; my $c = <$f>; close($f); $c // '' } : '';
     my $stderr    = -f $err_f ? do { open( my $f, '<:raw', $err_f ); local $/; my $c = <$f>; close($f); $c // '' } : '';
 
+    utf8::decode($_) for $stdout, $stderr;
     unlink( $in_f, $out_f, $err_f );
     return ( $exit_code, $stdout, $stderr );
 }
@@ -157,6 +160,7 @@ sub build_event_envelope
     $data_json = '{}' if !defined $data_json || $data_json eq '';
 
     my $actor     = $ENV{AAPP_ACTOR} // 'developer';
+    utf8::decode($actor);
     my $timestamp = AAPP::JSON::utc_now();
     my $branch = AAPP::Paths::branch_of($root) // 'unknown';
 
@@ -289,10 +293,6 @@ sub dispatch_single_handler
     _log_default() if !$opt->{dry_run};
     my ( $rc, $out, $err ) = execute_with_watchdog( $timeout, $handler_path, [], $payload, \%env );
     AAPP::Lease::leases_back() if defined $locks;
-    # The handler prints UTF-8 bytes: on a handle that encodes UTF-8 itself they are printed decoded,
-    # so they are not encoded twice; bytes that are not UTF-8 show as U+FFFD.
-    $out = Encode::decode( 'UTF-8', $out ) if grep { $_ eq 'utf8' } PerlIO::get_layers(*STDOUT);
-    $err = Encode::decode( 'UTF-8', $err ) if grep { $_ eq 'utf8' } PerlIO::get_layers(*STDERR);
     my $run = { exit => $rc, stderr => $err // '' };
 
     if ( $rc == 0 ) {
@@ -364,6 +364,7 @@ sub _relay
 {
     my ( $out, $err ) = @_;
     my %to = ( out => \*STDOUT, err => \*STDERR );
+    AAPP::Logger::utf8_layer($_) for values %to;
     print { $to{err} } $err if defined $err && $err ne '';
     print { $to{out} } $out if defined $out && $out ne '';
     return 1;

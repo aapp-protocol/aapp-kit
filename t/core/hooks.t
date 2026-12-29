@@ -510,6 +510,18 @@ sub test_handler_output_prints_once_encoded
     return 1;
 }
 
+sub test_handler_text_is_utf8_both_ways
+{
+    my ($self) = @_;
+    repo($self);
+    my $hook = script( 'echo.sh', "#!/bin/sh\ncat > got\nprintf '%s' \"\$V\" >> got\ncat got\n" );
+    my $r    = $self->lib_call( 'hook_dispatcher', 'execute_with_watchdog', 5, $hook, [], 'é →', { V => 'ü' } );
+    $self->eq_or_die( AAPP::Tests::read_text('got') . "|$r->{ret}[1]", 'é →ü|é →ü', 'stdin, environment and answer' );
+    $r = $self->lib_call( { env => { AAPP_ACTOR => "Jos\303\251" } }, 'hook_dispatcher', 'build_event_envelope', 'x', '{}' );
+    $self->match_or_die( $r->{ret}[0], qr/"actor": "José"/, 'the actor, read from the environment' );
+    return 1;
+}
+
 sub test_watchdog_timeout
 {
     my ($self) = @_;
