@@ -105,7 +105,7 @@ The kit does not restrict a plain `git commit`: it asks for no kit lock and meet
   - `test_unstage`: nothing staged returns at once while the lock is held; a staged path is unstaged only after the holder lets go.
 - [ ] Task 1.3: In `t/core/paths.t`, `test_lock_lent`, seen failing first: true for a live lender that holds the lock; false for this process, a dead lender, a released lock and another holder; while lent, `lock_wait` is 0 and a held lock is refused at once, the issue lock included. Then `lock_lent` and the two limits in `lib/AAPP/Paths.pm`, the refusal in `lib/AAPP/Lease.pm`, and the lines in `lib/docs/core/paths.md`.
 - [ ] Task 1.4: `with_plans_index`, `plans_unstage`, the retry helper and the new order of `plans_commit` in `lib/AAPP/CommitEngine.pm`; `PLANS_INDEX_FIRST_STEP` in `lib/AAPP/Constants.pm`.
-- [ ] Task 1.5: The loan in `lib/AAPP/CommitEngine.pm`, its tests in `t/core/commit_engine.t`, each seen failing first:
+- [-] Task 1.5: The loan in `lib/AAPP/CommitEngine.pm`, its tests in `t/core/commit_engine.t`, each seen failing first: (DEV-1)
   - `test_post_commit_hook_borrows`: a `post-commit` hook in `.plans` runs an `aapp` that commits another file, and one that commits the file being committed; all commits land without a wait, and the lock is free afterwards.
   - `test_borrower_keeps_lock`: while the hook runs, after its `aapp` has ended, a third command still waits.
   - `test_background_child_queues`: a command the hook leaves in the background, starting its commit after the outer one ended, takes the lock as its own; held by another, it waits.
@@ -170,6 +170,9 @@ The kit does not restrict a plain `git commit`: it asks for no kit lock and meet
 - [ ] `lib/AAPP/Runner/Init.pm` -> Setup commits several worktrees and only warns when one fails.
 - [ ] `lib/AAPP/Sync.pm` -> A pull or push would hold the lock over the network; git's own lock guards it.
 - [ ] `lib/AAPP/Runner/Release.pm` -> Its restore of the `.plans` checkout is part of a release's undo, run alone.
+
+### Amendments
+- **DEV-1** 2026-12-29 · a commit made in a pre-commit hook leaves the hook's file staged once git refuses the outer commit; that is git's doing, so it is documented with its fix (git -C .plans reset -q), not cleaned by the kit
 
 ---
 
