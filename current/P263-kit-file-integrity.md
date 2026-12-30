@@ -160,16 +160,16 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 ### Phase 3: System install
 - [x] Task 3.1: System paths and the search order in `AAPP::Paths`, `aapp` and the hook engines; the test sandbox sets `AAPP_SYSTEM_PREFIX`. Tests: `test_system_kit_first`, `test_hooks_find_system_kit`, `test_system_install_known`, `test_commit_finds_system_aapp`.
 - [x] Task 3.2: `AAPP::SystemInstall`: the caller, the checks, the `aapp` user, the three steps, the user switch. Tests: `test_sudo_caller`, `test_system_place_checks`, `test_system_user_by_os`, `test_switch_user`, `test_steps_and_failure`, `test_new_folder_checked`.
-- [ ] Task 3.3: `install`, `upgrade`, `uninstall`, `develop`, the word `system`, the refusal under `sudo`, and what root reads. Tests: `test_system_install`, `test_system_word`, `test_system_kit_needs_sudo`, `test_root_reads_system_file_only`, `test_develop_refuses_with_system_kit`, `test_commands_refuse_under_sudo`.
-- [ ] Task 3.4: The log's folder, file and group. Tests: `test_system_log_made`, `test_uninstall_keeps_logs`.
-- [ ] Task 3.5: Where the log goes on each install; the sample's own file. Tests: `test_log_place_by_install`, `test_log_refuses_link`.
-- [ ] Task 3.6: The line and the lock; the tests that read the log follow. Tests: `test_log_line_fields`, `test_repository_name`, `test_log_two_writers`.
+- [x] Task 3.3: `install`, `upgrade`, `uninstall`, `develop`, the word `system`, the refusal under `sudo`, and what root reads. Tests: `test_system_install`, `test_system_word`, `test_system_kit_needs_sudo`, `test_root_reads_system_file_only`, `test_develop_refuses_with_system_kit`, `test_commands_refuse_under_sudo`.
+- [x] Task 3.4: The log's folder, file and group. Tests: `test_system_log_made`, `test_uninstall_keeps_logs`.
+- [x] Task 3.5: Where the log goes on each install; the sample's own file. Tests: `test_log_place_by_install`, `test_log_refuses_link`.
+- [x] Task 3.6: The line and the lock; the tests that read the log follow. Tests: `test_log_line_fields`, `test_repository_name`, `test_log_two_writers`.
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Update the documents in Target Files.
-- [ ] Task 4.2: In a throwaway container with `sudo`: install, init as the user, an edit through a link refused, a commit runs the hooks, a failed upgrade keeps the old kit, upgrade, uninstall; step 2 cannot regain root. The same with `system` as root without `sudo`. A project's `aapp.logFile` is not written by `sudo aapp upgrade`. Two users of the group log into the one file; a user outside it gets the warning.
+- [x] Task 4.1: Update the documents in Target Files.
+- [x] Task 4.2: In a throwaway container with `sudo`: install, init as the user, an edit through a link refused, a commit runs the hooks, a failed upgrade keeps the old kit, upgrade, uninstall; step 2 cannot regain root. The same with `system` as root without `sudo`. A project's `aapp.logFile` is not written by `sudo aapp upgrade`. Two users of the group log into the one file; a user outside it gets the warning.
 - [ ] Task 4.3: The full suite passes (`aapp test`).
-- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ### Required Tests
 *The suite never runs as root: the owner change, the user lookup and the user switch are passed in, so a test records the calls. Task 4.2 covers the real ones.*
