@@ -154,8 +154,8 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 
 ### Phase 2: Links
 - [x] Task 2.1: Check first that Claude and Antigravity load a skill whose folder is a link out of the project; a tool that does not is reported before going on.
-- [ ] Task 2.2: `init` links the engines and skills, ignores them and takes the old copies out of git. No test writes through a link into the kit under test. Tests: `test_untrack_recursive`, `test_init_links_kit_files`, `test_init_replaces_copies_by_links`; `test_skills_installed_and_bridged` no longer writes into a kit skill.
-- [ ] Task 2.3: The status line. Test: `test_status_names_wrong_links`.
+- [x] Task 2.2: `init` links the engines and skills, ignores them and takes the old copies out of git. No test writes through a link into the kit under test. Tests: `test_untrack_recursive`, `test_init_links_kit_files`, `test_init_replaces_copies_by_links`; `test_skills_installed_and_bridged` no longer writes into a kit skill.
+- [x] Task 2.3: The status line. Test: `test_status_names_wrong_links`.
 
 ### Phase 3: System install
 - [ ] Task 3.1: System paths and the search order in `AAPP::Paths`, `aapp` and the hook engines; the test sandbox sets `AAPP_SYSTEM_PREFIX`. Tests: `test_system_kit_first`, `test_hooks_find_system_kit`, `test_system_install_known`, `test_commit_finds_system_aapp`.
