@@ -81,11 +81,12 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - The script's hash is compared before each run, as today: a changed script does not run until it is registered again, and the step is refused. With a `local` hook the step goes on: a warning names the script and the `hooks add` line.
 - **In the log** the event of each hook names its `mode` (`gate`, `notify`, `local`). A hook that did not run has `called` 0 and says why in `skip_reason`: `sha_mismatch`, `missing`, `not_executable`, or `local_disabled` for `aapp.allowLocalHooks`.
 - The registry is the only source of hooks: `aapp.hook.<event>` is dropped on every install, from git config and from the keys of a `main.conf`. `aapp.hookTimeout` goes with it, since the timeout is part of the registration.
-- **`aapp.allowLocalHooks`** (default `true`) decides whether `local` hooks run. On a system install only the system `main.conf` sets it; on a home install git config or a `main.conf`. With `false` they stay registered and do not run, `aapp hooks list` says so, and `hooks add … local` refuses, naming the setting. The team's hooks are not affected.
+- **`aapp.allowLocalHooks`** (default `true`, in `AAPP::Constants`) decides whether `local` hooks run. On a system install only the system `main.conf` sets it; on a home install git config or a `main.conf`. With `false` they stay registered and do not run, `aapp hooks list` says so, and `hooks add … local` refuses, naming the setting. The team's hooks are not affected.
 - `init` seeds `aapp.syncStrategy` from this machine's registry only.
 
 ### 2.5 The write guard
 - Edit tools are refused in the kit's settings folders, the user's and the system's, before the allowlist is read: it lets them into `~/.config` today.
+- The list of the kit's own files (`AAPP::KitFiles`) names no hook registry any more; its rule for `aapp-*` folders stays, for the plugins.
 
 ### 2.6 What it does not stop
 - On a home install an agent with a shell can write the registry; the write guard refuses its edit tools.
@@ -112,7 +113,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - [ ] Task 3.1: The team's registry at a step. Test: `test_team_hook_not_registered`.
 - [ ] Task 3.2: The checks in the pull and the push step, and the line in `status`. Tests: `test_pull_names_registry_changes`, `test_push_names_changed_hooks`, `test_status_names_registry_difference`.
 - [ ] Task 3.3: Hooks from git config go, with `aapp.hookTimeout`; `local` hooks and `aapp.allowLocalHooks`. Tests: `test_local_hooks`, `test_hook_event_mode_and_reason`, `test_allow_local_hooks_place`; `test_local_config_hooks` goes.
-- [ ] Task 3.4: The write guard. Test: `test_settings_folders_refused`.
+- [ ] Task 3.4: The write guard; the list of the kit's own files. Tests: `test_settings_folders_refused`, `test_kit_files_list` (altered).
 - [ ] Task 3.5: `init` ships and seeds no hooks folder below the skills; its lines for the old one go, and what the tests hold of it.
 
 ### Phase 4: Verification & Documentation
@@ -140,6 +141,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - `t/core/hooks.t::test_local_hooks` (new): a `local` hook runs, and its failure stops nothing; a changed or missing script does not run, gives a warning and stops nothing; with `aapp.allowLocalHooks` `false` it does not run, the list says so, and the team's hooks run.
 - `t/core/event_telemetry.t::test_hook_event_mode_and_reason` (new): the mode of each kind, the exit code of a failed `local` hook, and each reason of a hook that did not run.
 - `t/core/write-guard.t::test_settings_folders_refused` (new): inside and outside a repository; another file in `~/.config` is allowed as today.
+- `t/core/kit_files.t::test_kit_files_list` (altered): the example of a project's `aapp-*` folder is a plugin, not the registry.
 
 ---
 
@@ -167,6 +169,10 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - [ ] `lib/AAPP/Tests.pm` -> the test helper.
 - [ ] `templates/skills/aapp-hooks/` -> removed.
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> the settings folders.
+- [ ] `lib/AAPP/KitFiles.pm` -> its comment on the registry goes.
+- [ ] `lib/AAPP/Constants.pm` -> the default of `aapp.allowLocalHooks`.
+- [ ] `t/core/kit_files.t` -> test above.
+- [ ] `lib/docs/core/kit_files.md` -> no hook registry on the list.
 - [ ] `t/core/write-guard.t` -> test above.
 - [ ] `lib/docs/core/write-guard.md` -> test contract.
 - [ ] `lib/verbs.tsv` -> the words of `hooks`.
@@ -210,6 +216,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - [ ] `CHEATSHEET.md` -> the registry's place and the commands.
 - [ ] `ARCHITECTURE.md` -> the registry's place and the commands.
 - [ ] `.agents/CODEMAP.md` -> the registry's place and the commands.
+- [ ] `docs/concepts/01-worktree-architecture.md` -> the registry's place.
 - [ ] `docs/concepts/04-security-and-threat-model.md` -> the registry's place and the commands.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> the registry's place and the commands.
 - [ ] `docs/reference/03-configuration-matrix.md` -> the registry's place and the commands.
@@ -241,6 +248,7 @@ Shares files with P-263 and P-268: not in development at the same time.
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-30:** Target Files completed: the list of the kit's own files, `Constants`, the worktree page.
 * **2026-12-30:** A changed `local` script stops nothing; hook events name the mode and why a hook did not run.
 * **2026-12-30:** `hooks add` commits a script in `.agents` with its line; `on-pickup` takes a `local` hook.
 * **2026-12-29:** Hooks from git config dropped on every install; `hooks add … local` for a person's own, `aapp.allowLocalHooks` in the system `main.conf`.
