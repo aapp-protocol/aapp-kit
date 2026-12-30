@@ -118,24 +118,24 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up. A task given up is closed by a deviation (`aapp amend deviation <id> task <n.m> "<reason>"`, written `[-]`); `aapp done` refuses open tasks.*
 
 ### Phase 1: The registry
-- [ ] Task 1.1: `registry_file` and the one reader; every reader uses them. Tests: `test_registry_place`, `test_registry_readers`.
-- [ ] Task 1.2: The test helper `AAPP::Tests` registers through them; the suites that write the old path follow.
+- [x] Task 1.1: `registry_file` and the one reader; every reader uses them. Tests: `test_registry_place`, `test_registry_readers`.
+- [x] Task 1.2: The test helper `AAPP::Tests` registers through them; the suites that write the old path follow.
 
 ### Phase 2: Commands
-- [ ] Task 2.1: `hooks add` and `hooks remove`; `hooks hash` goes. Tests: `test_hooks_add`, `test_hooks_add_local`, `test_hooks_remove`, `test_hooks_add_from_team`.
-- [ ] Task 2.2: On a system install: root, the `hooks` folder, the project's owner, the two processes. Tests: `test_hooks_add_on_system_install`, `test_system_hooks_folder`.
+- [x] Task 2.1: `hooks add` and `hooks remove`; `hooks hash` goes. Tests: `test_hooks_add`, `test_hooks_add_local`, `test_hooks_remove`, `test_hooks_add_from_team`.
+- [x] Task 2.2: On a system install: root, the `hooks` folder, the project's owner, the two processes. Tests: `test_hooks_add_on_system_install`, `test_system_hooks_folder`.
 
 ### Phase 3: Running
-- [ ] Task 3.1: The team's registry at a step. Test: `test_team_hook_not_registered`.
-- [ ] Task 3.2: The checks in the pull and the push step, and the line in `status`. Tests: `test_pull_names_registry_changes`, `test_push_names_changed_hooks`, `test_status_names_registry_difference`.
-- [ ] Task 3.3: Hooks from git config go, with `aapp.hookTimeout`; `local` hooks and `aapp.allowLocalHooks`. Tests: `test_local_hooks`, `test_hook_event_mode_and_reason`, `test_allow_local_hooks_place`; `test_local_config_hooks` goes.
-- [ ] Task 3.4: The write guard; the list of the kit's own files. Tests: `test_settings_folders_refused`, `test_kit_files_list` (altered).
-- [ ] Task 3.5: `init` ships and seeds no hooks folder below the skills; its lines for the old one go, and what the tests hold of it.
+- [x] Task 3.1: The team's registry at a step. Test: `test_team_hook_not_registered`.
+- [x] Task 3.2: The checks in the pull and the push step, and the line in `status`. Tests: `test_pull_names_registry_changes`, `test_push_names_changed_hooks`, `test_status_names_registry_difference`.
+- [x] Task 3.3: Hooks from git config go, with `aapp.hookTimeout`; `local` hooks and `aapp.allowLocalHooks`. Tests: `test_local_hooks`, `test_hook_event_mode_and_reason`, `test_allow_local_hooks_place`; `test_local_config_hooks` goes.
+- [x] Task 3.4: The write guard; the list of the kit's own files. Tests: `test_settings_folders_refused`, `test_kit_files_list` (altered).
+- [x] Task 3.5: `init` ships and seeds no hooks folder below the skills; its lines for the old one go, and what the tests hold of it.
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Update the documents in Target Files.
+- [x] Task 4.1: Update the documents in Target Files.
 - [ ] Task 4.2: In a throwaway container with `sudo`: add, run, change the script (refused), add again, remove; the file belongs to `aapp` and the user cannot write it, and what is committed in `.agents` belongs to the user. The same as root without `sudo`.
-- [ ] Task 4.3: The full suite passes (`aapp test`).
+- [x] Task 4.3: The full suite passes (`aapp test`).
 - [ ] Task 4.4: Before this plan's own `done`, whose test gate is one of them: the developer registers this repository's hooks (`test-gate.sh`, `kit-on-release.sh`) again and deletes the old registry folder and `aapp.hook.on-release` in git config.
 - [ ] Task 4.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
