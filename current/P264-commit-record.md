@@ -6,7 +6,7 @@
 * **Changelog:** Added: the kit records the hash of every commit that passed its checks; `aapp done` checks the plan's hashes and the landing hash, so a commit made with `--no-verify` or other hooks is found
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -182,6 +182,7 @@ Shares files with P-265 and P-268: not in development at the same time.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-30:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-12-30:** Checked against the landed P-263: `adopt … plan <id>` takes an implemented plan and one bound elsewhere; only `post-commit` starts the record.
 * **2026-12-30:** `adopt … plan <id>` for archived plans and groups; `flock` on the record file.
