@@ -9,7 +9,7 @@
 * **Status:** ⚡ In Development
 * **Base:** `1d268ee3` (develop)
 * **Worktree:** .workspace/P265 (plan/P265-hook-registry)
-* **Commits:** none
+* **Commits:** `3928c5c4`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
