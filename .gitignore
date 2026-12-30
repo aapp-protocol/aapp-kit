@@ -1,2 +1,17 @@
 # Local worktree hook dispatcher symlink
 .githooks
+
+# Links to the installed kit, made by 'aapp init' on each machine
+/skills/aapp-digest
+/skills/aapp-done
+/skills/aapp-fix
+/skills/aapp-freeze
+/skills/aapp-pause
+/skills/aapp-plan
+/skills/aapp-release
+/skills/aapp-review
+/skills/aapp-start
+/skills/aapp-status
+/skills/aapp-tdd
+/skills/aapp
+/skills/plan

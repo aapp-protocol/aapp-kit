@@ -75,6 +75,10 @@ When executing an active plan (`⚡ In Development`), autonomous agents should u
 ### 📜 Worktree Commit & Plan Lifecycle Conventions
 Commits in the `.plans/` worktree are written by the verbs, each with its lifecycle prefix, so `git log` stays a searchable audit trail. Commits you make yourself in the `.agents/` or `.githooks/` worktrees use the last two prefixes:
 
+Two rules for commits in `.plans/`:
+- **They queue by themselves.** A command that says the `.plans index lock` is held is waiting its turn: let it wait. When it is refused at the limit, run it again. Never delete an `index.lock` or an `aapp_*.lock` by hand.
+- **In a git hook of a `.plans` commit**, run `aapp` from `post-commit`, never from `pre-commit` or `commit-msg`: it borrows the committing command's lock and commits at once. A commit made in `pre-commit` makes git refuse the outer commit. Details: `aapp help hooks full`.
+
 | Scope | Prefix | Written by / Example |
 | :--- | :--- | :--- |
 | **Plan Draft** | `plan(draft):` | `aapp plan draft` |
