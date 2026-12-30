@@ -71,4 +71,3 @@
 | #352 | `Medium` | `CORE` | 2026-12-29 | `lib/AAPP/Runner/Issue/Close.pm`, `lib/AAPP/MiniPlan.pm` | aapp issue close run inside the fix's own worktree lands the fix and removes that worktree, then fails with 'Archive not found': the issue stays open with its mini plan and branch left behind |  | 🟡 `Incubated` |  |
 | #357 | `Low` | `CORE` | 2026-12-29 | `lib/AAPP/Hooks/PreCommitDevelop.pm` | in a plan worktree the develop hook's contract check fails when the main checkout's aapp commits: AAPP_BASE names that checkout ('No contract names a test of …'); ./aapp commit works |  | 🟡 `Incubated` |  |
 | #358 | `Medium` | `CORE` | 2026-12-30 | `lib/AAPP/Git.pm` | aapp init fails in a repository whose path holds an accented letter ('Could not resolve physical path for REPO_ROOT') |  | 🟡 `Incubated` |  |
-| #359 | `Low` | `CORE` | 2026-12-30 | `t/verb/status.t` | t/verb/status.t run alone as its header says (perl -Ilib) fails 5 tests; prove -l passes |  | 🟡 `Incubated` |  |
