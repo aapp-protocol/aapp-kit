@@ -97,6 +97,7 @@
 ### ✍️ Commit Message, Post-Commit & Post-Rewrite Hooks (`lib/AAPP/Hooks/CommitMsg.pm`, `PostCommit.pm`, `PostRewrite.pm`)
 * `templates/aapp-commit-msg`: Enforces subject/line/body conciseness limits and validates `AI-*` semantic trailers via `AAPP::Attribution`.
 * `templates/aapp-post-commit`: Reports an unsigned new commit while `aapp.requireGpgSigning` is on (`AAPP::Signing`, P-148), then attaches staged notes (`aapp_pending_note.<sha256>`) to `refs/notes/commits` and `refs/notes/ai`.
+* **`lib/AAPP/CommitRecord.pm`:** The one record of the commits that passed the kit's checks in this clone (`aapp-commits` in the common git dir) and the mark of the commit under way: the hooks write them (`mark_checked`, `mark_tree`, `mark_take`, `start`, `add`, `carry`), the kit's own hookless commits record themselves (`record_step`), `done`, `issue close`, `commit adopt` and `status` ask `missing` (a plan's: `AAPP::Plan::unrecorded_commits`). Contract `lib/docs/core/commit_record.md`.
 * `templates/aapp-post-rewrite`: Updates the bound plan's `* **Commits:**` SHAs after `git rebase` or `git commit --amend` and commits via `AAPP::CommitEngine::plans_commit`.
 
 ---
