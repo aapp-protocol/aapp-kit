@@ -2,3 +2,4 @@
 # Written by 'aapp hooks add <path> event <event>' and 'aapp hooks remove <path> event <event>'.
 # event<TAB>path<TAB>sha256:<hash><TAB>timeout<TAB>mode
 pre-done	.agents/hooks/test-gate.sh	sha256:17b18c56cb6cdafaf5c6423a678cbc14cd4f5c4a3ade5be4b276b7ec150f938d	900	gate
+on-release	scripts/kit-on-release.sh	sha256:b669c8f226441906f9df5666070fdb1be2581d9c3f1d5e619495bf393fa5e616	10	gate
