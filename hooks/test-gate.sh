@@ -9,7 +9,7 @@
 # Setup:
 #   cp examples/hooks/test-gate.sh.sample .agents/hooks/test-gate.sh
 #   set TEST_CMD below, then register (timeout covers the whole suite):
-#   aapp hook-hash .agents/hooks/test-gate.sh pre-done 900 gate
+#   aapp hooks add .agents/hooks/test-gate.sh event pre-done timeout 900
 #
 # DOCS_PATHS (optional) lets a plan that changed documentation only run the
 # shorter DOCS_TEST_CMD instead (link and path checks, say). Patterns, space
