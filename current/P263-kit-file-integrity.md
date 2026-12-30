@@ -158,7 +158,7 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 - [x] Task 2.3: The status line. Test: `test_status_names_wrong_links`.
 
 ### Phase 3: System install
-- [ ] Task 3.1: System paths and the search order in `AAPP::Paths`, `aapp` and the hook engines; the test sandbox sets `AAPP_SYSTEM_PREFIX`. Tests: `test_system_kit_first`, `test_hooks_find_system_kit`, `test_system_install_known`, `test_commit_finds_system_aapp`.
+- [x] Task 3.1: System paths and the search order in `AAPP::Paths`, `aapp` and the hook engines; the test sandbox sets `AAPP_SYSTEM_PREFIX`. Tests: `test_system_kit_first`, `test_hooks_find_system_kit`, `test_system_install_known`, `test_commit_finds_system_aapp`.
 - [ ] Task 3.2: `AAPP::SystemInstall`: the caller, the checks, the `aapp` user, the three steps, the user switch. Tests: `test_sudo_caller`, `test_system_place_checks`, `test_system_user_by_os`, `test_switch_user`, `test_steps_and_failure`, `test_new_folder_checked`.
 - [ ] Task 3.3: `install`, `upgrade`, `uninstall`, `develop`, the word `system`, the refusal under `sudo`, and what root reads. Tests: `test_system_install`, `test_system_word`, `test_system_kit_needs_sudo`, `test_root_reads_system_file_only`, `test_develop_refuses_with_system_kit`, `test_commands_refuse_under_sudo`.
 - [ ] Task 3.4: The log's folder, file and group. Tests: `test_system_log_made`, `test_uninstall_keeps_logs`.
