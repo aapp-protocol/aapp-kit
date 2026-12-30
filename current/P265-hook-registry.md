@@ -78,7 +78,8 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - A hook registered here runs whether or not the team's registry names it, so removing a line there switches nothing off.
 
 ### 2.4 Running
-- The script's hash is compared before each run, as today: a changed script is refused until it is registered again.
+- The script's hash is compared before each run, as today: a changed script does not run until it is registered again, and the step is refused. With a `local` hook the step goes on: a warning names the script and the `hooks add` line.
+- **In the log** the event of each hook names its `mode` (`gate`, `notify`, `local`). A hook that did not run has `called` 0 and says why in `skip_reason`: `sha_mismatch`, `missing`, `not_executable`, or `local_disabled` for `aapp.allowLocalHooks`.
 - The registry is the only source of hooks: `aapp.hook.<event>` is dropped on every install, from git config and from the keys of a `main.conf`. `aapp.hookTimeout` goes with it, since the timeout is part of the registration.
 - **`aapp.allowLocalHooks`** (default `true`) decides whether `local` hooks run. On a system install only the system `main.conf` sets it; on a home install git config or a `main.conf`. With `false` they stay registered and do not run, `aapp hooks list` says so, and `hooks add … local` refuses, naming the setting. The team's hooks are not affected.
 - `init` seeds `aapp.syncStrategy` from this machine's registry only.
@@ -110,7 +111,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 ### Phase 3: Running
 - [ ] Task 3.1: The team's registry at a step. Test: `test_team_hook_not_registered`.
 - [ ] Task 3.2: The checks in the pull and the push step, and the line in `status`. Tests: `test_pull_names_registry_changes`, `test_push_names_changed_hooks`, `test_status_names_registry_difference`.
-- [ ] Task 3.3: Hooks from git config go, with `aapp.hookTimeout`; `local` hooks and `aapp.allowLocalHooks`. Tests: `test_local_hooks`, `test_allow_local_hooks_place`; `test_local_config_hooks` goes.
+- [ ] Task 3.3: Hooks from git config go, with `aapp.hookTimeout`; `local` hooks and `aapp.allowLocalHooks`. Tests: `test_local_hooks`, `test_hook_event_mode_and_reason`, `test_allow_local_hooks_place`; `test_local_config_hooks` goes.
 - [ ] Task 3.4: The write guard. Test: `test_settings_folders_refused`.
 - [ ] Task 3.5: `init` ships and seeds no hooks folder below the skills; its lines for the old one go, and what the tests hold of it.
 
@@ -136,7 +137,8 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - `t/core/sync.t::test_pull_names_registry_changes` (new): after `pull`, and once only after `sync`, a new, a changed and a removed hook are each named with the command; the machine's registry is as it was; nothing is printed when they agree, or for a `local` hook. The same from a second remote, named in the output, and through an `on-sync` handler.
 - `t/core/sync.t::test_push_names_changed_hooks` (new): a changed script not registered again, and a registry line added by a commit to be pushed, are each named and the push succeeds; nothing is printed when no hook changed, for a hook `sync` has just pulled, or when `.agents` is not synced; a first push names every hook.
 - `t/verb/status.t::test_status_names_registry_difference` (new).
-- `t/core/hooks.t::test_local_hooks` (new): a `local` hook runs, and its failure stops nothing; a changed script does not run; with `aapp.allowLocalHooks` `false` it does not run, the list says so, and the team's hooks run.
+- `t/core/hooks.t::test_local_hooks` (new): a `local` hook runs, and its failure stops nothing; a changed or missing script does not run, gives a warning and stops nothing; with `aapp.allowLocalHooks` `false` it does not run, the list says so, and the team's hooks run.
+- `t/core/event_telemetry.t::test_hook_event_mode_and_reason` (new): the mode of each kind, the exit code of a failed `local` hook, and each reason of a hook that did not run.
 - `t/core/write-guard.t::test_settings_folders_refused` (new): inside and outside a repository; another file in `~/.config` is allowed as today.
 
 ---
@@ -184,7 +186,8 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - [ ] `t/actions/E1.pm` -> the registry's place in its fixtures.
 - [ ] `t/actions/E3.pm` -> the registry's place in its fixtures.
 - [ ] `t/actions/E6.pm` -> the registry's place in its fixtures.
-- [ ] `t/core/event_telemetry.t` -> the registry's place in its fixtures.
+- [ ] `t/core/event_telemetry.t` -> test above; the registry's place in its fixtures.
+- [ ] `lib/docs/core/event_telemetry.md` -> test contract.
 - [ ] `t/core/kit_release_hook.t` -> registers its hook.
 - [ ] `t/core/integrate.t` -> the registry's place in its fixtures.
 - [ ] `t/core/release.t` -> the registry's place in its fixtures.
@@ -213,7 +216,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - [ ] `docs/reference/04-plugin-and-hook-engine.md` -> the registry's place and the commands.
 - [ ] `docs/reference/08-output-json.md` -> the `hooks` documents.
 - [ ] `docs/reference/15-configuration-hierarchy.md` -> no `aapp.hook.<event>`, its example included; `aapp.allowLocalHooks`.
-- [ ] `docs/reference/09-event-telemetry.md` -> the registry's place and the commands.
+- [ ] `docs/reference/09-event-telemetry.md` -> the registry's place and the commands; `mode` and `skip_reason`.
 - [ ] `docs/reference/14-agent-skills-and-slash-commands.md` -> the registry's place and the commands.
 - [ ] `docs/recipes/getting-started/adopt-existing-repo.md` -> the registry's place and the commands.
 - [ ] `docs/recipes/integrations/github-actions-ci.md` -> the registry's place and the commands.
@@ -238,6 +241,7 @@ Shares files with P-263 and P-268: not in development at the same time.
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-30:** A changed `local` script stops nothing; hook events name the mode and why a hook did not run.
 * **2026-12-30:** `hooks add` commits a script in `.agents` with its line; `on-pickup` takes a `local` hook.
 * **2026-12-29:** Hooks from git config dropped on every install; `hooks add … local` for a person's own, `aapp.allowLocalHooks` in the system `main.conf`.
 * **2026-12-29:** Second review carried in: root without a caller, the project's owner, the `hooks` folder on upgrade, no hooks in `main.conf`, nothing left of the old registry.
