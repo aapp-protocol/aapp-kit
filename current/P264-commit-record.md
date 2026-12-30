@@ -6,7 +6,7 @@
 * **Changelog:** Added: the kit records the hash of every commit that passed its checks; `aapp done` checks the plan's hashes and the landing hash, so a commit made with `--no-verify` or other hooks is found
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `e693830b` (develop)
 * **Worktree:** .workspace/P264 (plan/P264-commit-record)
 * **Commits:** `f00784ed`
@@ -108,19 +108,19 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up. A task given up is closed by a deviation (`aapp amend deviation <id> task <n.m> "<reason>"`, written `[-]`); `aapp done` refuses open tasks.*
 
 ### Phase 1: The record
-- [ ] Task 1.1: `AAPP::CommitRecord` and `AAPP::Git::Index::write_tree`. Tests: `test_record_add_and_missing`, `test_write_tree`.
-- [ ] Task 1.2: The four hooks. Tests: `test_checked_commit_recorded`, `test_skipped_checks_not_recorded`, `test_rewrite_carries_record`.
-- [ ] Task 1.3: List every commit the kit makes without hooks on a code branch; each records itself. Test: `test_kit_commits_recorded`.
+- [x] Task 1.1: `AAPP::CommitRecord` and `AAPP::Git::Index::write_tree`. Tests: `test_record_add_and_missing`, `test_write_tree`.
+- [x] Task 1.2: The four hooks. Tests: `test_checked_commit_recorded`, `test_skipped_checks_not_recorded`, `test_rewrite_carries_record`.
+- [x] Task 1.3: List every commit the kit makes without hooks on a code branch; each records itself. Test: `test_kit_commits_recorded`.
 
 ### Phase 2: Looking back
-- [ ] Task 2.1: `adopt` checks and records. Tests: `test_merge_own_files`, `test_adopt_checks_unrecorded`.
-- [ ] Task 2.2: `done`: the plan's hashes, then the landing hash. Tests: `test_done_refuses_unrecorded`, `test_done_checks_landing`, `test_done_checks_later_landing`, `test_group_done_refuses_unrecorded`.
-- [ ] Task 2.3: The status line. Test: `test_status_names_unrecorded`.
+- [x] Task 2.1: `adopt` checks and records. Tests: `test_merge_own_files`, `test_adopt_checks_unrecorded`.
+- [x] Task 2.2: `done`: the plan's hashes, then the landing hash. Tests: `test_done_refuses_unrecorded`, `test_done_checks_landing`, `test_done_checks_later_landing`, `test_group_done_refuses_unrecorded`.
+- [x] Task 2.3: The status line. Test: `test_status_names_unrecorded`.
 
 ### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Update the documents in Target Files.
-- [ ] Task 3.2: The full suite passes (`aapp test`); the time a commit takes before and after is noted in the Change Log.
-- [ ] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 3.1: Update the documents in Target Files.
+- [x] Task 3.2: The full suite passes (`aapp test`); the time a commit takes before and after is noted in the Change Log.
+- [x] Task 3.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ### Required Tests
 - `t/core/commit_record.t::test_record_add_and_missing` (new): added hashes are found from every worktree of the clone; an unknown one is missing; one of the start second or before is not, by committer date; without the file nothing is missing, and only `post-commit` starts it; two writers at once lose no line.
@@ -205,6 +205,8 @@ Shares files with P-265 and P-268: not in development at the same time.
 * **2026-12-30:** Plan activated into ⚡ In Development via start.
 * **2026-12-30:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
+* **2026-12-30:** Implemented. A commit takes 500 ms, before 443 ms (3 rounds of 12). Commits the kit makes without hooks: `Plan::sq_run`, `Plan::_merge_in`, `Group::Merge`, `MiniPlan::squash`. The `plan <id>` cases of `adopt` are in `test_adopt_for_any_plan`.
+* **2026-12-30:** A later landing is checked before its rebase too: afterwards no branch holds the commit `adopt` would be given.
 * **2026-12-30:** Checked against the landed P-263: `adopt … plan <id>` takes an implemented plan and one bound elsewhere; only `post-commit` starts the record.
 * **2026-12-30:** `adopt … plan <id>` for archived plans and groups; `flock` on the record file.
 * **2026-12-29:** Second review carried in: nothing carried on amend, squash and fixup by new hash, a fix with unrecorded commits, shared repositories, one record per clone.
