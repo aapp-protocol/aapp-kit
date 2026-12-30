@@ -256,6 +256,7 @@ Shares files with P-263 and P-268: not in development at the same time.
 - **DEV-1** 2026-12-30 · `lib/AAPP/HookDispatcher.pm` · skip_reason has a fifth value, not_registered: a team hook this machine has not registered is logged too, not only refused or warned about
 - **DEV-2** 2026-12-30 · `lib/AAPP/HookDispatcher.pm` · skip_reason has a fifth value, not_registered: a team hook this machine has not registered is logged too, not only refused or warned about — withdrawn: duplicate of DEV-1
 - **R1** 2026-12-30 · P-265 · `lib/AAPP/Runner/Hooks/List.pm` · hooks list reads the registry through the one reader, which can refuse a malformed file; the git config overrides leave its result — committed
+- **DEV-3** 2026-12-30 · Task 4.2 ran in a throwaway Debian 12 virtual machine, not a container: no container tool is installed here, and the machine is a full system with real users and sudo
 
 ---
 
