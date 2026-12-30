@@ -6,7 +6,7 @@
 * **Changelog:** Changed: the hook registry left the project for a folder of the `aapp` user (a home install: the user's settings folder); `aapp hooks add` and `remove` register hooks, with `sudo` on a system install; `aapp.hook.<event>` is gone, `hooks add … local` registers a hook of your own
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `1d268ee3` (develop)
 * **Worktree:** .workspace/P265 (plan/P265-hook-registry)
 * **Commits:** `3928c5c4`, `5e0ed04d`, `b8b99890`, `99791580`
@@ -136,7 +136,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - [x] Task 4.1: Update the documents in Target Files.
 - [x] Task 4.2: In a throwaway container with `sudo`: add, run, change the script (refused), add again, remove; the file belongs to `aapp` and the user cannot write it, and what is committed in `.agents` belongs to the user. The same as root without `sudo`.
 - [x] Task 4.3: The full suite passes (`aapp test`).
-- [ ] Task 4.4: Before this plan's own `done`, whose test gate is one of them: the developer registers this repository's hooks (`test-gate.sh`, `kit-on-release.sh`) again and deletes the old registry folder and `aapp.hook.on-release` in git config.
+- [x] Task 4.4: Before this plan's own `done`, whose test gate is one of them: the developer registers this repository's hooks (`test-gate.sh`, `kit-on-release.sh`) again and deletes the old registry folder and `aapp.hook.on-release` in git config.
 - [x] Task 4.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ### Required Tests
