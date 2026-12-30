@@ -150,10 +150,10 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up. A task given up is closed by a deviation (`aapp amend deviation <id> task <n.m> "<reason>"`, written `[-]`); `aapp done` refuses open tasks.*
 
 ### Phase 1: The list and the write guard
-- [ ] Task 1.1: `AAPP::KitFiles` with the list; `WriteGuard`, `Health` and `Issue` use it. Tests: `test_kit_files_list`, `test_self_protection`, `test_self_protection_in_mounted_worktrees`, `test_home_kit_refused`.
+- [x] Task 1.1: `AAPP::KitFiles` with the list; `WriteGuard`, `Health` and `Issue` use it. Tests: `test_kit_files_list`, `test_self_protection`, `test_self_protection_in_mounted_worktrees`, `test_home_kit_refused`.
 
 ### Phase 2: Links
-- [ ] Task 2.1: Check first that Claude and Antigravity load a skill whose folder is a link out of the project; a tool that does not is reported before going on.
+- [x] Task 2.1: Check first that Claude and Antigravity load a skill whose folder is a link out of the project; a tool that does not is reported before going on.
 - [ ] Task 2.2: `init` links the engines and skills, ignores them and takes the old copies out of git. No test writes through a link into the kit under test. Tests: `test_untrack_recursive`, `test_init_links_kit_files`, `test_init_replaces_copies_by_links`; `test_skills_installed_and_bridged` no longer writes into a kit skill.
 - [ ] Task 2.3: The status line. Test: `test_status_names_wrong_links`.
 
