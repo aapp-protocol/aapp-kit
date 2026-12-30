@@ -294,8 +294,8 @@ Shares files with P-164, P-264, P-265 and P-268: not in development at the same 
 - [ ] `lib/AAPP/Sync.pm` -> pull and sync stay as they are.
 
 ### Amendments
-- **R1** 2026-12-30 · P-263 · `templates/pre-commit` · With the engine linked, a missing kit leaves a dangling link: this wrapper then finds no engine and the commit passes unchecked (shown in a throwaway repository). It must refuse and name 'aapp init'. — pending
-- **R2** 2026-12-30 · P-263 · `templates/commit-msg` · With the engine linked, a missing kit leaves a dangling link: this wrapper then finds no engine and the commit passes unchecked (shown in a throwaway repository). It must refuse and name 'aapp init'. — pending
+- **R1** 2026-12-30 · P-263 · `templates/pre-commit` · With the engine linked, a missing kit leaves a dangling link: this wrapper then finds no engine and the commit passes unchecked (shown in a throwaway repository). It must refuse and name 'aapp init'. — approved (Lorand Veres)
+- **R2** 2026-12-30 · P-263 · `templates/commit-msg` · With the engine linked, a missing kit leaves a dangling link: this wrapper then finds no engine and the commit passes unchecked (shown in a throwaway repository). It must refuse and name 'aapp init'. — approved (Lorand Veres)
 - **DEV-1** 2026-12-30 · `lib/AAPP/Runner/Init.pm` · §2.4 says init puts a wrong core.hooksPath right; a path the project set to its own hook manager is left alone, as §2.1 wants, and init prints the line to add there.
 - **DEV-2** 2026-12-30 · `t/core/system_install.t` · Task 4.2 ran in a throwaway Debian 12 virtual machine, not a container: this machine has no container tool. Same checks.
 
