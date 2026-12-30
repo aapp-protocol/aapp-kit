@@ -266,7 +266,37 @@ Dispatched after the commit that turned a plan `🏁 Implemented` (`post-impleme
 | `plan_id` | string | the plan that switched (a group, for a member's `done`) |
 | `trigger` | string | the command that switched it: `"plan commit"`, `"commit"`, `"review flag"`, `"review fix"`, `"done"`, `"group add"`, `"group remove"`, `"amend deviation"`, `"amend withdraw"` |
 
-**Settings on this page:** [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins)
+---
+
+## The Kit's Log
+
+The kit logs its own messages and events, apart from any handler: in `/var/log/aapp/kit.log` with a machine install, one file for all repositories and users, else in `aapp.log` in the repository's Git directory ([`aapp.logFile`](03-configuration-matrix.md#aapplogfile)).
+
+```text
+2026-12-29T22:32:33Z agent-planning-kit.3fa91c0b72de lorand 2240878 [ NOTICE ] [ plan:commit ] P-268 committed (451f0070)
+2026-12-29T22:32:33Z agent-planning-kit.3fa91c0b72de lorand 2240878 [ EVENT  ] {"timestamp":"2026-12-29T22:32:33Z", …}
+```
+
+- **The first four fields** hold no space: the time (UTC), the repository, the user, the process.
+- **The repository** is the main checkout's folder name and 12 characters of a hash of its path, so two copies of one name differ; linked worktrees share it. `-` outside a repository.
+- **The rest** is the tag, then the command and message as printed, without emoji, or an event's JSON.
+- **One entry is one line:** a line break in a message is written as `\n`. Each is written at once under a lock (`flock`), so many processes can log at the same time.
+
+### On a machine install
+- **Who writes it:** the members of the group `aapp`; `sudo ./aapp install` adds you, which counts from your next login. For another user: `sudo usermod -aG aapp <user>`. Anyone else gets one warning per command, and nothing is logged.
+- **What it proves:** `aapp` writes with the rights of the user who runs it, so a member's shell can write the file too. For a log that can only grow: `sudo chattr +a /var/log/aapp/kit.log` (then rotation must lift it).
+- **Rotation**, in `/etc/logrotate.d/aapp`; the file is opened for each entry, so nothing needs a restart:
+  ```text
+  /var/log/aapp/kit.log {
+      weekly
+      rotate 12
+      compress
+      missingok
+      create 0660 root aapp
+  }
+  ```
+
+**Settings on this page:** [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins) · [Logging](03-configuration-matrix.md#logging)
 
 ---
 

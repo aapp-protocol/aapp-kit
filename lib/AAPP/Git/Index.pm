@@ -147,14 +147,16 @@ sub unstage
     return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
 }
 
-# Usage     : my ($rc) = untrack(['ISSUES.md'], \%opt)
-# Purpose   : Stops tracking paths (git rm --cached): the files stay on disk.
+# Usage     : my ($rc) = untrack(['ISSUES.md'], { recursive => 1, missing_ok => 1, dir => $wt })
+# Purpose   : Stops tracking paths (git rm --cached): the files stay on disk. 'recursive' takes a folder
+#             with all it holds, else a folder fails; 'missing_ok' passes over a path git does not track.
 # Returns   : ($rc, '').
 sub untrack
 {
     AAPP::Git::list_only();
     my ( $paths, $opt ) = @_;
-    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'rm', '-q', '--cached', '--', @{$paths} );
+    my @args = ( 'rm', '-q', '--cached', ( $opt->{recursive} ? ('-r') : () ), ( $opt->{missing_ok} ? ('--ignore-unmatch') : () ) );
+    my ($code) = AAPP::Git::run_git( { dir => $opt->{dir} }, @args, '--', @{$paths} );
     return ( $code == 0 ? RETURN_OK : RETURN_FAIL, '' );
 }
 

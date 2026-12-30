@@ -11,7 +11,7 @@ AAPP gives coding agents (Claude Code, Antigravity, Cursor, Codex, OpenCode and 
 
 ## 1. Skills Catalog
 
-The kit ships 12 skills and one alias in `templates/skills/`; `aapp init` and `aapp upgrade` copy them into the project's `.agents/skills/`:
+The kit ships 12 skills and one alias in `templates/skills/`; `aapp init` links them into the project's `.agents/skills/`:
 
 | Skill | Path | Purpose |
 | :--- | :--- | :--- |
@@ -58,7 +58,7 @@ The agent rules (`.agents/AGENTS.md`) list the same workflows under *Skill Index
 
 ## 3. How Skills Reach Each Agent
 
-- **Every agent:** `.agents/skills/<name>/SKILL.md` is the canonical copy, on the `agents` branch. `aapp init` and `aapp upgrade` replace each kit skill with the version in the installed kit and remove retired ones.
+- **Every agent:** `.agents/skills/<name>/SKILL.md`. A kit skill's folder is a link to the installed kit (a copy where links are not possible), ignored by Git; `aapp init` sets the links and removes retired ones, and an upgrade of the kit reaches them at once. Your own skills are files on the `agents` branch.
 - **Claude Code:** each kit skill with a `SKILL.md` is linked into `.claude/skills/<name>` (a relative symlink; a copy where links are not possible). Claude Code's settings, including the `PreToolUse` hook that runs `.githooks/blast-radius-guard` on `Write`, `Edit`, `MultiEdit` and `NotebookEdit`, live in `.agents/claude/settings.json` and are linked as `.claude/settings.json`.
 - **Antigravity:** reads `.agents/AGENTS.md`, `.agents/PROJECT.MD` and `.agents/skills/` from the workspace.
 - **Cursor:** link or copy `.agents/AGENTS.md` to `.cursor/rules/aapp.mdc` (or `.cursorrules`).

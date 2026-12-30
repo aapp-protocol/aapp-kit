@@ -26,7 +26,7 @@ sub sig_run
     my ( $self, $name, $code ) = @_;
     my $dir = "$self->{scratch}/signals-$name.$$";
     File::Path::make_path($dir);
-    my $log = "$dir/aapp.log";
+    my $log = "$dir/.git/aapp.log";
     my $r   = $self->in_dir(
         $dir,
         sub {
@@ -67,7 +67,7 @@ sub test_warn_through_print_msg
     $self->eq_or_die( $r->{err}, "[ WARN   ] [ demo ] [Perl::Warning] careful\n", 'the warning prints through print_msg, naming the command, at verbosity 0' );
     my @lines = logged( $r, qr/\[Perl::Warning\] careful/ );
     $self->eq_or_die( scalar(@lines), 1, 'and is logged once', $r->{log} );
-    $self->match_or_die( $lines[0], qr/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d \[ WARN \] \[ demo \] \[Perl::Warning\] careful$/, 'as the printed line' );
+    $self->match_or_die( $lines[0], qr/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \S+ \S+ \d+ \[ WARN   \] \[ demo \] \[Perl::Warning\] careful$/, 'as the printed line' );
     return 1;
 }
 
@@ -98,7 +98,7 @@ sub test_die_prints_fatal_line
     my $r = sig_run( $self, 'die', 'AAPP::Signals::install(); die "AAPP: broken\n";' );
     $self->eq_or_die( $r->{exit}, $EXIT_FOR{ RETURN_ERROR() }, "exits with RETURN_ERROR's code", $r->{err} );
     $self->match_or_die( $r->{err}, qr/^\[ FATAL  \] \[FATAL ERROR\]:\[AAPP\] broken \(file: \S+ line: \d+\)$/m, 'the fatal line on stderr' );
-    $self->eq_or_die( scalar( logged( $r, qr/\[ FATAL \] \[FATAL ERROR\]:\[AAPP\] broken/ ) ), 1, 'and in the log', $r->{log} );
+    $self->eq_or_die( scalar( logged( $r, qr/\[ FATAL  \] \[FATAL ERROR\]:\[AAPP\] broken/ ) ), 1, 'and in the log', $r->{log} );
     my $caught = sig_run( $self, 'eval', 'AAPP::Signals::install(); eval { die "AAPP: inside\n" }; print "caught: $@"; exit 0;' );
     $self->eq_or_die( "$caught->{exit} $caught->{out}", "0 caught: AAPP: inside\n", 'a die inside an eval is left to the eval', $caught->{err} );
     return 1;

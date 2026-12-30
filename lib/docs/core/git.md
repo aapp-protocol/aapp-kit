@@ -51,7 +51,7 @@
 - `changed_lines($from, $to, \%opt)` -> number: lines added plus deleted between two commits (binary files none); `paths` takes pathspecs, exclusions included.
 - `hash_file($path, \%opt)` -> string: the blob id of a file's content, nothing written (a fingerprint).
 - `has_staged(\%opt)` -> `1`/`0`; `is_tracked($path, \%opt)` -> `1`/`0`; `is_ignored($path, \%opt)` -> `1`/`0` (`check-ignore`; failure outside a repository); `diff_paths($from, $to, \%opt)` -> array ref of the paths between two commits.
-- `unstage(\@paths, \%opt)` -> `''`: the index back to `HEAD` for the paths (all without), work tree kept; `restore_head(\@paths, \%opt)` -> `''`: index and work tree as `HEAD` holds them; `untrack(\@paths, \%opt)` -> `''`: no longer tracked, the files kept on disk.
+- `unstage(\@paths, \%opt)` -> `''`: the index back to `HEAD` for the paths (all without), work tree kept; `restore_head(\@paths, \%opt)` -> `''`: index and work tree as `HEAD` holds them; `untrack(\@paths, \%opt)` -> `''`: no longer tracked, the files kept on disk; `recursive` takes a folder, which else fails; `missing_ok` passes over a path git does not track.
 - `commit_tree($tree, \@parents, $message, \%opt)` (`sign`) -> string: a new commit object; no branch moves.
 
 ## AAPP::Git::Tree
@@ -99,6 +99,7 @@ Run: `aapp test git`
 - `t/core/git/refs.t::test_update_delete_and_find_refs` -> a ref set, moved only from the right old value, deleted (a missing one too); the refs holding a commit; a remote's HEAD branch or none
 - `t/core/git/history.t::test_log_reads` -> a full message; log lines by range, grep and paths, oldest first, of given commits in their order (`no_walk`), and with a patch and a date format; count, ahead and behind, and revs; same or different trees, whole or for paths; trailers as git reads them and one added; a note copied
 - `t/core/git/index.t::test_index_reads_and_writes` -> changes or not (untracked and paths honoured); staged or not; unstage keeps the work tree; restore from HEAD; a file's blob id; untracked with the file kept; tracked or not; ignored or not; paths and changed lines between commits; a commit object with no branch moved
+- `t/core/git/index.t::test_untrack_recursive` -> a tracked folder leaves the index and stays on disk, its files staged as removed; without `recursive` it fails and stays tracked; a path git does not track fails, or is passed over with `missing_ok`
 - `t/core/git/tree.t::test_resets_and_conflicts` -> soft and hard resets; checkout of a commit, and a forced one putting the work tree back; conflicted paths none, then those a conflicting stash apply leaves
 - `t/core/git/refs.t::test_branch_create_and_delete` -> a branch name checked; a branch is created at the given base and deleted
 - `t/core/git/history.t::test_notes_add` -> a note is written to the given ref and read back

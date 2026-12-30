@@ -39,6 +39,7 @@ Run: `aapp test pre-commit`
 - `t/core/pre-commit.t::test_pause_inside_plans_worktree` -> committed inside a real `.plans` worktree while paused, `current/` drafts, pickup and issue files pass (and the shared marker `PAUSED.md`, which `pause hold shared` commits) and `done/` is refused (P-21); after resume `done/` commits; a shared `.plans/PAUSED.md` alone pauses it too
 - `t/core/pre-commit.t::test_pause_quarantines_every_worktree` -> pause leaves every worktree clean, and resume restores each one's changes
 - `t/core/pre-commit.t::test_resume_conflict_loses_nothing` -> a conflicting resume fails and keeps both the pause buffer and the stash
+- `t/core/pre-commit.t::test_commit_finds_system_aapp` -> with `aapp` only in the `bin` folder of a system install the hook passes; with none it refuses, naming `~/.local/bin` and that folder
 - `t/core/pre-commit.t::test_runtime_reachability` -> with no reachable `aapp` the hook refuses in inspection-only mode, even with `SKIP_BLAST_RADIUS=1`; `aapp` on the path or in `~/.local/bin` commits; `--no-verify` always does
 - `t/core/pre-commit.t::test_parser_boundaries` -> quoted and foreign-section paths are refused; Required Test Files commit
 - `t/core/pre-commit.t::test_missing_library_refuses_commit` -> without the Perl core modules beside it the hook refuses every commit and names what is missing

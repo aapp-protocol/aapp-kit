@@ -8,7 +8,10 @@ use 5.026;
 use Cwd ();
 use File::Copy ();
 use File::Path      ();
+use AAPP::Config    ();
+use AAPP::Constants ();
 use AAPP::Doc::Plan ();
+use AAPP::SystemInstall ();
 use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/install.md. Run alone: prove -l t/core/install.t
@@ -17,7 +20,7 @@ use AAPP::Tests     ();
 our @SKILLS = qw(aapp-status aapp-digest aapp-freeze aapp-start aapp-done aapp-pause aapp-release aapp-plan aapp-tdd aapp-fix plan);
 
 # What a kit clone holds, when the kit has it.
-our @CLONE_PARTS = qw(lib templates tests examples docs CHEATSHEET.md COOKBOOK.md MANUAL.md);
+our @CLONE_PARTS = qw(lib templates tests examples docs CHEATSHEET.md CONTRIBUTING.md COOKBOOK.md MANUAL.md);
 
 # A path with only the system's binaries: no aapp, and the bin directory not on it.
 our $SYSTEM_PATH = '/usr/bin:/bin';
@@ -323,6 +326,323 @@ sub test_init_installs_hook_engines
     return 1;
 }
 
+sub test_init_links_kit_files
+{
+    my ($self) = @_;
+    my $p         = initialized();
+    my $templates = "$ENV{XDG_DATA_HOME}/aapp-kit/templates";
+    my %want      = map { ( ".agents/skills/$_" => "$templates/skills/$_" ) } @SKILLS, 'aapp';
+    $want{".githooks/$_"} = "$templates/$_" foreach qw(aapp-pre-commit aapp-commit-msg aapp-post-commit aapp-post-rewrite);
+    $want{'.githooks/blast-radius-guard'} = "$templates/blast-radius-guard.sh";
+    foreach my $path ( sort keys %want ) {
+        $self->eq_or_die( ( -l "$p/$path" ? readlink("$p/$path") : 'no link' ), $want{$path}, "$path names the installed kit's file" );
+        $self->true_or_die( -e "$p/$path", "$path leads to it" );
+    }
+    foreach my $dir (qw(.githooks .agents)) {
+        $self->eq_or_die( $self->ok_cmd( 'git', '-C', "$p/$dir", 'status', '--porcelain' )->{out}, '', "$dir is clean: the links are ignored" );
+        my $tracked = $self->ok_cmd( 'git', '-C', "$p/$dir", 'ls-files' )->{out};
+        $self->true_or_die( $tracked !~ m{^(?:aapp-|blast-radius-guard|skills/(?!aapp-hooks/registry))}m, "$dir tracks no kit file", $tracked );
+    }
+    $self->true_or_die( -f "$p/$_" && !-l "$p/$_", "$_ is a file" )
+        foreach qw(.githooks/pre-commit .githooks/commit-msg .githooks/post-commit .githooks/post-rewrite .agents/skills/aapp-hooks/registry.tsv);
+    $self->true_or_die( -d "$p/.agents/skills/aapp-hooks" && !-l "$p/.agents/skills/aapp-hooks", 'the registry keeps its own folder' );
+
+    put( "$p/.agents/skills/custom-deploy/SKILL.md", "# Custom Deploy\n" );
+    $self->eq_or_die( init_in( $self, $p )->{exit}, 0, 'init again' );
+    $self->true_or_die( !-l "$p/.agents/skills/custom-deploy" && text("$p/.agents/skills/custom-deploy/SKILL.md") eq "# Custom Deploy\n", "the project's own skill is a file" );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', "$p/.agents", 'status', '--porcelain' )->{out}, qr{custom-deploy}, 'and git sees it' );
+
+    AAPP::Tests::write_text( "$p/main.py", "print('changed')\n" );
+    $self->ok_cmd( 'git', '-C', $p, 'add', 'main.py' );
+    my $r = run_in( $self, $p, {}, 'git', 'commit', '-m', 'code without a changelog entry' );
+    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /CHANGELOG\.md was not updated/, 'a commit runs the linked hook', $r->{all} );
+    return 1;
+}
+
+sub test_init_replaces_copies_by_links
+{
+    my ($self) = @_;
+    my $p         = project( $self, 'copies' );
+    my $templates = "$ENV{XDG_DATA_HOME}/aapp-kit/templates";
+    my $registry  = "on-sync\tcustom_handler.sh\tsha256:dummy\t10\tgate\n";
+    orphan_branch( $self, $p, 'githooks', {
+        'aapp-pre-commit'    => "# an old copy\n",
+        'blast-radius-guard' => "# an old copy\n",
+        'pre-commit'         => text("$templates/pre-commit") . "echo own-check\n",
+        '.gitignore'         => 'own-note',
+    } );
+    orphan_branch( $self, $p, 'agents', {
+        'skills/aapp-status/SKILL.md'        => "an old copy\n",
+        'skills/aapp-status/stale.txt'       => "stale\n",
+        'skills/plan/SKILL.md'               => "an old copy\n",
+        'skills/custom-deploy/SKILL.md'      => "# Custom Deploy\n",
+        'skills/aapp-hooks/registry.tsv'     => $registry,
+    } );
+    my $first = init_in( $self, $p );
+    $self->eq_or_die( $first->{exit}, 0, 'init succeeds', $first->{all} );
+    $self->true_or_die( -l "$p/$_" && -e "$p/$_", "$_ is a link now" )
+        foreach qw(.githooks/aapp-pre-commit .githooks/blast-radius-guard .agents/skills/aapp-status .agents/skills/plan);
+    my $hooks  = $self->ok_cmd( 'git', '-C', "$p/.githooks", 'ls-tree', '-r', '--name-only', 'HEAD' )->{out};
+    my $agents = $self->ok_cmd( 'git', '-C', "$p/.agents",   'ls-tree', '-r', '--name-only', 'HEAD' )->{out};
+    $self->true_or_die( $hooks !~ /^(?:aapp-|blast-radius-guard)/m && $hooks =~ /^pre-commit$/m, 'the engines left the githooks branch', $hooks );
+    $self->true_or_die( $agents !~ m{^skills/(?:aapp-status|plan)/}m && $agents =~ m{^skills/custom-deploy/SKILL\.md$}m, 'the copies left the agents branch', $agents );
+    $self->eq_or_die( $self->ok_cmd( 'git', '-C', "$p/$_", 'status', '--porcelain' )->{out}, '', "$_ is clean" ) foreach qw(.githooks .agents);
+    $self->eq_or_die( text("$p/.agents/skills/aapp-hooks/registry.tsv"), $registry, 'the registry is kept' );
+    $self->match_or_die( text("$p/.githooks/pre-commit"), qr/^echo own-check$/m, "the project's checks are kept" );
+    $self->match_or_die( text("$p/.githooks/.gitignore"), qr{\Aown-note\n\n.*^/aapp-pre-commit$}ms, 'the ignore file keeps its own line whole' );
+    $self->true_or_die( -f "$templates/skills/aapp-status/SKILL.md" && text("$templates/skills/aapp-status/SKILL.md") !~ /an old copy/, "the kit's own files are untouched" );
+
+    my $state = sub {
+        my @heads = map { trim( $self->ok_cmd( 'git', '-C', "$p/$_", 'rev-parse', 'HEAD' )->{out} ) } qw(.githooks .agents);
+        my @links = map { $_ . ' ' . ( lstat($_) )[1] } grep {-l} sort( glob("$p/.githooks/*"), glob("$p/.agents/skills/*"), glob("$p/.claude/skills/*") );
+        return join( "\n", @heads, @links );
+    };
+    my $before = $state->();
+    $self->eq_or_die( init_in( $self, $p )->{exit}, 0, 'a second init succeeds' );
+    $self->eq_or_die( $state->(), $before, 'it makes no commit and leaves every link as it was' );
+    return 1;
+}
+
+# Usage     : my %env = system_env($self, $name)
+# Purpose   : A machine with a system kit only: the kit and its link under ./<name>/usr, an empty home
+#             with the git identity.
+# Returns   : The environment to run in, no AAPP_LIB in it.
+sub system_env
+{
+    my ( $self, $name ) = @_;
+    my $home   = new_home("$name/home");
+    my $prefix = here("$name/usr");
+    my $kit    = "$prefix/share/aapp-kit";
+    File::Path::make_path( "$prefix/bin", $kit );
+    AAPP::Tests::copy_tree( "$self->{kit}/$_", "$kit/$_" ) foreach qw(lib templates);
+    File::Copy::copy( "$self->{kit}/aapp", "$kit/aapp" ) or die "cannot copy aapp: $!\n";
+    chmod( 0755, "$kit/aapp" )                   or die "cannot chmod aapp: $!\n";
+    symlink( "$kit/aapp", "$prefix/bin/aapp" )   or die "cannot link aapp: $!\n";
+    File::Copy::copy( "$ENV{HOME}/.gitconfig", "$home/.gitconfig" ) or die "cannot copy the git identity: $!\n";
+    return ( home_env( $home, "$prefix/bin:$SYSTEM_PATH" ), AAPP_SYSTEM_PREFIX => $prefix, AAPP_LIB => '' );
+}
+
+sub test_hooks_find_system_kit
+{
+    my ($self) = @_;
+    my %env = system_env( $self, 'syskit' );
+    my $p   = project( $self, 'syskit_proj' );
+    my $r   = run_in( $self, $p, \%env, 'aapp', 'init' );
+    $self->eq_or_die( $r->{exit}, 0, 'init with a system kit only', $r->{all} );
+    $self->eq_or_die( readlink("$p/.githooks/aapp-pre-commit"), "$env{AAPP_SYSTEM_PREFIX}/share/aapp-kit/templates/aapp-pre-commit", 'the links name the system kit' );
+    AAPP::Tests::write_text( "$p/main.py", "print('changed')\n" );
+    run_in( $self, $p, \%env, 'git', 'add', 'main.py' );
+    $r = run_in( $self, $p, \%env, 'git', 'commit', '-m', 'feat: code alone' );
+    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /CHANGELOG\.md was not updated/, 'the commit hook runs', $r->{all} );
+    AAPP::Tests::write_text( "$p/CHANGELOG.md", text("$p/CHANGELOG.md") . "- An entry.\n" );
+    run_in( $self, $p, \%env, 'git', 'add', 'CHANGELOG.md' );
+    $r = run_in( $self, $p, \%env, 'git', 'commit', '-m', 'feat: code with its entry' );
+    $self->eq_or_die( $r->{exit}, 0, 'and lets a right commit pass', $r->{all} );
+    $r = run_in( $self, $p, \%env, '.githooks/blast-radius-guard', "$p/.githooks/pre-commit" );
+    $self->true_or_die( $r->{exit} == 2 && $r->{all} =~ /strictly prohibited/, 'the guard refuses a hook', $r->{all} );
+    return 1;
+}
+
+sub test_commit_refuses_without_kit
+{
+    my ($self) = @_;
+    my %env = system_env( $self, 'gonekit' );
+    my $kit = "$env{AAPP_SYSTEM_PREFIX}/share/aapp-kit";
+    my $p   = project( $self, 'gonekit_proj' );
+    my $r   = run_in( $self, $p, \%env, 'aapp', 'init' );
+    $self->eq_or_die( $r->{exit}, 0, 'init', $r->{all} );
+    my $commit = sub { return run_in( $self, $p, \%env, 'git', 'commit', '--allow-empty', '-m', $_[0] ); };
+    my $head   = sub { return trim( $self->ok_cmd( 'git', '-C', $p, 'rev-parse', 'HEAD' )->{out} ); };
+    my $before = $head->();
+
+    rename( $kit, "$kit.away" ) or die "cannot move the kit: $!\n";
+    $r = $commit->('chore: no kit');
+    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /\[ pre-commit \] .*INSPECTION-ONLY mode.*'aapp init'.*aapp install/s, 'pre-commit refuses: inspection-only, with the install command', $r->{all} );
+    {
+        local $env{SKIP_BLAST_RADIUS} = 1;
+        $r = $commit->('chore: no kit');
+        $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /INSPECTION-ONLY mode/, 'SKIP_BLAST_RADIUS does not bypass it', $r->{all} );
+    }
+    unlink("$p/.githooks/pre-commit") or die "cannot remove the wrapper: $!\n";
+    $r = $commit->('chore: no kit');
+    $self->true_or_die( $r->{exit} != 0 && $r->{all} =~ /\[ commit-msg \] .*INSPECTION-ONLY mode.*'aapp init'.*aapp install/s, 'so does commit-msg', $r->{all} );
+    $self->eq_or_die( $head->(), $before, 'nothing was committed' );
+
+    rename( "$kit.away", $kit ) or die "cannot move the kit back: $!\n";
+    unlink( glob("$p/.githooks/aapp-*") );
+    $self->true_or_die( $commit->('chore: no links')->{exit} != 0, 'a missing link refuses too' );
+    $r = run_in( $self, $p, \%env, 'aapp', 'init' );
+    $self->eq_or_die( $r->{exit}, 0, 'init runs without the links', $r->{all} );
+    $r = $commit->('chore: kit is back');
+    $self->eq_or_die( $r->{exit}, 0, 'and the commit passes again', $r->{all} );
+    return 1;
+}
+
+# Usage     : my $m = root_machine($self, $name [, $sudo])
+# Purpose   : The machine of t/core/system_install.t (root is faked, 'aapp' exists) with a home of its own
+#             in ./<name>/home; with 'sudo', user lorand of that home called through it.
+# Returns   : The machine with { home, env }: the variables a command there runs with.
+sub root_machine
+{
+    my ( $self, $name, $sudo ) = @_;
+    require "$self->{kit}/t/core/system_install.t";
+    my $home = new_home("$name/home");
+    my $m    = AAPP::T::Core::SystemInstall::machine( $name, user_by_id => sub { return ( 'lorand', 'x', 1000, 1000, '', '', '', $home, '/bin/sh' ); } );
+    $m->{home} = $home;
+    $m->{env}  = { home_env($home), SUDO_UID => $sudo ? 1000 : '', DOAS_USER => '' };
+    return $m;
+}
+
+# Usage     : my $r = root_call($self, $machine, $dir, 'install' [, 'system'])
+# Purpose   : Runs install, upgrade or uninstall as root of that machine, started from the kit in a folder.
+# Returns   : { exit, message, text, record }: the exit code of the result, its message, all the output, and
+#             the calls that changed an owner or a user.
+sub root_call
+{
+    my ( $self, $m, $dir, $verb, @words ) = @_;
+    my $module = 'AAPP::Runner::' . ucfirst($verb);
+    local @ENV{ keys %{ $m->{env} } } = values %{ $m->{env} };
+    local $ENV{AAPP_SCRIPT_DIR} = $dir;
+    local $AAPP::Config::system_only = 1;    # as root_run sets it before the command
+    AAPP::Tests::write_text( $m->{record}, '' );
+    my $r = $self->in_dir( $dir, sub { return AAPP::T::Core::SystemInstall::on( $m, sub { return scalar $self->perl_call( {}, $module, 'run', $module, @words ); } ); } );
+    return { exit => $AAPP::Constants::EXIT_FOR{ $r->{ret}[0]{rc} }, message => $r->{ret}[0]{message}, text => $r->{out} . $r->{err}, record => text( $m->{record} ) };
+}
+
+# Usage     : my $url = newer_kit($self, $name)
+# Purpose   : A kit clone in ./<name> of version 99.9.9 whose own install copies one more file, NEW.md.
+# Returns   : Its path, for AAPP_UPSTREAM_URL.
+sub newer_kit
+{
+    my ( $self, $name ) = @_;
+    my $dir = kit_clone( $self, $name );
+    put( "$dir/aapp", text("$dir/aapp") =~ s/^AAPP_VERSION="[^"]*"/AAPP_VERSION="99.9.9"/mr );
+    my $install = "$dir/lib/AAPP/Runner/Install.pm";
+    put( $install, text($install) =~ s/KIT_FILES   = qw\(aapp /KIT_FILES   = qw(aapp NEW.md /r );
+    put( "$dir/NEW.md", "new\n" );
+    $self->in_dir( $dir, sub { $self->ok_cmd( 'git', 'add', '.' ); $self->ok_cmd( 'git', 'commit', '-qm', 'newer' ); } );
+    return $dir;
+}
+
+sub test_system_install
+{
+    my ($self) = @_;
+    my $m   = root_machine( $self, 'sysinst', 1 );
+    my $dir = kit_clone( $self, 'sysinst_installer' );
+    my $r   = root_call( $self, $m, $dir, 'install' );
+    $self->eq_or_die( $r->{exit}, 0, 'install under sudo', "$r->{message}\n$r->{text}" );
+    $self->true_or_die( -x "$m->{kit}/aapp" && -f "$m->{kit}/$_", "the kit holds $_" ) foreach qw(lib/AAPP/Runner.pm templates/seeds/AGENTS.md MANUAL.md);
+    $self->eq_or_die( readlink("$m->{prefix}/bin/aapp"), "$m->{kit}/aapp", 'the link in bin' );
+    $self->match_or_die( $r->{record}, qr/^uid 1000\n.*^chown 990:980 /ms, 'copied as the caller, given to aapp' );
+    $self->true_or_die( !-d $dir && $r->{text} =~ /Consumed installer directory/, "the installer clone is consumed, and the caller's process says so", $r->{text} );
+    $self->true_or_die( !glob("$m->{home}/{*,.[a-z]*}"), "nothing is written into the caller's home" );
+    my $run = run_in( $self, here(''), { %{ $m->{env} }, AAPP_SYSTEM_PREFIX => $m->{prefix}, AAPP_LIB => '' }, "$m->{prefix}/bin/aapp", 'version' );
+    $self->eq_or_die( trim( $run->{all} ), 'aapp version ' . kit_version($self), 'the installed kit runs through its link' );
+
+    my $own = "$m->{home}/.local/share/aapp-kit";
+    AAPP::Tests::copy_tree( $m->{kit}, $own );
+    $r = root_call( $self, $m, kit_clone( $self, 'sysinst_installer' ), 'install' );
+    $self->true_or_die( $r->{exit} == 0 && $r->{text} =~ /home install is still there.*\Q$own\E/, 'a home install is named in a warning', $r->{text} );
+    $r = root_call( $self, $m, $own, 'install' );
+    $self->true_or_die( $r->{exit} != 0 && $r->{message} =~ /is the installed kit itself/ && -f "$own/lib/AAPP/Runner.pm", 'an installed kit is no source, and is kept', $r->{message} );
+    $r = root_call( $self, $m, $m->{kit}, 'install' );
+    $self->true_or_die( $r->{exit} != 0 && -f "$m->{kit}/lib/AAPP/Runner.pm", "also the system's", $r->{message} );
+
+    $r = root_call( $self, $m, $m->{kit}, 'uninstall' );
+    $self->true_or_die( $r->{exit} == 0 && !-e $m->{kit} && !-l "$m->{prefix}/bin/aapp" && -d $own, 'uninstall removes the kit and the link, not the home install', "$r->{message}\n$r->{text}" );
+    $self->eq_or_die( join( ',', AAPP::T::Core::SystemInstall::leftovers($m) ), '', 'and leaves nothing beside it' );
+    return 1;
+}
+
+sub test_uninstall_keeps_logs
+{
+    my ($self) = @_;
+    my $m    = root_machine( $self, 'syslogs', 1 );
+    my $file = "$m->{logs}/kit.log";
+    root_call( $self, $m, kit_clone( $self, 'syslogs_installer' ), 'install' );
+    $self->true_or_die( -f $file, 'install makes the log' );
+    put( $file, "a line\n" );
+    my $r = root_call( $self, $m, $m->{kit}, 'uninstall' );
+    $self->true_or_die( !-e $m->{kit} && text($file) eq "a line\n", 'uninstall keeps it', $r->{text} );
+    $self->match_or_die( $r->{message}, qr/logs were kept: \Q$m->{logs}\E/, 'and says where it is' );
+    return 1;
+}
+
+sub test_system_word
+{
+    my ($self) = @_;
+    my $m   = root_machine( $self, 'sysword' );
+    my $r   = root_call( $self, $m, kit_clone( $self, 'sysword_a' ), 'install' );
+    $self->true_or_die( -f "$m->{home}/.local/share/aapp-kit/aapp" && !-e $m->{kit}, 'root without a caller installs into its home', "$r->{message}\n$r->{text}" );
+    File::Path::remove_tree("$m->{home}/.local");
+
+    my $dir = kit_clone( $self, 'sysword_b' );
+    $r = root_call( $self, $m, $dir, 'install', 'system' );
+    $self->true_or_die( $r->{exit} == 0 && -x "$m->{kit}/aapp" && !-e "$m->{home}/.local", "'install system' goes to the system's folder", "$r->{message}\n$r->{text}" );
+    $self->true_or_die( $r->{record} !~ /^uid/m && -d $dir, 'copied by root itself, the clone kept', $r->{record} );
+
+    local $ENV{AAPP_UPSTREAM_URL} = newer_kit( $self, 'sysword_new' );
+    $r = root_call( $self, $m, $m->{kit}, 'upgrade' );
+    $self->true_or_die( $r->{exit} != 0 && $r->{message} =~ m{\Q$m->{prefix}\E/bin/aapp upgrade system}, "'upgrade' alone refuses, naming the command", $r->{message} );
+    $r = root_call( $self, $m, $m->{kit}, 'upgrade', 'system' );
+    $self->true_or_die( $r->{exit} == 0 && $r->{record} =~ /^uid 990$/m, "'upgrade system' copies as aapp", "$r->{message}\n$r->{text}" );
+    $self->true_or_die( text("$m->{kit}/aapp") =~ /^AAPP_VERSION="99\.9\.9"$/m && $r->{message} =~ /99\.9\.9/, 'the new version is installed and named', $r->{message} );
+    $self->true_or_die( -f "$m->{kit}/NEW.md", "copied by the new kit's own code" );
+
+    local $ENV{AAPP_UPSTREAM_URL} = here('sysword_none');
+    $r = root_call( $self, $m, $m->{kit}, 'upgrade', 'system' );
+    $self->true_or_die( $r->{exit} != 0 && -f "$m->{kit}/NEW.md", 'a failed fetch leaves the installed kit', $r->{message} );
+    $m->{sys}{euid} = sub { return 1000; };
+    $r = root_call( $self, $m, $dir, 'install', 'system' );
+    $self->true_or_die( $r->{exit} != 0 && $r->{message} =~ m{sudo \Q$dir\E/aapp install}, "a plain user's 'install system' refuses, naming the command", $r->{message} );
+    return 1;
+}
+
+sub test_system_kit_needs_sudo
+{
+    my ($self) = @_;
+    my %env = system_env( $self, 'syssudo' );
+    foreach my $verb (qw(upgrade uninstall)) {
+        my $r = run_in( $self, $env{HOME}, \%env, 'aapp', $verb );
+        $self->true_or_die( $r->{exit} == 1 && $r->{all} =~ m{sudo \Q$env{AAPP_SYSTEM_PREFIX}\E/bin/aapp $verb}, "$verb refuses, its hint with the full path", $r->{all} );
+    }
+    $self->true_or_die( -f "$env{AAPP_SYSTEM_PREFIX}/share/aapp-kit/lib/AAPP/Runner.pm" && -l "$env{AAPP_SYSTEM_PREFIX}/bin/aapp", 'nothing is changed' );
+    return 1;
+}
+
+sub test_develop_refuses_with_system_kit
+{
+    my ($self) = @_;
+    my %env = system_env( $self, 'sysdev' );
+    my $kit = kit_clone( $self, 'sysdev_kit' );
+    my $r   = run_in( $self, $kit, \%env, './aapp', 'develop' );
+    $self->true_or_die( $r->{exit} == 1 && $r->{all} =~ m{sudo \Q$env{AAPP_SYSTEM_PREFIX}\E/bin/aapp uninstall}, 'refused, naming how to remove it', $r->{all} );
+    $self->true_or_die( !-e "$env{HOME}/.local", 'nothing is linked' );
+    return 1;
+}
+
+sub test_commands_refuse_under_sudo
+{
+    my ($self) = @_;
+    my $ask = sub {
+        my ( $m, $command ) = @_;
+        local @ENV{ keys %{ $m->{env} } } = values %{ $m->{env} };
+        local $AAPP::Config::system_only = 0;
+        my ($why) = AAPP::T::Core::SystemInstall::on( $m, sub { return AAPP::SystemInstall::root_run($command); } );
+        return ( $why // '' ) . ( $AAPP::Config::system_only ? 'system only' : '' );
+    };
+    my $sudo = root_machine( $self, 'refuse', 1 );
+    my $root = root_machine( $self, 'refuse' );
+    foreach my $command ( 'init', 'plan done', 'status', 'develop', 'some-plugin' ) {
+        $self->match_or_die( $ask->( $sudo, $command ), qr/^'aapp \Q$command\E' does not run under sudo.*as lorand, without sudo\.system only$/, "'$command' refuses under sudo, asking no git" );
+        $self->eq_or_die( $ask->( $root, $command ), '', "'$command' runs for root without sudo, with its settings" );
+    }
+    $self->eq_or_die( $ask->( $sudo, $_ ), 'system only', "'$_' runs under sudo, with the system's settings" ) foreach qw(install upgrade uninstall version help);
+    $sudo->{sys}{euid} = sub { return 1000; };
+    $self->eq_or_die( $ask->( $sudo, $_ ), '', "a plain user's '$_' is not affected" ) foreach qw(init install);
+    return 1;
+}
+
 sub test_claude_settings_merged
 {
     my ($self) = @_;
@@ -599,10 +919,11 @@ sub test_develop_hook_seeding
     run_in( $self, $kit, \%env, './aapp', 'develop' );
     my $first = text("$kit/.githooks/pre-commit");
     $self->true_or_die( -x "$kit/.githooks/aapp-pre-commit-develop" && scalar( () = $first =~ /$block/g ) == 1, 'seeded once by develop', $first );
+    $self->eq_or_die( readlink("$kit/.githooks/aapp-pre-commit-develop"), "$home/.local/share/aapp-kit/templates/aapp-pre-commit-develop", 'as a link to the installed kit' );
     run_in( $self, $kit, \%env, './aapp', 'develop' );
     $self->eq_or_die( text("$kit/.githooks/pre-commit"), $first, 'a second develop changes nothing' );
     run_in( $self, $kit, \%env, './aapp', 'uninstall' );
-    $self->true_or_die( !-e "$kit/.githooks/aapp-pre-commit-develop" && text("$kit/.githooks/pre-commit") !~ /aapp-pre-commit-develop/,
+    $self->true_or_die( !-l "$kit/.githooks/aapp-pre-commit-develop" && text("$kit/.githooks/pre-commit") !~ /aapp-pre-commit-develop/,
         'uninstall removes the engine and its wrapper block' );
     return 1;
 }
@@ -712,10 +1033,6 @@ sub test_skills_installed_and_bridged
     init_in( $self, $p40 );
     $self->true_or_die( !-l "$p40/.claude/skills/custom-deploy" && text("$p40/.claude/skills/custom-deploy/SKILL.md") =~ /Custom Deploy/, "a user's skill is kept" );
     $self->match_or_die( text("$p40/.claude/settings.local.json"), qr/localSecret/, 'local settings are kept' );
-    my $p41 = initialized();
-    AAPP::Tests::write_text( "$p41/.agents/skills/aapp-status/stale-old-file.txt", '' );
-    init_in( $self, $p41 );
-    $self->true_or_die( !-e "$p41/.agents/skills/aapp-status/stale-old-file.txt" && -f "$p41/.agents/skills/aapp-status/SKILL.md", 'stale files go on resync' );
     return 1;
 }
 

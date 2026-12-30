@@ -2,11 +2,13 @@
 # ==============================================================================
 # Blast Radius Guard - PreToolUse Hook Entrypoint
 # ==============================================================================
-# §2.1 item 5: Load AAPP::* from the installed kit ($AAPP_LIB, else kit_dir)
+# Loads AAPP::* from $AAPP_LIB when set, else from the installed kit: the system kit, then the home kit
 AAPP_PERL_LIB="${AAPP_LIB:-}"
 if [ -z "$AAPP_PERL_LIB" ]; then
-    DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
-    AAPP_PERL_LIB="$DATA_HOME/aapp-kit/lib"
+    AAPP_PERL_LIB="${AAPP_SYSTEM_PREFIX:-/usr/local}/share/aapp-kit/lib"
+    if [ ! -r "$AAPP_PERL_LIB/AAPP/JSON.pm" ]; then
+        AAPP_PERL_LIB="${XDG_DATA_HOME:-${HOME:-}/.local/share}/aapp-kit/lib"
+    fi
 fi
 
 if ! command -v perl >/dev/null 2>&1 || [ ! -r "$AAPP_PERL_LIB/AAPP/JSON.pm" ]; then

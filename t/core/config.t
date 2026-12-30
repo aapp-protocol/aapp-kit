@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Path ();
+use AAPP::Config    ();
 use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Tests ();
 
@@ -71,6 +72,31 @@ sub test_user_overrides_repo
 
     my $r_src = $self->lib_call( 'config', 'source', 'aapp.governance' );
     $self->eq_or_die( $r_src->{ret}[0], 'user:global', 'source is user:global' );
+    return 1;
+}
+
+sub test_root_reads_system_file_only
+{
+    my ($self) = @_;
+    my ( $sys_dir, $user_dir ) = map {"$self->{scratch}/$_"} qw(sys_root user_root);
+    my $log = '.git/root.log';
+    write_conf( $sys_dir,  "[aapp]\ngovernance = hitl\n" );
+    write_conf( $user_dir, "[aapp]\nfixMaxFiles = 9\n" );
+    $self->ok_cmd( 'git', 'config', 'aapp.subjectMaxLen', '50' );
+    $self->ok_cmd( 'git', 'config', 'aapp.logFile',       'root.log' );
+    local $ENV{AAPP_SYS_CONF_DIR}  = $sys_dir;
+    local $ENV{AAPP_USER_CONF_DIR} = $user_dir;
+    my $read = sub { return join( ' ', map { $self->lib_call( 'config', 'get', "aapp.$_" )->{ret}[0] // '-' } qw(governance fixMaxFiles subjectMaxLen) ); };
+    {
+        local $AAPP::Config::system_only = 1;
+        $self->eq_or_die( $read->(), 'hitl - -', "only the system's file counts" );
+        $self->eq_or_die( scalar( keys %{ $self->perl_call( {}, 'AAPP::Paths', 'resolve' )->{ret}[0] } ), 0, 'no repository is looked for' );
+        $self->perl_call( {}, 'AAPP::Logger', 'print_msg', RETURN_FAIL, 'as root', 0 );
+        $self->true_or_die( !-e $log, 'the log file the repository names is untouched' );
+    }
+    $self->eq_or_die( $read->(), 'hitl 9 50', 'every level counts for any other command' );
+    $self->perl_call( {}, 'AAPP::Logger', 'print_msg', RETURN_FAIL, 'as a user', 0 );
+    $self->true_or_die( -s $log, 'and it writes the log' );
     return 1;
 }
 

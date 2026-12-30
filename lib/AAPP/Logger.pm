@@ -5,9 +5,11 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd ();
+use File::Basename ();
 use POSIX ();
 use Fcntl qw(:flock);
-use AAPP::Constants qw(LOG_KEY VERBOSITY_KEY DEFAULT_VERBOSITY RETURN_OK RETURN_WARN RETURN_FAIL %EXIT_FOR);
+use AAPP::Constants qw(LOG_KEY VERBOSITY_KEY DEFAULT_VERBOSITY RETURN_OK RETURN_WARN RETURN_FAIL %EXIT_FOR SYSTEM_LOG_FILE SYSTEM_GROUP);
 use AAPP::Config ();
 use AAPP::Paths ();
 
@@ -18,10 +20,14 @@ our @EVENTS    = ();
 our $SEQ       = 0;
 our $HAVE_JSON;
 
+# Whether the warning about the log itself was given, and the name of the user, read once.
+our $warned = 0;
+our $user;
+
 # Usage     : AAPP::Logger::log_event('commits', 'plans', { subject => $subj, paths => \@paths, sha => $sha })
 # Purpose   : Records a structured event with seq, pid, UTC timestamp (AAPP::JSON::utc_now), command,
-#             event, and data in @EVENTS, and appends an [EVENT] JSON line via AAPP::JSON::json_obj + encode
-#             to log_file() when aapp.logFile is configured.
+#             event, and data in @EVENTS, and appends it as JSON behind the tag [ EVENT  ] to log_file(),
+#             when there is one. A log that cannot be written is a warning, once.
 # Returns   : 1
 sub log_event
 {
@@ -52,14 +58,7 @@ sub log_event
         event     => AAPP::JSON::json_str( $event ),
         data      => $enc_data,
     );
-    my $fh;
-    if ( !open( $fh, '>>:encoding(UTF-8)', $file ) ) {
-        die "System: Cannot append to '$file': $!\n";
-    }
-    flock( $fh, LOCK_EX );
-    printf {$fh} "%s [EVENT] %s\n", $stamp, $json;
-    flock( $fh, LOCK_UN );
-    close($fh) or die "System: Cannot close '$file': $!\n";
+    _append( $file, log_entry( $stamp, sprintf( '[ %-6s ] %s', 'EVENT', $json ) ) ) or _warn_not_written();
     return 1;
 }
 
@@ -89,7 +88,7 @@ sub print_msg
     my $fh   = ( $to_stderr || $tag eq 'ERROR' || $tag eq 'WARN' ) ? \*STDERR : \*STDOUT;
     utf8_layer($fh);
     print {$fh} "$line\n";
-    log_output($line);
+    log_output($line) or _warn_not_written();
     return 1;
 }
 
@@ -228,31 +227,108 @@ sub utf8_layer
 }
 
 # Usage     : AAPP::Logger::log_output($line)
-# Purpose   : Appends the time, then the printed line, to the log file when aapp.logFile is set.
-#             The log holds no emoji: symbols and their joiners are dropped, letters of every language kept.
-# Returns   : 1, or 0 when the log file cannot be written.
+# Purpose   : Appends a printed line to the log file, when there is one, as one entry (log_entry). The log
+#             holds no emoji: symbols and their joiners are dropped, letters of every language kept.
+# Returns   : 1, or 0 when the log file cannot be written ($! says why).
 sub log_output
 {
     my ($line) = @_;
     my $file = log_file() // return 1;
-    my $text = $line =~ s/[\p{So}\x{200D}\x{20E3}\x{FE0E}\x{FE0F}]//gr;
-    $text =~ s/ {2,}/ /g;
-    open( my $fh, '>>:encoding(UTF-8)', $file ) or return 0;
-    printf {$fh} "%s %s\n", POSIX::strftime( '%Y-%m-%d %H:%M:%S', localtime ), $text;
-    close($fh) or return 0;
-    return 1;
+    my $text = $line =~ s/[\p{So}\x{200D}\x{20E3}\x{FE0E}\x{FE0F}]+ *//gr;
+    require AAPP::JSON;
+    return _append( $file, log_entry( AAPP::JSON::utc_now(), $text ) );
 }
 
-# Usage     : my $file = AAPP::Logger::log_file()
-# Purpose   : Resolves aapp.logFile; a relative path is taken from the repository's common git dir.
-# Returns   : Absolute path, or undef when no log file is configured.
+# Usage     : my $entry = log_entry($stamp, '[ NOTICE ] [ plan:commit ] P-268 committed')
+# Purpose   : One entry of the log: time (UTC), repository, user and process, none holding a space, then
+#             the text; a line break in the text is written as \n, so an entry is one line.
+# Returns   : The entry, without its line end.
+sub log_entry
+{
+    my ( $stamp, $text ) = @_;
+    $user //= ( eval { getpwuid($>) } // $> ) =~ s/\s/-/gr;
+    $text =~ s/\s+\z//;
+    $text =~ s/\r?\n/\\n/g;
+    $text =~ s/\r/\\r/g;
+    return join( ' ', $stamp, AAPP::Paths::repository_name(), $user, $$, $text );
+}
+
+# Usage     : _append($file, $entry) or …
+# Purpose   : Adds one entry to the log in a single write, under a lock on the open file, so writers do not
+#             mix; the file is opened for each entry. A link in its place is not opened.
+# Returns   : 1, or 0 with $! set.
+sub _append
+{
+    my ( $file, $entry ) = @_;
+    if ( -l $file ) {
+        $! = POSIX::ELOOP();
+        return 0;
+    }
+    my $nofollow = eval { Fcntl::O_NOFOLLOW() } // 0;
+    sysopen( my $fh, $file, Fcntl::O_WRONLY() | Fcntl::O_APPEND() | Fcntl::O_CREAT() | $nofollow ) or return 0;
+    my $bytes = "$entry\n";
+    utf8::encode($bytes);
+    flock( $fh, LOCK_EX ) or return 0;
+    my $written = syswrite( $fh, $bytes );
+    return 0 if !defined $written || $written != length($bytes);
+    return close($fh) ? 1 : 0;
+}
+
+# Usage     : AAPP::Logger::log_file()
+# Purpose   : Where the log goes. On a system install: the system's one file, or what the system main.conf
+#             names. On a home install aapp.logFile: a main.conf names any path, git config one in the git
+#             folder. A relative path is taken from the repository's common git dir.
+# Returns   : Absolute path; undef without a log, and for a command that changes the system kit as root
+#             ($AAPP::Config::system_only).
 sub log_file
 {
-    my $file = AAPP::Config::get(LOG_KEY);
+    return if $AAPP::Config::system_only;
+    my $file  = AAPP::Config::get(LOG_KEY);
+    my $level = AAPP::Config::source(LOG_KEY) // '';
+    if ( $level !~ /^system:/ && AAPP::Paths::system_installed() ) {
+        return AAPP::Paths::sys_log_dir() . '/' . SYSTEM_LOG_FILE;
+    }
     return if !defined $file || $file eq '';
-    return $file if $file =~ m{^/};
-    my $common = AAPP::Paths::resolve()->{common_dir} // return;
-    return "$common/$file";
+    if ( $file !~ m{^/} ) {
+        my $common = AAPP::Paths::resolve()->{common_dir} // return;
+        $file = "$common/$file";
+    }
+    $file = AAPP::Paths::path_bytes($file);
+    return $file if $level =~ /^(?:system|user):/ || _in_git_dir($file);
+    _warn_once( LOG_KEY . " names $file, which is not in the repository's git folder; only a main.conf may name another place. Nothing is logged." );
+    return;
+}
+
+# Usage     : if ( _in_git_dir($file) ) { ... }
+# Purpose   : Whether a file lies in the repository's common git dir, by the real path of its folder.
+# Returns   : 1 or 0.
+sub _in_git_dir
+{
+    my ($file) = @_;
+    my ( $dir, $top ) = map { defined $_ ? Cwd::realpath( AAPP::Paths::path_bytes($_) ) : undef } File::Basename::dirname($file), AAPP::Paths::resolve()->{common_dir};
+    return defined $dir && defined $top && index( "$dir/", "$top/" ) == 0 ? 1 : 0;
+}
+
+# Usage     : _warn_not_written()
+# Purpose   : Says that the log cannot be written ($!), on a system install naming the group that writes it.
+# Returns   : 1
+sub _warn_not_written
+{
+    my $why   = "$!";
+    my $group = AAPP::Paths::system_installed() ? " Members of the group '" . SYSTEM_GROUP . "' write it." : '';
+    return _warn_once( 'Cannot write the log ' . ( log_file() // '' ) . " ($why); nothing is logged.$group" );
+}
+
+# Usage     : _warn_once($text)
+# Purpose   : A warning about the log itself, on STDERR alone, the first time only: the command goes on.
+# Returns   : 1
+sub _warn_once
+{
+    my ($text) = @_;
+    return 1 if $warned++;
+    utf8_layer( \*STDERR );
+    print {*STDERR} message_line( 'WARN', $text ) . "\n";
+    return 1;
 }
 
 1;

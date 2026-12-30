@@ -5,40 +5,41 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Cwd            ();
 use File::Basename ();
 use File::Copy     ();
 use File::Find     ();
 use File::Path     ();
 use IO::Handle     ();
-use AAPP::Constants qw(RETURN_OK RETURN_WARN);
-use AAPP::JSON   ();
-use AAPP::Logger ();
-use AAPP::Paths  ();
-use AAPP::Runner ();
-use AAPP::Util   ();
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
+use AAPP::JSON          ();
+use AAPP::Logger        ();
+use AAPP::Paths         ();
+use AAPP::Runner        ();
+use AAPP::SystemInstall ();
+use AAPP::Util          ();
 
 # 'install'
-our %SPEC = ( verb => 'install', texts => 0 );
+our %SPEC = ( verb => 'install', tokens => ['system'], texts => 0 );
 
-# What an install copies from the kit into the share folder: folders, then files. No tests (P-126).
+# What an install copies from the kit into the kit folder: folders, then files. No tests (P-126).
 our @KIT_FOLDERS = qw(lib templates examples docs);
-our @KIT_FILES   = qw(CHEATSHEET.md COOKBOOK.md MANUAL.md);
+our @KIT_FILES   = qw(aapp CHEATSHEET.md COOKBOOK.md MANUAL.md);
 
 # Folders an installer clone may hold and still be consumed: the kit's own and its tools'.
 our @CONSUMABLE_NAMES = qw(aapp lib templates tests t examples scripts docs .agents .plans .githooks
     .claude .cursor .gemini .github .workspace);
-our @CONSUMABLE_PREFIXES = qw(README MANUAL CHEATSHEET COOKBOOK CHANGELOG LICENSE COPYING CODEMAP ARCHITECTURE .git);
+our @CONSUMABLE_PREFIXES = qw(README MANUAL CHEATSHEET COOKBOOK CHANGELOG CONTRIBUTING LICENSE COPYING CODEMAP ARCHITECTURE .git);
 
 # Folder names that are development workspaces, never consumed.
 our @DEVELOP_NAMES = qw(aapp-develop-kit agent-planning-kit);
 
-# Usage     : AAPP::Runner::Install->run()
-# Purpose   : 'aapp install': copies the kit next to this aapp (lib, templates, examples, docs and the
-#             manuals) into the share folder and the executable into the bin folder, replacing links a
-#             develop install left; advises on PATH; removes the installer clone when it holds only the
-#             kit and no changes.
-# Returns   : The result: kit_version, binary, share; a refusal for an argument, a source without
-#             templates, or a failed copy.
+# Usage     : AAPP::Runner::Install->run([ 'system' ])
+# Purpose   : 'aapp install': puts the kit next to this aapp into the home (kit folder and executable;
+#             advice on PATH), or under sudo, or as root with 'system', into the system's place
+#             (_install_system); removes the installer clone when it holds only the kit and no changes.
+# Returns   : The result: kit_version, binary, share; a refusal for an argument, missing rights, a source
+#             that is no kit or the installed one, or a failed copy.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -46,12 +47,21 @@ sub run
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($parsed);
     }
+    my ( $t_rc, $target ) = AAPP::SystemInstall::target( 'install', $parsed->{tokens}{system} );
+    if ( $t_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($target);
+    }
     my $src   = $ENV{AAPP_SCRIPT_DIR} // '';
     my $share = AAPP::Paths::install_dir();
     my $bin   = AAPP::Paths::bin_dir();
     if ( $src eq '' || !-d "$src/templates" || !-f "$src/templates/pre-commit" ) {
         return AAPP::Runner::refusal("templates/ not found next to this script ($src). Re-clone the full AAPP repository and run 'aapp install' from inside it.");
     }
+    my $real = Cwd::realpath($src) // $src;
+    if ( grep { defined $_ && !-l $_ && ( Cwd::realpath($_) // '' ) eq $real } AAPP::Paths::system_kit_dir(), AAPP::SystemInstall::home_install( $target->{caller} ) ) {
+        return AAPP::Runner::refusal("This aapp is the installed kit itself ($src). Run 'aapp upgrade' for a new version, or install from a clone.");
+    }
+    return _install_system( $src, $target->{caller} ) if $target->{system};
     if ( !defined $share || !defined $bin ) {
         return AAPP::Runner::refusal('No home folder is known (HOME is not set); nothing was installed.');
     }
@@ -67,20 +77,10 @@ sub run
         }
     }
     AAPP::Logger::print_msg( RETURN_OK, "Copying libraries and templates to $share...", 1 );
-    File::Path::remove_tree("$share/$_") foreach ( @KIT_FOLDERS, 'tests' );
-    foreach my $dir (@KIT_FOLDERS) {
-        next if !-d "$src/$dir";
-        if ( !copy_tree( "$src/$dir", "$share/$dir" ) ) {
-            return AAPP::Runner::refusal("Cannot copy $src/$dir to $share/$dir.");
-        }
+    my ( $c_rc, $why ) = copy_kit( $src, $share );
+    if ( $c_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($why);
     }
-    foreach my $file (@KIT_FILES) {
-        next if !-f "$src/$file";
-        if ( !File::Copy::copy( "$src/$file", "$share/$file" ) ) {
-            return AAPP::Runner::refusal("Cannot copy $src/$file: $!");
-        }
-    }
-    chmod( 0755, grep {-f} glob("$share/templates/*") );
     AAPP::Logger::print_msg( RETURN_OK, "Installing binary into $bin...", 1 );
     if ( !File::Copy::copy( "$src/aapp", "$bin/aapp" ) || !chmod( 0755, "$bin/aapp" ) ) {
         return AAPP::Runner::refusal("Cannot install $bin/aapp: $!");
@@ -89,12 +89,82 @@ sub run
     if ( !$ENV{AAPP_IS_UPGRADE} && _consume($src) != RETURN_OK ) {
         $answer = RETURN_WARN;
     }
+    if ( AAPP::Paths::system_installed() ) {
+        AAPP::Logger::print_msg( RETURN_WARN, 'A system install is there (' . AAPP::Paths::system_kit_dir() . '): projects and hooks use it, not this one.', 1 );
+        $answer = RETURN_WARN;
+    }
+    return _installed( $answer, "$bin/aapp", $share );
+}
+
+# Usage     : return _installed($rc, $binary, $share)
+# Purpose   : The result of an install, in the home or for the system.
+# Returns   : The result hash.
+sub _installed
+{
+    my ( $rc, $binary, $share ) = @_;
     my %data;
     AAPP::JSON::set_key( \%data, 'kit_version', $ENV{AAPP_VERSION} // '' );
-    AAPP::JSON::set_key( \%data, 'binary',  "$bin/aapp" );
-    AAPP::JSON::set_key( \%data, 'share',   $share );
-    my $message = "AAPP successfully installed!\n   Binary:   $bin/aapp\n   Share:    $share\n   To initialize any git project with AAPP, run from your project root: aapp init";
-    return { rc => $answer, message => $message, data => \%data };
+    AAPP::JSON::set_key( \%data, 'binary',      $binary );
+    AAPP::JSON::set_key( \%data, 'share',       $share );
+    my $message = "AAPP successfully installed!\n   Binary:   $binary\n   Share:    $share\n   To initialize any git project with AAPP, run from your project root: aapp init";
+    return { rc => $rc, message => $message, data => \%data };
+}
+
+# Usage     : return _install_system($src, $caller)
+# Purpose   : The system install: checks the place, then has the kit copied by the caller (as root itself
+#             without one) and put in place by AAPP::SystemInstall::install. The caller's own process
+#             removes the installer clone; without a caller it is kept. No shell file is edited.
+# Returns   : The result, or a refusal that changed nothing.
+sub _install_system
+{
+    my ( $src, $caller ) = @_;
+    chdir('/');    # the folder a process stands in cannot be removed
+    my $why = AAPP::SystemInstall::place_refusal($caller);
+    return AAPP::Runner::refusal($why) if defined $why;
+    my ( $kit, $binary ) = ( AAPP::Paths::system_kit_dir(), AAPP::Paths::system_bin_dir() . '/aapp' );
+    AAPP::Logger::print_msg( RETURN_OK, 'Installing AAPP v' . ( $ENV{AAPP_VERSION} // '' ) . " for this system into $kit...", 1 );
+    ( my $rc, $why ) = AAPP::SystemInstall::install( { caller => $caller, as => $caller ? 'caller' : 'root', fill => sub { return copy_kit( $src, $_[0] ); } } );
+    return AAPP::Runner::refusal($why) if $rc != RETURN_OK;
+    if ($caller) {
+        ($rc) = AAPP::SystemInstall::run_as( $caller, sub { return ( _consume($src), 'The installer clone was not removed.' ); } );
+        $rc = RETURN_WARN if $rc != RETURN_OK;
+    }
+    $rc = RETURN_WARN if after_system_install($caller) != RETURN_OK;
+    return _installed( $rc, $binary, $kit );
+}
+
+# Usage     : my $rc = after_system_install($caller)
+# Purpose   : What install and upgrade do once the system's kit is in place: make its log, and name what is
+#             left of a home install, which is not used any more.
+# Returns   : RETURN_OK, or RETURN_WARN after a warning.
+sub after_system_install
+{
+    my ($caller) = @_;
+    my ( $rc, $text ) = AAPP::SystemInstall::make_log($caller);
+    $rc = RETURN_WARN if $rc != RETURN_OK;
+    AAPP::Logger::print_msg( $rc, $text, 1 );
+    my @left = AAPP::SystemInstall::home_install($caller);
+    return $rc if !@left;
+    AAPP::Logger::print_msg( RETURN_WARN, "A home install is still there; the system's kit is used in its place. Remove it by hand: " . join( ', ', @left ), 1 );
+    return RETURN_WARN;
+}
+
+# Usage     : my ($rc, $why) = copy_kit($src, $to)
+# Purpose   : Copies what an install takes from a kit (@KIT_FOLDERS, @KIT_FILES) into a folder that is
+#             there, in place of an older copy.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
+sub copy_kit
+{
+    my ( $src, $to ) = @_;
+    File::Path::remove_tree("$to/$_") foreach ( @KIT_FOLDERS, 'tests' );
+    foreach my $dir ( grep { -d "$src/$_" } @KIT_FOLDERS ) {
+        return ( RETURN_FAIL, "Cannot copy $src/$dir to $to/$dir." ) if !copy_tree( "$src/$dir", "$to/$dir" );
+    }
+    foreach my $file ( grep { -f "$src/$_" } @KIT_FILES ) {
+        return ( RETURN_FAIL, "Cannot copy $src/$file: $!" ) if !File::Copy::copy( "$src/$file", "$to/$file" );
+    }
+    chmod( 0755, "$to/aapp", grep {-f} glob("\Q$to\E/templates/*") );
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : if ( AAPP::Runner::Install->stream() ) { ... }

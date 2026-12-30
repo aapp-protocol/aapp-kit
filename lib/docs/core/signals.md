@@ -13,7 +13,7 @@ the `run` of each hook module, after `AAPP::Logger::hook_start`.
   `[FATAL ERROR]:[AAPP] …` and `[FATAL ERROR]:[System] …`, anything else as `[FATAL ERROR]:[Perl] …`, with
   `(file: <file> line: <line>)` and, under `DEBUG_LEVEL >= 1`, the call stack. The line is printed with its
   own `[ FATAL  ]` tag on stderr, not through `print_msg` (the error may be Logger's own), and appended to
-  the log file when `aapp.logFile` is set; a log file that cannot be written adds a `WARN` line. The process
+  the log, the stack in the same entry, when there is one; a log file that cannot be written adds a `WARN` line. The process
   exits with the exit code of `RETURN_ERROR`. A `die` inside an `eval` is left to the `eval`.
 - **An interrupt** (HUP, TERM, INT) runs the cleanups, the last added first, empties the list, and exits
   with the exit code of `RETURN_ERROR`.

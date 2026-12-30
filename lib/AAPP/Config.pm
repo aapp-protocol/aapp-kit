@@ -225,11 +225,15 @@ sub _parse_ini_file
 our $in_load = 0;
 our $load_error;
 
+# Set for the commands that change the system kit as root (AAPP::SystemInstall::root_run): only the system
+# main.conf is read, no git is asked and no log line is written, so no file a user can write names one.
+our $system_only = 0;
+
 # Usage     : my ($rc, $message) = AAPP::Config::load()
 # Purpose   : Reads configuration cascading with inverted precedence:
 #             System (repo > global) > User (repo > global) > Repository (.git/config).
-#             Tracks authoritative origin in %config_source. A main.conf that cannot be read leaves no
-#             setting loaded; every later call answers its message again.
+#             Tracks authoritative origin in %config_source. With $system_only, System alone. A main.conf
+#             that cannot be read leaves no setting loaded; every later call answers its message again.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the file and line.
 sub load
 {
@@ -246,12 +250,12 @@ sub load
     local $in_load = 1;
 
     # 1. Resolve repository primary root
-    my $paths = eval { AAPP::Paths::resolve() };
-    my $primary_root = ( $paths && $paths->{primary_root} ) ? $paths->{primary_root} : eval { Cwd::getcwd() };
+    my $paths = $system_only ? {} : eval { AAPP::Paths::resolve() };
+    my $primary_root = $system_only ? '' : ( $paths && $paths->{primary_root} ) ? $paths->{primary_root} : eval { Cwd::getcwd() };
 
     # 2. Read System main.conf, then User main.conf
     my %data;
-    foreach my $level ( [ sys => AAPP::Paths::sys_conf_dir() ], [ user => AAPP::Paths::user_conf_dir() ] ) {
+    foreach my $level ( [ sys => AAPP::Paths::sys_conf_dir() ], $system_only ? () : [ user => AAPP::Paths::user_conf_dir() ] ) {
         my ( $name, $dir ) = @{$level};
         my $file = ( defined $dir && $dir ne '' ) ? "$dir/" . AAPP::Constants::CONFIG_FILE_NAME() : '';
         if ( $file eq '' || !-f $file ) {
@@ -268,8 +272,11 @@ sub load
 
     # 4. Read Repository Git config (git config --list -z)
     my %repo_git;
-    require AAPP::Git::Config;
-    my ( $list_rc, $pairs ) = AAPP::Git::Config::config_list();
+    my $pairs = [];
+    if ( !$system_only ) {
+        require AAPP::Git::Config;
+        ( undef, $pairs ) = AAPP::Git::Config::config_list();
+    }
     foreach my $pair ( @{$pairs} ) {
         push @{ $repo_git{ canonical_key( $pair->[0] ) } }, $pair->[1];
     }

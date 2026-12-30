@@ -18,8 +18,8 @@ renderer.
   `RETURN_FAIL`, `RETURN_ERROR`, `RETURN_DENY` and `RETURN_NOT_FOUND`, `WARN` for `RETURN_WARN` (exit 0:
   the step went on, with a warning), `NOTICE` at level 0 and `INFO` at level 1 for `RETURN_OK`. Level 0
   is a command's final message, level 1 a step's; at verbosity 0 only level 0 is printed and logged.
-  `ERROR` and `WARN` go to stderr, `NOTICE` and `INFO` to stdout. The log line (`aapp.logFile`) is the
-  time, then the printed line, without emoji, written once. An undeclared rc or level is a defect: it
+  `ERROR` and `WARN` go to stderr, `NOTICE` and `INFO` to stdout. The log line (`event_telemetry.md`) is
+  time, repository, user and process, then the printed line, without emoji, written once. An undeclared rc or level is a defect: it
   dies.
 - **A message's text** is plain after the line's tag and command: it holds no icon, and it does not
   start with a prefix repeating the command, the hook or the outcome (`[Done Refusal]`, `[Plan]`); a
@@ -70,7 +70,7 @@ Run: `aapp test runner`
 - `t/core/runner.t::test_render_text` -> a result prints its view, then its message at level 0, at either verbosity; a refusal on stderr
 - `t/core/runner.t::test_tag_from_rc` -> `print_msg` prints `ERROR` for `RETURN_FAIL`, `RETURN_ERROR`, `RETURN_DENY` and `RETURN_NOT_FOUND`, `WARN` for `RETURN_WARN`, `NOTICE` for `RETURN_OK` at level 0 and `INFO` at level 1; `RETURN_WARN` exits 0
 - `t/core/runner.t::test_line_names_command` -> a line reads `[ NOTICE ] [ demo:freeze ] <text>` while `demo freeze` runs, and a hook's refusal names the hook
-- `t/core/runner.t::test_log_line_time_then_line` -> with `aapp.logFile` set the log line is the time, then the printed line; a message is logged once
+- `t/core/runner.t::test_log_line_time_then_line` -> with `aapp.logFile` set the log line is time, repository, user and process, then the printed line; a message is logged once
 - `t/core/runner.t::test_verbosity_levels` -> at `aapp.verbosity` 0 only level 0 is printed and logged, at 1 both levels; unset is 1; another value is refused
 - `t/core/runner.t::test_quiet_is_verbosity_zero` -> a trailing `quiet` prints the final message and no step line, whatever `aapp.verbosity` says
 - `t/core/runner.t::test_json_step_lines_to_stderr` -> under `json` the step lines, a warning among them, are on stderr and stdout holds one document

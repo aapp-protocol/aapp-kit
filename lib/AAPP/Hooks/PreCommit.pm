@@ -322,21 +322,10 @@ sub run
     AAPP::Signals::install();
 
     # 0. Pre-Flight: Runtime Reachability
-    my $aapp_bin = '';
-    my $home = $ENV{HOME} // '';
-    if ( $home ne '' && -x "$home/.local/bin/aapp" ) {
-        $aapp_bin = "$home/.local/bin/aapp";
-    } else {
-        foreach my $p ( split( /:/, $ENV{PATH} // '' ) ) {
-            if ( -x "$p/aapp" && !-d "$p/aapp" ) {
-                $aapp_bin = "$p/aapp";
-                last;
-            }
-        }
-    }
-
-    if ( $aapp_bin eq '' ) {
-        return AAPP::Logger::hook_refuse( "'aapp' command not found in PATH or ~/.local/bin.",
+    my $system_bin = AAPP::Paths::system_bin_dir();
+    my @bins       = grep { defined $_ } AAPP::Paths::bin_dir(), $system_bin, split( /:/, $ENV{PATH} // '' );
+    if ( !grep { -x "$_/aapp" && !-d "$_/aapp" } @bins ) {
+        return AAPP::Logger::hook_refuse( "'aapp' command not found in PATH, ~/.local/bin or $system_bin.",
             'This repository is governed by the Asymmetric Agent Planning Protocol.',
             "Without the 'aapp' toolchain installed, this clone is in INSPECTION-ONLY mode.",
             'Commits are locked to prevent un-guarded code and plan desynchronization.',

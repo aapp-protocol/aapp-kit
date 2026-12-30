@@ -21,6 +21,14 @@ The kit is Git and Perl (5.26 or later, core modules only), and it is developed 
 | **Alpine / BusyBox** | ⚠️ Untested | Git and Perl 5.26+ must be installed (`apk add git perl`). |
 | **Agents other than Claude Code and Antigravity** | ⚠️ Untested | Skills and the write guard are wired for Claude Code; other agents read `.agents/AGENTS.md` ([14. Agent Skills](14-agent-skills-and-slash-commands.md#3-how-skills-reach-each-agent)). Whether their file tools pass through the write guard depends on the agent. |
 
+### The machine install (`sudo ./aapp install`) outside Linux
+- **The user `aapp`:** created with `useradd` on Linux and WSL and with `pw` on FreeBSD (unverified). Elsewhere (macOS, OpenBSD, NetBSD, Alpine without `shadow`) create the user and a group `aapp` by hand first, without a login; without them the install stops or writes no log.
+- **Homebrew on an Intel Mac** makes `/usr/local` writable by your user: the install refuses there.
+- **`sudo` that does not search `/usr/local/bin`** (Fedora, RHEL and others leave it out of `secure_path`): use the full path, `sudo /usr/local/bin/aapp upgrade`, as every hint prints it.
+
+### Tools that do not follow links
+The hook engines and the kit's skills are links into the installed kit. An agent or IDE that does not follow a linked folder in `.agents/skills/` will not see the kit's skills; a container that mounts the project alone needs the kit installed inside it.
+
 ### Build tools that may not see `.workspace/`
 Plan worktrees live in `.workspace/`, a top-level dot-folder. These tools are not covered by the adoption checks and may skip or include it unexpectedly:
 - **Turborepo** finds workspace packages through the package manager's manifest rather than by walking folders.

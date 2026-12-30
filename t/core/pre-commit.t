@@ -1161,6 +1161,29 @@ sub test_resume_conflict_loses_nothing
     return 1;
 }
 
+sub test_commit_finds_system_aapp
+{
+    my ($self) = @_;
+    simple_plan('src/a.py');
+    my $empty  = Cwd::getcwd() . '/.git/system_empty_home';
+    my $prefix = Cwd::getcwd() . '/.git/system_prefix';
+    File::Path::make_path( $empty, "$prefix/bin" );
+    my $bin = "$ENV{HOME}/.local/bin";
+    my %env = ( HOME => $empty, AAPP_SYSTEM_PREFIX => $prefix, PATH => join( ':', grep { $_ ne $bin } split( /:/, $ENV{PATH} ) ) );
+    AAPP::Tests::write_text( 'src/a.py', "x=2\n" );
+    bump();
+    $self->ok_cmd( 'git', 'add', 'src/a.py', 'CHANGELOG.md' );
+    my $hook = sub { return $self->perl_call( { env => \%env }, 'AAPP::Hooks::PreCommit', 'run', 'AAPP::Hooks::PreCommit' ); };
+    my $r    = $hook->();
+    $self->true_or_die( $r->{ret}[0] != 0, 'no aapp anywhere: refused' );
+    $self->match_or_die( $r->{out} . $r->{err}, qr{not found in PATH, ~/\.local/bin or \Q$prefix\E/bin}, 'the refusal names both places' );
+    AAPP::Tests::write_text( "$prefix/bin/aapp", "#!/bin/sh\n" );
+    chmod( 0755, "$prefix/bin/aapp" ) or die "cannot chmod: $!\n";
+    $r = $hook->();
+    $self->eq_or_die( $r->{ret}[0], 0, 'aapp in the system bin folder only: passes', $r->{out} . $r->{err} );
+    return 1;
+}
+
 sub test_runtime_reachability
 {
     my ($self) = @_;

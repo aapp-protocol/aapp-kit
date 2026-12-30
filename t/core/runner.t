@@ -34,6 +34,18 @@ sub empty_dir
     return $dir;
 }
 
+# Usage     : log_to($file)
+# Purpose   : Has this process log to a file anywhere, as a user's main.conf may name it, until
+#             AAPP::Config::reset.
+# Returns   : 1
+sub log_to
+{
+    my ($file) = @_;
+    AAPP::Config::override( LOG_KEY() => $file );
+    $AAPP::Config::config_source{ AAPP::Config::canonical_key(LOG_KEY) } = 'user:global';
+    return 1;
+}
+
 # Usage     : my $r = captured(sub { ... })
 # Purpose   : Runs code in process with STDOUT and STDERR caught as UTF-8 text.
 # Returns   : { ret, out, err }.
@@ -154,7 +166,7 @@ sub asked
 {
     my ( $self, $terminal, $typed, $code, %set ) = @_;
     my $log = "$self->{scratch}/ask-log.$$." . ++$self->{asked};
-    AAPP::Config::override( LOG_KEY() => $log );
+    log_to($log);
     my ( @ret, $rest );
     my $r = do {
         no warnings 'redefine';
@@ -410,12 +422,12 @@ sub test_log_line_time_then_line
 {
     my ($self) = @_;
     my $log = "$self->{scratch}/runner-log.$$";
-    AAPP::Config::override( LOG_KEY() => $log );
+    log_to($log);
     my $r = printed( sub { AAPP::Logger::print_msg( RETURN_OK, "\x{2705} Plan P-7 frozen.", 0 ) }, command => 'plan:freeze' );
     AAPP::Config::reset();
     my @lines = split( /\n/, AAPP::Tests::read_text($log) );
     $self->eq_or_die( scalar(@lines), 1, 'a message is logged once', join( "\n", @lines ) );
-    $self->match_or_die( $lines[0] // '', qr/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d \[ NOTICE \] \[ plan:freeze \] Plan P-7 frozen\.$/, 'the time, then the printed line, without emoji' );
+    $self->match_or_die( $lines[0] // '', qr/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \S+ \S+ $$ \[ NOTICE \] \[ plan:freeze \] Plan P-7 frozen\.$/, 'time, repository, user and process, then the printed line, without emoji' );
     return 1;
 }
 
@@ -423,7 +435,7 @@ sub test_verbosity_levels
 {
     my ($self) = @_;
     my $log = "$self->{scratch}/verbosity-log.$$";
-    AAPP::Config::override( LOG_KEY() => $log );
+    log_to($log);
     foreach my $verbosity ( 0, 1 ) {
         my $r = printed( sub { AAPP::Logger::print_msg( RETURN_OK, "a step at $verbosity", 1 ); AAPP::Logger::print_msg( RETURN_OK, "the end at $verbosity", 0 ) }, verbosity => $verbosity );
         my $want = ( $verbosity ? "[ INFO   ] a step at 1\n" : '' ) . "[ NOTICE ] the end at $verbosity\n";

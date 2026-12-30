@@ -205,6 +205,8 @@ sub test_self_protection
         [ 'bridged aapp governance skill',       'DENY',  '.claude/skills/aapp-freeze/SKILL.md' ],
         [ 'canonical plan governance skill',     'DENY',  '.agents/skills/plan/SKILL.md' ],
         [ 'bridged plan governance skill',       'DENY',  '.claude/skills/plan/SKILL.md' ],
+        [ 'canonical start skill',               'DENY',  '.agents/skills/aapp/SKILL.md', 'self_protection' ],
+        [ 'bridged start skill',                 'DENY',  '.claude/skills/aapp/SKILL.md', 'self_protection' ],
         [ 'user custom skill allowed',           'ALLOW', '.agents/skills/custom-deploy/SKILL.md' ],
         [ 'the commit-time hook',                'DENY',  '.githooks/pre-commit' ],
         [ 'the namespaced commit-time hook',     'DENY',  '.githooks/aapp-pre-commit' ],
@@ -213,6 +215,55 @@ sub test_self_protection
         [ "another agent's rule file",           'DENY',  '.cursor/rules/aapp.mdc' ],
         [ 'plans still writable',                'ALLOW', '.plans/plans_road_map.md' ],
         [ 'agent rules still writable',          'ALLOW', '.agents/PROJECT.MD' ],
+    );
+    return 1;
+}
+
+sub test_self_protection_in_mounted_worktrees
+{
+    my ($self) = @_;
+    simple_plan();
+    File::Path::remove_tree( '.agents', '.githooks' );
+    foreach my $name (qw(agents githooks)) {
+        $self->ok_cmd( 'git', 'branch', '-q', "$name-wt" );
+        $self->ok_cmd( 'git', 'worktree', 'add', '-q', ".$name", "$name-wt" );
+    }
+    my @rows = (
+        [ 'mounted: a hook',               'DENY',  '.githooks/pre-commit', 'self_protection' ],
+        [ 'mounted: the guard',            'DENY',  '.githooks/blast-radius-guard', 'self_protection' ],
+        [ 'mounted: a kit skill',          'DENY',  '.agents/skills/aapp-done/SKILL.md', 'self_protection' ],
+        [ 'mounted: the claude settings',  'DENY',  '.agents/claude/settings.json', 'self_protection' ],
+        [ 'mounted: the project rules',    'ALLOW', '.agents/PROJECT.MD' ],
+        [ 'mounted: the codemap',          'ALLOW', '.agents/CODEMAP.md' ],
+        [ "mounted: the project's skill",  'ALLOW', '.agents/skills/custom-deploy/SKILL.md' ],
+    );
+    decisions( $self, @rows );
+    $self->in_dir( '.agents', sub { decision( $self, 'from inside .agents: a kit skill', 'DENY', 'skills/aapp-done/SKILL.md', 'self_protection' ); } );
+    return 1;
+}
+
+sub test_home_kit_refused
+{
+    my ($self) = @_;
+    simple_plan();
+    my $repo = Cwd::getcwd();
+    my $data = "$self->{scratch}/data";
+    File::Path::make_path("$data/aapp-kit/lib");
+    local $ENV{XDG_DATA_HOME} = $data;
+    decisions(
+        $self,
+        [ 'the home kit',                 'DENY',  "$data/aapp-kit/lib/AAPP/Paths.pm", 'self_protection' ],
+        [ 'a folder only named like it',  'ALLOW', "$data/aapp-kit-notes/a.md", 'external_allow' ],
+    );
+    link_to( 'src/kit', "$data/aapp-kit" );
+    decision( $self, 'through a link into the home kit', 'DENY', 'src/kit/lib/x.pm', 'self_protection' );
+    File::Path::remove_tree("$data/aapp-kit");
+    link_to( "$data/aapp-kit", $repo );
+    decisions(
+        $self,
+        [ 'a checkout linked by develop: a target',          'ALLOW', "$data/aapp-kit/src/a.py", 'target' ],
+        [ 'a checkout linked by develop: an undeclared file', 'DENY', "$data/aapp-kit/src/other.py", 'out_of_bounds' ],
+        [ 'the checkout itself: a target',                   'ALLOW', 'src/a.py', 'target' ],
     );
     return 1;
 }

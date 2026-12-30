@@ -117,7 +117,7 @@ sub test_slice_reads_only_the_call
     $self->eq_or_die( $r->{events}[0]{event}, 'one', 'the call\'s event' );
     $self->eq_or_die( $r->{events}[0]{data}{id}, 'P-1', 'its data' );
     $self->eq_or_die( scalar( @{ $r->{log_lines} } ), 1, 'log lines of the call only' );
-    $self->match_or_die( $r->{log_lines}[0], qr/ \[EVENT\] \{/, 'the line as written' );
+    $self->match_or_die( $r->{log_lines}[0], qr/ \[ EVENT  \] \{/, 'the line as written' );
     $self->match_or_die( AAPP::Tests::read_text($log), qr/"before".*\n.*"one"/s, 'both lines are in the log' );
     return 1;
 }
@@ -154,11 +154,11 @@ sub test_bad_event_line_fails_closed
     my $log   = $self->enable_log('.');
     my $marks = $self->log_marks();
     open( my $fh, '>>', $log ) or die "cannot append to $log: $!\n";
-    print {$fh} "2026-10-28T00:00:00Z [EVENT] {not json\n";
+    print {$fh} "2026-10-28T00:00:00Z - tester 1 [ EVENT  ] {not json\n";
     close($fh);
     my $error = dies_with( sub { $self->log_slice( $marks, [] ) } );
-    $self->true_or_die( defined $error, 'a malformed [EVENT] line dies' );
-    $self->match_or_die( $error, qr/aapp\.log: an \[EVENT\] line is not valid JSON/, 'naming the log' );
+    $self->true_or_die( defined $error, 'a malformed EVENT line dies' );
+    $self->match_or_die( $error, qr/aapp\.log: an EVENT line is not valid JSON/, 'naming the log' );
     return 1;
 }
 
@@ -197,7 +197,7 @@ sub test_log_match_or_die
     my $r = $self->perl_call( {}, 'AAPP::Logger', 'print_msg', RETURN_FAIL, 'aapp.pickupTitleMax is not a number', 0 );
     $self->log_match_or_die( $r, 'ERROR', qr/aapp\.pickupTitleMax/, 'the refusal is logged' );
     my $error = dies_with( sub { $self->log_match_or_die( $r, 'WARN', qr/pickupTitleMax/, 'a warning' ) } );
-    $self->match_or_die( $error, qr/a warning: no \[WARN\] line matches .*\nlog lines:\n  .*\[ ERROR \] aapp\.pickupTitleMax/s, 'a miss lists the lines' );
+    $self->match_or_die( $error, qr/a warning: no \[WARN\] line matches .*\nlog lines:\n  .*\[ ERROR  \] aapp\.pickupTitleMax/s, 'a miss lists the lines' );
     return 1;
 }
 

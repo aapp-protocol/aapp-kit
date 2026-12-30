@@ -3,6 +3,9 @@
 - **Two paths:** the written path (`AAPP::Paths::abs_path`) and the real path (`real_path`), the file the
   write lands in. Self-protection reads the written path, the credentials list both, every later
   decision the real path only; the folders it is compared with are real paths too.
+- **Self-protection:** the kit's own paths come from `AAPP::KitFiles` (`refusal`) and are compared with the
+  absolute written path, so a mounted `.githooks` or `.agents` changes nothing. An edit in the
+  home-installed kit is refused by either path (`home_kit_refusal`).
 - **Links:** a link is decided as the file it leads to: another file of the repository by the plan, a
   companion's file by the companion's guard, anything else by the allowlist. Listing the link as a
   Target File grants nothing. A loop is denied. A denial names both paths when they differ.
@@ -12,6 +15,8 @@ Run: `aapp test write-guard`
 
 - `t/core/write-guard.t::test_targets_and_shared_docs_decide` -> declared targets, `.plans/`, `.agents/` rules, invariant anchors and shared docs are allowed; Out of Bounds, prose-only and undeclared files are denied, by command line and by JSON payload alike
 - `t/core/write-guard.t::test_self_protection` -> the hook settings, the kit's governance skills, the hooks, `.git/hooks` and other agents' rule files are denied; a user's own skill is allowed
+- `t/core/write-guard.t::test_self_protection_in_mounted_worktrees` -> with `.githooks` and `.agents` mounted as worktrees, a hook, the guard, a kit skill and the agent settings are denied, also from inside `.agents`; `PROJECT.MD`, `CODEMAP.md` and a project's own skill are allowed
+- `t/core/write-guard.t::test_home_kit_refused` -> an edit in the home-installed kit is denied, by its path and through a link; a checkout linked there by `aapp develop` is decided by the plan
 - `t/core/write-guard.t::test_active_buffer_picks_the_plan` -> the bound plan's targets and Out of Bounds apply, not another plan's; two plans in development with no binding deny
 - `t/core/write-guard.t::test_blocked_plan_grants_nothing` -> work bound to a blocked plan, or unbound work targeting a halted (`was ⚡ In Development`) plan, is denied (`blocked`)
 - `t/core/write-guard.t::test_implemented_plan_writes_nothing` -> work bound to a `🏁 Implemented` plan, or unbound work adopting it, is denied (`implemented`); its targets stay held for other checkouts (`held`)

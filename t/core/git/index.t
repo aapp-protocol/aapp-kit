@@ -137,6 +137,27 @@ sub test_diff_text
     return 1;
 }
 
+sub test_untrack_recursive
+{
+    my ($self) = @_;
+    require AAPP::Git::Index;
+    File::Path::make_path('tree/sub');
+    AAPP::Tests::write_text( $_, "x\n" ) for qw(tree/one.txt tree/sub/two.txt);
+    $self->ok_cmd( 'git', 'add', 'tree' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'a folder' );
+    my ($rc) = AAPP::Git::Index::untrack( ['tree'] );
+    my ( undef, $yes ) = AAPP::Git::Index::is_tracked('tree/one.txt');
+    $self->eq_or_die( "$rc $yes", RETURN_FAIL . ' 1', 'a folder without the option fails, still tracked' );
+    ($rc) = AAPP::Git::Index::untrack( [ 'tree', 'none' ], { recursive => 1 } );
+    $self->eq_or_die( $rc, RETURN_FAIL, 'a path git does not track fails' );
+    ($rc) = AAPP::Git::Index::untrack( [ 'tree', 'none' ], { recursive => 1, missing_ok => 1 } );
+    my ( undef, $left ) = AAPP::Git::Index::is_tracked('tree');
+    $self->true_or_die( $rc == RETURN_OK && !$left && -f 'tree/one.txt' && -f 'tree/sub/two.txt', 'the folder left the index and stays on disk' );
+    my ( undef, $gone ) = AAPP::Git::Index::staged_paths( { paths => ['tree'] } );
+    $self->eq_or_die( join( ',', sort @{$gone} ), 'tree/one.txt,tree/sub/two.txt', 'its files are staged as removed' );
+    return 1;
+}
+
 sub test_index_reads_and_writes
 {
     my ($self) = @_;

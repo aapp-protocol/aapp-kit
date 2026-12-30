@@ -56,12 +56,12 @@ By decoupling these concerns into independent Git worktrees:
 | `.agents/AGENTS.md` | `agents` worktree | Agent behavioral contracts, protocol rules, and slash command bindings. |
 | `.agents/PROJECT.MD` | `agents` worktree | Project-specific personas, milestones, and high-level architectural rules. |
 | `.agents/claude/` | `agents` worktree | Canonical Claude Code configuration (`settings.json`). |
-| `.agents/skills/` | `agents` worktree | Canonical Universal AAPP Skills (`aapp-*/SKILL.md`). |
+| `.agents/skills/` | `agents` worktree | The kit's skills (`aapp-*`), links to the installed kit that Git ignores; the project's own skills and the hook registry (`aapp-hooks/registry.tsv`), files of the branch. |
 | `.claude/` | Gitignored Bridge | Granular symlinks to canonical settings and skills in `.agents/`. |
 | `.plans/ISSUES.md` | `plans` worktree *(or root)* | Active flat technical backlog & defect ledger (Relocation Invariant). |
 | `.plans/done/000-issues-archive.md` | `plans` worktree | Master historical archive ledger of verified and resolved issues. |
 | `.plans/` | `plans` worktree | Active blueprints (`current/`), historical archives (`done/000-archive-ledger.md` & `done/000-issues-archive.md`), scratchpad (`pickup.md`), the issue work queue (`issues_road_map.md`), and the plans queue (`plans_road_map.md`). |
-| `.githooks/` | `githooks` worktree | Dual-layer blast radius enforcement scripts (`aapp-pre-commit`, `pre-commit`, `blast-radius-guard`). |
+| `.githooks/` | `githooks` worktree | Dual-layer blast radius enforcement: the wrappers Git runs (`pre-commit`, …), files of the branch; the engines (`aapp-*`, `blast-radius-guard`), links to the installed kit that Git ignores. |
 
 ## Git Plumbing Under the Hood
 
@@ -117,7 +117,7 @@ cd your-repo
 aapp init
 ```
 
-`aapp init` detects `origin/plans`, `origin/agents`, and `origin/githooks` and mounts tracking worktrees without generating conflict warnings.
+`aapp init` detects `origin/plans`, `origin/agents`, and `origin/githooks` and mounts tracking worktrees without generating conflict warnings. It also links the hook engines and the kit's skills to the kit installed on this machine: they are not in the branches, so run it once in every clone.
 
 ### Re-Attaching and Repairing Worktrees
 

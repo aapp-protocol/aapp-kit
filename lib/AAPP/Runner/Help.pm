@@ -319,26 +319,10 @@ sub _catalog_rows
     return @rows;
 }
 
-sub _repo_root
-{
-    my $p = AAPP::Paths::resolve();
-    return $p->{root} // '.';
-}
-
 sub _find_verbs_tsv
 {
-    my $root       = _repo_root();
-    my @candidates = (
-        $ENV{AAPP_LIB} ? "$ENV{AAPP_LIB}/verbs.tsv" : (),
-        ( $root ne '' ? "$root/lib/verbs.tsv" : () ),
-        'lib/verbs.tsv',
-        ( $ENV{XDG_DATA_HOME} ? "$ENV{XDG_DATA_HOME}/aapp-kit/lib/verbs.tsv" : () ),
-        ( $ENV{HOME}          ? "$ENV{HOME}/.local/share/aapp-kit/lib/verbs.tsv" : () ),
-    );
-    foreach my $c (@candidates) {
-        return $c if -f $c;
-    }
-    return;
+    my $kit = AAPP::Paths::kit_dir() // return;
+    return -f "$kit/lib/verbs.tsv" ? "$kit/lib/verbs.tsv" : undef;
 }
 
 sub _find_verb_entry
@@ -353,13 +337,8 @@ sub _find_verb_entry
 sub _find_contract_file
 {
     my ( $verbs_tsv, $contract ) = @_;
-    my $base_dir   = $verbs_tsv =~ s{/[^/]+$}{}r;
-    my $root       = _repo_root();
-    my @candidates = ( "$base_dir/../$contract", $contract, ( $root ne '' ? "$root/$contract" : () ), );
-    foreach my $c (@candidates) {
-        return $c if -f $c;
-    }
-    return;
+    my $file = $verbs_tsv =~ s{lib/[^/]+$}{$contract}r;
+    return -f $file ? $file : undef;
 }
 
 1;

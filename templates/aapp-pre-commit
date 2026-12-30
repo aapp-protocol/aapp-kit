@@ -16,7 +16,9 @@ BEGIN {
             }
             $data = "$home/.local/share" if defined $home && $home ne '';
         }
-        $lib = "$data/aapp-kit/lib" if defined $data && $data ne '';
+        my $prefix = ( $ENV{AAPP_SYSTEM_PREFIX} // '' ) ne '' ? $ENV{AAPP_SYSTEM_PREFIX} : '/usr/local';
+        my @libs   = map {"$_/aapp-kit/lib"} "$prefix/share", grep { defined $_ && $_ ne '' } $data;
+        ($lib) = ( ( grep { -r "$_/AAPP/JSON.pm" } @libs ), $libs[-1] );
     }
     if ( defined $lib && -d $lib && -r "$lib/AAPP/Paths.pm" ) {
         unshift @INC, $lib;

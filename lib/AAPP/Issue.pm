@@ -26,6 +26,7 @@ use AAPP::Health         ();
 use AAPP::HookDispatcher ();
 use AAPP::Implemented    ();
 use AAPP::JSON           ();
+use AAPP::KitFiles       ();
 use AAPP::Lease          ();
 use AAPP::Ledger         ();
 use AAPP::Ledger::Issues ();
@@ -2557,13 +2558,6 @@ sub issue_ask_branch
 # Mini plans and fix worktrees
 # ------------------------------------------------------------------------------
 
-# The paths a fix may never take (the write guard's self-protection, as `issue fix` checks it).
-our @PROTECTED = (
-    qr{(?:^|/)\.claude/settings(?:\.local)?\.json$}, qr{(?:^|/)\.agents/claude/}, qr{(?:^|/)\.agents/skills/aapp-},
-    qr{(?:^|/)\.claude/skills/aapp-},                qr{(?:^|/)\.githooks/},      qr{(?:^|/)\.git/hooks/},
-    qr{(?:^|/)\.cursor/rules/},
-);
-
 # Usage     : my @paths = location_paths($issue)
 # Purpose   : The paths in an issue's Location cell: backticked tokens that are path-shaped (a '/' or an
 #             extension) or exist in the checkout, any ':lines' suffix stripped.
@@ -2592,7 +2586,7 @@ sub check_protected
 {
     my (@paths) = @_;
     foreach my $f (@paths) {
-        if ( grep { $f =~ $_ } @PROTECTED ) {
+        if ( defined AAPP::KitFiles::refusal($f) ) {
             return ( RETURN_FAIL, "'$f' is a protected file (Guard Section 2 self-protection) and cannot be added to an issue fix." );
         }
     }

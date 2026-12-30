@@ -13,6 +13,7 @@ use AAPP::Config ();
 use AAPP::Amend ();
 use AAPP::Doc::Head ();
 use AAPP::Implemented ();
+use AAPP::KitFiles ();
 use AAPP::Logger ();
 use AAPP::Paths ();
 use AAPP::Pause ();
@@ -166,6 +167,7 @@ sub run
     if ( !$is_short && !$is_plans ) {
         my ( $s_rc, $s_why ) = _collect_signing( $ctx, \@notices );
         return AAPP::Runner::refusal($s_why) if $s_rc != RETURN_OK;
+        _collect_kit_links( \@notices );
     }
 
     # Linked repositories (the full briefing and json)
@@ -257,6 +259,31 @@ sub _collect_signing
     }
     push @{$notices}, map { { section => 'issues', place => 'after', level => 'warning', icon => '⚠️', text => $_ } } @lines;
     return ( RETURN_OK, '' );
+}
+
+# Usage     : _collect_kit_links(\@notices)
+# Purpose   : One warning when git runs none of the kit's hooks here, or a link of this project does not
+#             lead to the installed kit (issues section, after: above Plans). A project without
+#             .githooks is not initialized and gets none.
+# Returns   : 1
+sub _collect_kit_links
+{
+    my ($notices) = @_;
+    my $root = AAPP::Paths::resolve()->{primary_root};
+    return 1 if !defined $root || !-d "$root/.githooks";
+    my @wrong;
+    if ( !AAPP::Adoption::_chk_hook_wiring($root) ) {
+        my $path = AAPP::Config::git_get('core.hooksPath') // '';
+        push @wrong, 'git runs no kit hook (core.hooksPath is ' . ( $path eq '' ? 'not set' : "'$path'" ) . ')';
+    }
+    my @links = AAPP::KitFiles::wrong_links($root);
+    my $more  = @links > 3 ? ' and ' . ( @links - 3 ) . ' more' : '';
+    push @wrong, 'not the installed kit\'s: ' . join( ', ', @links > 3 ? @links[ 0 .. 2 ] : @links ) . $more if @links;
+    if (@wrong) {
+        push @{$notices}, { section => 'issues', place => 'after', level => 'warning', icon => '⚠️',
+            text => "Kit files: " . join( '; ', @wrong ) . ". Run 'aapp init': it links them again, and prints the line to add to a hook setup of your own." };
+    }
+    return 1;
 }
 
 # Usage     : my $links = _collect_links(\@notices)

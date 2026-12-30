@@ -10,6 +10,7 @@ use File::Basename ();
 use File::Path     ();
 use POSIX ();
 use Time::HiRes ();
+use AAPP::Paths    ();
 use AAPP::Tests    ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/paths.md. Run alone: prove -l t/core/paths.t
@@ -158,6 +159,69 @@ sub test_kit_dir_resolves_link
     symlink( $kit, "$data/aapp-kit" ) or die "cannot link $data/aapp-kit: $!\n";
     my $got = $self->lib_call( { env => { XDG_DATA_HOME => $data, AAPP_LIB => '' } }, 'paths', 'kit_dir' )->{ret}[0];
     $self->eq_or_die( $got, Cwd::realpath($kit), 'the installed kit is its real path, not the link' );
+    return 1;
+}
+
+# Usage     : my $kit = small_kit($dir)
+# Purpose   : A folder that passes for a kit: what 'aapp' and AAPP::Paths look for in one, its command
+#             runner printing where it lies and the runtime it was given.
+# Returns   : Its real path.
+sub small_kit
+{
+    my ($dir) = @_;
+    File::Path::make_path( "$dir/lib/AAPP", "$dir/templates/seeds" );
+    AAPP::Tests::write_text( "$dir/lib/AAPP/JSON.pm", "1;\n" );
+    AAPP::Tests::write_text( "$dir/lib/AAPP/$_.pm",   "package AAPP::$_; 1;\n" ) foreach qw(Constants Git);
+    AAPP::Tests::write_text( "$dir/lib/AAPP/Runner.pm", "print \"\$ENV{AAPP_BASE} \$ENV{AAPP_RUNTIME}\\n\"; exit 0;\n" );
+    AAPP::Tests::write_text( "$dir/templates/$_", '' ) foreach qw(pre-commit seeds/AGENTS.md);
+    return Cwd::realpath($dir);
+}
+
+sub test_system_kit_first
+{
+    my ($self) = @_;
+    my $top    = "$self->{scratch}/order";
+    my $given  = small_kit("$top/given");
+    my $system = small_kit("$top/sys/share/aapp-kit");
+    my $home   = small_kit("$top/data/aapp-kit");
+    my $clone  = small_kit("$top/clone");
+    File::Path::make_path("$top/bin");
+    foreach my $aapp ( "$clone/aapp", "$top/bin/aapp", "$system/aapp" ) {
+        AAPP::Tests::write_text( $aapp, AAPP::Tests::read_text("$self->{kit}/aapp") );
+        chmod( 0755, $aapp ) or die "cannot chmod $aapp: $!\n";
+    }
+    my %env = ( AAPP_LIB => "$given/lib", AAPP_SYSTEM_PREFIX => "$top/sys", XDG_DATA_HOME => "$top/data" );
+    my $ask = sub {
+        my ( $aapp, %change ) = @_;
+        local @ENV{ keys %env, keys %change } = ( values %env, values %change );
+        return $self->run_cmd( $aapp, 'version' )->{out} =~ s/\s+\z//r;
+    };
+    my $dir = sub { return $self->lib_call( { env => { %env, @_ } }, 'paths', 'kit_dir' )->{ret}[0]; };
+    my %none = ( AAPP_LIB => '' );
+    my %gone = ( %none, AAPP_SYSTEM_PREFIX => "$top/none" );
+
+    $self->eq_or_die( $dir->(),      $given,  'AAPP_LIB comes first' );
+    $self->eq_or_die( $dir->(%none), $system, 'then the system kit' );
+    $self->eq_or_die( $dir->(%gone), $home,   'then the home kit' );
+    $self->eq_or_die( $ask->("$top/bin/aapp"),        "$given local",      'the command: AAPP_LIB' );
+    $self->eq_or_die( $ask->( "$top/bin/aapp", %none ), "$system installed", 'then the system kit' );
+    $self->eq_or_die( $ask->( "$top/bin/aapp", %gone ), "$home installed",   'then the home kit' );
+    $self->eq_or_die( $ask->("$clone/aapp"),          "$clone local",      "a clone's aapp runs the clone although AAPP_LIB names another" );
+    $self->eq_or_die( $ask->("$system/aapp"),         "$system installed", 'a system kit is installed, started from its own folder too' );
+    return 1;
+}
+
+sub test_system_install_known
+{
+    my ($self) = @_;
+    my $top    = "$self->{scratch}/known";
+    my $clone  = small_kit("$top/clone");
+    small_kit("$top/data/aapp-kit");
+    my $known = sub { return $self->lib_call( { env => { AAPP_SYSTEM_PREFIX => "$top/sys", XDG_DATA_HOME => "$top/data", @_ } }, 'paths', 'system_installed' )->{ret}[0]; };
+    $self->eq_or_die( $known->(), 0, 'no with a home kit only' );
+    small_kit("$top/sys/share/aapp-kit");
+    $self->eq_or_die( $known->(),                              1, 'yes with a system kit' );
+    $self->eq_or_die( $known->( AAPP_LIB => "$clone/lib" ), 1, "also from a clone's aapp" );
     return 1;
 }
 
@@ -530,6 +594,29 @@ sub test_overlap_name
         my ( $x, $y, $want ) = @{$row};
         $self->eq_or_die( $self->lib_call( 'paths', 'overlap_name', $x, $y )->{ret}[0] // 'undef', $want // 'undef', "'$x' and '$y'" );
     }
+    return 1;
+}
+
+sub test_repository_name
+{
+    my ($self) = @_;
+    my $name = sub { my ($dir) = @_; return $self->in_dir( $dir, sub { return $self->lib_call( 'paths', 'repository_name' )->{ret}[0]; } ); };
+    my $top  = "$self->{scratch}/names.$$";
+    my $odd = AAPP::Paths::path_bytes("$top/my shop é");
+    foreach my $dir ( "$top/a/shop", "$top/b/shop", $odd ) {
+        File::Path::make_path($dir);
+        $self->in_dir( $dir, sub { $self->init_repo(); $self->commit_in( '.', 'a.txt', "one\n", 'first' ); } );
+    }
+    my ( $first, $second ) = map { $name->("$top/$_/shop") } qw(a b);
+    $self->match_or_die( $first, qr/^shop\.[0-9a-f]{12}$/, 'the folder and 12 characters of a hash' );
+    $self->true_or_die( $second =~ /^shop\./ && $first ne $second, 'two copies of one name differ', "$first $second" );
+    $self->in_dir( "$top/a/shop", sub { $self->ok_cmd( 'git', 'worktree', 'add', '-q', "$top/linked", '-b', 'other' ); } );
+    $self->eq_or_die( $name->("$top/linked"), $first, "a linked worktree has its main checkout's" );
+    symlink( "$top/a", "$top/way" ) or die "cannot link: $!\n";
+    $self->eq_or_die( $name->("$top/way/shop"), $first, 'so has a path through a link' );
+    $self->match_or_die( $name->($odd), qr/^my-shop--\.[0-9a-f]{12}$/, "any other character is '-'" );
+    File::Path::make_path("$top/none");
+    $self->eq_or_die( $name->("$top/none"), '-', 'outside a repository' );
     return 1;
 }
 

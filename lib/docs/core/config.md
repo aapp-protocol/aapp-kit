@@ -15,11 +15,17 @@
   `aapp.requireGpgSigning` (P-148, read through `AAPP::Signing::required`: a higher level wins, and the
   repository's own true adds the requirement but cannot lift one set above).
 
+- **What root reads** (`$system_only`): `install`, `upgrade`, `uninstall`, `version` and `help` run by root, and
+  the refusal of any other command under `sudo`, read the system `main.conf` alone, ask no git and write no log
+  line, so no file a user can write names one that root opens. Root's other commands, without `sudo`, read every
+  level.
+
 ## Tests
 Run: `aapp test config`
 
 - `t/core/config.t::test_system_overrides_user_and_repo` -> settings defined in system main.conf override user main.conf and local repository git config
 - `t/core/config.t::test_user_overrides_repo` -> settings defined in user main.conf override local repository git config
+- `t/core/config.t::test_root_reads_system_file_only` -> with `$system_only` the user's file and git config do not count, no repository is looked for, and the log file they name is untouched; without it every level counts and the log is written
 - `t/core/config.t::test_repo_subsection_overrides_global` -> a repo-specific subsection block overrides the global block within the same main.conf
 - `t/core/config.t::test_absent_keys_fallthrough` -> keys absent from upper levels fall through cleanly to local repository git config
 - `t/core/config.t::test_source_origin_tracking` -> source returns the winning authority level (system:repo, system:global, user:repo, user:global, repository)

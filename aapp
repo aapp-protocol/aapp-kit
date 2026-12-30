@@ -57,6 +57,11 @@ sub main
 
     my @words = command_words($cmd);
     my $name  = @words ? join( ' ', @words ) : $cmd;
+    if ( $> == 0 ) {
+        require AAPP::SystemInstall;
+        my $why = AAPP::SystemInstall::root_run($name);
+        return refuse( $name, $why ) if defined $why;
+    }
     if ( !grep { $_ eq $name } @OUTSIDE_REPO ) {
         my $root = repo_root();
         if ( !defined $root ) {
@@ -121,28 +126,42 @@ sub script_dir
 }
 
 # Usage     : my ($base, $runtime) = find_kit()
-# Purpose   : The kit to run: the folder aapp was started from when it holds one (a clone, 'local'), else
-#             the installed kit (<data home>/aapp-kit as its real path, 'installed'), else the folder of
-#             aapp's real path.
+# Purpose   : The kit to run: the folder aapp was started from when it holds one, else the kit of
+#             $AAPP_LIB, the system kit, the home kit, the folder of aapp's real path. 'installed' is the
+#             system kit however it was found, and the home kit found by its place; any other is 'local'.
 # Returns   : The kit folder and its runtime; an empty list when no kit is found.
 sub find_kit
 {
+    my ( $system, $home ) = map { defined $_ ? Cwd::realpath($_) // '' : '' } installed_places();
     my $here = script_dir();
-    return ( $here, 'local' ) if is_kit($here);
-    my $data = $ENV{XDG_DATA_HOME};
-    if ( !defined $data || $data eq '' ) {
-        my $home = $ENV{HOME};
-        $home = $ENV{USERPROFILE} if ( !defined $home || $home eq '' ) && $^O eq 'MSWin32';
-        $data = "$home/.local/share" if defined $home && $home ne '';
+    if ( is_kit($here) ) {
+        return ( $here, ( Cwd::realpath($here) // '' ) eq $system ? 'installed' : 'local' );
     }
-    if ( defined $data && $data ne '' && is_kit("$data/aapp-kit") ) {
-        my $kit = Cwd::realpath("$data/aapp-kit");
-        return defined $kit ? ( $kit, 'installed' ) : ();
+    my $given = ( $ENV{AAPP_LIB} // '' ) =~ m{^(.+?)/+lib/*$} ? Cwd::realpath($1) : undef;
+    foreach my $kit ( $given, $system, $home ) {
+        next if !is_kit($kit);
+        return ( $kit, $kit eq $system || $kit eq $home ? 'installed' : 'local' );
     }
     my $real = Cwd::realpath($0);
     my $dir  = defined $real ? File::Basename::dirname($real) : undef;
     return ( $dir, 'local' ) if is_kit($dir);
     return;
+}
+
+# Usage     : my ($system, $home) = installed_places()
+# Purpose   : Where an installed kit lies, as AAPP::Paths::system_kit_dir and install_dir say; worked out
+#             here because no kit, so no AAPP::Paths, is found yet.
+# Returns   : The two folders, whether a kit is there or not; the second undef when no home is known.
+sub installed_places
+{
+    my $prefix = ( $ENV{AAPP_SYSTEM_PREFIX} // '' ) ne '' ? $ENV{AAPP_SYSTEM_PREFIX} : '/usr/local';
+    my $data   = $ENV{XDG_DATA_HOME};
+    if ( !defined $data || $data eq '' ) {
+        my $home = $ENV{HOME};
+        $home = $ENV{USERPROFILE} if ( !defined $home || $home eq '' ) && $^O eq 'MSWin32';
+        $data = defined $home && $home ne '' ? "$home/.local/share" : undef;
+    }
+    return ( "$prefix/share/aapp-kit", defined $data ? "$data/aapp-kit" : undef );
 }
 
 # Usage     : if (is_kit($dir)) { ... }
@@ -172,10 +191,9 @@ sub no_kit
             "Run 'git clone https://github.com/aapp-protocol/aapp-kit.git && ./aapp-kit/aapp install'\n";
         return 0;
     }
-    my $data = ( $ENV{XDG_DATA_HOME} // '' ) ne '' ? $ENV{XDG_DATA_HOME} : ( $ENV{HOME} // '' ) . '/.local/share';
-    my $err  = \*STDERR;
+    my $err = \*STDERR;
     print {$err} "[ ERROR  ] AAPP shared libraries not found.\n   Looked in:\n",
-        '     • ' . script_dir() . "/lib\n     • $data/aapp-kit/lib\n",
+        ( map {"     • $_/lib\n"} script_dir(), grep { defined $_ } installed_places() ),
         "   To install AAPP globally on this system, run:\n",
         "     git clone https://github.com/aapp-protocol/aapp-kit.git\n     ./aapp-kit/aapp install\n";
     return 1;

@@ -14,10 +14,14 @@ use POSIX ();
 use Time::HiRes ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_LOCK_WAIT LOCK_STALE_SECONDS LOCK_FIRST_STEP PLANS_INDEX_LOCK
     LOCK_MAX_AGE LOCK_AGE_MARGIN LINK_MAX_HOPS DEFAULT_ISSUE_FIX_WAIT REVIEW_RFC_DIR
-    KIT_DIR_NAME DATA_HOME_DEFAULT BIN_HOME_DEFAULT SYS_CONF_DIR_DEFAULT USER_CONF_DIR_DEFAULT);
+    KIT_DIR_NAME DATA_HOME_DEFAULT BIN_HOME_DEFAULT SYSTEM_PREFIX_DEFAULT SYS_CONF_DIR_DEFAULT USER_CONF_DIR_DEFAULT
+    SYS_LOG_DIR_DEFAULT);
 use AAPP::Logger ();
 
 our %paths;
+
+# The repositories' names by their main checkout (repository_name).
+our %names;
 our %held_locks;
 
 # The documents every plan may share (is_shared_doc), by file name.
@@ -63,9 +67,12 @@ our %ISSUE_LEDGERS = ( issues => 'issues_ledger', archive => 'issues_archive', r
 # Usage     : my $p = AAPP::Paths::resolve()
 # Purpose   : Reads the repository paths with one git rev-parse, once per process: root, git_dir,
 #             common_dir, primary_root, and plans_dir/agents_dir/hooks_dir/offline_dir.
-# Returns   : Hash ref; empty hash ref outside a repository. A worktree that is absent is undef.
+# Returns   : Hash ref; empty hash ref outside a repository, and always for the commands root runs
+#             ($AAPP::Config::system_only). A worktree that is absent is undef.
 sub resolve
 {
+    no warnings 'once';    # AAPP::Config is loaded on demand
+    return {} if $AAPP::Config::system_only;
     if (%paths) {
         return \%paths;
     }
@@ -90,6 +97,42 @@ sub resolve
         offline_dir  => ( $common =~ s{/\.git$}{}r ) . '/.offline',
     );
     return \%paths;
+}
+
+# Usage     : my $bytes = path_bytes($path)
+# Purpose   : A path as the file system knows it: git's answers and the current folder reach Perl as bytes
+#             or as letters, and a file test on a name with other than ASCII letters needs the bytes.
+# Returns   : The path as UTF-8 bytes.
+sub path_bytes
+{
+    my ($path) = @_;
+    my $bytes = $path;
+    my $text;
+    if ( utf8::downgrade( $bytes, 1 ) ) {
+        $text = $bytes;
+        return $bytes if utf8::decode($text);
+    }
+    utf8::encode($path);
+    return $path;
+}
+
+# Usage     : my $name = repository_name()
+# Purpose   : A name for this repository that no other on the machine has: the main checkout's folder name
+#             (any character but a letter, digit, '.', '_' or '-' as '-'), a dot, and the first 12
+#             characters of the SHA-256 of its real path. Linked worktrees share it.
+# Returns   : 'agent-planning-kit.3fa91c0b72de', or '-' outside a repository.
+sub repository_name
+{
+    my $primary = resolve()->{primary_root} // return '-';
+    return $names{$primary} //= do {
+        my $path = path_bytes($primary);
+        $path = Cwd::realpath($path) // $path;
+        my $name = $path =~ s{.*/}{}sr;
+        utf8::decode($name);
+        $name =~ s/[^A-Za-z0-9._-]/-/g;
+        require Digest::SHA;
+        $name . '.' . substr( Digest::SHA::sha256_hex($path), 0, 12 );
+    };
 }
 
 # Usage     : my $dir = _worktree_dir($root, $primary, '.plans')
@@ -246,9 +289,8 @@ sub native_path
 
 # Usage     : my $dir = kit_dir()
 # Purpose   : The one answer to where the kit is: the kit whose lib/ is $AAPP_LIB (the aapp dispatcher
-#             exports it), else <data home>/aapp-kit, the data home being $XDG_DATA_HOME, else
-#             <home>/.local/share; home is $HOME, else %USERPROFILE% on Windows. The installed kit is
-#             its real path: a link made by 'aapp develop' names the clone.
+#             exports it), else the installed one (installed_kit) by its real path: a link made by
+#             'aapp develop' names the clone.
 # Returns   : The kit folder, or undef when no kit with lib/AAPP/JSON.pm is found.
 sub kit_dir
 {
@@ -258,11 +300,54 @@ sub kit_dir
             return $lib =~ s{/+lib/*$}{}r;
         }
     }
-    my $kit = install_dir();
-    if ( !defined $kit || !-r "$kit/lib/AAPP/JSON.pm" ) {
-        return;
-    }
+    my $kit = installed_kit() // return;
     return Cwd::realpath($kit);
+}
+
+# Usage     : my $dir = installed_kit()
+# Purpose   : The installed kit by the name it is installed under, links not followed, whichever kit is
+#             running: the system kit, else the home kit. The name stays the same after an upgrade or
+#             'aapp develop'.
+# Returns   : The folder, or undef when no kit is installed.
+sub installed_kit
+{
+    foreach my $kit ( system_kit_dir(), install_dir() ) {
+        return $kit if defined $kit && -r "$kit/lib/AAPP/JSON.pm";
+    }
+    return;
+}
+
+# Usage     : if (system_installed()) { ... }
+# Purpose   : Whether this machine has a system install: a system kit is there, whichever kit is running.
+# Returns   : 1 or 0.
+sub system_installed { return -r system_kit_dir() . '/lib/AAPP/JSON.pm' ? 1 : 0; }
+
+# Usage     : my $prefix = system_prefix()
+# Purpose   : The folder a system install lies under: $AAPP_SYSTEM_PREFIX when set, else /usr/local.
+# Returns   : The folder.
+sub system_prefix
+{
+    my $prefix = $ENV{AAPP_SYSTEM_PREFIX} // '';
+    return $prefix ne '' ? $prefix : SYSTEM_PREFIX_DEFAULT;
+}
+
+# Usage     : my $dir = system_kit_dir()
+# Purpose   : Where a system install puts the kit. Whether a kit is there is not checked.
+# Returns   : The folder.
+sub system_kit_dir { return system_prefix() . '/share/' . KIT_DIR_NAME; }
+
+# Usage     : my $dir = system_bin_dir()
+# Purpose   : Where a system install puts the aapp link.
+# Returns   : The folder.
+sub system_bin_dir { return system_prefix() . '/bin'; }
+
+# Usage     : my $dir = sys_log_dir()
+# Purpose   : The folder of a system install's log: $AAPP_SYS_LOG_DIR when set, else /var/log/aapp.
+# Returns   : The folder.
+sub sys_log_dir
+{
+    my $dir = $ENV{AAPP_SYS_LOG_DIR} // '';
+    return $dir ne '' ? $dir : SYS_LOG_DIR_DEFAULT;
 }
 
 # Usage     : my ($rc, $path) = template_path('documents/plan-template.md')

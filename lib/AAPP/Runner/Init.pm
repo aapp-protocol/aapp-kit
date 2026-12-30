@@ -16,11 +16,12 @@ use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL DEFAULT_AI_ATTRIBUTION 
     DEFAULT_COMMIT_MODE DEFAULT_ISSUE_FIX_WAIT DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_PLAN_WORKTREES
     DEFAULT_PLAN_BRANCH DEFAULT_PLAN_WORKTREE DEFAULT_INTEGRATE DEFAULT_INTEGRATE_CLEANUP
     DEFAULT_QUARANTINE_IGNORED DEFAULT_FIRST_PLAN_ID DEFAULT_DEV_BRANCHES DEFAULT_UPSTREAM_URL);
-use AAPP::JSON   ();
-use AAPP::Logger ();
-use AAPP::Paths  ();
-use AAPP::Runner ();
-use AAPP::Util   ();
+use AAPP::JSON     ();
+use AAPP::KitFiles ();
+use AAPP::Logger   ();
+use AAPP::Paths    ();
+use AAPP::Runner   ();
+use AAPP::Util     ();
 use AAPP::Git           ();
 use AAPP::Git::Refs     ();
 use AAPP::Git::Index    ();
@@ -42,14 +43,8 @@ my $warned = 0;
 # Entries the code branch's .gitignore gets: the kit's worktrees and the Claude bridge.
 our @IGNORED = ( '.plans/', '.agents/', '.githooks/', '.claude/' );
 
-# The hook engines copied byte for byte from templates/ into .githooks/ (source => installed name).
-our @ENGINES = (
-    [ 'aapp-pre-commit',       'aapp-pre-commit' ],
-    [ 'blast-radius-guard.sh', 'blast-radius-guard' ],
-    [ 'aapp-commit-msg',       'aapp-commit-msg' ],
-    [ 'aapp-post-commit',      'aapp-post-commit' ],
-    [ 'aapp-post-rewrite',     'aapp-post-rewrite' ],
-);
+# The comment above the links in a kit worktree's .gitignore.
+our $LINKS_COMMENT = "# Links to the installed kit, made by 'aapp init' on each machine";
 
 # The hook wrappers git calls, the engine each runs, the line wiring it into a project's own hook,
 # and whether a hook that is not a shell script is reported (P-34, P-54).
@@ -87,8 +82,8 @@ our $GUARD_MATCHER = 'Write|Edit|MultiEdit|NotebookEdit';
 
 # Usage     : AAPP::Runner::Init->run()
 # Purpose   : 'aapp init': mounts the plans, agents and githooks worktrees on their orphan branches,
-#             syncs their seeds and managed documents (P-25 tiers), installs the hook engines and wrappers, wires
-#             core.hooksPath, seeds the repository settings that are absent, the root anchors, the
+#             syncs their seeds and managed documents (P-25 tiers), links the hook engines, installs the
+#             wrappers, wires core.hooksPath, seeds the repository settings that are absent, the root anchors, the
 #             Claude settings and skills, and the adoption checklist, then prints the summary. Each
 #             kit worktree commits only the paths this run wrote or removed (#275).
 # Returns   : The result: root, kit_version, paths (written, copied, renamed or removed); a refusal for an
@@ -124,7 +119,7 @@ sub run
     if ( -f '.githooks/blast-radius-guard' ) {
         _sync_claude_settings($c) or return AAPP::Runner::refusal($failure);
     }
-    _sync_skills($c);
+    _sync_skills($c) or return AAPP::Runner::refusal($failure);
     _commit_worktree( '.agents', 'chore: sync universal skills and claude configuration' ) if -e '.agents/.git';
     AAPP::Adoption::sync_adoption_checklist( $c->{root}, "$c->{root}/.plans" );
     my %data;
@@ -155,7 +150,8 @@ sub _touch
 # Purpose   : The repository and kit paths init works with, after the checks that refuse: an
 #             uninstalled kit in another repository, the home repository from another folder, a
 #             linked worktree, a detached HEAD.
-# Returns   : (RETURN_OK, hash ref: root, base, templates, lib, version, branch), or (RETURN_FAIL, $message).
+# Returns   : (RETURN_OK, hash ref: root, base, kit (the one links lead to), links, templates, lib,
+#             version, branch), or (RETURN_FAIL, $message).
 sub _context
 {
     my $root = $ENV{REPO_ROOT};
@@ -193,9 +189,12 @@ sub _context
     if ( $branch eq '' ) {
         return ( RETURN_FAIL, 'HEAD is detached. Check out a branch before initializing AAPP.' );
     }
+    my $kit = AAPP::KitFiles::home_of_links() // $base;
     return ( RETURN_OK, {
         root      => $root,
         base      => $base,
+        kit       => $kit,
+        links     => [ AAPP::KitFiles::links($kit) ],
         templates => $ENV{AAPP_TEMPLATES} // "$base/templates",
         lib       => $ENV{AAPP_LIB} // "$base/lib",
         version   => $ENV{AAPP_VERSION} // '',
@@ -383,22 +382,22 @@ sub mount_worktree
     return 1;
 }
 
-# Usage     : _commit_worktree($dir, $message)
+# Usage     : _commit_worktree($dir, $message [, \@gone])
 # Purpose   : Commits, in a kit worktree, only the paths this run wrote, copied, renamed or removed
-#             there (#275), without the hooks, when they change anything: another session's edits,
-#             staged or not, stay out. The paths leave the record: a later commit of the worktree takes
-#             only what was written after. Says so when the commit fails.
+#             there (#275), without the hooks: another session's edits stay out. 'gone' names removals
+#             staged already, off the disk. The paths leave the record; a failed commit is reported.
 # Returns   : 1
 sub _commit_worktree
 {
-    my ( $dir, $message ) = @_;
+    my ( $dir, $message, $gone ) = @_;
     my @mine = sort map { substr( $_, length($dir) + 1 ) } grep { index( $_, "$dir/" ) == 0 } keys %touched;
     delete @touched{ map {"$dir/$_"} @mine };
     my @paths = grep { _stageable( $dir, $_ ) } @mine;
+    my ($s_rc) = @paths ? AAPP::Git::Index::stage( \@paths, { all => 1, dir => $dir } ) : (RETURN_OK);
+    push @paths, @{ $gone // [] };
     if ( !@paths ) {
         return 1;
     }
-    my ($s_rc) = AAPP::Git::Index::stage( \@paths, { all => 1, dir => $dir } );
     my ( $ok, $staged ) = $s_rc == RETURN_OK ? AAPP::Git::Index::staged_paths( { paths => \@paths, dir => $dir } ) : ( RETURN_FAIL, [] );
     if ( $ok == RETURN_OK && @{$staged} ) {
         ($ok) = AAPP::Git::Index::commit( $message, { dir => $dir, paths => \@paths, hooks => 0, nothing_ok => 1, id => 0 } );
@@ -420,6 +419,47 @@ sub _stageable
         return ( AAPP::Git::Index::is_ignored( $path, { dir => $dir } ) )[1] ? 0 : 1;
     }
     return ( AAPP::Git::Index::is_tracked( $path, { dir => $dir } ) )[1];
+}
+
+# Usage     : _drop_copies($dir, $message, @names)
+# Purpose   : Readies a kit worktree for links at these names: lists them in its .gitignore (links differ
+#             per machine) and takes what git tracks there off its branch. The files leave the disk before
+#             the commit, or git would take them back.
+# Returns   : 1
+sub _drop_copies
+{
+    my ( $dir, $message, @names ) = @_;
+    my $ignore  = "$dir/.gitignore";
+    my $text    = -f $ignore ? read_file($ignore) // '' : '';
+    my %has     = map { ( $_ => 1 ) } split( /\n/, $text );
+    my @missing = grep { !$has{$_} } map {"/$_"} @names;
+    if (@missing) {
+        my $lead = $text eq '' ? '' : $text =~ /\n\z/ ? "\n" : "\n\n";
+        _write( $ignore, $lead . join( "\n", ( $has{$LINKS_COMMENT} ? () : $LINKS_COMMENT ), @missing ) . "\n", 1 );
+    }
+    my ($rc) = AAPP::Git::Index::untrack( \@names, { recursive => 1, missing_ok => 1, dir => $dir } );
+    my $gone = [];
+    ( $rc, $gone ) = AAPP::Git::Index::staged_paths( { paths => \@names, dir => $dir } ) if $rc == RETURN_OK;
+    if ( $rc != RETURN_OK ) {
+        return _warn( "Could not take the kit's copies out of '$dir': " . AAPP::Git::last_error() );
+    }
+    foreach my $name (@names) {
+        AAPP::KitFiles::remove("$dir/$name") if grep { $_ eq $name || index( $_, "$name/" ) == 0 } @{$gone};
+    }
+    _say("Took the kit's own files off the branch of '$dir'; links to the installed kit replace them.") if @{$gone};
+    return _commit_worktree( $dir, $message, $gone );
+}
+
+# Usage     : my $ok = _place($path, $target [, $source])
+# Purpose   : One link, or its copy (AAPP::KitFiles::place), recorded when it was written.
+# Returns   : 1, or 0 after _fail.
+sub _place
+{
+    my ( $path, $target, $source ) = @_;
+    my ( $rc, $changed ) = AAPP::KitFiles::place( $path, $target, $source );
+    return _fail($changed) if $rc != RETURN_OK;
+    _touch($path) if $changed;
+    return 1;
 }
 
 # ------------------------------------------------------------------------------
@@ -566,7 +606,7 @@ sub _plans_phase
 
 # Usage     : my $ok = _agents_phase($c)
 # Purpose   : The agents worktree: the rules, project context and codemap (root copies moved in), its
-#             .gitignore, one commit.
+#             .gitignore, one commit that also drops copies of the kit's skills.
 # Returns   : 1, or 0 after _fail.
 sub _agents_phase
 {
@@ -584,31 +624,38 @@ sub _agents_phase
     } else {
         _ensure_ignore_lines( '.agents/.gitignore', [ 'Local worktree hook dispatcher symlink', '.githooks' ] );
     }
-    _commit_worktree( '.agents', 'chore: sync agent behavioral rules and project context' );
-    return 1;
+    return _drop_copies( '.agents', 'chore: sync agent behavioral rules and project context',
+        map { $_->{path} =~ m{^\.agents/(.+)} ? $1 : () } @{ $c->{links} } );
 }
 
 # Usage     : my $ok = _githooks_phase($c)
-# Purpose   : The githooks worktree: the hook engines copied from the kit (a kit missing one fails,
-#             naming the OS), the wrappers git calls installed, refreshed or wired, one commit. No
-#             library is copied: the engines load the installed kit's Perl modules (P-116).
+# Purpose   : The githooks worktree: the wrappers git calls installed, refreshed or wired, in one commit
+#             that also drops copies of the hook engines; then a link to each engine of the kit (a kit
+#             missing one fails, naming the OS). The engine of 'aapp develop' only when present.
 # Returns   : 1, or 0 after _fail.
 sub _githooks_phase
 {
     my ($c) = @_;
     mount_worktree( 'githooks', '.githooks' ) or return 0;
-    foreach my $pair (@ENGINES) {
-        my ( $src, $name ) = ( "$c->{templates}/$pair->[0]", ".githooks/$pair->[1]" );
+    my @links   = grep { index( $_->{path}, '.githooks/' ) == 0 } @{ $c->{links} };
+    my $develop = ".githooks/$AAPP::KitFiles::DEVELOP_ENGINE";
+    if ( -e $develop || -l $develop ) {
+        push @links, { path => $develop, target => "$c->{kit}/templates/$AAPP::KitFiles::DEVELOP_ENGINE" };
+    }
+    foreach my $src ( map { $_->{target} } @links ) {
         if ( !-f $src || !-r $src ) {
             return _fail( "Hook engine missing or unreadable: $src (OS: " . AAPP::Paths::aapp_os()
                     . '). The hooks cannot run without it. Reinstall the kit: git clone ' . DEFAULT_UPSTREAM_URL . ' && ./aapp-kit/aapp install' );
         }
-        _copy( $src, $name, 0755 ) or return 0;
     }
     foreach my $w (@WRAPPERS) {
         _install_wrapper( $c, $w ) or return 0;
     }
-    _commit_worktree( '.githooks', 'chore: sync version-controlled git hooks' );
+    _drop_copies( '.githooks', 'chore: sync version-controlled git hooks',
+        ( map { $_->[1] } @AAPP::KitFiles::ENGINES ), $AAPP::KitFiles::DEVELOP_ENGINE );
+    foreach my $link (@links) {
+        _place( $link->{path}, $link->{target} ) or return 0;
+    }
     return 1;
 }
 
@@ -897,39 +944,27 @@ sub _load_settings
 }
 
 # Usage     : _sync_skills($c)
-# Purpose   : Installs the kit's skills into .agents/skills/ (a skill's own registry.tsv kept) and
-#             links each one with a SKILL.md from .claude/skills/ (a copy where links do not work);
-#             retired skills and the old hooks skill file are removed.
-# Returns   : 1
+# Purpose   : Links the kit's skills into .agents/skills/, and each from .claude/skills/ (a copy where
+#             links do not work). The hook registry is seeded when absent; retired skills and the old
+#             hooks skill file are removed.
+# Returns   : 1, or 0 after _fail.
 sub _sync_skills
 {
     my ($c) = @_;
-    my $from = "$c->{templates}/skills";
-    return 1 if !-d $from;
-    File::Path::make_path( '.agents/skills', '.claude/skills' );
+    File::Path::make_path( '.agents/skills/aapp-hooks', '.claude/skills' );
     foreach my $retired (@RETIRED_SKILLS) {
         _remove($_) foreach ( ".agents/skills/$retired", ".claude/skills/$retired" );
     }
     _remove('.agents/skills/aapp-hooks/SKILL.md');
     _remove('.claude/skills/aapp-hooks');
-    my @skills = grep {-d} ( "$from/aapp", sort( glob("\Q$from\E/aapp-*") ), "$from/plan" );
-    foreach my $dir (@skills) {
-        my $name  = File::Basename::basename($dir);
-        my $dest  = ".agents/skills/$name";
-        my $saved = $name eq 'aapp-hooks' && -f "$dest/registry.tsv" ? read_file("$dest/registry.tsv") : undef;
-        _remove($dest);
-        _touch($dest);
-        require AAPP::Runner::Install;
-        AAPP::Runner::Install::copy_tree( $dir, $dest ) or _warn("Could not copy the skill $name completely.");
-        _write( "$dest/registry.tsv", $saved ) if defined $saved;
-        my $link = ".claude/skills/$name";
-        _remove($link);
-        next if !-f "$dir/SKILL.md";
-        symlink( "../../.agents/skills/$name", $link ) and _touch($link);
-        if ( !-e "$link/SKILL.md" ) {
-            _remove($link);
-            AAPP::Runner::Install::copy_tree( $dest, $link ) or _warn("Could not copy the skill $name into .claude/skills/.");
-        }
+    my ( $seed, $registry ) = map {"$_/skills/aapp-hooks/registry.tsv"} $c->{templates}, '.agents';
+    if ( !-f $registry && -f $seed ) {
+        _copy( $seed, $registry ) or return 0;
+    }
+    foreach my $link ( grep { index( $_->{path}, '.agents/' ) == 0 } @{ $c->{links} } ) {
+        my $name = File::Basename::basename( $link->{path} );
+        _place( $link->{path}, $link->{target} ) or return 0;
+        _place( ".claude/skills/$name", "../../$link->{path}", $link->{path} ) or return 0;
     }
     return 1;
 }
@@ -940,12 +975,7 @@ sub _sync_skills
 sub _remove
 {
     my ($path) = @_;
-    if ( -l $path || -f $path ) {
-        unlink($path) and _touch($path);
-    } elsif ( -d $path ) {
-        File::Path::remove_tree($path);
-        _touch($path);
-    }
+    _touch($path) if AAPP::KitFiles::remove($path);
     return 1;
 }
 

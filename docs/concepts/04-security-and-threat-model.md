@@ -33,7 +33,23 @@ AAPP implements four concentric layers of governance:
 > **Adopter Responsibility (Layer 0 vs. AAPP Protocol Scope):**
 > AAPP provides and automates **Layers 1 through 3** natively within the Git repository. 
 > **Layer 0 (Host / OS Boundary)** is external infrastructure that the adopter or organization provisions according to their own threat model (e.g., using Docker, Dev Containers, or sandbox runners). AAPP assumes it is running within an execution environment the adopter has deemed appropriate for agent operation.
-> The smallest Layer 0 step is file ownership: the registry's SHA-256 pin shows a hook that changed, but an agent running as your user can rewrite both. Owned by another user and read-only for the agent's user, `.githooks/`, `.agents/hooks/` and `.agents/skills/aapp-hooks/` stay out of the agent's reach.
+> The smallest Layer 0 step is file ownership. `sudo ./aapp install` takes it for the kit itself (below). For your own hooks: the registry's SHA-256 pin shows a hook that changed, but an agent running as your user can rewrite both. Owned by another user and read-only for the agent's user, `.githooks/`, `.agents/hooks/` and `.agents/skills/aapp-hooks/` stay out of the agent's reach.
+
+---
+
+## The Kit's Files Out of Reach (Machine Install)
+
+A project links to the installed kit's hook engines and skills in place of holding copies. Installed with `sudo ./aapp install`, those files belong to the user `aapp` and an agent running as you can read but not change them, with any tool or shell command. Installed in your home, the write guard refuses the edit tools there, but a shell command can still write them.
+
+**What it does not stop:**
+- **Moving a link.** The project's folders are yours: a shell command can replace a link or change `core.hooksPath`. `aapp status` prints a warning that names `aapp init`: it sets the links again, and leaves a `core.hooksPath` that names another folder alone, printing the line to add there.
+- **`git commit --no-verify`** skips every hook.
+- **Writing the log.** `/var/log/aapp/kit.log` is written with the rights of whoever runs `aapp`, so a member of the group `aapp` can write it by hand too ([rotation and `chattr +a`](../reference/09-event-telemetry.md#on-a-machine-install)).
+- **A malicious or prompt-injected agent.** That needs a container or a user of its own for the agent, and a check it cannot reach, such as CI.
+
+**When the kit is gone** (removed, or its links lead nowhere), the checkout is **inspection-only**: the hook wrappers, files of the project, refuse every commit with the install command. `SKIP_BLAST_RADIUS=1` does not lift this.
+
+**What root does:** makes and checks folders, sets owners, renames. The kit is fetched and copied as you; root runs no Git, no project file and no fetched code, and only `install`, `upgrade`, `uninstall`, `version` and `help` run under `sudo`. The first `sudo ./aapp install` runs the clone as root: look at what you cloned.
 
 ---
 

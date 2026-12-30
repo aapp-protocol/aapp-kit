@@ -10,6 +10,7 @@ use File::Copy ();
 use File::Path      ();
 use AAPP::Doc       ();
 use AAPP::Doc::Plan ();
+use AAPP::JSON      ();
 use AAPP::Tests     ();
 
 # Each test_<name> sub is described by its line in lib/docs/core/event_telemetry.md. Run alone: prove -l t/core/event_telemetry.t
@@ -248,6 +249,114 @@ sub test_sync_event
     $self->ok_cmd( 'git', 'push', '-q', '-u', 'origin', 'HEAD' );
     posted( $self, 'post-sync', 'sync', 'origin' );
     last_has( $self, 'sync', '"event": "post-sync"', '"command": "sync"', '"event": "sync"' );
+    return 1;
+}
+
+# Usage     : my $r = logging($self, $code)
+# Purpose   : Runs Perl code with AAPP::Logger loaded in a process of its own, as a command logs.
+# Returns   : { exit, out, err }.
+sub logging { my ( $self, $code ) = @_; return $self->run_cmd( $^X, "-I$self->{kit}/lib", '-MAAPP::Logger', '-e', $code ); }
+
+# Usage     : my ($file, $err) = log_place($self [, $setting])
+# Purpose   : Where the kit logs, with aapp.logFile set so in the repository's config, or not set.
+# Returns   : (the file, or '' for none; what was warned).
+sub log_place
+{
+    my ( $self, $setting ) = @_;
+    $self->run_cmd( 'git', 'config', '--unset-all', 'aapp.logFile' );
+    $self->ok_cmd( 'git', 'config', 'aapp.logFile', $setting ) if defined $setting;
+    my $r = $self->perl_call( {}, 'AAPP::Logger', 'log_file' );
+    return ( $r->{ret}[0] // '', $r->{err} );
+}
+
+sub test_log_place_by_install
+{
+    my ($self) = @_;
+    my $git  = Cwd::realpath('.git');
+    my $away = "$self->{scratch}/away.$$";
+    my $sys  = "$away/etc";
+    my $user = "$away/user";
+    File::Path::make_path( $sys, $user );
+    local $ENV{AAPP_SYS_CONF_DIR}  = $sys;
+    local $ENV{AAPP_USER_CONF_DIR} = $user;
+
+    $self->eq_or_die( ( log_place( $self, $_->[0] ) )[0], $_->[1], "home install, git config: $_->[2]" )
+        foreach [ 'aapp.log', "$git/aapp.log", 'a relative path' ], [ "$git/other.log", "$git/other.log", 'a path in the git folder' ], [ undef, '', 'unset' ], [ '', '', 'empty' ];
+    foreach my $outside ( "$away/out.log", '../out.log', "$git/../out.log" ) {
+        my ( $file, $err ) = log_place( $self, $outside );
+        $self->true_or_die( $file eq '' && $err =~ /not in the repository's git folder/, "home install, git config: '$outside' is not used, with a warning", "$file $err" );
+    }
+    AAPP::Tests::write_text( "$user/main.conf", "[aapp]\nlogFile = $away/mine.log\n" );
+    $self->eq_or_die( ( log_place( $self, 'aapp.log' ) )[0], "$away/mine.log", "home install: the user's main.conf names any path" );
+
+    local $ENV{AAPP_SYSTEM_PREFIX} = "$away/usr";
+    local $ENV{AAPP_SYS_LOG_DIR}   = "$away/log";
+    AAPP::Tests::write_text( do { File::Path::make_path("$away/usr/share/aapp-kit/lib/AAPP"); "$away/usr/share/aapp-kit/lib/AAPP/JSON.pm" }, "1;\n" );
+    $self->eq_or_die( ( log_place( $self, $_ ) )[0], "$away/log/kit.log", 'system install: one file, whatever git config and the user say' ) foreach 'aapp.log', '', undef;
+    $self->perl_call( {}, 'AAPP::HookDispatcher', '_log_default' );
+    $self->true_or_die( $self->run_cmd( 'git', 'config', 'aapp.logFile' )->{exit} != 0, 'and a hook run writes no setting' );
+    AAPP::Tests::write_text( "$sys/main.conf", "[aapp]\nlogFile = $away/admin.log\n" );
+    $self->eq_or_die( ( log_place( $self, 'aapp.log' ) )[0], "$away/admin.log", "system install: the system's main.conf names another" );
+    return 1;
+}
+
+sub test_log_in_accented_folder
+{
+    my ($self) = @_;
+    my $dir = "$self->{scratch}/caf\x{e9} \x{17e}.$$";
+    utf8::encode($dir);
+    File::Path::make_path($dir);
+    my $r = $self->in_dir( $dir, sub { $self->init_repo(); $self->ok_cmd( 'git', 'config', 'aapp.logFile', 'aapp.log' ); return logging( $self, 'AAPP::Logger::print_msg(1, "hello", 0);' ); } );
+    $self->eq_or_die( $r->{err}, '', 'no warning' );
+    $self->match_or_die( AAPP::Tests::read_text("$dir/.git/aapp.log"), qr/^\S+ caf---\.\S+ \S+ \d+ \[ NOTICE \] hello$/m, 'the log is written' );
+    return 1;
+}
+
+sub test_log_refuses_link
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.logFile', 'linked.log' );
+    AAPP::Tests::write_text( '.git/target', "mine\n" );
+    symlink( 'target', '.git/linked.log' ) or die "cannot link: $!\n";
+    my $r = logging( $self, 'AAPP::Logger::print_msg(1, "one", 0); AAPP::Logger::log_event("demo", "two", {}); AAPP::Logger::print_msg(1, "three", 0);' );
+    $self->eq_or_die( "$r->{exit} $r->{out}", "0 [ NOTICE ] one\n[ NOTICE ] three\n", 'the command goes on', $r->{err} );
+    $self->eq_or_die( AAPP::Tests::read_text('.git/target'), "mine\n", 'the file behind the link is untouched' );
+    $self->match_or_die( $r->{err}, qr/\A\[ WARN   \] Cannot write the log \S*linked\.log [^\n]*\n\z/, 'one warning' );
+    return 1;
+}
+
+sub test_log_line_fields
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.logFile', 'fields.log' );
+    my $r = logging( $self, '$AAPP::Logger::command = "demo"; AAPP::Logger::print_msg(1, "one\n   two", 0); AAPP::Logger::log_event("demo", "ev", { text => "a  b\nc" }); AAPP::Logger::clear_events();' );
+    my @lines = split( /\n/, AAPP::Tests::read_text('.git/fields.log') );
+    $self->eq_or_die( scalar(@lines), 2, 'a message of two lines and an event are one entry each', $r->{err} );
+    my $user = getpwuid($>);
+    my $repo = $self->lib_call( 'paths', 'repository_name' )->{ret}[0];
+    my @first;
+    foreach my $line (@lines) {
+        $self->match_or_die( $line, qr/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \Q$repo $user\E \d+ \[ [A-Z ]{6} \] /, 'time, repository, user, process, tag' );
+        push @first, join( ' ', ( split( / /, $line ) )[ 1 .. 3 ] );
+    }
+    $self->eq_or_die( $first[0], $first[1], 'a message and an event have the same first fields' );
+    $self->match_or_die( $lines[0], qr/\[ NOTICE \] \[ demo \] one\\n   two$/, 'a line break is written as \n' );
+    my ($json) = $lines[1] =~ /\[ EVENT  \] (.*)$/;
+    my ( $rc, $event ) = AAPP::JSON::decode( $json // '' );
+    $self->eq_or_die( ref($event) eq 'HASH' ? $event->{data}{text} : '', "a  b\nc", "the event's JSON is unchanged" );
+    return 1;
+}
+
+sub test_log_two_writers
+{
+    my ($self) = @_;
+    $self->ok_cmd( 'git', 'config', 'aapp.logFile', 'two.log' );
+    my $r = logging( $self, '$AAPP::Logger::verbosity = 1; open(STDOUT, ">", "/dev/null"); my $pid = fork(); my $w = $pid ? "A" : "B";'
+            . ' AAPP::Logger::print_msg(1, "$w$_ " . ($w x 20000) . " end", 0) for 1 .. 60; waitpid($pid, 0) if $pid;' );
+    $self->eq_or_die( $r->{exit}, 0, 'two writers', $r->{err} );
+    my @lines = split( /\n/, AAPP::Tests::read_text('.git/two.log') );
+    $self->eq_or_die( scalar(@lines), 120, "both writers' entries are there" );
+    $self->true_or_die( !( grep { !/^(?:\S+ ){4}\[ NOTICE \] ([AB])\d+ \1{20000} end$/ } @lines ), 'each whole' );
     return 1;
 }
 

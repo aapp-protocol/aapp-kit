@@ -955,17 +955,17 @@ sub test_event_logger_sample
                     $self->true_or_die( !-e $log, 'and writes no file' );
                     verb_ok( $self, 'draft', 'logged-one' );
                     my $kit_log = AAPP::Tests::common_dir_of('.') . '/aapp.log';
-                    my @lines   = grep { /^\{/ && /logged-one/ } split( /\n/, AAPP::Tests::read_text($kit_log) );
-                    $self->eq_or_die( scalar(@lines), 1, "a real event: one line in the kit's log (aapp.log, set on the first run)" );
-                    $self->true_or_die( !-e $log, 'none in the old default' );
+                    my @lines   = grep {/logged-one/} split( /\n/, AAPP::Tests::read_text($log) );
+                    $self->eq_or_die( scalar(@lines), 1, 'a real event: one line in a file of its own' );
+                    $self->true_or_die( !( grep {/^\{/} split( /\n/, AAPP::Tests::read_text($kit_log) ) ), "and none in the kit's log" );
                     my ( $rc, $event ) = AAPP::JSON::decode( $lines[0] // '' );
                     $self->eq_or_die( ref($event) eq 'HASH' ? $event->{event} // '' : '', 'post-refine', 'a JSON line naming the event' );
                     $self->true_or_die( AAPP::Tests::json_holds( $lines[0], '"kind": "draft"' ), 'and its data', $lines[0] // '' );
-                    $self->ok_cmd( 'git', 'config', 'aapp.logFile', $custom );
+                    local $ENV{AAPP_LOG_FILE} = $custom;
                     verb_ok( $self, 'draft', 'logged-two' );
-                    $self->match_or_die( AAPP::Tests::read_text($custom), qr/logged-two/, 'aapp.logFile names the destination' );
+                    $self->match_or_die( AAPP::Tests::read_text($custom), qr/logged-two/, 'AAPP_LOG_FILE names the destination' );
                 },
-                sub { $self->run_cmd( 'git', 'config', 'aapp.logFile', 'aapp.log' ); unlink( '.agents/hooks/event-logger', $custom ) }
+                sub { $self->run_cmd( 'git', 'config', 'aapp.logFile', 'aapp.log' ); unlink( '.agents/hooks/event-logger', $custom, $log ) }
             );
         }
     );
@@ -988,7 +988,7 @@ sub test_hook_run_logged
             $self->match_or_die( $err, qr/line 79 of noise\nthe last word\n\z/, 'the end of it kept, newlines in the one string' );
             my $ok = dispatched( $self, $r, name => $pass, status => 'ok', exit => '0' );
             $self->true_or_die( !exists $ok->{stderr}, 'a run that passed logs no error output' );
-            my @raw = grep { /\[EVENT\].*hook_loud/ } split( /\n/, AAPP::Tests::read_text( AAPP::Tests::common_dir_of('.') . '/aapp.log' ) );
+            my @raw = grep { /\[ EVENT  \].*hook_loud/ } split( /\n/, AAPP::Tests::read_text( AAPP::Tests::common_dir_of('.') . '/aapp.log' ) );
             $self->true_or_die( ( grep {/the last word/} @raw ) == 1, 'one run, one log line' );
         }
     );

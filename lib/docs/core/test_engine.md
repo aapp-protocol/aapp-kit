@@ -3,10 +3,10 @@
 ## Tests
 Run: `aapp test test_engine`
 
-- `t/core/test_engine.t::test_slice_reads_only_the_call` -> a call's `events` and `log_lines` hold only what the log gained during the call, decoded from its `[EVENT]` lines
+- `t/core/test_engine.t::test_slice_reads_only_the_call` -> a call's `events` and `log_lines` hold only what the log gained during the call, decoded from its `[ EVENT  ]` lines
 - `t/core/test_engine.t::test_slice_counts_fork_events_once` -> a forked call returns its in-memory events without a log, and an event both logged and in memory once
 - `t/core/test_engine.t::test_slice_reads_a_watched_repository` -> a log `enable_log` turned on in another repository is sliced for calls made from the test's directory
-- `t/core/test_engine.t::test_bad_event_line_fails_closed` -> an `[EVENT]` line that is not valid JSON dies naming the log
+- `t/core/test_engine.t::test_bad_event_line_fails_closed` -> an `[ EVENT  ]` line that is not valid JSON dies naming the log
 - `t/core/test_engine.t::test_event_or_die_checks_data` -> `event_or_die` checks the last matching event's data as text, `qr//` or a list, returns it, and names the key, or the test line and the recorded events, when it fails
 - `t/core/test_engine.t::test_no_event_or_die` -> `no_event_or_die` passes without the event and dies with its data when it was recorded
 - `t/core/test_engine.t::test_log_match_or_die` -> `log_match_or_die` finds a line logged under a tag whose text matches, and lists the call's log lines when none does

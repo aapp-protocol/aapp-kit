@@ -65,12 +65,14 @@ The kit is built on plain Git features, and they stay useful on their own:
 
 **Requirements:** `git` and `perl` (`>= 5.26`, core modules only).
 
-### 1. Install (no root needed)
+### 1. Install
 ```bash
 git clone https://github.com/aapp-protocol/aapp-kit.git
-./aapp-kit/aapp install
+./aapp-kit/aapp install          # for you alone, no root needed
+sudo ./aapp-kit/aapp install     # or for the whole machine
 ```
-`aapp` goes to `~/.local/bin`, its files to `~/.local/share/aapp-kit/`.
+- **For you:** `aapp` goes to `~/.local/bin`, its files to `~/.local/share/aapp-kit/`.
+- **For the machine:** they go to `/usr/local`, owned by a user `aapp`, so an agent running as you cannot change the hooks and skills your projects link to. One log for all projects: `/var/log/aapp/kit.log`.
 
 ### 2. Enable in a repository
 ```bash
@@ -111,13 +113,13 @@ aapp done 12                     # 6. Archive the plan, land it, close its issue
 | **Write-time guard** | An agent's `Write` / `Edit` tool call | Refuses edits outside the Target Files, and edits to the hooks and agent settings. Shell writes are not seen here. |
 | **Pre-commit hook** | `git commit` | Refuses staged files outside the plan, a missing changelog entry, declared test files that do not exist, and work on a blocked plan. |
 
-Both can be bypassed on purpose (`SKIP_BLAST_RADIUS=1`, `git commit --no-verify`). They guard against mistakes, not against someone set on getting around them. Running tests before `done` is an opt-in `pre-done` hook (`examples/hooks/test-gate.sh.sample`).
+Both can be bypassed on purpose with `SKIP_BLAST_RADIUS=1`. Git's own `--no-verify` is manual Git surgery: no `aapp` command uses it. They guard against mistakes, not against someone set on getting around them. Running tests before `done` is an opt-in `pre-done` hook (`examples/hooks/test-gate.sh.sample`).
 
 ---
 
 ## 👥 Cloning a Project That Uses AAPP
 
-Run `aapp init` in a fresh clone: it automatically finds the remote `plans`, `agents` and `githooks` branches and mounts them as local worktrees. If `aapp` is not installed yet on your machine, install it first via [Quick Start](#1-install-no-root-needed); otherwise commits are refused unless bypassed manually (`git commit --no-verify` or `SKIP_BLAST_RADIUS=1`).
+Run `aapp init` in a fresh clone: it automatically finds the remote `plans`, `agents` and `githooks` branches and mounts them as local worktrees. If `aapp` is not installed yet on your machine, install it first via [Quick Start](#1-install); a checkout whose kit was later removed is **inspection-only**: every commit is refused, with `SKIP_BLAST_RADIUS=1` too, until the kit is installed again.
 
 ---
 

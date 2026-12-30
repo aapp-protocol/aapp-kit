@@ -320,7 +320,7 @@ Read by the samples in `examples/` once you adopt them, not by the kit:
 
 | Setting | Sample | Effect |
 | :--- | :--- | :--- |
-| `aapp.logFile` / `AAPP_LOG_FILE` | `examples/hooks/event-logger.sample` | Where the event log is written (the variable wins); a relative `aapp.logFile` is taken from the common Git directory, so the lines join the kit's log. Default `$(git rev-parse --git-path aapp_events.jsonl)`. |
+| `AAPP_LOG_FILE` | `examples/hooks/event-logger.sample` | Where the event log is written. Default `aapp_events.jsonl` in the common Git directory. The kit's own log is another file. |
 | `AAPP_PLANID_CMD` | `examples/plugins/aapp-planid/run.sample` | The plan-id provider command it calls. Default `~/.local/bin/aapp-planid-provider`. |
 | `AAPP_SAMPLE_TRACKER_FILE` | `examples/plugins/aapp-issue-tracker/run.sample` | Where the sample tracker keeps its issues. |
 | `AAPP_SAMPLE_TRACKER_LISTS=1` | `examples/plugins/aapp-issue-tracker/run.sample` | The sample tracker answers issue listings. |
@@ -425,9 +425,12 @@ Path · read by `aapp companion`, `aapp status`
 
 ### `aapp.logFile`
 Path · default none · read by the kit · allowed in system and user files
-- Unset: no log file, until the first hook handler runs: the kit then sets it to `aapp.log` in the repository's config and prints one notice naming the file.
-- Empty (`git config aapp.logFile ""`): no log file; the kit never sets it.
-- `<path>`: the kit appends its log lines there; a relative path is taken from the repository's common Git directory. Lines are plain text: the time, then the line as printed, `<YYYY-mm-dd HH:MM:SS> [ TAG ] [ <command>:<word> ] <message>`, without emoji. A line is logged once, as `aapp.verbosity` lets it print. Each hook handler run adds one `[EVENT]` JSON line, `hook dispatch`, with the handler, its status and `exit`; a failure, veto or timeout adds `stderr`, the handler's error output as one string, cut to its last 500 characters.
+- **With a machine install** the log is `/var/log/aapp/kit.log`, one for all repositories and users. Only the system `main.conf` names another file, or none (empty); Git config and the user's `main.conf` do not count, and the kit never sets the key.
+- **With an install in your home:**
+  - Unset: no log file, until the first hook handler runs: the kit then sets it to `aapp.log` in the repository's config and prints one notice naming the file.
+  - Empty (`git config aapp.logFile ""`): no log file; the kit never sets it.
+  - `<path>`: the kit appends its log lines there; a relative path is taken from the repository's common Git directory. Git config may name a file inside that directory only (another is not used, with a warning); a `main.conf` names any path.
+- The form of a line: [09. Event Telemetry](09-event-telemetry.md#the-kits-log). A line is logged once, as `aapp.verbosity` lets it print. Each hook handler run adds one `[ EVENT  ]` JSON line, `hook dispatch`, with the handler, its status and `exit`; a failure, veto or timeout adds `stderr`, the handler's error output as one string, cut to its last 500 characters.
 
 ### `aapp.verbosity`
 `0` or `1` · default `1` · read by the kit · allowed in system and user files
@@ -466,7 +469,10 @@ Seconds · default `10` · read by `AAPP::Governance`
 | `SKIP_BLAST_RADIUS=1` | write guard, `pre-commit` hook | Emergency escape: skips the write guard and the commit-time Blast Radius and changelog checks. |
 | `ALLOW_MAIN_COMMIT=1` | `pre-commit` hook | Lets one commit through on a protected branch. |
 | `AAPP_STATE_DIR` | issue lane, `aapp status` | Where the kit keeps per-repository state outside Git (issue descriptions and notes, caches). Default `$XDG_STATE_HOME`, else `~/.local/state`, then `aapp/<key>/`. |
-| `XDG_DATA_HOME` | `aapp install`, `aapp upgrade`, hooks | Where the installed kit lives: `${XDG_DATA_HOME:-~/.local/share}/aapp-kit`. |
+| `XDG_DATA_HOME` | `aapp install`, `aapp upgrade`, hooks | Where a kit installed for you lives: `${XDG_DATA_HOME:-~/.local/share}/aapp-kit`. |
+| `AAPP_LIB` | hooks, `aapp` | The `lib/` of the kit to use, looked at before the system kit (`/usr/local/share/aapp-kit`), then the home kit. An `aapp` started from a kit's own folder uses that kit. |
+| `AAPP_SYSTEM_PREFIX` | `aapp`, hooks | The folder a machine install lies under. Default `/usr/local`. For tests. |
+| `AAPP_SYS_LOG_DIR` | the kit's log | The folder of a machine install's log. Default `/var/log/aapp`. For tests. |
 | `AAPP_UPSTREAM_URL` | `aapp upgrade` | The repository the kit is upgraded from. Default `https://github.com/aapp-protocol/aapp-kit.git`. |
 | `AAPP_ACTOR` | hook dispatcher | Who triggered an event, passed to handlers. Default `developer`. |
 | `AAPP_TEST_SANDBOX_STRICT=1` | the kit's test suites | Fail-closed sandbox containment while testing the kit (`aapp test strict`). |

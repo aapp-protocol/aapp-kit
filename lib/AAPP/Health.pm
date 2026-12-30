@@ -12,6 +12,7 @@ use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
 use AAPP::Git ();
 use AAPP::IssueId ();
+use AAPP::KitFiles ();
 use AAPP::Ledger::IssueQueue ();
 use AAPP::Ledger::Issues ();
 use AAPP::MiniPlan ();
@@ -26,13 +27,6 @@ my $REF_PREFIXED = qr/(?:(?:#|ISSUE-)[0-9]+|#$ID_BODY)/;
 # How long a recorded commit hash may be, in hex digits (Pair 6).
 our $SHA_MIN_LEN = 7;
 our $SHA_MAX_LEN = 40;
-
-# Paths the write guard protects; a plan may not list them as Target Files (Pair 5).
-our @SELF_PROTECTED = (
-    [ qr{(?:^|/)\.claude/settings(?:\.local)?\.json$|(?:^|/)\.agents/claude/|(?:^|/)\.agents/skills/aapp-|(?:^|/)\.claude/skills/aapp-}, 'Tampering with AAPP core configuration or governance skills is strictly prohibited. Move it to Out of Bounds and edit templates/ instead.' ],
-    [ qr{(?:^|/)\.githooks/|(?:^|/)\.git/hooks/}, 'Tampering with the AAPP git hooks engine is strictly prohibited. Move it to Out of Bounds.' ],
-    [ qr{(?:^|/)\.cursor/rules/}, 'Tampering with agent rule files (.cursor/rules/) is strictly prohibited. Move it to Out of Bounds.' ],
-);
 
 # Usage     : my ($rc, $root) = repo_root($explicit)
 # Purpose   : The repository the checks look at: the one given, else this checkout.
@@ -406,12 +400,8 @@ sub _pair5
     foreach my $plan ( _plans_in( $dir, 0 ) ) {
         my $name = $plan =~ s{.*/}{}r;
         foreach my $target ( AAPP::Doc::Targets::paths( AAPP::Doc::Head->plan_doc($plan), 'targets' ) ) {
-            foreach my $rule (@SELF_PROTECTED) {
-                if ( $target =~ $rule->[0] ) {
-                    push @errors, "[Pair 5] Plan '$name' declares Target File '$target' which violates Guard Section 2 self-protection! $rule->[1]";
-                    last;
-                }
-            }
+            my $refused = AAPP::KitFiles::refusal($target) // next;
+            push @errors, "[Pair 5] Plan '$name' declares Target File '$target' which violates Guard Section 2 self-protection! $refused Move it to Out of Bounds.";
         }
     }
     return ( \@errors );

@@ -368,19 +368,26 @@ Settings: [Attribution & Notes](03-configuration-matrix.md#attribution--notes). 
 ## 2. Setup & Maintenance
 
 ### `aapp init`
-- Sets up the repository, or brings it to the installed kit's protocol: the `.plans`, `.agents` and `.githooks` worktrees (mounted from the remote's branches when they exist), the rules and starter files, hooks, agent wiring, default settings, the Plan ID counter and the adoption checklist. Safe to run again. Walk-through: [Adopting an Existing Repository](../recipes/getting-started/adopt-existing-repo.md). It copies no template into the project (templates are read from the kit) and always refreshes the kit's block in the managed documents ([Document Governance](11-document-governance.md)).
+- Sets up the repository, or brings it to the installed kit's protocol: the `.plans`, `.agents` and `.githooks` worktrees (mounted from the remote's branches when they exist), the rules and starter files, hooks, agent wiring, default settings, the Plan ID counter and the adoption checklist. Safe to run again. Walk-through: [Adopting an Existing Repository](../recipes/getting-started/adopt-existing-repo.md). It links the hook engines and the kit's skills to the installed kit (the links are ignored by Git: run `aapp init` once in each clone), copies no template into the project (templates are read from the kit) and always refreshes the kit's block in the managed documents ([Document Governance](11-document-governance.md)).
 
 ### `aapp install`
 - Installs the kit for your user: `aapp` in `~/.local/bin`, its files in `${XDG_DATA_HOME:-~/.local/share}/aapp-kit/`; offers to add `~/.local/bin` to `PATH`. It then deletes the clone it ran from, unless that is a development clone ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
+- **`sudo ./aapp install`** (or `doas`) installs for the whole machine: the kit in `/usr/local/share/aapp-kit/`, owned by a user `aapp` without a login (created when missing), a link in `/usr/local/bin`, and the log `/var/log/aapp/kit.log`, written by the members of the group `aapp`; you become one, from your next login. No shell file is edited. It refuses, changing nothing, where a folder above the kit can be written by you (Homebrew's `/usr/local`), where the disk keeps no owners, and where the user `aapp` cannot be created: create it by hand there.
+- **Root without `sudo`** (a container, CI) installs into its own home; `aapp install system` installs for the machine.
+- A machine install is used in place of one in your home; what is left of that is named, to be removed by hand.
+- Every other command refuses to run under `sudo`: it would run the project's hooks and plugins as root.
 
 ### `aapp upgrade`
 - Fetches the latest kit (`AAPP_UPSTREAM_URL`, default the public repository) and installs it; then run `aapp init` in each project. `aapp update` is the same command.
+- With a machine install: `sudo /usr/local/bin/aapp upgrade`, or `aapp upgrade system` as root. The new kit is fetched and copied as you (as `aapp` without `sudo`), never as root; when that fails the installed kit stays as it was.
 
 ### `aapp develop`
-- Makes this clone the installed kit, through links, so edits are live everywhere ([CONTRIBUTING.md](../../CONTRIBUTING.md)). Takes no argument; with `json` the document names the links it made ([08. JSON Output](08-output-json.md#a-commands-document)).
+- Makes this clone the installed kit, through links, so edits are live everywhere ([CONTRIBUTING.md](../../CONTRIBUTING.md)). It refuses beside a machine install, which would be used in its place. Takes no argument; with `json` the document names the links it made ([08. JSON Output](08-output-json.md#a-commands-document)).
 
 ### `aapp uninstall`
 - Removes the installed kit (`~/.local/bin/aapp` and its files). Projects keep their `.plans`, `.agents` and `.githooks`.
+- Without the kit those projects are inspection-only: every commit is refused until it is installed again ([Adopting an Existing Repository](../recipes/getting-started/adopt-existing-repo.md)).
+- A machine install: `sudo /usr/local/bin/aapp uninstall`, or `aapp uninstall system` as root. The logs and the user `aapp` stay.
 
 ### `aapp version`
 - The installed version (also `-v`, `--version`).

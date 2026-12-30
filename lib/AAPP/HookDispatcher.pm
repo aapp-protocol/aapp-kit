@@ -329,11 +329,11 @@ sub dispatch_single_handler
 # Usage     : _log_default()
 # Purpose   : The first handler run with aapp.logFile unset at every level turns the kit's log on: the
 #             repository's config gets DEFAULT_LOG_FILE (in the common git dir), with one notice. A key
-#             set to empty stays off.
+#             set to empty stays off. A system install has its log already: nothing is set.
 # Returns   : 1
 sub _log_default
 {
-    return 1 if defined AAPP::Config::get(LOG_KEY);
+    return 1 if defined AAPP::Config::get(LOG_KEY) || AAPP::Paths::system_installed();
     my ($rc) = AAPP::Config::set( LOG_KEY, DEFAULT_LOG_FILE );
     if ( $rc == RETURN_OK ) {
         AAPP::Logger::print_msg( RETURN_OK, 'Hook runs are logged in ' . ( AAPP::Logger::log_file() // DEFAULT_LOG_FILE ) . ' (aapp.logFile; set it empty to turn the log off).', 1 );

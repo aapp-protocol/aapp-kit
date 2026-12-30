@@ -17,6 +17,7 @@ use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
 use AAPP::Implemented ();
 use AAPP::JSON ();
+use AAPP::KitFiles ();
 use AAPP::Logger ();
 use AAPP::Signals ();
 use AAPP::MiniPlan ();
@@ -263,26 +264,11 @@ sub run
     my $agents_dir   = _real_folder( $paths_info->{agents_dir} );
     my $offline_dir  = _real_folder( $paths_info->{offline_dir} );
 
-    # 2. Self-Protection Invariants, on the path as written
+    # 2. Self-Protection: the kit's own paths by the path as written, the home-installed kit by both paths
     my $at = _locate( $written, $repo_root, $git_common );
     $target_file = $at->{file};
-    if ( $target_file =~ m{^(?:\.claude/settings(?:\.local)?\.json|.*?/\.claude/settings(?:\.local)?\.json)$} ||
-         $target_file =~ m{^(?:\.agents/claude/|.*?/\.agents/claude/)} ||
-         $target_file =~ m{^(?:\.agents/skills/aapp-|.*?/\.agents/skills/aapp-)} ||
-         $target_file =~ m{^(?:\.claude/skills/aapp-|.*?/\.claude/skills/aapp-)} ||
-         $target_file =~ m{^(?:\.agents/skills/plan(?:/.*)?|.*?/\.agents/skills/plan(?:/.*)?)$} ||
-         $target_file =~ m{^(?:\.claude/skills/plan(?:/.*)?|.*?/\.claude/skills/plan(?:/.*)?)$} ) {
-        deny_action( "Tampering with AAPP core configuration or governance skills is strictly prohibited.", $tool_name, "self_protection", $target_file );
-    }
-    if ( $target_file =~ m{^(?:\.githooks/|.*?/\.githooks/|\.git/hooks/|.*?/\.git/hooks/)} ) {
-        deny_action( "Tampering with AAPP git hooks engine is strictly prohibited.", $tool_name, "self_protection", $target_file );
-    }
-    if ( $target_file =~ m{^(?:\.git/config|.*?/\.git/config)$} ) {
-        deny_action( "Tampering with git configuration (.git/config) is strictly prohibited.", $tool_name, "self_protection", $target_file );
-    }
-    if ( $target_file =~ m{^(?:\.cursor/rules/|.*?/\.cursor/rules/)} ) {
-        deny_action( "Tampering with agent rule files (.cursor/rules/) is strictly prohibited.", $tool_name, "self_protection", $target_file );
-    }
+    my $kept = AAPP::KitFiles::refusal($written) // AAPP::KitFiles::home_kit_refusal( $written, $real // () );
+    deny_action( $kept, $tool_name, 'self_protection', $target_file ) if defined $kept;
 
     # 2b. External Hard-Deny, on both paths
     foreach my $path ( $written, $real // () ) {

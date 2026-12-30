@@ -18,12 +18,15 @@ Bring an existing Git repository under AAPP without breaking its workflows, CI o
 
 ## 🛠️ Steps
 
-### 1. Install the kit (once per machine, no root needed)
+### 1. Install the kit (once per machine)
 ```bash
 git clone https://github.com/aapp-protocol/aapp-kit.git
-./aapp-kit/aapp install
+./aapp-kit/aapp install          # for you alone, no root needed
+sudo ./aapp-kit/aapp install     # or for the whole machine
 ```
-`aapp` goes to `~/.local/bin`, its files to `${XDG_DATA_HOME:-~/.local/share}/aapp-kit/`. The installer then deletes the `aapp-kit/` clone it ran from; it was only a download. If `~/.local/bin` is not on your `PATH`, it offers to add it.
+**For the whole machine**, the kit goes to `/usr/local`, owned by a user `aapp`, so an agent running as you cannot change the hooks and skills your projects link to; log in again afterwards to write the kit's log ([`aapp install`](../../reference/02-cli-commands-and-verbs.md#aapp-install)).
+
+**For you alone**, `aapp` goes to `~/.local/bin`, its files to `${XDG_DATA_HOME:-~/.local/share}/aapp-kit/`. The installer then deletes the `aapp-kit/` clone it ran from; it was only a download. If `~/.local/bin` is not on your `PATH`, it offers to add it.
 
 ### 2. Run `aapp init` in your repository
 ```bash
@@ -33,7 +36,7 @@ aapp init
 `init` is safe to run on an existing project and safe to run again:
 1. It creates the three planning worktrees on their own branches: `.plans/` (plans, issues, pickup), `.agents/` (rules, skills, agent settings) and `.githooks/` (hooks). Your code branches are not touched. ([Worktree Architecture](../../concepts/01-worktree-architecture.md))
 2. It seeds `.agents/AGENTS.md`, `.agents/PROJECT.MD`, `.agents/CODEMAP.md` and `ARCHITECTURE.md` with starter text. An existing `AGENTS.md` keeps your rules: the kit adds its protocol block between `<!-- AAPP-PROTOCOL:START -->` and `<!-- AAPP-PROTOCOL:END -->` and only ever rewrites that block. A root-level `AGENTS.md` is moved into `.agents/`.
-3. It installs the write guard and the commit hooks into `.githooks/` and sets `core.hooksPath` to `.githooks`, unless you already use a hook manager (step 5).
+3. It links the write guard and the commit hooks in `.githooks/` to the installed kit, writes the small wrappers Git runs, and sets `core.hooksPath` to `.githooks`, unless you already use a hook manager (step 5).
 4. It wires Claude Code: skills linked into `.claude/skills/`, and the guard merged into `.claude/settings.json` without removing your own settings or hooks.
 5. It writes the defaults of the main settings into `.git/config` (`aapp.commitMode`, `aapp.changelogMode`, `aapp.integrate`, …) and seeds the Plan ID counter from any plans already there.
 
@@ -81,17 +84,18 @@ Settings live in `.git/config` and are never pushed: agree the team's values and
 
 ## 🔄 Upgrading
 ```bash
-aapp upgrade          # fetches the latest kit and reinstalls it (from AAPP_UPSTREAM_URL)
+aapp upgrade          # fetches the latest kit and reinstalls it (from AAPP_UPSTREAM_URL);
+                      # a machine install: sudo /usr/local/bin/aapp upgrade
 cd your-project
 aapp init             # brings this project to the new protocol
 ```
-`init` refreshes the kit's protocol blocks and leaves your text outside them; hooks and kit skills are replaced with the new versions; your ledgers and plans are never overwritten. Templates (the plan template among them) are read from the installed kit and never copied into your repository; to shape new plans, see [Document Governance](../../reference/11-document-governance.md#templates).
+`init` refreshes the kit's protocol blocks and leaves your text outside them; hooks and kit skills are links to the installed kit, so they are new at once, and `init` adds new ones and removes retired ones; your ledgers and plans are never overwritten. Templates (the plan template among them) are read from the installed kit and never copied into your repository; to shape new plans, see [Document Governance](../../reference/11-document-governance.md#templates).
 
 ## ⚠️ Gotchas
 - **Machine paths:** never commit absolute paths (home directories, `file://` links) into `.plans/` or `.agents/`; the pre-commit hook refuses them.
 - **`.workspace/` and build tools:** plan worktrees live in `.workspace/` (or your `aapp.planWorktreePath`); keep build tools from walking into them. Nx (`nx.json`): add `/.workspace` to `.nxignore`. Bazel (`WORKSPACE` or `MODULE.bazel`): add `.workspace` to `.bazelignore`. The adoption checklist names these two when it finds them; Turborepo, pnpm and TypeScript are listed in [Platform Verification](../../reference/19-platform-verification.md#build-tools-that-may-not-see-workspace).
 - **One test gate:** to require green tests before `aapp done`, register a `pre-done` gate hook ([Requiring Green Tests](../../reference/04-plugin-and-hook-engine.md#7-requiring-green-tests-on-done-test-gate)).
-- **A little security:** the agent runs as your OS user, so it can edit your hooks and re-pin them in the registry. To stop that, make `.githooks/`, `.agents/hooks/` and `.agents/skills/aapp-hooks/` belong to another user, read-only for the agent's user, and run `aapp init` and `aapp upgrade` as that user ([Security & Threat Model](../../concepts/04-security-and-threat-model.md)).
+- **A little security:** the agent runs as your OS user, so it can edit your hooks and re-pin them in the registry. A machine install (step 1) keeps the kit's own files out of its reach; for your hooks, make `.githooks/`, `.agents/hooks/` and `.agents/skills/aapp-hooks/` belong to another user, read-only for the agent's user, and run `aapp init` and `aapp upgrade` as that user ([Security & Threat Model](../../concepts/04-security-and-threat-model.md)).
 
 ## 🔗 Related
 - 🍳 [Solo Developer Workflow](solo-developer-workflow.md)

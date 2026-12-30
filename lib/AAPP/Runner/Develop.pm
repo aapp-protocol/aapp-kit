@@ -7,14 +7,15 @@ use 5.026;
 
 use Cwd            ();
 use File::Basename ();
-use File::Copy     ();
 use File::Path     ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL);
 use AAPP::JSON            ();
+use AAPP::KitFiles        ();
 use AAPP::Logger          ();
 use AAPP::Paths           ();
 use AAPP::Runner          ();
 use AAPP::Runner::Install ();
+use AAPP::SystemInstall   ();
 use AAPP::Util            ();
 
 # 'develop'
@@ -33,14 +34,17 @@ sub stream { return 1; }
 # Purpose   : 'aapp develop': links the kit clone this aapp runs from into the share and bin folders,
 #             so its edits are live; seeds the develop-only pre-commit engine and its wrapper block in
 #             the clone's .githooks (never done by 'aapp init').
-# Returns   : The result: the links it made (link, target); a refusal for an argument, an installed
-#             copy, or a failed link.
+# Returns   : The result: the links it made (link, target); a refusal for an argument, a system install,
+#             an installed copy, or a failed link.
 sub run
 {
     my ( $class, @args ) = @_;
     my ( $rc, $parsed ) = AAPP::Util::args_read( \%SPEC, @args );
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($parsed);
+    }
+    if ( AAPP::Paths::system_installed() ) {
+        return AAPP::Runner::refusal( 'A system install is there (' . AAPP::Paths::system_kit_dir() . ') and would be used in place of the clone. Remove it first: ' . AAPP::SystemInstall::command_line('uninstall') );
     }
     my $src   = AAPP::Paths::kit_dir() // '';
     my $share = AAPP::Paths::install_dir();
@@ -79,7 +83,7 @@ sub run
 }
 
 # Usage     : my $rc = _seed_develop_hook($src)
-# Purpose   : Copies the develop-only engine into the clone's .githooks and, when its pre-commit wrapper
+# Purpose   : Links the develop-only engine into the clone's .githooks and, when its pre-commit wrapper
 #             lacks the develop block, appends the block as templates/pre-commit holds it. Both steps
 #             may run again; each prints its step.
 # Returns   : RETURN_OK, or RETURN_WARN after a warning step.
@@ -92,9 +96,10 @@ sub _seed_develop_hook
         AAPP::Logger::print_msg( RETURN_OK, "No .githooks/ in '$src': develop-only hook not seeded. Run 'aapp init' there, then 'aapp develop' again.", 1 );
         return RETURN_OK;
     }
-    my $engine = "$root/.githooks/aapp-pre-commit-develop";
-    if ( !File::Copy::copy( "$src/templates/aapp-pre-commit-develop", $engine ) || !chmod( 0755, $engine ) ) {
-        AAPP::Logger::print_msg( RETURN_WARN, "Cannot seed $engine: $!", 1 );
+    my $name = $AAPP::KitFiles::DEVELOP_ENGINE;
+    my ( $placed, $why ) = AAPP::KitFiles::place( "$root/.githooks/$name", AAPP::KitFiles::home_of_links() . "/templates/$name" );
+    if ( $placed != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $why, 1 );
         return RETURN_WARN;
     }
     my $answer  = RETURN_OK;

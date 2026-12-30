@@ -46,6 +46,8 @@ Above Git configuration, an administrator (system file) or a person (user file) 
 2. **Repository sections:** inside one `main.conf`, a section for this repository, `[aapp "repo:<path>"]`, wins over that file's plain `[aapp]` section. `<path>` is the primary checkout; plan and fix worktrees under `.workspace/` match it too. Sections for other repositories are skipped.
 3. **Multi-valued keys** (`aapp.allowPath`, `aapp.hook.<event>`): the highest level that sets the key supplies the whole list; lower levels cannot add to it.
 4. **Fall-through:** a key no `main.conf` sets is read from Git configuration (§1).
+5. **`aapp.logFile`** is narrower: with a machine install only the system file sets it; with an install in your home, Git configuration may name a file inside the Git directory only ([03](03-configuration-matrix.md#aapplogfile)).
+6. **What root reads:** `install`, `upgrade`, `uninstall`, `version` and `help` run as root read the system file alone, no user file and no Git configuration, and write no log: no file a user can write names one that root opens.
 
 ### Keys a `main.conf` may set
 Only policy and safety limits; counters and repository state (`aapp.planId`, `aapp.issueId`, …) stay with the repository:

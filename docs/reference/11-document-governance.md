@@ -44,7 +44,7 @@ No project holds a copy, so nothing drifts. `aapp install` replaces the installe
 - **Its own rules for agents:** `.agents/PROJECT.MD` (project-owned, never synced, read by every agent).
 - **The shape of new plans:** an `on-refine` handler for kind `draft` edits the new plan inside the draft's commit ([Shaping New Plans](04-plugin-and-hook-engine.md#shaping-new-plans)).
 
-The hook engines and wrappers in `.githooks/`, the skills and the Claude settings are installed integration: `aapp init` installs them from the kit as they are.
+The hook engines in `.githooks/` (`aapp-*`, `blast-radius-guard`) and the kit's skills are links to the installed kit, ignored by Git: an upgrade reaches them at once, and `aapp init` sets them in each clone. The hook wrappers (`pre-commit` and the others), the hook registry and the Claude settings are files of the project, written by `aapp init`.
 
 ---
 

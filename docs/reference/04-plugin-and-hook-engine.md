@@ -273,11 +273,9 @@ chmod +x .agents/hooks/event-logger
 aapp hooks hash .agents/hooks/event-logger event post-done timeout 10 mode notify >> .agents/skills/aapp-hooks/registry.tsv
 ```
 
-- **Out-of-Repo Storage Guarantee**: By default, logs write to `$(git rev-parse --git-path aapp_events.jsonl)` (the Git directory), remaining completely out of the working tree so file writes never dirty the workspace or trip blast-radius guards.
-- **Configurable Destination**: Override the log file destination via `aapp.logFile` configuration or the `AAPP_LOG_FILE` environment variable:
-  ```bash
-  git config aapp.logFile /var/log/aapp/events.jsonl
-  ```
+- **Out-of-Repo Storage Guarantee**: By default, logs write to `aapp_events.jsonl` in the common Git directory, remaining completely out of the working tree so file writes never dirty the workspace or trip blast-radius guards.
+- **Configurable Destination**: the `AAPP_LOG_FILE` environment variable names another file.
+- **Not the kit's log**: the kit logs every handler run itself, in `/var/log/aapp/kit.log` with a machine install, else in `aapp.log` in the Git directory, set on the first run ([`aapp.logFile`](03-configuration-matrix.md#aapplogfile)).
 - **Universal 2-Key Invariant**: Every event payload under `data` consistently carries `command` and `event` keys.
 - **Contract Reference**: For the formal envelope schema, field definitions, and payloads across all 14 lifecycle events, see [Event Telemetry Specification](09-event-telemetry.md).
 

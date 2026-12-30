@@ -18,6 +18,11 @@
 - **`lock_lent($name)`:** the PID of the command that lends this process a lock it holds
   (`AAPP_PLANS_INDEX_LENDER`), else 0; asked at each use. While the `.plans` index lock is lent, no lock is
   waited for: `lock_wait` is 0, `lock_acquire` refuses at once, and `loan_note` says why.
+- **Where the kit is:** `kit_dir()` is the running kit: the one of `$AAPP_LIB`, else the installed one by its
+  real path. `installed_kit()` is the installed one by its installed name: the system kit
+  (`system_kit_dir()`), else the home kit (`install_dir()`). `system_installed()` says whether a system kit
+  is there. `$AAPP_SYSTEM_PREFIX` replaces `/usr/local`, for tests. `aapp` and the hook engines look in the
+  same order before any module is found.
 
 ## Tests
 Run: `aapp test paths`
@@ -29,6 +34,8 @@ Run: `aapp test paths`
 - `t/core/paths.t::test_git_show_many_reads_objects` -> `AAPP::Git::History::show_many` reads several objects (`:<path>` from the index, `<rev>:<path>`) through one `git cat-file --batch`, as UTF-8; a name git cannot find is left out
 - `t/core/paths.t::test_kit_worktree_of_path` -> `kit_worktree` gives the folder of the kit worktree (`.plans`, `.agents`, `.githooks`) a repository path lies in; none for a code path, an absent worktree, or a folder only named like one
 - `t/core/paths.t::test_kit_dir_resolves_link` -> with no `AAPP_LIB` and `<data home>/aapp-kit` a link to a kit, `kit_dir` returns the kit's real path, not the link
+- `t/core/paths.t::test_system_kit_first` -> `kit_dir` and `aapp` take the kit of `AAPP_LIB`, else the system kit, else the home kit; an `aapp` in a clone runs the clone although `AAPP_LIB` names another; the system kit's runtime is `installed` however it is started
+- `t/core/paths.t::test_system_install_known` -> `system_installed` says yes when a system kit is there, also from a clone's `aapp`; no with a home kit only
 - `t/core/paths.t::test_template_path_reads_kit_only` -> `template_path` gives `<home>/<relative>`, the home being `$AAPP_TEMPLATES` when set, else the kit's `templates/`; a template only in the checkout's `templates/` is not found
 - `t/core/paths.t::test_template_path_missing_refuses` -> a missing template gives no path, and the refusal names the path and `aapp install`
 - `t/core/paths.t::test_scratch_path` -> `scratch_path` gives `<plans>/pickup/scratch/<plan-id>.md`, in this repository's plans worktree or the one given
@@ -45,4 +52,5 @@ Run: `aapp test paths`
 - `t/core/paths.t::test_real_path_follows_links` -> `real_path` follows a linked file, a linked folder, a chain, a relative and a dangling link, keeps new files and folders as written, and gives undef for a loop
 - `t/core/paths.t::test_glob_classes` -> `match_pattern_list` reads ranges and negated classes as a shell does; no class matches `/`, an unclosed `[` is a plain character
 - `t/core/paths.t::test_patterns_overlap` -> `patterns_overlap` decides a table of plain, folder, `*`, `?`, class and `**` pairs, the same in both orders
+- `t/core/paths.t::test_repository_name` -> `repository_name` is the main checkout's folder name and 12 characters of its real path's hash: two copies of one name differ, a linked worktree and a path through a link have the main checkout's; a character that is no letter, digit, `.`, `_` or `-` is `-`; `-` outside a repository
 - `t/core/paths.t::test_overlap_name` -> `overlap_name` gives the plain path when one entry is one, else the first entry, and undef for entries that do not overlap

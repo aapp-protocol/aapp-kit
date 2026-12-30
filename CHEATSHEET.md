@@ -108,9 +108,13 @@ Plans are `P-[num]`, issues are `#[num]`. `aapp freeze P-9`, `aapp freeze 9`, an
 | :--- | :--- |
 | `aapp init` | Initialize or update AAPP worktrees; seeds and syncs `.plans/adoption.md` checklist |
 | `aapp install` | Install AAPP globally into `~/.local/bin` and configure PATH |
+| `sudo ./aapp install` | Install for the whole machine: `/usr/local`, owned by the user `aapp`; log `/var/log/aapp/kit.log` |
 | `aapp upgrade` | Upgrade global AAPP binaries & templates from upstream |
-| `aapp develop` | Link local development clone globally via symlinks |
+| `sudo /usr/local/bin/aapp upgrade` | Upgrade the machine's kit |
+| `aapp develop` | Link local development clone globally via symlinks (not beside a machine install) |
 | `aapp uninstall` | Remove global AAPP binaries and shared directories |
+| `sudo /usr/local/bin/aapp uninstall` | Remove the machine's kit; its log and the user `aapp` stay |
+| `aapp install system`, `upgrade system`, `uninstall system` | The same as root without `sudo` (container, CI) |
 | `aapp version` | Show installed AAPP version (`-v`, `--version`) |
 | `aapp help` | Show the notation legend and the grouped command catalog (`-h`, `--help`) |
 | `aapp help <verb>` | Print each of that verb's forms and its arguments, wrapped, from its installed contract |

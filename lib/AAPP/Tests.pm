@@ -46,6 +46,8 @@ our %LIBRARIES = (
     runner          => 'AAPP::Runner',
     config          => 'AAPP::Config',
     paths           => 'AAPP::Paths',
+    kit_files       => 'AAPP::KitFiles',
+    system_install  => 'AAPP::SystemInstall',
     text            => 'AAPP::Text',
     json            => 'AAPP::JSON',
     output          => 'AAPP::Output',
@@ -1292,6 +1294,9 @@ sub make_sandbox
     $ENV{GIT_CONFIG_NOSYSTEM} = 1;
     # The system main.conf too stays the developer's: a sandbox reads its own (empty) folder.
     $ENV{AAPP_SYS_CONF_DIR} = "$root/etc/aapp";
+    # So does a system install of the kit: a sandbox has a place of its own, with no kit in it.
+    $ENV{AAPP_SYSTEM_PREFIX} = "$root/usr/local";
+    $ENV{AAPP_SYS_LOG_DIR}   = "$root/var/log/aapp";
     $ENV{PATH}                = join( ':', $bin, @path );
     my $found = which('aapp') // '';
 
@@ -1892,10 +1897,10 @@ sub log_marks
 }
 
 # Usage     : my ($events, $lines) = $self->log_slice($marks, \@in_memory_events)
-# Purpose   : Reads what each log gained since log_marks: [EVENT] lines decoded into events, every
+# Purpose   : Reads what each log gained since log_marks: EVENT lines decoded into events, every
 #             line kept as written. Events a forked call returned in memory are added when the log
 #             does not hold them already (same pid and seq).
-# Returns   : (\@events, \@log_lines); dies naming the log when an [EVENT] line is not valid JSON.
+# Returns   : (\@events, \@log_lines); dies naming the log when an EVENT line is not valid JSON.
 sub log_slice
 {
     my ( $self, $marks, $memory ) = @_;
@@ -1909,9 +1914,9 @@ sub log_slice
         close($fh);
         foreach my $line ( split( /\n/, Encode::decode( 'UTF-8', $bytes ) ) ) {
             push @lines, $line;
-            next if $line !~ /^\S+ \[EVENT\] (.*)$/;
+            next if $line !~ /^(?:\S+ ){4}\[ EVENT  \] (.*)$/;
             my ( $rc, $event, $why ) = AAPP::JSON::decode($1);
-            die where() . ": $path: an [EVENT] line is not valid JSON ($why): $line\n" if $rc != RETURN_OK;
+            die where() . ": $path: an EVENT line is not valid JSON ($why): $line\n" if $rc != RETURN_OK;
             $seen{"$event->{pid}:$event->{seq}"} = 1;
             push @events, $event;
         }
@@ -2089,7 +2094,7 @@ sub log_match_or_die
 {
     my ( $self, $r, $tag, $re, $label ) = @_;
     my @lines = @{ $r->{log_lines} // [] };
-    return 1                                       if grep { /^.*? \[ \Q$tag\E \] (?:\[ [^\]]+ \] )?(.*)$/ && $1 =~ $re } @lines;
+    return 1                                       if grep { /^(?:\S+ ){4}\[ \Q$tag\E *\] (?:\[ [^\]]+ \] )?(.*)$/ && $1 =~ $re } @lines;
     splice( @lines, 0, @lines - TEST_RECAP_LINES ) if @lines > TEST_RECAP_LINES;
     my $text = @lines ? join( '', map { "  $_\n" } @lines ) : "  (none)\n";
     die where() . ": $label: no [$tag] line matches $re\nlog lines:\n$text";

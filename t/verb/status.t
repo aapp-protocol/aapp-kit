@@ -690,6 +690,47 @@ sub test_status_warns_unsigned_local
     return 1;
 }
 
+sub test_status_names_wrong_links
+{
+    my ($self) = @_;
+    $self->fresh_repo('status-links');
+    $self->ok_cmd( 'git', 'config', 'core.hooksPath', '.githooks' );
+    my $line = sub {
+        my $r = $self->verb_call( 'status', @_ );
+        my ($said) = flat( $r->{out} . $r->{err} ) =~ /(Kit files: .*?hook setup of your own\.)/;
+        return $said // '';
+    };
+    $self->eq_or_die( $line->(), '', 'none in a right project' );
+
+    my $engine = '.githooks/aapp-pre-commit';
+    my $skill  = '.agents/skills/aapp-status';
+    my ( $engine_from, $skill_from ) = ( readlink($engine), readlink($skill) );
+    unlink( $engine, $skill ) == 2 or die "cannot remove the links: $!\n";
+    AAPP::Tests::write_text( $engine, AAPP::Tests::read_text($engine_from) );
+    AAPP::Tests::copy_tree( $skill_from, $skill );
+    $self->eq_or_die( $line->(), '', 'none with copies in place of links' );
+
+    AAPP::Tests::write_text( $engine, "#!/bin/sh\nexit 0\n" );
+    my $said = $line->();
+    $self->match_or_die( $said, qr/not the installed kit's: \Q$engine\E\. Run 'aapp init'/, 'a replaced link is named, with the way out' );
+    $self->true_or_die( $said !~ /core\.hooksPath/, 'the hooks path is right', $said );
+    $self->match_or_die( $line->('json'), qr/\Q$engine\E/, 'under json a step line' );
+    $self->eq_or_die( $line->($_), '', "none in '$_'" ) foreach qw(short plans);
+    AAPP::Tests::write_text( "$skill/SKILL.md", "changed\n" );
+    unlink('.githooks/blast-radius-guard');
+    symlink( '/nonexistent/guard', '.githooks/blast-radius-guard' ) or die "cannot link: $!\n";
+    $said = $line->();
+    $self->match_or_die( $said, qr/\Q$_\E/, "$_ is named" ) foreach $engine, '.githooks/blast-radius-guard', $skill;
+    $self->eq_or_die( $self->verb_call('init')->{exit}, 0, 'init runs' );
+    $self->eq_or_die( $line->(), '', 'and puts them right' );
+
+    $self->ok_cmd( 'git', 'config', 'core.hooksPath', 'elsewhere' );
+    $self->match_or_die( $line->(), qr/git runs no kit hook \(core\.hooksPath is 'elsewhere'\)\. Run 'aapp init'/, 'a changed hooks path is named' );
+    AAPP::Tests::write_text( 'lefthook.yml', "pre-commit:\n  commands:\n    aapp:\n      run: ./.githooks/aapp-pre-commit\n" );
+    $self->eq_or_die( $line->(), '', "a hook manager that runs the kit's engine is right" );
+    return 1;
+}
+
 # Usage     : my $comp = linked_pair($self, 'status-pair')
 # Purpose   : A companion repository with one plan in development, hosted by a parent project, which is
 #             entered.
