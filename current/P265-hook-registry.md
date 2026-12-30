@@ -134,10 +134,10 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 
 ### Phase 4: Verification & Documentation
 - [x] Task 4.1: Update the documents in Target Files.
-- [ ] Task 4.2: In a throwaway container with `sudo`: add, run, change the script (refused), add again, remove; the file belongs to `aapp` and the user cannot write it, and what is committed in `.agents` belongs to the user. The same as root without `sudo`.
+- [x] Task 4.2: In a throwaway container with `sudo`: add, run, change the script (refused), add again, remove; the file belongs to `aapp` and the user cannot write it, and what is committed in `.agents` belongs to the user. The same as root without `sudo`.
 - [x] Task 4.3: The full suite passes (`aapp test`).
 - [ ] Task 4.4: Before this plan's own `done`, whose test gate is one of them: the developer registers this repository's hooks (`test-gate.sh`, `kit-on-release.sh`) again and deletes the old registry folder and `aapp.hook.on-release` in git config.
-- [ ] Task 4.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 4.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ### Required Tests
 *The suite never runs as root: the user switch is passed in, as in P-263.*
