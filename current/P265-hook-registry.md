@@ -252,6 +252,9 @@ Shares files with P-263 and P-268: not in development at the same time.
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/plugins.tsv` -> the kit's plugin registry is another file and stays.
 
+### Amendments
+- **DEV-1** 2026-12-30 · `lib/AAPP/HookDispatcher.pm` · skip_reason has a fifth value, not_registered: a team hook this machine has not registered is logged too, not only refused or warned about
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
