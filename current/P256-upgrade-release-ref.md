@@ -54,10 +54,18 @@
 - After unpacking: one folder of the expected name, holding a kit whose version, read as text, is the release's.
 - The first line names both versions and the release's page. The `json` document gets `tag` and `sha256` beside `url` and `kit_version`.
 
-### 2.3 Downloading (`AAPP::Download`)
+### 2.3 The downloader (`AAPP::Download`)
+- A module of its own with one exported function; it knows nothing of the installer, the installed kit or root:
+    ```perl
+    my ( $rc, $release ) = release_fetch( $address, $dir, { tag => 'v1.2.0', newer_than => '1.1.0' } );
+    ```
+    - `$release` is `{ tag, version, sha256, page, archive }`, `archive` being the path of the tarball in `$dir`; or the message, when it fails.
+    - The tarball is handed out only when its SHA-256 is the one in `SHA256SUMS`; else it is deleted and the call fails.
+    - Without `tag` it is the latest release. With `newer_than`, a release that is not newer is answered without `archive`: only `SHA256SUMS` was read.
+- The caller goes on from there: `upgrade` unpacks the tarball and hands the folder to the installer, where the clone's folder went in.
 - The first that is there of `curl`, `wget`, `fetch` (FreeBSD), and Perl's `HTTP::Tiny` where it can speak `https`: Perl's core has no TLS of its own. Without any it refuses, naming them.
 - Certificates are always checked, a redirect stays on `https`, and there is a time limit. Programs are started with a list of arguments, never through a shell.
-- The archive is unpacked by `tar` into a new empty temporary folder, which is removed afterwards.
+- `upgrade` unpacks with `tar` into a new empty temporary folder, which is removed afterwards.
 - `git` has no part in `upgrade`.
 
 ### 2.4 With a system kit (P-263)
@@ -84,7 +92,7 @@
 - [ ] Task 1.2: The workflow, which only calls that script and creates the release.
 
 ### Phase 2: The upgrade
-- [ ] Task 2.1: `AAPP::Download`. Tests: `test_download_programs`, `test_download_checks_sha256`.
+- [ ] Task 2.1: `AAPP::Download` with `release_fetch`. Tests: `test_release_fetch`, `test_download_programs`, `test_download_checks_sha256`.
 - [ ] Task 2.2: `upgrade` with and without a tag. Tests: `test_upgrade_takes_latest_release`, `test_upgrade_never_goes_back`, `test_upgrade_named_release`, `test_upgrade_refusals`.
 - [ ] Task 2.3: With a system kit. Test: `test_system_upgrade_release`.
 
@@ -98,8 +106,9 @@
 *The upstream is a folder with releases; no test reaches the network. The download programs are stand-ins that record their arguments.*
 - `t/core/kit_release_hook.t::test_release_archive` (new): one folder with the listed content and nothing else; `SHA256SUMS` fits; a tag whose `aapp` has another version refuses.
 - `t/core/kit_release_hook.t::test_install_from_archive` (new): the unpacked archive installs and runs without a repository.
+- `t/core/download.t::test_release_fetch` (new): the latest and a named release give the tarball's path and its SHA-256; with `newer_than` the same and an older one give no `archive`, and only `SHA256SUMS` was asked for; an unknown tag fails with a message.
 - `t/core/download.t::test_download_programs` (new): each program in turn, its arguments, a failing one, none at all; an address that is neither `https://` nor a folder refuses.
-- `t/core/download.t::test_download_checks_sha256` (new): a changed archive, a missing, an empty and a two-line `SHA256SUMS` refuse, and nothing is unpacked.
+- `t/core/download.t::test_download_checks_sha256` (new): a changed archive, a missing, an empty and a two-line `SHA256SUMS` fail, and no tarball is left in the folder.
 - `t/core/install.t::test_upgrade_takes_latest_release` (new): the kit is the release's; the page, the tag and the SHA-256 are in the output or the document; `git` is not called.
 - `t/core/install.t::test_upgrade_never_goes_back` (new): without a tag the same and an older release change nothing and succeed; `v0.10.0` is newer than `v0.9.1`.
 - `t/core/install.t::test_upgrade_named_release` (new): the same version repairs a kit with a missing file; an older one is installed and named as such.
@@ -116,7 +125,7 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `NEW FILE` -> `lib/AAPP/Download.pm` -> downloads a file, checks its SHA-256.
+- [ ] `NEW FILE` -> `lib/AAPP/Download.pm` -> `release_fetch`: the tarball of a release and its SHA-256.
 - [ ] `NEW FILE` -> `t/core/download.t` -> its tests.
 - [ ] `NEW FILE` -> `lib/docs/core/download.md` -> its contract.
 - [ ] `NEW FILE` -> `scripts/kit-release-archive.sh` -> the two files of a release.
@@ -160,6 +169,7 @@ Shares files with P-263, P-264, P-265 and P-268: not in development at the same 
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-30:** The downloader is a module with one function, apart from the installer.
 * **2026-12-30:** Questions 1 and 2 decided: a release can be named; it is downloaded and checked by SHA-256. A pushed tag makes the release.
 * **2026-12-30:** Designed: the latest release tag is fetched, never an older kit.
 * **2026-12-27:** Plan initialized from `pickup.md`.
