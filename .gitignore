@@ -1,0 +1,7 @@
+# Links to the installed kit, made by 'aapp init' on each machine
+/aapp-pre-commit
+/blast-radius-guard
+/aapp-commit-msg
+/aapp-post-commit
+/aapp-post-rewrite
+/aapp-pre-commit-develop

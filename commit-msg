@@ -14,12 +14,22 @@ HOOK_DIR=""
 for d in "$SELF_DIR" "$SELF_DIR/../../.githooks" "$PWD/.githooks"; do
     if [ -f "$d/aapp-commit-msg" ]; then HOOK_DIR="$d"; break; fi
 done
+# The hooks are links to the installed kit: without it the clone is inspection-only, whatever is set.
+if [ -z "$HOOK_DIR" ]; then
+    {
+        echo "[ ERROR  ] [ commit-msg ] The hook 'aapp-commit-msg' was not found: the AAPP kit is not installed, or its link leads nowhere."
+        echo "   This repository is governed by the Asymmetric Agent Planning Protocol."
+        echo "   Without the 'aapp' toolchain installed, this clone is in INSPECTION-ONLY mode."
+        echo "   Commits are locked to prevent un-guarded code and plan desynchronization."
+        echo "   To enable development and commits, install AAPP globally, then run 'aapp init' here:"
+        echo "     git clone https://github.com/aapp-protocol/aapp-kit.git && ./aapp-kit/aapp install"
+    } >&2
+    exit 1
+fi
 
-if [ -n "$HOOK_DIR" ]; then
-    AAPP_HOOK="$HOOK_DIR/aapp-commit-msg"
-    if [ -x "$AAPP_HOOK" ]; then
-        "$AAPP_HOOK" "$@" || exit 1
-    else
-        perl "$AAPP_HOOK" "$@" || exit 1
-    fi
+AAPP_HOOK="$HOOK_DIR/aapp-commit-msg"
+if [ -x "$AAPP_HOOK" ]; then
+    "$AAPP_HOOK" "$@" || exit 1
+else
+    perl "$AAPP_HOOK" "$@" || exit 1
 fi
