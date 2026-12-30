@@ -3,7 +3,7 @@
 * **Last Refined:** 2026-12-30
 * **Target Issue:** #49
 * **Plan ID:** P-256
-* **Changelog:** Fixed: `aapp upgrade` installs the latest release tag, not the default branch, and never replaces the kit by an older one
+* **Changelog:** Fixed: `aapp upgrade [ <tag> ]` downloads a release, the latest without a tag, and checks its SHA-256; it no longer clones the default branch, and goes to an older kit only when asked by name
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -17,37 +17,61 @@
 ## 1. Context & Architectural Goal
 `aapp upgrade` clones the upstream's default branch. That is whatever lies there, not a release, and it can be older than the installed kit (#49).
 
-**Goal:** `upgrade` installs a release. A release is a version tag; its page on GitHub is `<repository>/releases/tag/<tag>`.
+**Goal:**
+- `upgrade` installs a release: the latest, or the one named by its tag. It downloads one archive and checks its SHA-256.
+- A machine that only runs the kit needs no repository of it, for the first install too.
+- Pushing a version tag makes the release. GitHub makes none from a tag alone, and publishes no checksum for the source archive it offers with one.
 
-**Needs P-263** (who fetches and copies, the swap of a system kit): it starts after that plan is done. This plan decides which version is fetched, P-263 how it gets in.
+**Needs P-263** (who fetches and copies, the swap of a system kit): it starts after that plan is done. This plan decides what is fetched, P-263 how it gets in.
 
 ---
 
 ## 2. Technical Blueprint
-### 2.1 Which version
-- The upstream (`AAPP_UPSTREAM_URL`, else the public repository) is asked for its tags with `git ls-remote --tags --refs`; nothing is cloned for that.
-- A release is a tag `v<major>.<minor>.<patch>`. Any other tag is left out, a pre-release (`v1.0.0-rc1`) too.
-- The latest is the highest by version number, compared by the one sub `AAPP::Paths` has for release tags.
-
-| The latest release | `aapp upgrade` |
+### 2.1 What a release holds
+| File | Content |
 | :--- | :--- |
-| is newer than the installed kit | installs it |
-| is the installed version, or older | says that nothing newer is released, changes nothing, succeeds |
-| does not exist (no such tag) | refuses, naming the upstream |
+| `aapp-kit-<version>.tar.gz` | one folder `aapp-kit-<version>/` with what an install needs: `aapp`, `lib/`, `templates/`, `examples/`, `docs/`, `LICENSE`, `README.md` and the kit's three guides; no tests, no history |
+| `SHA256SUMS` | one line: the archive's SHA-256 and its name, as `sha256sum -c` reads it |
 
-- An unreachable upstream refuses, as today; it is not taken for one without releases.
+- `scripts/kit-release-archive.sh <tag> <folder>` makes both from the tag with `git archive`. It refuses when the `aapp` of the tag has another version.
+- `.github/workflows/release.yml` runs it when a tag `v<major>.<minor>.<patch>` is pushed, and creates the GitHub release with the two files and that version's section of `CHANGELOG.md`. A tag with a suffix (`v1.0.0-rc1`) becomes a pre-release, which is never the latest.
 
-### 2.2 Fetching it
-- `git clone --depth 1 --branch <tag>`: exactly the tagged commit, from any git server, so a mirror works like GitHub.
-- The version in the fetched kit, read as text, must be the tag's. Else it refuses: the next upgrade would find the same tag newer again.
-- The first line names both versions and the link: the release page for a GitHub address, else the address and the tag.
-- The `json` document gets `tag` beside `url` and `kit_version`.
+### 2.2 `aapp upgrade [ <tag> ]`
+- **The address** is `AAPP_UPSTREAM_URL`, else the public repository, an ending `.git` left off:
+    - without a tag: `<address>/releases/latest/download/SHA256SUMS`; the archive's name in it gives the version
+    - with a tag: `<address>/releases/download/<tag>/SHA256SUMS`
+    - then the archive, from `<address>/releases/download/<tag>/`
+- An address is `https://`, or a folder with the same layout: a mirror, or a machine without a network.
 
-### 2.3 With a system kit (P-263)
-- The tags are asked for as the user who fetches, never as root, and before anything is created: without a newer release no folder is made.
+| | The release | `aapp upgrade` |
+| :--- | :--- | :--- |
+| no tag given | newer than the installed kit | installs it |
+| no tag given | the same version, or older | says that nothing newer is released, changes nothing, succeeds |
+| a tag given | newer, the same or older | installs it; an older one is named as such |
+| either | not there | refuses, naming the address and the tag |
+
+- **Checked before anything is unpacked:** the archive's SHA-256 against `SHA256SUMS`. When it differs, or the file does not have its one line, the upgrade refuses and the installed kit stays as it was.
+- After unpacking: one folder of the expected name, holding a kit whose version, read as text, is the release's.
+- The first line names both versions and the release's page. The `json` document gets `tag` and `sha256` beside `url` and `kit_version`.
+
+### 2.3 Downloading (`AAPP::Download`)
+- The first that is there of `curl`, `wget`, `fetch` (FreeBSD), and Perl's `HTTP::Tiny` where it can speak `https`: Perl's core has no TLS of its own. Without any it refuses, naming them.
+- Certificates are always checked, a redirect stays on `https`, and there is a time limit. Programs are started with a list of arguments, never through a shell.
+- The archive is unpacked by `tar` into a new empty temporary folder, which is removed afterwards.
+- `git` has no part in `upgrade`.
+
+### 2.4 With a system kit (P-263)
+- Asking, downloading, checking and unpacking are done by the user who fetches, never by root; the first of them comes before anything is created, so without a newer release no folder is made.
+- A named release that knows no system install is refused.
+
+### 2.5 The first install
+- The documents show it without `git`: download the two files, `sha256sum -c`, unpack, `./aapp-kit-<version>/aapp install`. A clone stays the way for those who work on the kit.
+
+### 2.6 What the checksum does not stop
+- It lies beside the archive: it finds a damaged, cut or exchanged download, not a release made by someone who has taken over the repository. That needs a signature.
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break`: the default branch is no longer a source.
+- **Compatibility Mode**: `Clean Break`: `upgrade` clones nothing; `AAPP_UPSTREAM_URL` names an address with releases, not a git repository. `v0.9.0` has a tag and no release, so the first release made this way is the first one `upgrade` finds.
 - **Fallback Inventory**: `None (Clean Break)`
 
 ---
@@ -55,23 +79,32 @@
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up.*
 
-### Phase 1: The version
-- [ ] Task 1.1: `AAPP::Git::Remote`: the tags of a remote address; `clone` of one tag. Test: `test_remote_tags_and_clone`.
-- [ ] Task 1.2: The latest release and the comparison with the installed kit. Tests: `test_upgrade_takes_latest_release`, `test_upgrade_never_goes_back`, `test_upgrade_without_release`.
-- [ ] Task 1.3: With a system kit: asked as the fetching user, before anything is created. Test: `test_system_upgrade_nothing_newer`.
+### Phase 1: The release
+- [ ] Task 1.1: `scripts/kit-release-archive.sh`. Tests: `test_release_archive`, `test_install_from_archive`.
+- [ ] Task 1.2: The workflow, which only calls that script and creates the release.
 
-### Phase 2: Verification & Documentation
-- [ ] Task 2.1: Update the documents in Target Files.
-- [ ] Task 2.2: The full suite passes (`aapp test`).
-- [ ] Task 2.3: Log every finding outside the Target Files as an issue (`aapp issue log`).
+### Phase 2: The upgrade
+- [ ] Task 2.1: `AAPP::Download`. Tests: `test_download_programs`, `test_download_checks_sha256`.
+- [ ] Task 2.2: `upgrade` with and without a tag. Tests: `test_upgrade_takes_latest_release`, `test_upgrade_never_goes_back`, `test_upgrade_named_release`, `test_upgrade_refusals`.
+- [ ] Task 2.3: With a system kit. Test: `test_system_upgrade_release`.
+
+### Phase 3: Verification & Documentation
+- [ ] Task 3.1: Update the documents in Target Files.
+- [ ] Task 3.2: The full suite passes (`aapp test`).
+- [ ] Task 3.3: The workflow tried in a private copy of the repository with a pre-release tag, then `upgrade <tag>` from it over the network.
+- [ ] Task 3.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ### Required Tests
-*The upstream is a local repository with tags; no test reaches the network.*
-- `t/core/git/remote.t::test_remote_tags_and_clone` (new): the tags of an address, annotated and light ones each once; an address without tags gives none, an unreachable one fails; a clone of a tag holds the tagged commit, not the branch's tip.
-- `t/core/install.t::test_upgrade_takes_latest_release` (new): `v0.10.0` wins over `v0.9.1`; a pre-release, another tag and the default branch's tip are not taken; the link and the tag are in the output and the document.
-- `t/core/install.t::test_upgrade_never_goes_back` (new): the same and an older release change nothing and succeed.
-- `t/core/install.t::test_upgrade_without_release` (new): no release tag, an unreachable upstream, and a kit whose version is not its tag's each refuse with their own message; the installed kit is as it was.
-- `t/core/install.t::test_system_upgrade_nothing_newer` (new): no folder is made, and root runs no git.
+*The upstream is a folder with releases; no test reaches the network. The download programs are stand-ins that record their arguments.*
+- `t/core/kit_release_hook.t::test_release_archive` (new): one folder with the listed content and nothing else; `SHA256SUMS` fits; a tag whose `aapp` has another version refuses.
+- `t/core/kit_release_hook.t::test_install_from_archive` (new): the unpacked archive installs and runs without a repository.
+- `t/core/download.t::test_download_programs` (new): each program in turn, its arguments, a failing one, none at all; an address that is neither `https://` nor a folder refuses.
+- `t/core/download.t::test_download_checks_sha256` (new): a changed archive, a missing, an empty and a two-line `SHA256SUMS` refuse, and nothing is unpacked.
+- `t/core/install.t::test_upgrade_takes_latest_release` (new): the kit is the release's; the page, the tag and the SHA-256 are in the output or the document; `git` is not called.
+- `t/core/install.t::test_upgrade_never_goes_back` (new): without a tag the same and an older release change nothing and succeed; `v0.10.0` is newer than `v0.9.1`.
+- `t/core/install.t::test_upgrade_named_release` (new): the same version repairs a kit with a missing file; an older one is installed and named as such.
+- `t/core/install.t::test_upgrade_refusals` (new): no release, an unknown tag, a word that is no tag, a kit whose version is not the release's; the installed kit is as it was.
+- `t/core/install.t::test_system_upgrade_release` (new): root downloads nothing; without a newer release no folder is made; a release without system install is refused.
 - `t/core/install.t::test_update_alias_runs_upgrade` (changed): `update` still runs `upgrade`.
 
 ---
@@ -83,21 +116,32 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
+- [ ] `NEW FILE` -> `lib/AAPP/Download.pm` -> downloads a file, checks its SHA-256.
+- [ ] `NEW FILE` -> `t/core/download.t` -> its tests.
+- [ ] `NEW FILE` -> `lib/docs/core/download.md` -> its contract.
+- [ ] `NEW FILE` -> `scripts/kit-release-archive.sh` -> the two files of a release.
+- [ ] `NEW FILE` -> `.github/workflows/release.yml` -> a pushed version tag makes the release.
 - [ ] `lib/AAPP/Runner/Upgrade.pm` -> the release, the comparison, the messages.
-- [ ] `lib/AAPP/Git/Remote.pm` -> the tags of an address; `clone` of a tag.
 - [ ] `lib/AAPP/Paths.pm` -> the comparison of release tags, callable from outside.
+- [ ] `lib/AAPP/Constants.pm` -> the time limit of a download.
 - [ ] `lib/AAPP/SystemInstall.pm` -> asks before it creates the folder (P-263 creates the file).
-- [ ] `t/core/git/remote.t` -> test above.
 - [ ] `t/core/install.t` -> tests above.
-- [ ] `lib/docs/core/git.md` -> the two functions, test contract.
+- [ ] `t/core/kit_release_hook.t` -> tests above.
 - [ ] `lib/docs/core/install.md` -> test contract.
+- [ ] `lib/docs/core/kit_release_hook.md` -> test contract.
 - [ ] `lib/docs/core/system_install.md` -> when nothing newer is released (P-263 creates the file).
-- [ ] `CHEATSHEET.md` -> `aapp upgrade`.
 - [ ] `lib/verbs.tsv` -> what `upgrade` does.
+- [ ] `README.md` -> the first install from a release.
+- [ ] `CHEATSHEET.md` -> `aapp upgrade [ <tag> ]`.
+- [ ] `ARCHITECTURE.md` -> `AAPP::Download`; how a release is made.
+- [ ] `.agents/CODEMAP.md` -> `AAPP::Download`.
+- [ ] `docs/concepts/04-security-and-threat-model.md` -> what the checksum stops and what not.
 - [ ] `docs/reference/02-cli-commands-and-verbs.md` -> `upgrade`.
-- [ ] `docs/reference/03-configuration-matrix.md` -> `AAPP_UPSTREAM_URL`: its release tags count.
-- [ ] `docs/reference/08-output-json.md` -> `tag` in the document of `upgrade`.
-- [ ] `docs/recipes/getting-started/adopt-existing-repo.md` -> upgrading.
+- [ ] `docs/reference/03-configuration-matrix.md` -> `AAPP_UPSTREAM_URL`: the layout of a mirror.
+- [ ] `docs/reference/08-output-json.md` -> `tag` and `sha256` in the document of `upgrade`.
+- [ ] `docs/reference/19-platform-verification.md` -> the download program on each system.
+- [ ] `docs/recipes/getting-started/adopt-existing-repo.md` -> installing from a release, upgrading.
+- [ ] `docs/recipes/integrations/github-actions-ci.md` -> installing from a release.
 
 Shares files with P-263, P-264, P-265 and P-268: not in development at the same time.
 
@@ -109,12 +153,14 @@ Shares files with P-263, P-264, P-265 and P-268: not in development at the same 
 ## ❓ 5. Open Questions (Optional / Gate)
 *Use this section ONLY for genuine, unresolved decisions requiring human input. If the design is fully determined, write `*(None — design is fully specified)*`.*
 *Do NOT populate with already-decided choices or answer questions yourself.*
-* [ ] **Question 1 (Naming a release):** should `aapp upgrade <tag>` install one release by name? It would allow repairing a damaged kit of the same version, pinning CI to a version, and going back on purpose. Without it `upgrade` only ever goes to a newer release.
+* [x] **Question 1 (Naming a release):** should `aapp upgrade <tag>` install one release by name, the same version or an older one too? — **Decision:** yes; without a tag it gets the latest.
+* [x] **Question 2 (How it is fetched):** by `git`, or by download? — **Decision:** by download from the release's address, checked by SHA-256; a server needs the last stable version, not the repository.
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-30:** Questions 1 and 2 decided: a release can be named; it is downloaded and checked by SHA-256. A pushed tag makes the release.
 * **2026-12-30:** Designed: the latest release tag is fetched, never an older kit.
 * **2026-12-27:** Plan initialized from `pickup.md`.
 * **2026-12-27:** Refined blast radius and locked module boundaries.
