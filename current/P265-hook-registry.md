@@ -6,7 +6,7 @@
 * **Changelog:** Changed: the hook registry left the project for a folder of the `aapp` user (a home install: the user's settings folder); `aapp hooks add` and `remove` register hooks, with `sudo` on a system install; `aapp.hook.<event>` is gone, `hooks add … local` registers a hook of your own
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -247,6 +247,7 @@ Shares files with P-263 and P-268: not in development at the same time.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-30:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-12-30:** Target Files completed: the list of the kit's own files, `Constants`, the worktree page.
 * **2026-12-30:** A changed `local` script stops nothing; hook events name the mode and why a hook did not run.
