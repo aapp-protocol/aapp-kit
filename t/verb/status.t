@@ -756,6 +756,44 @@ sub test_status_names_wrong_links
     return 1;
 }
 
+sub test_status_names_registry_difference
+{
+    my ($self) = @_;
+    $self->fresh_repo('status-hooks');
+    my $line = sub {
+        my $r = $self->verb_call( 'status', @_ );
+        my @said = flat( $r->{out} . $r->{err} ) =~ /(This machine's hooks are not the team's: .*?then: aapp hooks [^\[\n]*?)(?= {2}|\n|\[|\z)/g;
+        $self->true_or_die( @said < 2, 'one line at most', "@said" );
+        return $said[0] // '';
+    };
+    my $hooks = sub { my $r = $self->verb_call( 'hooks', @_ ); return $self->eq_or_die( $r->{exit}, 0, "hooks @_: $r->{out}$r->{err}" ); };
+    $self->eq_or_die( $line->(), '', 'none without hooks' );
+
+    File::Path::make_path('.agents/hooks');
+    foreach my $name (qw(gate.sh old.sh own.sh)) {
+        AAPP::Tests::write_text( ".agents/hooks/$name", "#!/bin/sh\nexit 0\n" );
+        chmod( 0755, ".agents/hooks/$name" ) or die "cannot chmod $name: $!\n";
+    }
+    $hooks->( 'add', '.agents/hooks/gate.sh', 'event', 'pre-done' );
+    $hooks->( 'add', '.agents/hooks/old.sh',  'event', 'post-done' );
+    $hooks->( 'add', '.agents/hooks/own.sh',  'event', 'post-done', 'local' );
+    $self->eq_or_die( $line->(), '', 'none while they agree, a local hook apart' );
+
+    my $team = '.agents/hooks/registry.tsv';
+    my $text = AAPP::Tests::read_text($team);
+    $text =~ s/^(pre-done\t.*\t)10\tgate$/${1}900\tgate/m or die "no gate line\n";
+    $text =~ s/^post-done\t.*\n//m or die "no old line\n";
+    AAPP::Tests::write_text( $team, $text );
+    foreach my $how ( [], ['json'] ) {
+        my $said = $line->( @{$how} );
+        $self->match_or_die( $said, qr{pre-done \.agents/hooks/gate\.sh \(registered otherwise here\)}, "the changed hook (@{$how})" );
+        $self->match_or_die( $said, qr{post-done \.agents/hooks/old\.sh \(only here}, "the one only here (@{$how})" );
+        $self->match_or_die( $said, qr{then: aapp hooks add; aapp hooks remove \.agents/hooks/old\.sh event post-done}, "the commands (@{$how})" );
+    }
+    $self->eq_or_die( $line->($_), '', "none in '$_'" ) foreach qw(short plans);
+    return 1;
+}
+
 # Usage     : my $comp = linked_pair($self, 'status-pair')
 # Purpose   : A companion repository with one plan in development, hosted by a parent project, which is
 #             entered.
@@ -784,8 +822,7 @@ sub test_status_shows_companions
     my $mark = "$self->{scratch}/companion-hook.$$";
     AAPP::Tests::write_text( "$self->{scratch}/hook.$$.sh", "#!/bin/sh\necho ran >> '$mark'\n" );
     chmod( 0755, "$self->{scratch}/hook.$$.sh" );
-    $self->ok_cmd( 'git', 'config', 'aapp.allowLocalHooks', 'true' );
-    $self->ok_cmd( 'git', 'config', 'aapp.hook.post-companion-status', "$self->{scratch}/hook.$$.sh" );
+    AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'post-companion-status', "$self->{scratch}/hook.$$.sh", 10, 'local' ) );
 
     my $r   = $self->verb_call('status');
     my $out = flat( $r->{out} );
@@ -801,7 +838,6 @@ sub test_status_shows_companions
     $self->eq_or_die( join( '|', @{$c}{qw(name mode path branch dirty ahead behind)} ), "lens|worktree|$root/.workspace/companion/lens|companion/status-pair-parent|1|0|0", 'the same in the JSON' );
     $self->eq_or_die( join( '|', map { @{$_}{qw(id title status worktree)} } @{ $c->{plans} } ), 'P-4|Lens Work|in-development|.workspace/P4', 'its plans too' );
 
-    $self->ok_cmd( 'git', 'config', 'aapp.hook.post-companion-status', "$self->{scratch}/hook.$$.sh" );
     $self->verb_call( 'companion', 'status' );
     $self->true_or_die( -e $mark, 'aapp companion status still runs the hook' );
     return 1;

@@ -56,7 +56,8 @@ By decoupling these concerns into independent Git worktrees:
 | `.agents/AGENTS.md` | `agents` worktree | Agent behavioral contracts, protocol rules, and slash command bindings. |
 | `.agents/PROJECT.MD` | `agents` worktree | Project-specific personas, milestones, and high-level architectural rules. |
 | `.agents/claude/` | `agents` worktree | Canonical Claude Code configuration (`settings.json`). |
-| `.agents/skills/` | `agents` worktree | The kit's skills (`aapp-*`), links to the installed kit that Git ignores; the project's own skills and the hook registry (`aapp-hooks/registry.tsv`), files of the branch. |
+| `.agents/skills/` | `agents` worktree | The kit's skills (`aapp-*`), links to the installed kit that Git ignores; the project's own skills, files of the branch. |
+| `.agents/hooks/` | `agents` worktree | The project's hook scripts and the team's hook registry (`registry.tsv`). The registry that runs hooks lies outside the project, on each machine. |
 | `.claude/` | Gitignored Bridge | Granular symlinks to canonical settings and skills in `.agents/`. |
 | `.plans/ISSUES.md` | `plans` worktree *(or root)* | Active flat technical backlog & defect ledger (Relocation Invariant). |
 | `.plans/done/000-issues-archive.md` | `plans` worktree | Master historical archive ledger of verified and resolved issues. |

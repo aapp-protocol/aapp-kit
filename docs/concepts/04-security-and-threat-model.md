@@ -33,7 +33,7 @@ AAPP implements four concentric layers of governance:
 > **Adopter Responsibility (Layer 0 vs. AAPP Protocol Scope):**
 > AAPP provides and automates **Layers 1 through 3** natively within the Git repository. 
 > **Layer 0 (Host / OS Boundary)** is external infrastructure that the adopter or organization provisions according to their own threat model (e.g., using Docker, Dev Containers, or sandbox runners). AAPP assumes it is running within an execution environment the adopter has deemed appropriate for agent operation.
-> The smallest Layer 0 step is file ownership. `sudo ./aapp install` takes it for the kit itself (below). For your own hooks: the registry's SHA-256 pin shows a hook that changed, but an agent running as your user can rewrite both. Owned by another user and read-only for the agent's user, `.githooks/`, `.agents/hooks/` and `.agents/skills/aapp-hooks/` stay out of the agent's reach.
+> The smallest Layer 0 step is file ownership. `sudo ./aapp install` takes it for the kit itself (below). It takes the hook registry with it ([below](#the-hook-registry)).
 
 ---
 
@@ -49,7 +49,18 @@ A project links to the installed kit's hook engines and skills in place of holdi
 
 **When the kit is gone** (removed, or its links lead nowhere), the checkout is **inspection-only**: the hook wrappers, files of the project, refuse every commit with the install command. `SKIP_BLAST_RADIUS=1` does not lift this.
 
-**What root does:** makes and checks folders, sets owners, renames. The kit is fetched and copied as you; root runs no Git, no project file and no fetched code, and only `install`, `upgrade`, `uninstall`, `version` and `help` run under `sudo`. The first `sudo ./aapp install` runs the clone as root: look at what you cloned.
+**What root does:** makes and checks folders, sets owners, renames. The kit is fetched and copied as you; root runs no Git, no project file and no fetched code, and only `install`, `upgrade`, `uninstall`, `version`, `help`, `hooks add` and `hooks remove` run under `sudo`. The first `sudo ./aapp install` runs the clone as root: look at what you cloned.
+
+---
+
+## The Hook Registry
+
+The registry decides which programs the kit runs, so it lies outside the project, and each script is compared with its registered SHA-256 before every run ([04. Plugin & Hook Engine](../reference/04-plugin-and-hook-engine.md#2-the-two-hook-registries)).
+
+- **With a machine install** it is in `/etc/aapp/hooks/` and belongs to the user `aapp`. An agent running as you can read it, not change it: a hook it adds or rewrites does not run until a person registers it with `sudo`.
+- **With an install in your home** it is in `~/.config/aapp/hooks/`. The write guard refuses the edit tools there, but a shell command can still write it.
+- **`sudo` without a password**, or one still remembered from a moment ago, gives an agent's shell the same right as you. Ask for the password every time (`Defaults timestamp_timeout=0`) where that matters.
+- **A change that arrives from Git** runs nothing: `.agents/hooks/registry.tsv` only tells people what to register. Read the script before you run `aapp hooks add`.
 
 ---
 

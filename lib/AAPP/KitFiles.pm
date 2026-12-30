@@ -12,7 +12,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_FAIL);
 use AAPP::Paths ();
 
 # The paths the kit keeps for itself, relative or absolute, each with why an edit is refused. A project's
-# own aapp-* plugins and the hook registry are among them: the kit runs them.
+# own aapp-* plugins are among them: the kit runs them.
 our @PROTECTED = (
     [ qr{(?:^|/)\.claude/settings(?:\.local)?\.json$|(?:^|/)\.agents/claude/|(?:^|/)\.(?:agents|claude)/skills/(?:aapp-|(?:aapp|plan)(?:/|$))},
         'Tampering with AAPP core configuration or governance skills is strictly prohibited.' ],
@@ -147,11 +147,34 @@ sub home_kit_refusal
     my (@paths) = @_;
     my $kit = AAPP::Paths::install_dir();
     return if !defined $kit || -l $kit;
-    my $real = AAPP::Paths::real_path($kit) // $kit;
-    foreach my $path (@paths) {
-        return "Modifying the installed kit ($kit) is strictly prohibited." if grep { $path eq $_ || index( $path, "$_/" ) == 0 } $kit, $real;
+    return _below( $kit, @paths ) ? "Modifying the installed kit ($kit) is strictly prohibited." : undef;
+}
+
+# Usage     : my $why = settings_refusal(@paths)
+# Purpose   : Why an edit in the kit's settings folders, the user's or the system's, is refused, by its
+#             written or its real path: they hold the hooks this machine runs.
+# Returns   : The sentence, or undef when no path lies in one.
+sub settings_refusal
+{
+    my (@paths) = @_;
+    foreach my $dir ( grep { ( $_ // '' ) ne '' } AAPP::Paths::user_conf_dir(), AAPP::Paths::sys_conf_dir() ) {
+        return "Modifying the kit's settings ($dir) is strictly prohibited: a person changes them, and 'aapp hooks add' registers a hook." if _below( $dir, @paths );
     }
     return;
+}
+
+# Usage     : if ( _below($folder, @paths) ) { ... }
+# Purpose   : Whether one of the paths is a folder or lies in it, by the folder's own or its real path.
+# Returns   : 1 or 0.
+sub _below
+{
+    my ( $folder, @paths ) = @_;
+    my $dir  = AAPP::Paths::abs_path($folder);
+    my $real = AAPP::Paths::real_path($folder) // $dir;
+    foreach my $path (@paths) {
+        return 1 if grep { $path eq $_ || index( $path, "$_/" ) == 0 } $dir, $real;
+    }
+    return 0;
 }
 
 1;

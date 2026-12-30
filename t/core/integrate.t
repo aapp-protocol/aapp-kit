@@ -25,10 +25,9 @@ use AAPP::TestRepo ();
 #   HK  hook strategy (P-61)    A530-A534    FF  ff and rebase (P-52)  A535-A542
 #   G   group P-56 (members P-57, P-59) on module/auth  A545-A561    CL  cleanup  A562-A563
 
-our $HOOKS    = '.agents/skills/aapp-hooks';
-our $REGISTRY = "$HOOKS/registry.tsv";
-our $GROUP    = 'P-56';
-our $MODULE   = 'module/auth';
+our $HOOKS  = '.agents/hooks';
+our $GROUP  = 'P-56';
+our $MODULE = 'module/auth';
 
 # A test that runs alone replays its whole chain first: the ff and group chains run up to fourteen verbs.
 our %TIMEOUT = map { ( $_ => 240 ) } qw(test_ff_keeps_microcommits_and_deletes_branch test_group_done_gates_merges_and_writes_docs
@@ -315,18 +314,16 @@ sub module_on_develop
 
 # Usage     : my $r = register_hook($self, $name, $script, $event, $priority)
 # Purpose   : Writes a hook handler and adds its registry line (other handlers stay).
-# Returns   : The hooks hash call result.
+# Returns   : A call result holding the line, for an action that only registers.
 sub register_hook
 {
     my ( $self, $name, $script, $event, $priority ) = @_;
     File::Path::make_path($HOOKS);
     AAPP::Tests::write_text( "$HOOKS/$name", $script );
     chmod( 0755, "$HOOKS/$name" ) or die "cannot chmod $name: $!\n";
-    my $r     = verb_ok( $self, 'hooks', 'hash', "$HOOKS/$name", 'event', $event, 'timeout', $priority, 'mode', 'gate' );
-    my @lines = grep {/^\Q$event\E\t/} split( /\n/, $r->{out} );
-    my $kept  = -f $REGISTRY ? AAPP::Tests::read_text($REGISTRY) : '';
-    AAPP::Tests::write_text( $REGISTRY, $kept . join( '', map {"$_\n"} @lines ) );
-    return $r;
+    my $line = AAPP::Tests::registry_line( $event, "$HOOKS/$name", $priority, 'gate' );
+    AAPP::Tests::write_registry( AAPP::Tests::registry_text() . $line );
+    return { exit => 0, out => $line, err => '' };
 }
 
 # Usage     : unregister_hook($self, $name)
@@ -335,8 +332,8 @@ sub register_hook
 sub unregister_hook
 {
     my ( $self, $name ) = @_;
-    my @kept = grep { index( $_, "$HOOKS/$name" ) < 0 } split( /\n/, AAPP::Tests::read_text($REGISTRY) );
-    AAPP::Tests::write_text( $REGISTRY, join( '', map {"$_\n"} @kept ) );
+    my @kept = grep { index( $_, "$HOOKS/$name" ) < 0 } split( /\n/, AAPP::Tests::registry_text() );
+    AAPP::Tests::write_registry( join( '', map {"$_\n"} @kept ) );
     unlink("$HOOKS/$name") or die "cannot remove $name: $!\n";
     return 1;
 }
@@ -1865,14 +1862,12 @@ sub test_parent_group_done_leaves_no_worktree
     my $hook = "$self->{scratch}/veto.sh";
     AAPP::Tests::write_text( $hook, "#!/bin/sh\ncat >/dev/null\nexit 1\n" );
     chmod( 0755, $hook ) or die "cannot chmod $hook: $!\n";
-    my ($row) = grep {/^pre-done\t/} split( /\n/, $self->verb_call( 'hooks', 'hash', $hook, 'event', 'pre-done', 'timeout', '10', 'mode', 'gate' )->{out} );
-    File::Path::make_path($HOOKS);
-    AAPP::Tests::write_text( $REGISTRY, "$row\n" );
+    AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'pre-done', $hook, 10, 'gate' ) );
     my $r = group_done( $self, $s->{gid} );
     $self->true_or_die( $r->{exit} != 0, 'a pre-done veto refuses', all($r) );
     $self->true_or_die( !-e ".workspace/P$n" && rev( $self, $br ) eq '', 'no worktree or branch after a refusal', all($r) );
     $self->eq_or_die( where_is( $s->{gid} ), 'current', 'the group stays current' );
-    AAPP::Tests::write_text( $REGISTRY, '' );
+    AAPP::Tests::write_registry('');
     $r = group_done( $self, $s->{gid} );
     $self->eq_or_die( $r->{exit}, 0, 'the next run lands it', all($r) );
     $self->true_or_die( !-e ".workspace/P$n" && rev( $self, $br ) eq '', 'no worktree or branch after success', all($r) );

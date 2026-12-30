@@ -136,13 +136,10 @@ AAPP::Tests::register_action(
             $self,
             sub {
                 my %c;
-                my $hooks    = '.agents/skills/aapp-hooks';
-                my $registry = -f "$hooks/registry.tsv" ? AAPP::Tests::read_text("$hooks/registry.tsv") : undef;
-                my $register = sub {
-                    my ($script) = @_;
-                    my $line = AAPP::T::Actions::E0::verb_ok( $self, 'hooks', 'hash', $script, 'event', 'on-start', 'timeout', '10', 'mode', 'gate' )->{out};
-                    AAPP::Tests::write_text( "$hooks/registry.tsv", join( '', map {"$_\n"} grep {/^on-start/} split( /\n/, $line ) ) );
-                };
+                my $hooks    = "$self->{scratch}/start-hooks";
+                my $registry = AAPP::Tests::registry_text();
+                my $register = sub { return AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'on-start', $_[0], 10, 'gate' ) ); };
+                File::Path::make_path($hooks);
                 AAPP::Tests::write_text( "$hooks/rename.sh", <<'EOF' );
 #!/usr/bin/env bash
 p="$(cat)"
@@ -165,7 +162,7 @@ EOF
                 # The note committed: the on-start refusal is what the next case tests.
                 $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', "fixture: $e->{id} note", '--', $e->{file} =~ s{^\.plans/}{}r );
                 $c{on_start} = start_wt( $self, $e );
-                defined $registry ? AAPP::Tests::write_text( "$hooks/registry.tsv", $registry ) : unlink("$hooks/registry.tsv");
+                AAPP::Tests::write_registry($registry);
                 unlink( "$hooks/fail.sh", "$hooks/rename.sh" );
 
                 # develop (this checkout's branch) tracks .claude: the link cannot be made.

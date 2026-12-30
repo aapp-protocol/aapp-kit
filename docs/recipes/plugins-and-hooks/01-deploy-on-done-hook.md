@@ -74,18 +74,11 @@ chmod +x scripts/deploy-on-done.sh
 ```
 
 ### 2. Register the Hook
-You can register the hook either via Git configuration or in the hook registry:
-
-#### Option A: Project Git Configuration (Recommended for local / personal environments)
+Commit the script, then register it:
 ```bash
-git config aapp.hook.post-done "scripts/deploy-on-done.sh"
+aapp hooks add scripts/deploy-on-done.sh event post-done timeout 30
 ```
-
-#### Option B: Cryptographic Registry (`.agents/skills/aapp-hooks/registry.tsv`)
-Compute the hook hash and register it:
-```bash
-aapp hooks hash scripts/deploy-on-done.sh event post-done timeout 30 mode notify >> .agents/skills/aapp-hooks/registry.tsv
-```
+It writes and commits the line in the team's registry, `.agents/hooks/registry.tsv`, and registers the hook on this machine; teammates run `aapp hooks add` after their next `aapp pull`. To run it for yourself alone, put `local` at the end: nothing is committed.
 
 ### 3. Test Hook Execution
 Run the handler as a dry run:
@@ -97,7 +90,7 @@ The payload carries `"dry_run": true` and the environment `AAPP_DRY_RUN=1`; the 
 ## ⚠️ Critical Invariants & Gotchas
 - **Observer Semantics**: The `post-done` event is an *observer* hook (`notify` mode). It runs strictly *after* the plan has been archived, git notes attached, and ledgers updated. A failure in the deployment webhook will log an advisory warning, but will *never* undo the plan's archive state.
 - **Dual Delivery**: Always support reading payload data from both STDIN JSON envelopes and exported environment variables (`$AAPP_PLAN_ID`, `$AAPP_EVENT`).
-- **Secrets Management**: Never commit deployment tokens into tracked files or `registry.tsv`. Read credentials from environment variables (`$DEPLOY_TOKEN`).
+- **Secrets Management**: Never commit deployment tokens into tracked files. Read credentials from environment variables (`$DEPLOY_TOKEN`).
 
 ## 🔗 Related References
 - 📖 [Technical Manual: Lifecycle Hooks Engine](../../../MANUAL.md#extensibility-lifecycle-hooks--action-plugins)

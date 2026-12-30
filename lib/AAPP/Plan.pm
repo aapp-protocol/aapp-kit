@@ -2395,7 +2395,7 @@ sub session
     my $num  = $pid =~ s/^P-//r;
     my $slug = ( $b =~ s/\.md$//r ) =~ s/^P\Q$num\E-//r;
     my %val  = ( path => $wt, id => "P$num", branch => $branch, slug => $slug, plan_file => ".plans/current/$b" );
-    my $cmd  = $tpl =~ s/\{(path|id|branch|slug|plan_file)\}/_shell_quote($val{$1})/ger;
+    my $cmd  = $tpl =~ s/\{(path|id|branch|slug|plan_file)\}/shell_quote($val{$1})/ger;
     my ($first) = $tpl =~ /^([^\s;]*)/;
     if ( system( 'sh', '-c', 'command -v "$1" >/dev/null 2>&1', 'sh', $first ) != 0 ) {
         return ( RETURN_WARN, "[Session] aapp.planSession: '$first' not found; the plan has started. Next: cd $wt" );
@@ -2420,10 +2420,10 @@ sub session
     return ( RETURN_OK, "   Session      : opened via aapp.planSession in $wt (log: $log)" );
 }
 
-# Usage     : my $q = _shell_quote($text)
+# Usage     : my $q = shell_quote($text)
 # Purpose   : A text as one shell word.
 # Returns   : The quoted text.
-sub _shell_quote
+sub shell_quote
 {
     my ($s) = @_;
     if ( $s =~ m{^[A-Za-z0-9_./:=@%+,-]+$} ) {
@@ -3261,15 +3261,13 @@ sub ig_ask
 }
 
 # Usage     : if ( ig_hook_registered() ) { ... }
-# Purpose   : An on-integrate handler is registered (the skill registry or aapp.hook.on-integrate).
+# Purpose   : This machine has an on-integrate handler registered.
 # Returns   : 1 or 0.
 sub ig_hook_registered
 {
-    my $reg = AAPP::Paths::resolve()->{root} . '/.agents/skills/aapp-hooks/registry.tsv';
-    if ( -f $reg && grep {/^on-integrate\t/} @{ read_lines($reg) // [] } ) {
-        return 1;
-    }
-    return ( grep { $_ ne '' } AAPP::Config::git_get_all('aapp.hook.on-integrate') ) ? 1 : 0;
+    require AAPP::Hook;
+    my ( $rc, $hooks ) = AAPP::Hook::registered_hooks('on-integrate');
+    return $rc == RETURN_OK && @{$hooks} ? 1 : 0;
 }
 
 # Usage     : my ( $rc, $message ) = ig_preflight($plan_file, 'P-12', $ig)

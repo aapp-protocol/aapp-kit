@@ -6,8 +6,8 @@ project holds in place of the kit's files.
 - **`refusal($path)`:** why an edit of a path is refused, or undef for any other path. The path may be
   relative to the repository or absolute. On the list: the agent settings (`.claude/settings.json`,
   `.claude/settings.local.json`, `.agents/claude/`), the kit's skills (`aapp`, `aapp-*`, `plan`, in
-  `.agents/skills/` and `.claude/skills/`; a project's own `aapp-*` plugins and the hook registry too, since
-  the kit runs them), the hooks (`.githooks/`, `.git/hooks/`), `.git/config` and `.cursor/rules/`.
+  `.agents/skills/` and `.claude/skills/`; a project's own `aapp-*` plugins too, since the kit runs
+  them), the hooks (`.githooks/`, `.git/hooks/`), `.git/config` and `.cursor/rules/`.
 - **Who asks it:** the write guard (on the absolute written path), planning health's pair 5 (a plan's
   Target Files) and `aapp issue fix` (the files a fix declares).
 - **`links($kit)`:** the links of a project, each `{ path, target }`: the hook engines in `.githooks/`, and in

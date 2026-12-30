@@ -271,9 +271,7 @@ sub test_post_draft_payload_has_no_group
     my $handler = "$self->{scratch}/draft-post.sh";
     AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > '$kept'\n" );
     chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
-    my $out = $self->verb_call( 'hooks', 'hash', $handler, 'event', 'post-refine', 'timeout', '10', 'mode', 'notify' )->{out};
-    File::Path::make_path('.agents/skills/aapp-hooks');
-    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', join( '', map {"$_\n"} grep {/^post-refine\t/} split( /\n/, $out ) ) );
+    AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'post-refine', $handler, 10, 'notify' ) );
     my $r = $self->verb_call( 'draft', 'payload-check' );
     $self->eq_or_die( $r->{exit}, 0, 'drafted', AAPP::Tests::output_text($r) );
     my $payload = AAPP::Tests::read_text($kept);

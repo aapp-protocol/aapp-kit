@@ -376,7 +376,7 @@ Settings: [Attribution & Notes](03-configuration-matrix.md#attribution--notes). 
 - **`sudo ./aapp install`** (or `doas`) installs for the whole machine: the kit in `/usr/local/share/aapp-kit/`, owned by a user `aapp` without a login (created when missing), a link in `/usr/local/bin`, and the log `/var/log/aapp/kit.log`, written by the members of the group `aapp`; you become one, from your next login. No shell file is edited. It refuses, changing nothing, where a folder above the kit can be written by you (Homebrew's `/usr/local`), where the disk keeps no owners, and where the user `aapp` cannot be created: create it by hand there.
 - **Root without `sudo`** (a container, CI) installs into its own home; `aapp install system` installs for the machine.
 - A machine install is used in place of one in your home; what is left of that is named, to be removed by hand.
-- Every other command refuses to run under `sudo`: it would run the project's hooks and plugins as root.
+- Under `sudo` only `install`, `upgrade`, `uninstall`, `version`, `help`, `hooks add` and `hooks remove` run; any other command is refused, as it would run the project's hooks and plugins as root.
 
 ### `aapp upgrade`
 - Fetches the latest kit (`AAPP_UPSTREAM_URL`, default the public repository) and installs it; then run `aapp init` in each project. `aapp update` is the same command.
@@ -416,6 +416,7 @@ aapp sync [ <remote> ] [ builtin | hook ]
 ```
 - `push`: the planning worktrees to the remote; `pull`: from it, fast-forward only; `sync`: pull, then push. Every worktree must be clean first.
 - `<remote>`: overrides `aapp.remote`; it must be one of the repository's remotes, else the command is refused before any fetch. `builtin` / `hook`: overrides `aapp.syncStrategy` for this run; they are words of the command, so a remote named `hook` is never meant.
+- **Hooks:** a pull names each hook of the team's registry that is new, changed or gone, a push each one it adds, changes or removes; both go on ([04 §2](04-plugin-and-hook-engine.md#hooks-that-arrive-with-a-pull)).
 - The progress prints as the run goes (to standard error with `json`); the result names the remote, the strategy and each worktree's outcome ([08. JSON Output](08-output-json.md#a-commands-document)).
 
 Details: [12. Git Plumbing](12-git-plumbing.md#push-pull-and-sync). Settings: [Branches, Remote & Sync](03-configuration-matrix.md#branches-remote--sync).
@@ -443,13 +444,18 @@ Skill: `/aapp-pause`.
 ## 4. Hooks & Plugins
 
 ```text
-aapp hooks list | hooks events | hooks test <event> [ <plan-id> ] | hooks hash <path> [ event <event> ] [ timeout <seconds> ] [ mode <mode> ]
+aapp hooks list | hooks events | hooks test <event> [ <plan-id> ]
+aapp hooks add [ <path> event <event> [ timeout <seconds> ] [ mode <gate|notify> | local ] ]
+aapp hooks remove <path> event <event>
 aapp plugins list
 ```
-- `hooks list`: the registered hooks with their mode, timeout and state, the local overrides, the samples.
+- `hooks list`: the hooks registered on this machine with their mode, timeout and state, and the samples.
 - `hooks events`: the lifecycle events catalog.
 - `hooks test <event> [ <plan-id> ]`: a dry run of the event's handlers; `<event>` must be in the catalog.
-- `hooks hash <path> …`: the handler's registry line; `event` defaults to `pre-freeze`, `timeout` to 10, `mode` to `notify` for a `post-*` event, else `gate`.
+- `hooks add <path> event <event>`: registers a script for the team and on this machine, or again after a change; `timeout` defaults to 10, `mode` to `notify` for a `post-*` event and `on-pickup`, else `gate`. `local`: for yourself, on this machine only.
+- `hooks add` alone: registers the team's hooks that this machine lacks or has otherwise.
+- `hooks remove <path> event <event>`: takes the hook out of both registries.
+- With a machine install `add` and `remove` need `sudo`.
 - `plugins list`: the kit's reserved plugins, then your own.
 
 What each does: [04. Plugin & Hook Engine §9](04-plugin-and-hook-engine.md#9-hook-and-plugin-commands). Any other word that names a plugin in `.agents/skills/<name>/` runs that plugin: `aapp <name> [args…]` ([§10](04-plugin-and-hook-engine.md#10-plugins-as-commands)).

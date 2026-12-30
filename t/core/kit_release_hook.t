@@ -102,8 +102,8 @@ sub test_release_runs_kit_hook
     AAPP::Tests::write_text( 'CHANGELOG.md', "# Changelog\n## [Unreleased]\n### Added\n- Sample feature\n" );
     $self->ok_cmd( 'git', 'add', '.plans', 'CHANGELOG.md' );
     $self->ok_cmd( 'git', 'commit', '-qm', 'setup for release' );
-    $self->ok_cmd( 'git', 'config', 'aapp.hook.on-release', 'scripts/kit-on-release.sh' );
-    $self->ok_cmd( 'git', 'config', 'aapp.testCommand',     'true' );
+    AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'on-release', 'scripts/kit-on-release.sh', 10, 'gate' ) );
+    $self->ok_cmd( 'git', 'config', 'aapp.testCommand', 'true' );
     $self->ok_cmd( 'git', 'branch', '-M', 'main' );
     $self->enable_log( Cwd::getcwd() );
     my $r = $self->verb_call( 'release', '1.5.0', 'yes' );

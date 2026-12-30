@@ -6,7 +6,6 @@ use utf8;
 use 5.026;
 
 use Cwd          ();
-use Digest::SHA  ();
 use File::Basename ();
 use File::Path   ();
 use POSIX        ();
@@ -210,15 +209,13 @@ AAPP::Tests::register_action(
 
                 my $veto = started_plan( $self, 'veto' );
                 record( $self, $veto, code_commit( $self, 'src/veto.py' ) );
-                my $registry = '.agents/skills/aapp-hooks/registry.tsv';
-                my $kept     = -f $registry ? AAPP::Tests::read_text($registry) : '';
-                File::Path::make_path( '.agents/hooks', '.agents/skills/aapp-hooks' );
+                my $kept = AAPP::Tests::registry_text();
+                File::Path::make_path('.agents/hooks');
                 AAPP::Tests::write_text( '.agents/hooks/veto_hook.sh', "#!/bin/sh\necho \"vetoing done for \$1\" >&2\nexit 1\n" );
                 chmod( 0755, '.agents/hooks/veto_hook.sh' );
-                my $hash = Digest::SHA::sha256_hex( AAPP::Tests::read_text('.agents/hooks/veto_hook.sh') );
-                AAPP::Tests::write_text( $registry, $kept . "pre-done\t.agents/hooks/veto_hook.sh\tsha256:$hash\t10\tgate\n" );
+                AAPP::Tests::write_registry( $kept . AAPP::Tests::registry_line( 'pre-done', '.agents/hooks/veto_hook.sh', 10, 'gate' ) );
                 $c{veto} = done_case( $self, $veto );
-                AAPP::Tests::write_text( $registry, $kept );
+                AAPP::Tests::write_registry($kept);
                 unlink('.agents/hooks/veto_hook.sh');
                 AAPP::T::Actions::E0::verb_ok( $self, 'active', 'clear' );
 
@@ -452,16 +449,14 @@ AAPP::Tests::register_action(
                 $c{wt_tdd}{in_primary} = -f 'tests/dwt_test.sh' ? 1 : 0;
 
                 # The pre-done payload and the test gate's directory.
-                my $registry = '.agents/skills/aapp-hooks/registry.tsv';
-                my $kept     = -f $registry ? AAPP::Tests::read_text($registry) : '';
-                my $dir      = $self->{dir};
+                my $kept = AAPP::Tests::registry_text();
+                my $dir  = $self->{dir};
                 File::Path::make_path('.agents/hooks');
                 AAPP::Tests::write_text( '.agents/hooks/rec.sh', "#!/usr/bin/env bash\ngrep -oE '\"worktree\": \"[^\"]*\"' > \"$dir/payload\"\n" );
                 AAPP::Tests::write_text( '.agents/hooks/test-gate.sh',
                     AAPP::Tests::read_text("$self->{kit}/examples/hooks/test-gate.sh.sample") =~ s/^TEST_CMD=.*$/TEST_CMD='pwd > $dir\/cwd'/mr );
                 chmod( 0755, '.agents/hooks/rec.sh', '.agents/hooks/test-gate.sh' );
-                my $lines = join( '', map { AAPP::T::Actions::E0::verb_ok( $self, 'hooks', 'hash', ".agents/hooks/$_", 'event', 'pre-done', 'timeout', '20', 'mode', 'gate' )->{out} } qw(rec.sh test-gate.sh) );
-                AAPP::Tests::write_text( $registry, $kept . join( '', map {"$_\n"} grep {/^pre-done/} split( /\n/, $lines ) ) );
+                AAPP::Tests::write_registry( join( '', $kept, map { AAPP::Tests::registry_line( 'pre-done', ".agents/hooks/$_", 20, 'gate' ) } qw(rec.sh test-gate.sh) ) );
                 my $pc = $wt_started->('dwc');
                 $c{payload} = done_case( $self, $pc, 'no-integrate' );
                 $c{payload}{payload} = -f "$dir/payload" ? AAPP::Tests::read_text("$dir/payload") =~ s/\n\z//r : '';
@@ -479,7 +474,7 @@ AAPP::Tests::register_action(
                 $c{single}{payload} = -f "$dir/payload" ? AAPP::Tests::read_text("$dir/payload") =~ s/\n\z//r : '';
                 $c{single}{cwd}     = -f "$dir/cwd"     ? AAPP::Tests::read_text("$dir/cwd") =~ s/\n\z//r     : '';
                 $c{single}{root}    = $root;
-                AAPP::Tests::write_text( $registry, $kept );
+                AAPP::Tests::write_registry($kept);
                 unlink( '.agents/hooks/rec.sh', '.agents/hooks/test-gate.sh' );
 
                 # The TDD done gates in the single checkout: unticked, the test file missing, untracked, then
@@ -1035,17 +1030,15 @@ AAPP::Tests::register_action(
                 @{ $c{blocked} }{qw(issues roadmap stashes stash_names)} = ( AAPP::Tests::read_text('.plans/ISSUES.md'), AAPP::Tests::read_text('.plans/issues_road_map.md'),
                     $self->run_cmd( 'git', 'stash', 'list', '--format=%H' )->{out}, $self->run_cmd( 'git', 'stash', 'list' )->{out} );
 
-                my $registry = '.agents/skills/aapp-hooks/registry.tsv';
-                my $kept     = -f $registry ? AAPP::Tests::read_text($registry) : '';
-                my $payload  = "$self->{dir}/abort-payload";
+                my $kept    = AAPP::Tests::registry_text();
+                my $payload = "$self->{dir}/abort-payload";
                 File::Path::make_path('.agents/hooks');
                 AAPP::Tests::write_text( '.agents/hooks/rec.sh', "#!/usr/bin/env bash\ncat > \"$payload\"\n" );
                 chmod( 0755, '.agents/hooks/rec.sh' );
-                my $line = AAPP::T::Actions::E0::verb_ok( $self, 'hooks', 'hash', '.agents/hooks/rec.sh', 'event', 'post-abort', 'timeout', '20', 'mode', 'notify' )->{out};
-                AAPP::Tests::write_text( $registry, $kept . join( '', map {"$_\n"} grep {/^post-abort/} split( /\n/, $line ) ) );
+                AAPP::Tests::write_registry( $kept . AAPP::Tests::registry_line( 'post-abort', '.agents/hooks/rec.sh', 20, 'notify' ) );
                 my $ph = ab_plan( $self, 'ab-hook' );
                 $c{hook} = { %{ abort_case( $self, $ph, 'reason', 'Hooked' ) }, payload => -f $payload ? AAPP::Tests::read_text($payload) : '' };
-                AAPP::Tests::write_text( $registry, $kept );
+                AAPP::Tests::write_registry($kept);
                 unlink('.agents/hooks/rec.sh');
                 my ( $r, $f ) = AAPP::T::Actions::E1::split_cases(%c);
                 return { results => $r, facts => $f };

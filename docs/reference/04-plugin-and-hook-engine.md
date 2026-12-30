@@ -1,6 +1,6 @@
 ---
 title: Lifecycle Plugin Hooks & Action Plugins Engine
-description: Architecture, protected registry contract (registry.tsv), dual delivery protocol, exit codes, and lifecycle event matrix.
+description: Architecture, the machine's and the team's hook registry, dual delivery protocol, exit codes, and lifecycle event matrix.
 ---
 
 # 🔌 Lifecycle Plugin Hooks & Action Plugins Engine
@@ -17,9 +17,9 @@ AAPP provides an extensible, zero-dependency lifecycle hook and action plugin en
                                    ▼
 ┌────────────────────────────────────────────────────────────────────────┐
 │                     FAIL-CLOSED INTEGRITY CHECK                        │
-│   • Parse .agents/skills/aapp-hooks/registry.tsv (5 columns)           │
-│   • Compute SHA256 of entrypoint via portable resolution chain         │
-│   • Verify hash matches expected_sha256 (Anti-Self-Modification Gate)  │
+│   • Read this machine's registry, outside the project (5 columns)      │
+│   • Compute the SHA-256 of the script                                  │
+│   • Refuse the step when it is not the registered one                  │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
                                    ▼
@@ -37,31 +37,59 @@ AAPP provides an extensible, zero-dependency lifecycle hook and action plugin en
 ## 1. System Architecture & The Pure Planning Invariant
 
 1. **Pure Planning Invariant**: `.plans/` is reserved strictly for human-readable planning markdown (blueprints, issues, pickup queue, archive ledgers). Executable hook scripts and registry files **never live in `.plans/`**.
-2. **Anti-Self-Modification Gate**: Section 2 of `blast-radius-guard` permanently protects `.agents/skills/aapp-*` from agent writes. If hook registration lived in an unprotected directory, an agent encountering a quality gate (like a fallback ratchet) could simply rewrite the hook script or repoint the registry to exit 0. By housing the registry in `.agents/skills/aapp-hooks/registry.tsv` and verifying each entrypoint's SHA256 before execution, neither the registry nor the handler scripts can be silently modified without invalidating the recorded hash and aborting the lifecycle operation.
+2. **The project decides nothing alone**: an agent that meets a gate could rewrite the script, or a registry in the project, to pass. So the registry that runs hooks lies outside the project, and the SHA-256 of each script is compared with it before every run: a changed script does not run, and the step is refused, until a person registers it again.
 
 ---
 
-## 2. Protected Registry & Hash-Lock Contract (`registry.tsv`)
+## 2. The Two Hook Registries
 
-The hook registry is a tab-delimited, line-oriented flat file (`.agents/skills/aapp-hooks/registry.tsv`) conforming to a strict 5-column schema:
+| | The machine's registry | The team's registry |
+| :--- | :--- | :--- |
+| **Where** | `~/.config/aapp/hooks/<project>.tsv`; with a machine install `/etc/aapp/hooks/<project>.tsv`, owned by the user `aapp` | `.agents/hooks/registry.tsv`, in Git |
+| **What it does** | Runs the hooks | Runs nothing: it tells the others what to register |
+| **Who writes it** | `aapp hooks add` and `remove`; with a machine install through `sudo` | The same commands, which also commit it |
+
+`<project>` is the main checkout's folder name and 12 characters of a hash of its path; linked worktrees share the file, and a moved project needs its hooks registered again. The settings folders of other systems: [15](15-configuration-hierarchy.md#2-system-and-user-policy-files-mainconf).
+
+### Registering a hook
+```bash
+aapp hooks add .agents/hooks/test-gate.sh event pre-done timeout 900
+```
+- **It takes the script's hash,** writes the line in the team's registry, commits it in `.agents` with the script when that lies there, then writes this machine's. Push it with `aapp push`.
+- **Defaults:** `timeout 10`; `mode notify` for a `post-*` event and `on-pickup`, else `gate`.
+- **After every change of the script** run it again; until then the hook is refused.
+- **A script on the code branch** that is not committed gives a warning: the others get its hash, not the script. Keep handlers in `.agents/hooks/`: every checkout shares that folder.
+- **Removing:** `aapp hooks remove <path> event <event>` takes it out of both registries. Removing a line from the team's registry alone switches nothing off.
+
+With a machine install both need root: `sudo /usr/local/bin/aapp hooks add …`. The project's part runs as the owner of the project's `.git` folder, and the registry is written by the user `aapp`.
+
+### Hooks that arrive with a pull
+A change in the team's registry waits for a person:
+- **`aapp pull` and `aapp sync`** name each hook that is new, changed or gone, with its command; **`aapp status`** shows a line while the registries differ.
+- **Review the script, then** `aapp hooks add` alone registers what this machine lacks or has otherwise: the one command for a new clone, for CI, or after a pull. A script that is not the team's is refused.
+- **A step** with a team hook that this machine has not registered is refused; a `post-*` event only warns.
+- **`aapp push`** names the hooks the push adds, changes or removes, and a script that was changed and not registered again. It pushes all the same.
+
+### The five columns
+Both files are lines of five columns, separated by tabs:
 
 ```tsv
-# event<TAB>handler_path<TAB>expected_sha256<TAB>timeout<TAB>mode
-pre-freeze	.agents/skills/migration-guard/scripts/check.sh	sha256:9f3c8e4...	30	gate
-post-done	.agents/skills/archiver/scripts/push.sh	sha256:1a7e2b8...	60	notify
-on-sync	.agents/skills/team-transport/sync.sh	sha256:4d8a1c3...	45	gate
+# event<TAB>path<TAB>sha256:<hash><TAB>timeout<TAB>mode
+pre-freeze	.agents/hooks/migration-guard.sh	sha256:9f3c8e4...	30	gate
+post-done	.agents/hooks/archiver.sh	sha256:1a7e2b8...	60	notify
+on-sync	.agents/hooks/team-transport.sh	sha256:4d8a1c3...	45	gate
 ```
 
-* **5-Column Schema**:
-  1. `event`: The lifecycle trigger name (e.g. `pre-freeze`, `pre-start`, `pre-done`, `post-done`, `on-sync`).
-  2. `handler_path`: Relative repository path to the executable script or binary, read from the checkout that runs the verb (for `aapp done`, the main checkout, not the plan's worktree). Keep handlers in `.agents/hooks/`: every checkout shares that worktree, so a handler in a code branch would run that branch's copy, not the plan's.
-  3. `expected_sha256`: Expected SHA256 checksum prefixed with `sha256:`.
-  4. `timeout`: Execution timeout in seconds (positive integer; defaults to `10` if empty or omitted).
-  5. `mode`: Execution mode — `gate` (fails closed, aborts lifecycle on failure/timeout) or `notify` (logs advisory warning and proceeds). Defaults to `gate`.
-* **Pure POSIX Line Parsing**: Parsed using `TAB=$(printf '\t')` to guarantee 100% compatibility with `dash` (`/bin/sh` on Debian/Ubuntu), avoiding non-portable bashisms (`$'\t'`). Malformed lines with unexpected 6th fields are rejected with an explicit error.
-* **Portable SHA256 Resolution Chain (Fail-Closed)**: Computes hashes dynamically by resolving host binaries: `sha256sum` (Linux) -> `shasum -a 256` (macOS) -> `sha256` (BSD) -> `openssl dgst -sha256`. If no SHA256 utility exists on the system, the dispatcher hard-aborts.
-* **Integrity Gate**: If the live file's SHA256 does not match `expected_sha256`, the lifecycle transition is refused with an integrity violation diagnostic.
-* **Multi-Hook Multiplexing**: Multiple handlers may bind to the same event. They execute sequentially in order of registration.
+1. `event`: a lifecycle event (`pre-freeze`, `post-done`, `on-sync`, …).
+2. `path`: the script, relative to the repository, read from the checkout that runs the verb (for `aapp done`, the main checkout, not the plan's worktree).
+3. `sha256:<hash>`: the script's checksum; a line without one is refused.
+4. `timeout`: seconds, a whole number above 0.
+5. `mode`: `gate` (a failure or timeout stops the step), `notify` (it only warns), or, in the machine's registry only, `local` (§11).
+
+Several hooks may be registered for one event; they run in the order of their lines. A malformed line refuses, naming the file and the line.
+
+### Letting reviewers decide
+Whoever may push the `agents` branch may propose hooks to the team. To have changes reviewed, keep the kit's branches (`plans`, `agents`, `githooks`) in a repository of their own where only reviewers may push, and name it in [`aapp.remote`](03-configuration-matrix.md#branches-remote--sync). A registry change an agent commits in its clone then stays there.
 
 ---
 
@@ -187,7 +215,7 @@ AAPP wires symmetric pre-mutation quality gates, in-transaction action delegates
 | `post-note-<status\|stage\|push\|pull>` | Observer | After the note command | `notify` | No | Message hash, buffer path, ref, remote. |
 | `post-companion-<add\|remove\|status\|push>` | Observer | After the companion command | `notify` | No | Companion name, mode, path. |
 
-`aapp hooks events` prints the whole catalog; `hooks hash` and `hooks test` accept only its events.
+`aapp hooks events` prints the whole catalog; `hooks add`, `hooks remove` and `hooks test` accept only its events.
 
 ### Shaping New Plans
 The plan template is the kit's own (`templates/documents/plan-template.md`, read in place and replaced by every `aapp install`); a project never edits it. To give every new plan a project's own shape, such as an extra section, register an `on-refine` handler and act when `kind` is `draft`: `files[0]` is the new plan, and the handler edits it through `aapp` with the leases the draft lends it. The edit lands in the draft's commit. A project's own rules for agents belong in `.agents/PROJECT.MD`.
@@ -201,7 +229,7 @@ AAPP ships browsable, production-grade reference examples for action plugins and
 ### 1. The `.sample` Invariant
 Mirroring Git's canonical `.git/hooks/*.sample` pattern, all reference scripts and provider mocks strictly carry the `.sample` extension (e.g. `run.sample`, `on-done-sync.sh.sample`).
 - **Resolver Filtering**: `resolve_plugin_entrypoint` explicitly ignores `*.sample` files, ensuring that reference samples cannot be executed by accident even if marked executable.
-- **Hook Registry Audit**: If a `.sample` script is registered in `registry.tsv`, `aapp hooks list` audits it with an advisory `⚠️  INERT SAMPLE` badge.
+- **Hook Registry Audit**: If a `.sample` script is registered, `aapp hooks list` audits it with an advisory `⚠️  INERT SAMPLE` badge.
 
 ### 2. Centralized Storage & Project Isolation
 Samples are preserved centrally in `~/.local/share/aapp-kit/examples/` (`$SHARE_DIR/examples/`) and refreshed on each upgrade via `aapp upgrade`. Samples are never extracted into adopter projects by default during `aapp init`, protecting AI agent context windows from token bloat.
@@ -220,7 +248,7 @@ Run `aapp plugins list` and `aapp hooks list` to discover available samples:
 | `examples/hooks/on-done-sync.sh.sample` | `post-done` observer | Pushes the planning worktrees after a plan is archived |
 | `examples/hooks/on-release.sh.sample` | `on-release` handler | Writes the new version into your project's files during `aapp release`; receives `AAPP_RELEASE_VERSION`, `AAPP_RAW_VERSION`, `AAPP_PREVIOUS_VERSION`, `AAPP_VERSION_BUMP` and the same as JSON |
 | `examples/hooks/event-logger.sample` | observer for any event | Appends every event to a JSON Lines log (§8) |
-| `examples/hooks/registry.tsv.sample` | registry | Example `registry.tsv` lines for the hooks above |
+| `examples/hooks/registry.tsv.sample` | registry | A team's registry (§2) with lines for the hooks above |
 | `examples/plugins/hello-tool/` | action plugin | The smallest plugin: a command `aapp hello-tool` (§10) |
 | `examples/plugins/aapp-planid/` | provider | Hands Plan ID allocation to a program outside the repository ([18. Plan ID Allocation](18-plan-id-allocation.md)) |
 | `examples/plugins/aapp-issue-tracker/` | provider | A local issue tracker showing the tracker protocol ([07. Issue Protocol](07-issue-protocol.md)) |
@@ -236,9 +264,9 @@ mv .agents/skills/hello-tool/run.sample .agents/skills/hello-tool/run
 chmod +x .agents/skills/hello-tool/run
 
 # Adopt lifecycle hook:
-cp ~/.local/share/aapp-kit/examples/hooks/on-done-sync.sh.sample .githooks/on-done-sync.sh
-chmod +x .githooks/on-done-sync.sh
-aapp hooks hash .githooks/on-done-sync.sh event post-done timeout 10 mode notify >> .agents/skills/aapp-hooks/registry.tsv
+cp ~/.local/share/aapp-kit/examples/hooks/on-done-sync.sh.sample .agents/hooks/on-done-sync.sh
+chmod +x .agents/hooks/on-done-sync.sh
+aapp hooks add .agents/hooks/on-done-sync.sh event post-done timeout 30
 ```
 
 ---
@@ -250,14 +278,14 @@ aapp hooks hash .githooks/on-done-sync.sh event post-done timeout 10 mode notify
 cp ~/.local/share/aapp-kit/examples/hooks/test-gate.sh.sample .agents/hooks/test-gate.sh
 chmod +x .agents/hooks/test-gate.sh
 # Set TEST_CMD in the script (npm test, pytest -q, cargo test, …), then:
-aapp hooks hash .agents/hooks/test-gate.sh event pre-done timeout 900 mode gate >> .agents/skills/aapp-hooks/registry.tsv
+aapp hooks add .agents/hooks/test-gate.sh event pre-done timeout 900
 ```
 - **Where it runs:** a handler starts in the folder of the command that triggered it. The sample `cd`s to the plan's worktree when it has one (the payload's `worktree`), else to the repository root, so it tests the plan's code. A single checkout with uncommitted tracked changes is refused: the tests must run on committed code.
 - **Which tools it calls:** `TEST_CMD` runs the project's own tools from that checkout (`npm test`, `./gradlew test`, `./scripts/test.sh`), never a globally installed copy of them: a global copy tests its own code, not the plan's.
 - **A gate of your own:** follow the same rule: the handler lives in `.agents/hooks/`, reads `worktree` from the payload, `cd`s there (the repository root when it is empty) before any check, and calls the project's tools from there.
 - **Docs-only plans:** set `DOCS_PATHS` to the patterns naming your documentation, and `DOCS_TEST_CMD` to a shorter command (link and path checks, say). When every file the plan's recorded commits change matches, the gate runs `DOCS_TEST_CMD` instead of `TEST_CMD`. A pattern ending in `/` matches every file below that folder from the repository root (`docs/` matches `docs/a.md`, not `lib/docs/a.md`); one without `/` matches top-level files only, as a glob (`*.md`); one with `/` inside names that one file (`templates/seeds/AGENTS.md`). When the files can't be listed, the gate runs `TEST_CMD` and says why. Empty `DOCS_PATHS` (the default) always runs `TEST_CMD`.
-- **Refusals:** a failing command, an empty `TEST_CMD`, `DOCS_PATHS` set with an empty `DOCS_TEST_CMD`, or the registry timeout.
-- **Changing the command:** changes the script's SHA-256; update the registry line in the same commit.
+- **Refusals:** a failing command, an empty `TEST_CMD`, `DOCS_PATHS` set with an empty `DOCS_TEST_CMD`, or the registered timeout.
+- **Changing the command** changes the script's SHA-256: run the same `aapp hooks add` line again; until then `aapp done` is refused.
 
 ---
 
@@ -269,8 +297,8 @@ aapp hooks hash .agents/hooks/test-gate.sh event pre-done timeout 900 mode gate 
 cp ~/.local/share/aapp-kit/examples/hooks/event-logger.sample .agents/hooks/event-logger
 chmod +x .agents/hooks/event-logger
 
-# Register event-logger as an observer hook (notify mode)
-aapp hooks hash .agents/hooks/event-logger event post-done timeout 10 mode notify >> .agents/skills/aapp-hooks/registry.tsv
+# Register event-logger as an observer (a post-* event runs in notify mode)
+aapp hooks add .agents/hooks/event-logger event post-done
 ```
 
 - **Out-of-Repo Storage Guarantee**: By default, logs write to `aapp_events.jsonl` in the common Git directory, remaining completely out of the working tree so file writes never dirty the workspace or trip blast-radius guards.
@@ -285,17 +313,19 @@ aapp hooks hash .agents/hooks/event-logger event post-done timeout 10 mode notif
 
 | Command | What it does |
 | :--- | :--- |
-| `aapp hooks list` | Audits `registry.tsv`: each handler's event, path, mode and timeout, whether the file exists and is executable, and whether its SHA-256 still matches the registry. Also lists local handlers (§11) and the reference samples. |
+| `aapp hooks list` | The hooks registered on this machine: event, path, mode and timeout, and whether each script exists, is executable and still has the registered SHA-256. Then the reference samples. |
 | `aapp hooks events` | The catalog of lifecycle events (§5). |
 | `aapp hooks test <event> [ <plan-id> ]` | A dry run of the handlers registered for `<event>` (§9.1), showing their output, exit codes and timeouts. The event must be in the catalog. |
-| `aapp hooks hash <path> [ event <event> ] [ timeout <seconds> ] [ mode <gate\|notify> ]` | Prints the file's SHA-256 as a ready `registry.tsv` line on stdout (its title on stderr); append it with `>> .agents/skills/aapp-hooks/registry.tsv`. Defaults: `event pre-freeze`, `timeout 10`, `mode notify` for a `post-*` event, else `gate`. Run it again whenever the handler changes. |
+| `aapp hooks add <path> event <event> [ timeout <seconds> ] [ mode <gate\|notify> \| local ]` | Registers a script, or registers it again after a change (§2); `local` for yourself alone (§11). |
+| `aapp hooks add` | Registers what the team's registry has and this machine lacks or has otherwise (§2). |
+| `aapp hooks remove <path> event <event>` | Takes the hook out of both registries; the script stays. |
 | `aapp plugins list` | The kit's reserved plugin names (installed or not), then your own plugins in `.agents/skills/` with the entrypoint each one resolves to. |
 
-`aapp hooks` or `aapp plugins` alone answers one line: its words and `see 'aapp help hooks'` (or `plugins`). During a plugin step, `hooks list`, `hooks events`, `hooks hash` and `plugins list` run; `hooks test` runs handlers and is refused.
+`aapp hooks` or `aapp plugins` alone answers one line: its words and `see 'aapp help hooks'` (or `plugins`). During a plugin step, `hooks list`, `hooks events` and `plugins list` run; the other words are refused.
 
 Example audit:
 ```text
-🪝 AAPP Lifecycle Hooks (.agents/skills/aapp-hooks/registry.tsv)
+🪝 AAPP Lifecycle Hooks (~/.config/aapp/hooks/my-app.3fa91c0b72de.tsv)
   • pre-freeze   -> .agents/skills/migration-guard/scripts/check.sh      [gate, 30s] (✅ VALID)
   • post-done    -> .agents/skills/archiver/scripts/push.sh              [notify, 60s] (✅ VALID)
 ```
@@ -352,19 +382,21 @@ An action plugin in `.agents/skills/<name>/` is also a command: `aapp <name> [ar
 
 ---
 
-## 11. Local Handlers and CI Confinement
+## 11. Hooks of Your Own (`local`)
 
-Besides the committed registry, a person can add handlers for their own clone without changing any tracked file:
+A hook for yourself, which the team neither sees nor gets:
 
 ```bash
-git config --add aapp.hook.post-done "/path/to/desktop-notify.sh"
+aapp hooks add ~/bin/desktop-notify.sh event post-done local
 ```
 
-- **Observe only:** local handlers always run in `notify` mode. They can log, notify or play a sound, but never refuse a step; only handlers in the committed `registry.tsv` can gate.
-- **Time limit:** `aapp.hookTimeout` seconds (default 10).
-- **CI confinement:** on a build runner, turn them off so only the committed registry runs: `git config aapp.allowLocalHooks false`. `aapp hooks list` then says local hooks are disabled.
+- **On this machine only:** nothing is committed, and the script may lie outside the project. It needs `sudo` with a machine install, like every hook.
+- **It observes:** it can log, notify or play a sound, but never stops a step. `on-*` events are refused, `on-pickup` apart.
+- **Its hash counts too:** after a change it does not run until you add it again; the step goes on with a warning.
+- **Switching them off:** with [`aapp.allowLocalHooks`](03-configuration-matrix.md#aappallowlocalhooks) `false` they stay registered and do not run, as `aapp hooks list` says. With a machine install only the system `main.conf` sets it.
 
-Settings: [Hooks & Plugins](03-configuration-matrix.md#hooks--plugins).
+### On a build runner
+A fresh runner has no registry, so a team hook is refused there until it is registered: run `aapp hooks add` once after the checkout.
 
 ---
 

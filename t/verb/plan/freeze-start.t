@@ -185,7 +185,7 @@ sub test_on_freeze_refusal_starts_nothing
         my $marker = Cwd::getcwd() . '/.git/on-start-ran';
         my $start  = $self->register_hook( 'on-start', "touch '$marker'" );
         my $freeze = $self->register_hook( 'on-freeze', 'exit 1' );
-        AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-freeze\t$freeze\t\t30\tgate\non-start\t$start\t\t30\tgate\n" );
+        AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'on-freeze', $freeze, 30, 'gate' ) . AAPP::Tests::registry_line( 'on-start', $start, 30, 'gate' ) );
         my $head = $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out};
         my $r    = $self->verb_call( 'freeze-start', $id );
         my $all  = AAPP::Tests::output_text($r);

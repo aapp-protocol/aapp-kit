@@ -6,14 +6,14 @@ category: reference
 
 # Event Telemetry
 
-The kit emits structured telemetry to registered observer hooks (`mode=observer` or `mode=notify`) whenever lifecycle mutations occur. Telemetry is pumped to standard input of registered hooks as a uniform JSON envelope containing repository context and action data.
+The kit emits structured telemetry to registered observer hooks (mode `notify` or `local`) whenever lifecycle mutations occur. Telemetry is pumped to standard input of registered hooks as a uniform JSON envelope containing repository context and action data.
 
 Observer hooks allow teams to track planning progress, audit commit attribution, ship real-time event logs to centralized collectors, or update external dashboards without polluting the Git workspace or interfering with git pre-commit quality gates.
 
 ## The rules
 
-- **Standard Input Delivery.** Handlers receive standard input holding exactly one JSON envelope containing the event metadata and payload. The hook execution runs under the timeout watchdog (`aapp.hookTimeout`, default 10 seconds).
-- **Non-Blocking Observers.** Observer hooks run in `notify` mode; non-zero exit codes log an advisory notice but never block or roll back kit operations.
+- **Standard Input Delivery.** Handlers receive standard input holding exactly one JSON envelope containing the event metadata and payload. The hook execution runs under the timeout it was registered with (default 10 seconds).
+- **Non-Blocking Observers.** Observer hooks run in `notify` or `local` mode; non-zero exit codes log an advisory notice but never block or roll back kit operations.
 - **Universal 2-Key Invariant.** Every event's `data` payload consistently carries `command` (the subsystem) and `event` (the lifecycle action), enabling uniform ingestion, filtering, and indexing across downstream log processors.
 - **Out-of-Repo Logging.** Observer hooks should record events strictly outside the Git-tracked workspace (for example, in `.git/aapp_events.jsonl` or an external logging directory) to preserve repository portability and prevent write-guard refusals.
 - **Shapes & Values.** All strings are UTF-8. Times are UTC ISO-8601 (`YYYY-MM-DDTHH:MM:SSZ`). Repository paths are relative to repository root, except `repository.root` which names the absolute path of the checkout.
@@ -281,6 +281,18 @@ The kit logs its own messages and events, apart from any handler: in `/var/log/a
 - **The repository** is the main checkout's folder name and 12 characters of a hash of its path, so two copies of one name differ; linked worktrees share it. `-` outside a repository.
 - **The rest** is the tag, then the command and message as printed, without emoji, or an event's JSON.
 - **One entry is one line:** a line break in a message is written as `\n`. Each is written at once under a lock (`flock`), so many processes can log at the same time.
+
+### A hook's entry
+Each hook of a step is logged as an event with `command` `hook` and `event` `dispatch`: `name` (the script), `step` (the lifecycle event), `mode` (`gate`, `notify` or `local`), `status`, and `called`. One that ran has `called` 1 and its `exit`; one that did not has `called` 0 and a `skip_reason`:
+
+| `skip_reason` | Why it did not run |
+| :--- | :--- |
+| `sha_mismatch` | the script changed after it was registered |
+| `missing` | the script is not there |
+| `not_executable` | the script is not executable |
+| `not_registered` | the team's registry has it, this machine has not registered it |
+| `local_disabled` | `aapp.allowLocalHooks` is `false` |
+| `none_registered` | the step has no hook; `name` is empty |
 
 ### On a machine install
 - **Who writes it:** the members of the group `aapp`; `sudo ./aapp install` adds you, which counts from your next login. For another user: `sudo usermod -aG aapp <user>`. Anyone else gets one warning per command, and nothing is logged.

@@ -22,7 +22,7 @@ our @OUTSIDE_REPO = qw(version help install upgrade uninstall develop);
 # matches "<command> <word>"; 'hooks test' runs handlers, so it is no read.
 our @PLUGIN_STEP_READS = (
     qr/^(?:status|version|help) /,
-    qr/^(?:hooks list|hooks events|hooks hash|plugins list)$/,
+    qr/^(?:hooks list|hooks events|plugins list)$/,
     qr/^(?:plan status|plan list|issue list|note show|companion list|companion status)$/,
 );
 
@@ -59,10 +59,12 @@ sub main
     my $name  = @words ? join( ' ', @words ) : $cmd;
     if ( $> == 0 ) {
         require AAPP::SystemInstall;
-        my $why = AAPP::SystemInstall::root_run($name);
+        my $why = AAPP::SystemInstall::root_run( $name, $args[0] );
         return refuse( $name, $why ) if defined $why;
     }
-    if ( !grep { $_ eq $name } @OUTSIDE_REPO ) {
+    # What root may run finds its repository itself, if it needs one: as the project's owner.
+    my $as_root = do { no warnings 'once'; $AAPP::Config::system_only };
+    if ( !$as_root && !grep { $_ eq $name } @OUTSIDE_REPO ) {
         my $root = repo_root();
         if ( !defined $root ) {
             return refuse( $name, "'aapp $cmd' must be run inside a Git repository." );

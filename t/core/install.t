@@ -341,16 +341,15 @@ sub test_init_links_kit_files
     foreach my $dir (qw(.githooks .agents)) {
         $self->eq_or_die( $self->ok_cmd( 'git', '-C', "$p/$dir", 'status', '--porcelain' )->{out}, '', "$dir is clean: the links are ignored" );
         my $tracked = $self->ok_cmd( 'git', '-C', "$p/$dir", 'ls-files' )->{out};
-        $self->true_or_die( $tracked !~ m{^(?:aapp-|blast-radius-guard|skills/(?!aapp-hooks/registry))}m, "$dir tracks no kit file", $tracked );
+        $self->true_or_die( $tracked !~ m{^(?:aapp-|blast-radius-guard|skills/)}m, "$dir tracks no kit file", $tracked );
     }
     $self->true_or_die( -f "$p/$_" && !-l "$p/$_", "$_ is a file" )
-        foreach qw(.githooks/pre-commit .githooks/commit-msg .githooks/post-commit .githooks/post-rewrite .agents/skills/aapp-hooks/registry.tsv);
-    $self->true_or_die( -d "$p/.agents/skills/aapp-hooks" && !-l "$p/.agents/skills/aapp-hooks", 'the registry keeps its own folder' );
+        foreach qw(.githooks/pre-commit .githooks/commit-msg .githooks/post-commit .githooks/post-rewrite);
 
     put( "$p/.agents/skills/custom-deploy/SKILL.md", "# Custom Deploy\n" );
     $self->eq_or_die( init_in( $self, $p )->{exit}, 0, 'init again' );
     $self->true_or_die( !-l "$p/.agents/skills/custom-deploy" && text("$p/.agents/skills/custom-deploy/SKILL.md") eq "# Custom Deploy\n", "the project's own skill is a file" );
-    $self->match_or_die( $self->ok_cmd( 'git', '-C', "$p/.agents", 'status', '--porcelain' )->{out}, qr{custom-deploy}, 'and git sees it' );
+    $self->match_or_die( $self->ok_cmd( 'git', '-C', "$p/.agents", 'status', '--porcelain', '-uall' )->{out}, qr{\A\?\? skills/custom-deploy/SKILL\.md\n\z}, 'and git sees it alone' );
 
     AAPP::Tests::write_text( "$p/main.py", "print('changed')\n" );
     $self->ok_cmd( 'git', '-C', $p, 'add', 'main.py' );
@@ -364,7 +363,6 @@ sub test_init_replaces_copies_by_links
     my ($self) = @_;
     my $p         = project( $self, 'copies' );
     my $templates = "$ENV{XDG_DATA_HOME}/aapp-kit/templates";
-    my $registry  = "on-sync\tcustom_handler.sh\tsha256:dummy\t10\tgate\n";
     orphan_branch( $self, $p, 'githooks', {
         'aapp-pre-commit'    => "# an old copy\n",
         'blast-radius-guard' => "# an old copy\n",
@@ -376,7 +374,6 @@ sub test_init_replaces_copies_by_links
         'skills/aapp-status/stale.txt'       => "stale\n",
         'skills/plan/SKILL.md'               => "an old copy\n",
         'skills/custom-deploy/SKILL.md'      => "# Custom Deploy\n",
-        'skills/aapp-hooks/registry.tsv'     => $registry,
     } );
     my $first = init_in( $self, $p );
     $self->eq_or_die( $first->{exit}, 0, 'init succeeds', $first->{all} );
@@ -387,7 +384,6 @@ sub test_init_replaces_copies_by_links
     $self->true_or_die( $hooks !~ /^(?:aapp-|blast-radius-guard)/m && $hooks =~ /^pre-commit$/m, 'the engines left the githooks branch', $hooks );
     $self->true_or_die( $agents !~ m{^skills/(?:aapp-status|plan)/}m && $agents =~ m{^skills/custom-deploy/SKILL\.md$}m, 'the copies left the agents branch', $agents );
     $self->eq_or_die( $self->ok_cmd( 'git', '-C', "$p/$_", 'status', '--porcelain' )->{out}, '', "$_ is clean" ) foreach qw(.githooks .agents);
-    $self->eq_or_die( text("$p/.agents/skills/aapp-hooks/registry.tsv"), $registry, 'the registry is kept' );
     $self->match_or_die( text("$p/.githooks/pre-commit"), qr/^echo own-check$/m, "the project's checks are kept" );
     $self->match_or_die( text("$p/.githooks/.gitignore"), qr{\Aown-note\n\n.*^/aapp-pre-commit$}ms, 'the ignore file keeps its own line whole' );
     $self->true_or_die( -f "$templates/skills/aapp-status/SKILL.md" && text("$templates/skills/aapp-status/SKILL.md") !~ /an old copy/, "the kit's own files are untouched" );
@@ -628,7 +624,7 @@ sub test_commands_refuse_under_sudo
         my ( $m, $command ) = @_;
         local @ENV{ keys %{ $m->{env} } } = values %{ $m->{env} };
         local $AAPP::Config::system_only = 0;
-        my ($why) = AAPP::T::Core::SystemInstall::on( $m, sub { return AAPP::SystemInstall::root_run($command); } );
+        my ($why) = AAPP::T::Core::SystemInstall::on( $m, sub { return AAPP::SystemInstall::root_run( ref($command) ? @{$command} : $command ); } );
         return ( $why // '' ) . ( $AAPP::Config::system_only ? 'system only' : '' );
     };
     my $sudo = root_machine( $self, 'refuse', 1 );
@@ -638,6 +634,13 @@ sub test_commands_refuse_under_sudo
         $self->eq_or_die( $ask->( $root, $command ), '', "'$command' runs for root without sudo, with its settings" );
     }
     $self->eq_or_die( $ask->( $sudo, $_ ), 'system only', "'$_' runs under sudo, with the system's settings" ) foreach qw(install upgrade uninstall version help);
+    $self->match_or_die( $ask->( $sudo, [ 'hooks', 'add' ] ), qr/does not run under sudo/, "'hooks add' refuses under sudo on a home install" );
+    $self->eq_or_die( $ask->( $root, [ 'hooks', 'add' ] ), '', 'and runs as any command for root without sudo' );
+    AAPP::T::Core::SystemInstall::fill( $sudo->{kit}, 'the system kit' );
+    foreach my $word (qw(add remove)) {
+        $self->eq_or_die( $ask->( $_, [ 'hooks', $word ] ), 'system only', "with a system kit 'hooks $word' runs as root" ) foreach $sudo, $root;
+    }
+    $self->match_or_die( $ask->( $sudo, [ 'hooks', $_ ] ), qr/^'aapp hooks' does not run under sudo/, "'hooks $_' still refuses" ) foreach qw(list test);
     $sudo->{sys}{euid} = sub { return 1000; };
     $self->eq_or_die( $ask->( $sudo, $_ ), '', "a plain user's '$_' is not affected" ) foreach qw(init install);
     return 1;
@@ -1044,7 +1047,7 @@ sub test_skill_frontmatter
         my $t = text("$dir/$skill/SKILL.md");
         $self->true_or_die( $t =~ /^name: \Q$skill\E$/m && $t =~ /^description: /m && $t =~ /^disable-model-invocation: false$/m, "$skill has its frontmatter" );
     }
-    $self->true_or_die( !-e "$dir/$_/SKILL.md", "the retired $_ is gone" ) for qw(aapp-freeze-start aapp-active aapp-hooks);
+    $self->true_or_die( !-e "$dir/$_/SKILL.md", "the retired $_ is gone" ) for qw(aapp-freeze-start aapp-active);
     $self->match_or_die( text("$dir/aapp-release/SKILL.md"), qr/^context: fork$/m, 'aapp-release runs in a fork' );
     my $release = text("$dir/aapp-release/SKILL.md");
     $self->true_or_die( index( $release, '.agents/AGENTS.md' ) >= 0 && index( $release, '.plans/current/P38-' ) < 0,
@@ -1152,15 +1155,10 @@ sub test_skill_sync_and_pruning
     foreach my $retired (qw(aapp-freeze-start aapp-active)) {
         put( "$p52/$_/$retired/SKILL.md", '' ) for '.agents/skills', '.claude/skills';
     }
-    put( "$p52/.agents/skills/aapp-hooks/SKILL.md", '' );
-    put( "$p52/.claude/skills/aapp-hooks/SKILL.md", '' );
-    put( "$p52/.agents/skills/aapp-hooks/registry.tsv", "on-sync\tcustom_handler.sh\tsha256:dummy\t10\tgate\n" );
     init_in( $self, $p52 );
     foreach my $retired (qw(aapp-freeze-start aapp-active)) {
         $self->true_or_die( !-d "$p52/.agents/skills/$retired" && !-d "$p52/.claude/skills/$retired", "$retired and its link are removed" );
     }
-    $self->true_or_die( !-f "$p52/.agents/skills/aapp-hooks/SKILL.md" && !-d "$p52/.claude/skills/aapp-hooks", 'the retired aapp-hooks skill is removed' );
-    $self->match_or_die( text("$p52/.agents/skills/aapp-hooks/registry.tsv"), qr/custom_handler\.sh/, 'registry.tsv is kept' );
     return 1;
 }
 

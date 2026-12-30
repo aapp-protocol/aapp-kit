@@ -246,8 +246,12 @@ sub run
     my $real    = AAPP::Paths::real_path($target_file);
     my $named   = "'$target_file'" . ( defined $real && $real ne $written ? " (a link to '$real')" : '' );
 
+    # The kit's settings folders, in a repository or not
+    my $settings = AAPP::KitFiles::settings_refusal( $written, $real // () );
+    deny_action( $settings, $tool_name, 'self_protection', $written ) if defined $settings;
+
     my $paths_info = AAPP::Paths::resolve();
-    my $repo_root  = _real_folder( $paths_info->{root} );
+    my $repo_root = _real_folder( $paths_info->{root} );
     if ( $repo_root eq '' ) {
         deny_action( "File $named is a loop of symbolic links.", $tool_name, 'out_of_bounds', $target_file ) if !defined $real;
         foreach my $allowed ( resolve_allowlist() ) {

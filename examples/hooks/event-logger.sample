@@ -2,15 +2,15 @@
 # ==============================================================================
 # Observer Showcase Hook: `event-logger`
 #
-# Observer Hook (mode: notify / observer) triggered across `post-*` lifecycle events.
+# Observer Hook (mode: notify) triggered across `post-*` lifecycle events.
 # Appends uniform, single-line JSONL event records to an out-of-repo destination.
 #
 # Registration (example across post-freeze, post-commit, post-issue):
 #   cp examples/hooks/event-logger.sample .agents/hooks/event-logger
 #   chmod +x .agents/hooks/event-logger
-#   aapp hooks hash .agents/hooks/event-logger event post-freeze timeout 10 mode notify
-#   aapp hooks hash .agents/hooks/event-logger event post-commit timeout 10 mode notify
-#   aapp hooks hash .agents/hooks/event-logger event post-issue timeout 10 mode notify
+#   aapp hooks add .agents/hooks/event-logger event post-freeze
+#   aapp hooks add .agents/hooks/event-logger event post-commit
+#   aapp hooks add .agents/hooks/event-logger event post-issue
 #
 # Out-of-Repo Storage Resolution:
 #   1. Environment variable: AAPP_LOG_FILE

@@ -8,6 +8,7 @@ use 5.026;
 use File::Basename ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL DEFAULT_REMOTE DEFAULT_SYNC_WORKTREES DEFAULT_PULL_STRATEGY);
+use AAPP::Hook           ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
 use AAPP::Logger         ();
@@ -123,7 +124,7 @@ sub _run
     }
     my $handler = $s->{strategy} eq 'hook' ? on_sync_handler( $s->{root} ) : undef;
     if ( $s->{strategy} eq 'hook' && !defined $handler ) {
-        return ( RETURN_FAIL, 'aapp.syncStrategy=hook but no executable handler is registered for on-sync in .agents/skills/aapp-hooks/registry.tsv or git config.' );
+        return ( RETURN_FAIL, "aapp.syncStrategy=hook but this machine has no executable handler registered for on-sync. Register one: " . AAPP::Hook::command_text(qw(add <path> event on-sync)) );
     }
     if ( $s->{action} ne 'push' ) {
         foreach my $wt ( @{ $s->{worktrees} } ) {
@@ -176,25 +177,15 @@ sub resolve_strategy
 }
 
 # Usage     : my $path = on_sync_handler($root)
-# Purpose   : The first executable on-sync handler: in the hooks registry, then in aapp.hook.on-sync.
+# Purpose   : The first executable on-sync handler this machine has registered.
 # Returns   : Its absolute path, or undef.
 sub on_sync_handler
 {
     my ($root) = @_;
-    my @paths;
-    my $registry = "$root/.agents/skills/aapp-hooks/registry.tsv";
-    if ( open( my $fh, '<:encoding(UTF-8)', $registry ) ) {
-        while ( my $line = <$fh> ) {
-            $line =~ s/\r?\n\z//;
-            my ( $event, $path ) = split( /\t/, $line );
-            push @paths, $path if defined $event && $event eq 'on-sync' && defined $path && $path ne '';
-        }
-        close($fh);
-    }
-    push @paths, grep { $_ ne '' } map { s/^\s+|\s+$//gr } AAPP::Config::get_all('aapp.hook.on-sync');
-    foreach my $path (@paths) {
-        my $full = $path =~ m{^/} ? $path : "$root/$path";
-        return $full if -f $full && -x $full;
+    my ( $rc, $hooks ) = AAPP::Hook::registered_hooks('on-sync');
+    return if $rc != RETURN_OK;
+    foreach my $file ( map { AAPP::Hook::script_file( $_->{path}, $root ) } @{$hooks} ) {
+        return $file if -f $file && -x $file;
     }
     return;
 }
@@ -212,11 +203,13 @@ sub _through_hook
     local $ENV{AAPP_REMOTE}    = $s->{remote};
     local $ENV{AAPP_WORKTREES} = join( ' ', @{ $s->{worktrees} } );
     local $ENV{AAPP_MODE}      = 'gate';
+    _name_outgoing_hooks($s) if $s->{action} ne 'pull';
     if ( AAPP::HookDispatcher::dispatch_hook( 'on-sync', _data($s), $s->{root} ) != 0 ) {
         $s->{outcomes}{$_} = 'failed' foreach @{ $s->{worktrees} };
         return ( RETURN_FAIL, "Hook transport failed during $s->{action}." );
     }
     $s->{outcomes}{$_} = 'through the hook' foreach @{ $s->{worktrees} };
+    _name_registry_changes($s) if $s->{action} ne 'push';
     AAPP::Logger::print_msg( RETURN_OK, 'All AAPP worktrees synchronized successfully via hook.', 1 );
     return ( RETURN_OK, '' );
 }
@@ -241,8 +234,10 @@ sub _builtin
             pull_worktree( $s, $wt, $strategy ) or return ( RETURN_FAIL, "Error pulling $wt from $s->{remote}. Fast-forward or network failure." );
         }
         _notes( 'pull', \&AAPP::Runner::Note::pull_notes );
+        _name_registry_changes($s);
     }
     if ( $s->{action} ne 'pull' ) {
+        _name_outgoing_hooks($s);
         AAPP::Logger::print_msg( RETURN_OK, 'Pushing worktrees...', 1 ) if $s->{action} eq 'sync';
         foreach my $wt ( @{ $s->{worktrees} } ) {
             push_worktree( $s, $wt ) or return ( RETURN_FAIL, "Error pushing $wt to $s->{remote}." );
@@ -252,6 +247,60 @@ sub _builtin
     AAPP::Logger::print_msg( RETURN_OK, "All AAPP worktrees $done{$s->{action}} successfully.", 1 );
     return ( RETURN_OK, '' );
 }
+
+# Usage     : _name_registry_changes($s)
+# Purpose   : After a pull: names each hook whose line in the team's registry is not what this machine has
+#             registered, with the command that settles it. It only reports.
+# Returns   : 1
+sub _name_registry_changes
+{
+    my ($s) = @_;
+    return 1 if !_moves_agents($s);
+    my %said = (
+        new     => 'has a hook this machine has not registered',
+        changed => 'has another hash, timeout or mode for a hook of this machine',
+        gone    => 'no longer has a hook that still runs here',
+    );
+    my ( $rc, $found ) = AAPP::Hook::registry_differences();
+    return _hook_warning($found) if $rc != RETURN_OK;
+    _hook_warning("After the pull from '$s->{remote}' the team's registry $said{ $_->{kind} }: " . _hook_name( $_->{hook} ) . ". Review it, then: $_->{command}" ) foreach @{$found};
+    return 1;
+}
+
+# Usage     : _name_outgoing_hooks($s)
+# Purpose   : Before a push: names each hook whose script here is not the one the team's registry has, and
+#             each one the commits to be pushed add, change or remove there. It only reports.
+# Returns   : 1
+sub _name_outgoing_hooks
+{
+    my ($s) = @_;
+    return 1 if !_moves_agents($s);
+    my ( $rc, $stale ) = AAPP::Hook::team_stale();
+    return _hook_warning($stale) if $rc != RETURN_OK;
+    foreach my $hook ( @{$stale} ) {
+        _hook_warning( "The script of a hook is not the one the team's registry has: " . _hook_name($hook) . '. The others would have it refused; to register it as it is now: ' . AAPP::Hook::add_command($hook) );
+    }
+    my %said = ( new => 'adds a hook to', changed => 'changes a hook in', gone => 'removes a hook from' );
+    ( $rc, my $found ) = AAPP::Hook::registry_outgoing( $s->{remote} );
+    return _hook_warning($found) if $rc != RETURN_OK;
+    _hook_warning( "The push to '$s->{remote}' $said{ $_->{kind} } the team's registry: " . _hook_name( $_->{hook} ) ) foreach @{$found};
+    return 1;
+}
+
+# Usage     : if ( _moves_agents($s) ) { ... }
+# Purpose   : Whether this run moves the .agents worktree, which holds the team's registry.
+# Returns   : 1 or 0.
+sub _moves_agents { my ($s) = @_; return ( grep { _bare($_) eq 'agents' } @{ $s->{worktrees} } ) ? 1 : 0; }
+
+# Usage     : my $text = _hook_name($hook)
+# Purpose   : A hook as these messages name it.
+# Returns   : 'pre-done .agents/hooks/gate.sh'
+sub _hook_name { my ($hook) = @_; return "$hook->{event} $hook->{path}"; }
+
+# Usage     : _hook_warning($text)
+# Purpose   : Prints one line about the hooks as a warning step.
+# Returns   : 1
+sub _hook_warning { my ($text) = @_; AAPP::Logger::print_msg( RETURN_WARN, $text, 1 ); return 1; }
 
 # Usage     : my $ok = pull_worktree($s, $wt, $strategy)
 # Purpose   : Pulls a worktree's branch from the remote with the pull strategy (--ff-only by default).

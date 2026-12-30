@@ -78,7 +78,7 @@ Open a test pull request. Observe that GitHub Actions runs the verification suit
 ## ⚠️ Critical Invariants & Gotchas
 - **Full History Fetch**: `actions/checkout` must specify `fetch-depth: 0` so that `git merge-base` and tag reachability checks have access to full commit history.
 - **Fail-Closed**: Always keep CI checks fail-closed. Never allow PRs with failing planning health to bypass branch protection.
-- **CI confinement**: `aapp.allowLocalHooks false` keeps per-clone `aapp.hook.<event>` handlers from running on the runner; only the committed `registry.tsv` applies ([Local Handlers](../../reference/04-plugin-and-hook-engine.md#11-local-handlers-and-ci-confinement)).
+- **Hooks on the runner**: a fresh runner has registered none, so a step with a team hook is refused there. When your job runs lifecycle commands, run `aapp hooks add` once after the checkout: it registers the hooks of `.agents/hooks/registry.tsv` ([04 §11](../../reference/04-plugin-and-hook-engine.md#11-hooks-of-your-own-local)).
 - **Settings are not cloned**: a fresh runner has none of your `aapp.*` values; set the ones the checks depend on in a step, or in a user `main.conf` ([Configuration Hierarchy](../../reference/15-configuration-hierarchy.md)).
 
 ## 🔗 Related References

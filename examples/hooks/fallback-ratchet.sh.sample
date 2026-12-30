@@ -9,7 +9,9 @@
 # (Migration & Compatibility Strategy), the gate halts freeze with exit 1.
 #
 # Registration:
-#   aapp hooks hash examples/hooks/fallback-ratchet.sh event pre-freeze timeout 15 mode gate
+#   cp examples/hooks/fallback-ratchet.sh.sample .agents/hooks/fallback-ratchet.sh
+#   chmod +x .agents/hooks/fallback-ratchet.sh
+#   aapp hooks add .agents/hooks/fallback-ratchet.sh event pre-freeze timeout 15
 #
 # Dry run (`aapp hooks test`, AAPP_DRY_RUN=1): the check only reads, so it runs as for real.
 # ==============================================================================

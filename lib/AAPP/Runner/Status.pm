@@ -12,6 +12,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Config ();
 use AAPP::Amend ();
 use AAPP::Doc::Head ();
+use AAPP::Hook ();
 use AAPP::Implemented ();
 use AAPP::KitFiles ();
 use AAPP::Logger ();
@@ -170,6 +171,7 @@ sub run
         my ( $s_rc, $s_why ) = _collect_signing( $ctx, \@notices );
         return AAPP::Runner::refusal($s_why) if $s_rc != RETURN_OK;
         _collect_kit_links( \@notices );
+        _collect_registry( \@notices );
         _collect_unrecorded( $ctx, \@notices );
     }
 
@@ -286,6 +288,27 @@ sub _collect_kit_links
         push @{$notices}, { section => 'issues', place => 'after', level => 'warning', icon => '⚠️',
             text => "Kit files: " . join( '; ', @wrong ) . ". Run 'aapp init': it links them again, and prints the line to add to a hook setup of your own." };
     }
+    return 1;
+}
+
+# Usage     : _collect_registry(\@notices)
+# Purpose   : One warning while the team's hook registry differs from this machine's, or one of them
+#             cannot be read (issues section, after: above Plans).
+# Returns   : 1
+sub _collect_registry
+{
+    my ($notices) = @_;
+    my ( $rc, $found ) = AAPP::Hook::registry_differences();
+    return 1 if $rc == RETURN_OK && !@{$found};
+    my $text = $found;
+    if ( $rc == RETURN_OK ) {
+        my %said = ( new => 'not registered here', changed => 'registered otherwise here', gone => "only here, not in the team's registry" );
+        my @hooks = map {"$_->{hook}{event} $_->{hook}{path} ($said{ $_->{kind} })"} @{$found};
+        my %seen;
+        my @commands = grep { !$seen{$_}++ } map { $_->{command} } @{$found};
+        $text = "This machine's hooks are not the team's: " . join( ', ', @hooks ) . '. Review them, then: ' . join( '; ', @commands );
+    }
+    push @{$notices}, { section => 'issues', place => 'after', level => 'warning', icon => '⚠️', text => $text };
     return 1;
 }
 

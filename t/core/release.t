@@ -6,7 +6,6 @@ use utf8;
 use 5.026;
 
 use Cwd ();
-use Digest::SHA ();
 use File::Path ();
 use AAPP::JSON  ();
 use AAPP::Tests ();
@@ -205,11 +204,9 @@ sub test_version_or_bump_forms
 sub test_rollback_on_hook_failure
 {
     my ($self) = @_;
-    File::Path::make_path('.agents/skills/aapp-hooks');
     AAPP::Tests::write_text( 'fail_hook.sh', "#!/usr/bin/env bash\necho \"Triggering intentional hook failure\" >&2\nexit 1\n" );
     chmod( 0755, 'fail_hook.sh' ) or die "cannot chmod the hook: $!\n";
-    my $sha = Digest::SHA->new(256)->addfile( 'fail_hook.sh', 'b' )->hexdigest;
-    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-release\tfail_hook.sh\tsha256:$sha\t10\tgate\n" );
+    AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'on-release', 'fail_hook.sh', 10, 'gate' ) );
     done_plan( 'P-20', 'P20-test.md' );
     archive_rows( { id => 'P-20', file => 'P20-test.md', date => '2026-10-05', commit => head_sha($self), summary => 'Test' } );
     my $r = release( $self, '1.0.0', 'yes' );

@@ -48,7 +48,7 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 * [01. Lifecycle State Machine](docs/reference/01-lifecycle-state-machine.md): Plan statuses, state transitions, and execution gates.
 * [02. CLI Commands & Verbs Reference](docs/reference/02-cli-commands-and-verbs.md): All 35 CLI verbs across 4 tested tiers with parameter variations.
 * [03. Configuration Reference](docs/reference/03-configuration-matrix.md): Every `aapp.*` setting, grouped by role, with its default and every value it accepts; the environment variables the kit reads.
-* [04. Plugin & Hook Engine](docs/reference/04-plugin-and-hook-engine.md): 5-column `registry.tsv` contract, dual delivery, and 17 lifecycle triggers.
+* [04. Plugin & Hook Engine](docs/reference/04-plugin-and-hook-engine.md): the machine's and the team's hook registry, `aapp hooks add`, dual delivery, and the lifecycle events.
 * [05. AI Attribution Suite & Notes](docs/reference/05-ai-attribution-and-notes.md): Emailless semantic trailers, Git notes asymmetry, and switchboard modes.
 * [06. Action Plugin Protocol](docs/reference/06-plugin-protocol.md): JSON envelope exchange contract for external action plugins.
 * [07. Issue Tracker Protocol](docs/reference/07-issue-protocol.md): External tracker integration, event payloads, and sync loops.

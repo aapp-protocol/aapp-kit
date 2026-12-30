@@ -29,8 +29,6 @@ The kit ships 12 skills and one alias in `templates/skills/`; `aapp init` links 
 | **`aapp-pause`** | `.agents/skills/aapp-pause/SKILL.md` | Emergency brake: quarantines in-flight work per worktree into stashes, shows the pause state, resumes. |
 | **`aapp-release`** | `.agents/skills/aapp-release/SKILL.md` | Release run: pre-flight checks, changelog rollup and versioning through `aapp release`. |
 
-`.agents/skills/aapp-hooks/` is not a skill: it holds the project's hook registry, `registry.tsv` ([04. Plugin & Hook Engine](04-plugin-and-hook-engine.md)). Sync keeps that file when it refreshes the skills.
-
 ---
 
 ## 2. Slash Commands and the CLI

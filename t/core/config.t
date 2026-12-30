@@ -100,6 +100,42 @@ sub test_root_reads_system_file_only
     return 1;
 }
 
+sub test_allow_local_hooks_place
+{
+    my ($self) = @_;
+    my ( $sys_dir, $user_dir, $prefix ) = map {"$self->{scratch}/$_"} qw(sys_local user_local usr_local);
+    local $ENV{AAPP_SYS_CONF_DIR}  = $sys_dir;
+    local $ENV{AAPP_USER_CONF_DIR} = $user_dir;
+    local $ENV{AAPP_SYSTEM_PREFIX} = $prefix;
+    my $allowed = sub { return $self->perl_call( {}, 'AAPP::Hook', 'local_allowed' )->{ret}[0]; };
+    my %set     = (
+        'git config'          => sub { $self->ok_cmd( 'git', 'config', 'aapp.allowLocalHooks', $_[0] ); },
+        "the user's file"     => sub { write_conf( $user_dir, "[aapp]\nallowLocalHooks = $_[0]\n" ); },
+        "the system's file"   => sub { write_conf( $sys_dir, "[aapp]\nallowLocalHooks = $_[0]\n" ); },
+    );
+    my $clear = sub { $self->run_cmd( 'git', 'config', '--unset-all', 'aapp.allowLocalHooks' ); unlink( map {"$_/main.conf"} $sys_dir, $user_dir ); };
+
+    $self->eq_or_die( $allowed->(), 1, 'local hooks run by default' );
+    foreach my $place ( sort keys %set ) {
+        $set{$place}->('false');
+        $self->eq_or_die( $allowed->(), 0, "on a home install $place counts" );
+        $clear->();
+    }
+
+    File::Path::make_path("$prefix/share/aapp-kit/lib/AAPP");
+    AAPP::Tests::write_text( "$prefix/share/aapp-kit/lib/AAPP/JSON.pm", "1;\n" );
+    foreach my $place ( 'git config', "the user's file" ) {
+        $set{$place}->('false');
+        $self->eq_or_die( $allowed->(), 1, "on a system install $place does not count" );
+        $clear->();
+    }
+    $set{"the system's file"}->('false');
+    $set{'git config'}->('true');
+    $self->eq_or_die( $allowed->(), 0, "only the system's file does, whatever the others say" );
+    $clear->();
+    return 1;
+}
+
 sub test_repo_subsection_overrides_global
 {
     my ($self) = @_;

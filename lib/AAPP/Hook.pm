@@ -5,9 +5,15 @@ use warnings;
 use utf8;
 use 5.026;
 
+use Fcntl          ();
 use File::Basename ();
+use File::Path     ();
 use AAPP::Config ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_HOOK_TIMEOUT DEFAULT_UPSTREAM_URL);
+use AAPP::Constants qw(RETURN_OK RETURN_FAIL DEFAULT_HOOK_TIMEOUT DEFAULT_ALLOW_LOCAL_HOOKS DEFAULT_UPSTREAM_URL);
+use AAPP::Git            ();
+use AAPP::Git::History   ();
+use AAPP::Git::Index     ();
+use AAPP::Git::Refs      ();
 use AAPP::HookDispatcher ();
 use AAPP::JSON           ();
 use AAPP::Paths          ();
@@ -58,11 +64,20 @@ our @OBSERVERS = (
     ( map { [ "post-companion-$_", "Runs after 'aapp companion $_'" ] } qw(add remove status push) ),
 );
 
-# The hooks registry, relative to the repository root.
-our $REGISTRY = '.agents/skills/aapp-hooks/registry.tsv';
+# The team's registry, relative to the repository root: tracked in git, it runs nothing.
+our $TEAM_REGISTRY = '.agents/hooks/registry.tsv';
+
+# The folder of the machine's registries, below the settings folder of the system or of the user.
+our $REGISTRY_FOLDER = 'hooks';
 
 # The modes a registered hook runs in: a gate refuses the step on failure, notify only warns.
 our @MODES = qw(gate notify);
+
+# The mode of a person's own hook, in the machine's registry only: it observes, as notify does.
+our $LOCAL_MODE = 'local';
+
+# The setting that decides whether 'local' hooks run.
+our $ALLOW_LOCAL_KEY = 'aapp.allowLocalHooks';
 
 # The catalog's three groups: their key, title, and events.
 our @CATALOG = (
@@ -71,8 +86,11 @@ our @CATALOG = (
     [ 'observers', '3. Post-Mutation Observers (Non-blocking background or reporting):',     \@OBSERVERS ],
 );
 
-# The event 'hooks hash' registers when none is given.
-our $DEFAULT_HASH_EVENT = 'pre-freeze';
+# The first lines of a team's registry the kit makes; a machine's names its project's folder.
+our $TEAM_HEAD = join( "\n",
+    "# The team's hooks. This file runs nothing: 'aapp hooks add' registers them on a machine.",
+    "# Written by 'aapp hooks add <path> event <event>' and 'aapp hooks remove <path> event <event>'.",
+    "# event<TAB>path<TAB>sha256:<hash><TAB>timeout<TAB>mode" );
 
 # Skill folders that are never plugins of the project's own.
 our @NOT_PLUGINS = qw(aapp plan node_modules vendor);
@@ -87,14 +105,390 @@ sub events { return map { $_->[0] } @GATES, @DELEGATES, @OBSERVERS; }
 
 # Usage     : my $mode = default_mode('post-done')
 # Purpose   : The mode of a handler registered without one: notify for a post-* event and on-pickup (a
-#             local idea is never blocked), else gate. The one rule 'hooks hash', 'hooks list' and the
-#             dispatcher apply.
+#             local idea is never blocked), else gate. The one rule 'hooks add' and the reader apply.
 # Returns   : 'notify' or 'gate'.
 sub default_mode
 {
     my ($event) = @_;
     return ( $event // '' ) =~ /^(?:post-|on-pickup\z)/ ? 'notify' : 'gate';
 }
+
+# Usage     : my $file = registry_file()
+# Purpose   : The machine's registry of this project, the only one that runs hooks: below the system's
+#             settings folder on a system install, else below the user's. Linked worktrees share it.
+# Returns   : The path, whether or not the file is there; undef outside a repository or without a
+#             settings folder.
+sub registry_file
+{
+    my $name = AAPP::Paths::repository_name();
+    my $dir  = AAPP::Paths::system_installed() ? AAPP::Paths::sys_conf_dir() : AAPP::Paths::user_conf_dir();
+    return if $name eq '-' || ( $dir // '' ) eq '';
+    return "$dir/$REGISTRY_FOLDER/$name.tsv";
+}
+
+# Usage     : my ($rc, $rows) = registry_read($file [, { local => 1 }])
+# Purpose   : The one reader of a registry, the machine's or the team's: every line of five columns, a
+#             missing timeout or mode as its default. 'local' lines are read from the machine's only.
+# Returns   : (RETURN_OK, [{ event, path, hash (without 'sha256:'), timeout, mode }]), empty without a
+#             file; (RETURN_FAIL, $message) for a file that cannot be read or a malformed line.
+sub registry_read
+{
+    my ( $file, $opt ) = @_;
+    return ( RETURN_OK, [] ) if !defined $file || !-e $file;
+    open( my $fh, '<:encoding(UTF-8)', $file ) or return ( RETURN_FAIL, "Cannot read the hook registry $file: $!" );
+    my $text = do { local $/; <$fh> } // '';
+    close($fh);
+    return registry_rows( $text, $file, $opt );
+}
+
+# Usage     : my ($rc, $rows) = registry_rows($text, $name [, { local => 1 }])
+# Purpose   : The hooks in a registry's text; 'name' is what a message calls it.
+# Returns   : As registry_read.
+sub registry_rows
+{
+    my ( $text, $name, $opt ) = @_;
+    my @lines = split( /\r?\n/, $text );
+    my @modes = ( @MODES, $opt->{local} ? $LOCAL_MODE : () );
+    my @rows;
+    foreach my $i ( 0 .. $#lines ) {
+        my $line = $lines[$i];
+        next if $line =~ /^\s*(?:#|\z)/;
+        my ( $event, $path, $hash, $timeout, $mode, @more ) = split( /\t/, $line, -1 );
+        $hash    = lc( ( $hash // '' ) =~ s/^sha256://r );
+        $timeout = DEFAULT_HOOK_TIMEOUT   if ( $timeout // '' ) eq '';
+        $mode    = default_mode($event) if ( $mode    // '' ) eq '';
+        my $why
+            = @more                               ? 'unexpected 6th field'
+            : ( $path // '' ) eq ''               ? 'no path'
+            : $hash !~ /\A[0-9a-f]{64}\z/         ? 'no SHA-256 hash'
+            : $timeout !~ /\A[1-9][0-9]*\z/       ? "'$timeout' is no timeout"
+            : !( grep { $_ eq $mode } @modes )    ? "'$mode' is no mode"
+            :                                       undef;
+        return ( RETURN_FAIL, "Malformed registry line in $name, line " . ( $i + 1 ) . ": $why" ) if defined $why;
+        push @rows, { event => $event, path => $path, hash => $hash, timeout => $timeout + 0, mode => $mode };
+    }
+    return ( RETURN_OK, \@rows );
+}
+
+# Usage     : my ($rc, $rows) = registered_hooks([$event])
+# Purpose   : The hooks this machine runs for the project, all or those of one event.
+# Returns   : As registry_read.
+sub registered_hooks
+{
+    my ($event) = @_;
+    my ( $rc, $rows ) = registry_read( registry_file(), { local => 1 } );
+    return ( $rc, $rows ) if $rc != RETURN_OK || !defined $event;
+    return ( RETURN_OK, [ grep { $_->{event} eq $event } @{$rows} ] );
+}
+
+# Usage     : my $file = team_registry_file()
+# Purpose   : The team's registry in the .agents worktree.
+# Returns   : The path, whether or not the file is there; undef where .agents is not mounted.
+sub team_registry_file
+{
+    my $agents = AAPP::Paths::resolve()->{agents_dir} // return;
+    return $agents . '/' . $TEAM_REGISTRY =~ s{^\.agents/}{}r;
+}
+
+# Usage     : my ($rc, $found) = registry_differences()
+# Purpose   : What differs between the team's registry and this machine's: a hook only the team has
+#             ('new'), one with another hash, timeout or mode ('changed'), one only this machine has
+#             ('gone'). 'local' lines do not count.
+# Returns   : (RETURN_OK, [{ kind, hook, command }]), 'hook' the team's row (this machine's for 'gone') and
+#             'command' what settles it; empty where .agents is not mounted; (RETURN_FAIL, $message).
+sub registry_differences
+{
+    my $file = team_registry_file() // return ( RETURN_OK, [] );
+    my ( $rc, $team ) = registry_read($file);
+    return ( $rc, $team ) if $rc != RETURN_OK;
+    ( $rc, my $here ) = registered_hooks();
+    return ( $rc, $here ) if $rc != RETURN_OK;
+    my $found = _rows_compared( [ grep { $_->{mode} ne $LOCAL_MODE } @{$here} ], $team );
+    foreach my $one ( @{$found} ) {
+        my $hook = $one->{hook};
+        $one->{command} = $one->{kind} eq 'gone' ? command_text( 'remove', $hook->{path}, 'event', $hook->{event} ) : command_text('add');
+    }
+    return ( RETURN_OK, $found );
+}
+
+# Usage     : my $found = _rows_compared(\@old, \@new)
+# Purpose   : The hooks, by event and path, that differ between two registries.
+# Returns   : Array ref of { kind => 'new' | 'changed' | 'gone', hook => the new row, the old for 'gone' }.
+sub _rows_compared
+{
+    my ( $old, $new ) = @_;
+    my $key  = sub { return "$_[0]{event}\t$_[0]{path}"; };
+    my $rest = sub { return join( "\t", @{ $_[0] }{qw(hash timeout mode)} ); };
+    my %had  = map { $key->($_) => $_ } @{$old};
+    my @found;
+    foreach my $hook ( @{$new} ) {
+        my $before = delete $had{ $key->($hook) };
+        next if $before && $rest->($before) eq $rest->($hook);
+        push @found, { kind => $before ? 'changed' : 'new', hook => $hook };
+    }
+    push @found, map { { kind => 'gone', hook => $_ } } grep { $had{ $key->($_) } } @{$old};
+    return \@found;
+}
+
+# Usage     : my ($rc, $found) = registry_outgoing($remote)
+# Purpose   : What the commits of .agents that the remote does not have, as git last saw it, do to the
+#             team's registry. For a remote without the branch every hook is new.
+# Returns   : (RETURN_OK, [{ kind, hook }]) as _rows_compared, empty where .agents is not mounted or on no
+#             branch; (RETURN_FAIL, $message).
+sub registry_outgoing
+{
+    my ($remote) = @_;
+    my $dir    = AAPP::Paths::resolve()->{agents_dir} // return ( RETURN_OK, [] );
+    my $branch = AAPP::Paths::branch_of($dir) // '';
+    return ( RETURN_OK, [] ) if $branch eq '';
+    my $theirs = "refs/remotes/$remote/$branch";
+    my ( undef, $known ) = AAPP::Git::Refs::ref_exists( $theirs, { dir => $dir } );
+    my $base = $known ? ( AAPP::Git::History::merge_base( $theirs, 'HEAD', { dir => $dir } ) )[1] : '';
+    my $rel  = $TEAM_REGISTRY =~ s{^\.agents/}{}r;
+    my @from = $base eq '' ? () : ("$base:$rel");
+    my ( $rc, $texts ) = AAPP::Git::History::show_many( [ @from, "HEAD:$rel" ], { dir => $dir } );
+    return ( RETURN_FAIL, "Cannot read $TEAM_REGISTRY as committed: " . AAPP::Git::last_error() ) if $rc != RETURN_OK;
+    my @sides;
+    foreach my $name ( $from[0] // '', "HEAD:$rel" ) {
+        ( $rc, my $rows ) = registry_rows( $texts->{$name} // '', $TEAM_REGISTRY );
+        return ( $rc, $rows ) if $rc != RETURN_OK;
+        push @sides, $rows;
+    }
+    return ( RETURN_OK, _rows_compared(@sides) );
+}
+
+# Usage     : my ($rc, $rows) = team_stale()
+# Purpose   : The hooks of the team's registry whose script here has another hash. A script that is not
+#             here does not count.
+# Returns   : As registry_read.
+sub team_stale
+{
+    my ( $rc, $team ) = registry_read( team_registry_file() );
+    return ( $rc, $team ) if $rc != RETURN_OK;
+    my @stale;
+    foreach my $hook ( @{$team} ) {
+        my $script = script_file( $hook->{path} );
+        next if !-f $script || ( AAPP::HookDispatcher::compute_file_sha256($script) // '' ) eq $hook->{hash};
+        push @stale, $hook;
+    }
+    return ( RETURN_OK, \@stale );
+}
+
+# Usage     : my ($rc, $rows) = team_unregistered($event)
+# Purpose   : The hooks of an event that the team's registry has and this machine has not registered, by
+#             event and path. A 'local' line does not stand for the team's hook.
+# Returns   : As registry_read.
+sub team_unregistered
+{
+    my ($event) = @_;
+    my ( $rc, $team ) = registry_read( team_registry_file() );
+    return ( $rc, $team ) if $rc != RETURN_OK;
+    my @wanted = grep { $_->{event} eq $event } @{$team};
+    return ( RETURN_OK, [] ) if !@wanted;
+    ( $rc, my $here ) = registered_hooks($event);
+    return ( $rc, $here ) if $rc != RETURN_OK;
+    my %known = map { $_->{path} => 1 } grep { $_->{mode} ne $LOCAL_MODE } @{$here};
+    return ( RETURN_OK, [ grep { !$known{ $_->{path} } } @wanted ] );
+}
+
+# Usage     : if ( local_allowed() ) { ... }
+# Purpose   : Whether 'local' hooks run (aapp.allowLocalHooks). On a system install only the system
+#             main.conf decides it.
+# Returns   : 1 or 0.
+sub local_allowed
+{
+    my $value = AAPP::Config::get($ALLOW_LOCAL_KEY) // '';
+    my $level = AAPP::Config::source($ALLOW_LOCAL_KEY) // '';
+    $value = '' if AAPP::Paths::system_installed() && $level !~ /^system:/;
+    return ( $value eq '' ? DEFAULT_ALLOW_LOCAL_HOOKS : $value ) eq 'false' ? 0 : 1;
+}
+
+# Usage     : my $line = command_text('add', $path, 'event', $event)
+# Purpose   : The 'aapp hooks' command a message names, as this user must type it: on a system install
+#             with sudo and the full path of aapp. A word with a '<placeholder>' stays as it is.
+# Returns   : The line.
+sub command_text
+{
+    require AAPP::Plan;
+    my $words = join( ' ', 'hooks', map { /<[a-z]+>/ ? $_ : AAPP::Plan::shell_quote($_) } @_ );
+    return "aapp $words" if !AAPP::Paths::system_installed();
+    require AAPP::SystemInstall;
+    return AAPP::SystemInstall::command_line($words);
+}
+
+# Usage     : my $line = add_command($hook)
+# Purpose   : The command that registers a hook again as its row has it, with its script's hash of now.
+# Returns   : The line, the timeout and the mode named where they are not the defaults.
+sub add_command
+{
+    my ($hook) = @_;
+    my @more = $hook->{timeout} == DEFAULT_HOOK_TIMEOUT ? () : ( 'timeout', $hook->{timeout} );
+    push @more, $hook->{mode} eq $LOCAL_MODE ? $LOCAL_MODE : $hook->{mode} eq default_mode( $hook->{event} ) ? () : ( 'mode', $hook->{mode} );
+    return command_text( 'add', $hook->{path}, 'event', $hook->{event}, @more );
+}
+
+# Usage     : my $file = script_file('.agents/hooks/gate.sh' [, $root])
+# Purpose   : Where the script of a registered hook lies: below .agents, .plans or .githooks in that
+#             worktree, wherever it is mounted, else below the checkout ('root', default this one).
+# Returns   : The absolute path as bytes; it may not exist.
+sub script_file
+{
+    my ( $path, $root ) = @_;
+    my $dir = AAPP::Paths::kit_worktree($path);
+    my $file
+        = $path =~ m{^/} ? $path
+        : defined $dir   ? $dir =~ s{/[^/]+\z}{}r . "/$path"
+        :                  ( $root // _root() ) . "/$path";
+    return AAPP::Paths::path_bytes($file);
+}
+
+# Usage     : my ($path, $file) = script_named($given)
+# Purpose   : A script as the command names it (from the current folder, else as it is registered): its
+#             path for the registry, relative to the project for one inside it.
+# Returns   : ($path, $file); 'path' is absolute for a script outside the project, 'file' where it lies.
+sub script_named
+{
+    my ($given) = @_;
+    my $file = AAPP::Paths::path_bytes( AAPP::Paths::abs_path( AAPP::Paths::path_bytes($given) ) );
+    $file = script_file($given) if $given !~ m{^/} && !-e $file;
+    my $folder = File::Basename::dirname($file);
+    $file = AAPP::Paths::path_bytes( AAPP::Paths::real_path($folder) // $folder ) . '/' . File::Basename::basename($file);
+    my $p    = AAPP::Paths::resolve();
+    my @tops = map { [ $p->{ $AAPP::Paths::KIT_WORKTREES{$_} }, "$_/" ] } sort keys %AAPP::Paths::KIT_WORKTREES;
+    my $path = $file;
+    foreach my $top ( @tops, [ $p->{root}, '' ], [ $p->{primary_root}, '' ] ) {
+        next if !defined $top->[0];
+        my $dir = AAPP::Paths::path_bytes( $top->[0] ) . '/';
+        next if index( $file, $dir ) != 0;
+        $path = $top->[1] . substr( $file, length($dir) );
+        last;
+    }
+    utf8::decode($path);
+    return ( $path, $file );
+}
+
+# Usage     : my $line = row_text($hook)
+# Purpose   : A hook as its registry line.
+# Returns   : The five columns, without a line end; undef for a row no registry may hold.
+sub row_text
+{
+    my ($hook) = @_;
+    my ( $event, $path, $hash, $timeout, $mode ) = map { $_ // '' } @{$hook}{qw(event path hash timeout mode)};
+    return if !grep { $_ eq $event } events();
+    return if !grep { $_ eq $mode } @MODES, $LOCAL_MODE;
+    return if $path eq '' || $path =~ /[\t\r\n]/ || $hash !~ /\A[0-9a-f]{64}\z/ || $timeout !~ /\A[1-9][0-9]*\z/;
+    return join( "\t", $event, $path, "sha256:$hash", $timeout, $mode );
+}
+
+# Usage     : my ($rc, $why) = registry_change($file, $head, { put => \@hooks, take => \@hooks })
+# Purpose   : Changes a registry's lines: 'put' writes a hook in place of the line of the same event and
+#             path, or at the end; 'take' removes that line. All other lines stay. A new file starts with
+#             'head'. The file is replaced whole, with mode 0644.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message), the file as it was.
+sub registry_change
+{
+    my ( $file, $head, $change ) = @_;
+    my $text = "$head\n";
+    if ( -e $file ) {
+        open( my $in, '<:encoding(UTF-8)', $file ) or return ( RETURN_FAIL, "Cannot read the hook registry $file: $!" );
+        $text = do { local $/; <$in> } // '';
+        close($in);
+    }
+    my ( %put, %take, @order );
+    $take{"$_->{event}\t$_->{path}"} = 1 foreach @{ $change->{take} // [] };
+    foreach my $hook ( @{ $change->{put} // [] } ) {
+        my $line = row_text($hook) // return ( RETURN_FAIL, "No registry line can be made of the hook '" . ( $hook->{path} // '' ) . "'." );
+        push @order, "$hook->{event}\t$hook->{path}";
+        $put{ $order[-1] } = $line;
+    }
+    my ( @lines, %seen );
+    foreach my $line ( split( /\r?\n/, $text ) ) {
+        my $key = $line =~ /^\s*(?:#|\z)/ ? '' : join( "\t", map { $_ // '' } ( split( /\t/, $line, -1 ) )[ 0, 1 ] );
+        next if $key ne '' && ( $take{$key} || $seen{$key}++ );
+        push @lines, delete $put{$key} // $line;
+    }
+    push @lines, grep { defined $_ } map { delete $put{$_} } @order;
+    my $new = "$file.new.$$";
+    unlink($new);
+    sysopen( my $out, $new, Fcntl::O_CREAT() | Fcntl::O_EXCL() | Fcntl::O_WRONLY(), 0644 ) or return ( RETURN_FAIL, "Cannot write the hook registry $file: $!" );
+    binmode( $out, ':encoding(UTF-8)' );
+    my $ok = print {$out} map {"$_\n"} @lines;
+    $ok = close($out) && $ok && chmod( 0644, $new ) && rename( $new, $file );
+    return ( RETURN_OK, '' ) if $ok;
+    my $why = "Cannot write the hook registry $file: $!";
+    unlink($new);
+    return ( RETURN_FAIL, $why );
+}
+
+# Usage     : my ($rc, $why) = team_change(\%change, $subject [, $script])
+# Purpose   : Changes the team's registry (registry_change) and commits it, with the script when it lies
+#             in .agents, and nothing else. It is the kit's own commit: no hook of git judges it. A
+#             registry with uncommitted edits refuses; after a failure the file is as it was.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
+sub team_change
+{
+    my ( $change, $subject, $script ) = @_;
+    my $agents = AAPP::Paths::resolve()->{agents_dir};
+    return ( RETURN_FAIL, "The .agents worktree is not mounted, so the team's registry cannot be written. Run 'aapp init', or register the hook for yourself with 'local'." ) if !defined $agents;
+    my $file = team_registry_file();
+    my $rel  = $TEAM_REGISTRY =~ s{^\.agents/}{}r;
+    my @paths = ( $rel, ( $script // '' ) =~ m{^\.agents/(.+)}s ? $1 : () );
+    my ( $s_rc, $edited ) = AAPP::Git::Index::has_changes( { dir => $agents, paths => [$rel] } );
+    if ( $s_rc != RETURN_OK || $edited ) {
+        return ( RETURN_FAIL, "$TEAM_REGISTRY has uncommitted edits; commit or undo them first." );
+    }
+    my $had = -e $file;
+    File::Path::make_path( File::Basename::dirname($file), { error => \my $ignored } );
+    my ( $rc, $why ) = registry_change( $file, $TEAM_HEAD, $change );
+    return ( $rc, $why ) if $rc != RETURN_OK;
+    ($rc) = AAPP::Git::Index::stage( \@paths, { dir => $agents } );
+    ($rc) = AAPP::Git::Index::commit( $subject, { dir => $agents, paths => \@paths, hooks => 0, nothing_ok => 1, id => 0 } ) if $rc == RETURN_OK;
+    return ( RETURN_OK, '' ) if $rc == RETURN_OK;
+    $why = "Cannot commit $TEAM_REGISTRY: " . AAPP::Git::last_error();
+    AAPP::Git::Index::unstage( \@paths, { dir => $agents } );
+    if ($had) {
+        AAPP::Git::Index::restore_head( [$rel], { dir => $agents } );
+    } else {
+        unlink($file);
+    }
+    return ( RETURN_FAIL, $why );
+}
+
+# Usage     : my ($rc, $done) = register($code)
+# Purpose   : The two parts of 'hooks add' and 'hooks remove': 'code' (add_hook, add_team_hooks,
+#             remove_hook) does the project's; then the machine's registry is changed as it answers. On a
+#             system install each part runs as its own user (AAPP::SystemInstall::register_hooks).
+# Returns   : (RETURN_OK, what 'code' answered), or (RETURN_FAIL, $message).
+sub register
+{
+    my ($code) = @_;
+    if ( AAPP::Paths::system_installed() ) {
+        require AAPP::SystemInstall;
+        return AAPP::SystemInstall::register_hooks($code);
+    }
+    my $file = registry_file() // return ( RETURN_FAIL, 'There is no settings folder to write the hook registry to: HOME is not set.' );
+    File::Path::make_path( File::Basename::dirname($file), { error => \my $errors } );
+    return ( RETURN_FAIL, 'Cannot create ' . File::Basename::dirname($file) . '.' ) if @{$errors};
+    my ( $rc, $done ) = $code->();
+    return ( $rc, $done ) if $rc != RETURN_OK;
+    ( $rc, my $why ) = registry_change( $file, machine_head(), $done );
+    return $rc == RETURN_OK ? ( RETURN_OK, $done ) : ( RETURN_FAIL, unfinished( $why, $done ) );
+}
+
+# Usage     : my $text = unfinished($why, $done)
+# Purpose   : The message of a machine's registry that could not be written: what is done already, and the
+#             command that does the rest.
+# Returns   : The text.
+sub unfinished
+{
+    my ( $why, $done ) = @_;
+    return $done->{committed} ? "$why\n   The team's registry is written. The rest is done by: $done->{again}" : $why;
+}
+
+# Usage     : my $head = machine_head()
+# Purpose   : The first line of this project's registry on the machine: which project it is of.
+# Returns   : The line, without its end.
+sub machine_head { return '# ' . ( AAPP::Paths::resolve()->{primary_root} // '' ); }
 
 # Usage     : my @groups = catalog()
 # Purpose   : The lifecycle events catalog: gates, action delegates, observers.
@@ -120,53 +514,29 @@ sub catalog
     return @groups;
 }
 
-# Usage     : my $data = hook_list()
-# Purpose   : Each registered hook (registry and git config overrides) with its mode, timeout and state
-#             (valid, inert_sample, missing, not_executable, sha_mismatch), and the hook samples the kit
-#             ships.
-# Returns   : Hash ref: registry, hooks [{ event, path, mode, timeout, state }], local [{ event, path,
-#             state }], local_disabled (boolean), samples (see samples()).
+# Usage     : my ($rc, $data_or_message) = hook_list()
+# Purpose   : Each hook this machine has registered, with its mode, timeout and state (valid,
+#             inert_sample, missing, not_executable, sha_mismatch), and the hook samples the kit ships.
+# Returns   : (RETURN_OK, hash ref: registry, hooks [{ event, path, mode, timeout, state }],
+#             local_disabled (boolean), samples (see samples())), or (RETURN_FAIL, $message) for a
+#             registry that cannot be read.
 sub hook_list
 {
-    my $root = _root();
+    my ( $rc, $rows ) = registered_hooks();
+    return ( $rc, $rows ) if $rc != RETURN_OK;
     my @hooks;
-    if ( open( my $fh, '<:encoding(UTF-8)', "$root/$REGISTRY" ) ) {
-        while ( my $line = <$fh> ) {
-            $line =~ s/\r?\n\z//;
-            my ( $event, $path, $hash, $timeout, $mode ) = split( /\t/, $line );
-            next if ( $event // '' ) eq '' || $event =~ /^#/;
-            my $state = _state( $root, $path // '' );
-            if ( $state eq 'valid' && ( $hash // '' ) =~ s/^sha256://r ne '' ) {
-                my $actual = AAPP::HookDispatcher::compute_file_sha256( _full( $root, $path ) ) // '';
-                $state = 'sha_mismatch' if $hash =~ s/^sha256://r ne $actual;
-            }
-            my %hook;
-            AAPP::JSON::set_key( \%hook, 'event',   $event );
-            AAPP::JSON::set_key( \%hook, 'path',    $path // '' );
-            AAPP::JSON::set_key( \%hook, 'mode',    ( $mode // '' ) eq '' ? default_mode($event) : $mode );
-            AAPP::JSON::set_key( \%hook, 'timeout', ( ( $timeout // '' ) eq '' ? DEFAULT_HOOK_TIMEOUT : $timeout ) + 0 );
-            AAPP::JSON::set_key( \%hook, 'state',   $state );
-            push @hooks, \%hook;
-        }
-        close($fh);
-    }
-    my @local;
-    foreach my $key ( AAPP::Config::keys_with_prefix('aapp.hook.') ) {
-        foreach my $value ( AAPP::Config::git_get_all($key) ) {
-            my %hook;
-            AAPP::JSON::set_key( \%hook, 'event', $key =~ s/^aapp\.hook\.//r );
-            AAPP::JSON::set_key( \%hook, 'path',  $value // '' );
-            AAPP::JSON::set_key( \%hook, 'state', _state( $root, $value // '' ) );
-            push @local, \%hook;
-        }
+    foreach my $row ( @{$rows} ) {
+        my %hook;
+        AAPP::JSON::set_key( \%hook, $_, $row->{$_} ) foreach qw(event path mode timeout);
+        AAPP::JSON::set_key( \%hook, 'state', _state($row) );
+        push @hooks, \%hook;
     }
     my %data;
-    AAPP::JSON::set_key( \%data, 'registry',       $REGISTRY );
+    AAPP::JSON::set_key( \%data, 'registry',       registry_file() // '' );
     AAPP::JSON::set_key( \%data, 'hooks',          \@hooks );
-    AAPP::JSON::set_key( \%data, 'local',          \@local );
-    AAPP::JSON::set_key( \%data, 'local_disabled', ( AAPP::Config::get('aapp.allowLocalHooks') // 'true' ) eq 'false' ? $AAPP::JSON::true : $AAPP::JSON::false );
+    AAPP::JSON::set_key( \%data, 'local_disabled', local_allowed() ? $AAPP::JSON::false : $AAPP::JSON::true );
     AAPP::JSON::set_key( \%data, 'samples',        samples('hooks') );
-    return \%data;
+    return ( RETURN_OK, \%data );
 }
 
 # Usage     : my ($rc, $data_or_message) = plugin_list()
@@ -286,50 +656,112 @@ sub test_hook
     return ( $failed == 0 ? RETURN_OK : RETURN_FAIL, \%result );
 }
 
-# Usage     : my ($rc, $data_or_message) = hash_line($path [, $event, $timeout, $mode])
-# Purpose   : 'aapp hooks hash': the five-column registry line of a handler: event (default
-#             $DEFAULT_HASH_EVENT), path, its SHA-256, timeout (default DEFAULT_HOOK_TIMEOUT) and mode
-#             (default default_mode of the event).
-# Returns   : (RETURN_OK, hash ref: event, path, sha256, timeout, mode, executable, line), or
-#             (RETURN_FAIL, $message) for a missing file or one that cannot be hashed.
-sub hash_line
+# Usage     : my ($rc, $done) = add_hook({ path => $given, event, timeout, mode })
+# Purpose   : The project's part of 'hooks add <path>': checks the script, takes its hash, and writes and
+#             commits its line in the team's registry; for the mode 'local' it writes nothing.
+# Returns   : (RETURN_OK, { put => [hook], committed => 1|0, again => $command, warnings => [texts] }), or
+#             (RETURN_FAIL, $message), nothing written.
+sub add_hook
 {
-    my ( $path, $event, $timeout, $mode ) = @_;
-    my $root = _root();
-    my $full = _full( $root, $path );
-    if ( !-f $full ) {
-        return ( RETURN_FAIL, "File '$path' does not exist." );
-    }
-    my $hash = AAPP::HookDispatcher::compute_file_sha256($full);
-    if ( !defined $hash ) {
-        return ( RETURN_FAIL, "Could not compute SHA256 for '$path'." );
-    }
-    $event   //= $DEFAULT_HASH_EVENT;
-    $timeout //= DEFAULT_HOOK_TIMEOUT;
-    $mode    //= default_mode($event);
-    my $shown = $path =~ m{^/} ? $path =~ s{^\Q$root\E/}{}r : $path;
-    my %data;
-    AAPP::JSON::set_key( \%data, 'event',      $event );
-    AAPP::JSON::set_key( \%data, 'path',       $shown );
-    AAPP::JSON::set_key( \%data, 'sha256',     $hash );
-    AAPP::JSON::set_key( \%data, 'timeout',    $timeout );
-    AAPP::JSON::set_key( \%data, 'mode',       $mode );
-    AAPP::JSON::set_key( \%data, 'executable', -x $full ? $AAPP::JSON::true : $AAPP::JSON::false );
-    AAPP::JSON::set_key( \%data, 'line',       join( "\t", $event, $shown, "sha256:$hash", $timeout, $mode ) );
-    return ( RETURN_OK, \%data );
+    my ($want) = @_;
+    my ( $m_rc, $rows ) = registered_hooks();
+    return ( $m_rc, $rows ) if $m_rc != RETURN_OK;
+    my ( $path, $file ) = script_named( $want->{path} );
+    my $local = $want->{mode} eq $LOCAL_MODE;
+    return ( RETURN_FAIL, "$ALLOW_LOCAL_KEY is false: a hook of one's own cannot be registered here." ) if $local && !local_allowed();
+    return ( RETURN_FAIL, "The script '$path' does not exist." ) if !-f $file;
+    return ( RETURN_FAIL, "The script '$path' lies outside the project, where the team does not have it. Move it to .agents/hooks/, or register it for yourself with 'local'." )
+        if !$local && $path =~ m{^/};
+    return ( RETURN_FAIL, "The script '$path' is not executable. Make it so with 'chmod +x', then run this again." ) if !-x $file;
+    my $hash = AAPP::HookDispatcher::compute_file_sha256($file) // return ( RETURN_FAIL, "The script '$path' cannot be read." );
+    my %hook = ( event => $want->{event}, path => $path, hash => $hash, timeout => $want->{timeout}, mode => $want->{mode} );
+    return ( RETURN_FAIL, "The path '$path' cannot be written to a registry." ) if !defined row_text( \%hook );
+    return ( RETURN_OK, { put => [ \%hook ], committed => 0, warnings => [] } ) if $local;
+    my ( $rc, $why ) = team_change( { put => [ \%hook ] }, 'rules(agents): register hook ' . File::Basename::basename($path) . " for $want->{event}", $path );
+    return ( $rc, $why ) if $rc != RETURN_OK;
+    my @warnings = $path =~ m{^\.agents/} || _is_committed($path) ? () : ("The script '$path' is not committed as it is on disk. Commit it: the others get its hash with the registry, not the script.");
+    return ( RETURN_OK, { put => [ \%hook ], committed => 1, again => command_text('add'), warnings => \@warnings } );
 }
 
-# Usage     : my $state = _state($root, $path)
-# Purpose   : A handler's state: inert sample, missing, not executable, or valid.
-# Returns   : 'inert_sample', 'missing', 'not_executable' or 'valid'.
+# Usage     : my $yes = _is_committed($path)
+# Purpose   : Whether a script of the project is in its last commit as it is on disk.
+# Returns   : 1 or 0.
+sub _is_committed
+{
+    my ($path) = @_;
+    my $dir = AAPP::Paths::kit_worktree($path);
+    my $rel = defined $dir ? $path =~ s{^[^/]+/}{}r : $path;
+    my $opt = { dir => $dir // _root() };
+    my ( undef, $tracked ) = AAPP::Git::Index::is_tracked( $rel, $opt );
+    my ( $rc, $changed ) = AAPP::Git::Index::has_changes( { %{$opt}, paths => [$rel] } );
+    return $tracked && $rc == RETURN_OK && !$changed ? 1 : 0;
+}
+
+# Usage     : my ($rc, $done) = add_team_hooks()
+# Purpose   : The project's part of 'hooks add' alone: the hooks of the team's registry that this machine
+#             lacks or has otherwise. A script that is not the team's refuses them all. Writes nothing.
+# Returns   : (RETURN_OK, { put => [hooks], committed => 0, warnings => [] }), or (RETURN_FAIL, $message).
+sub add_team_hooks
+{
+    my $file = team_registry_file();
+    if ( !defined $file || !-e $file ) {
+        return ( RETURN_FAIL, "The project has no $TEAM_REGISTRY. Register a hook with: " . command_text(qw(add <path> event <event>)) );
+    }
+    my ( $rc, $found ) = registry_differences();
+    return ( $rc, $found ) if $rc != RETURN_OK;
+    my @hooks = map { $_->{hook} } grep { $_->{kind} ne 'gone' } @{$found};
+    my @wrong;
+    foreach my $hook (@hooks) {
+        my $script = script_file( $hook->{path} );
+        my $why
+            = !defined row_text($hook) ? 'the line is not one this kit knows'
+            : !-f $script              ? 'the script is not here'
+            : !-x $script              ? 'the script is not executable'
+            : ( AAPP::HookDispatcher::compute_file_sha256($script) // '' ) ne $hook->{hash} ? "the script is not the team's (another hash)"
+            :                            next;
+        push @wrong, "   $hook->{event}  $hook->{path}: $why";
+    }
+    return ( RETURN_FAIL, join( "\n", 'Nothing is registered. Bring these scripts up to date first:', @wrong ) ) if @wrong;
+    return ( RETURN_OK, { put => \@hooks, committed => 0, warnings => [] } );
+}
+
+# Usage     : my ($rc, $done) = remove_hook($given, $event)
+# Purpose   : The project's part of 'hooks remove': takes the line out of the team's registry and commits
+#             that, when it is there. For a 'local' line of this machine the team's is not touched.
+# Returns   : (RETURN_OK, { take => [hook], committed => 1|0, again => $command, warnings => [] }), or
+#             (RETURN_FAIL, $message) for a hook in neither registry.
+sub remove_hook
+{
+    my ( $given, $event ) = @_;
+    my ($path) = script_named($given);
+    my $has = sub { my ($rows) = @_; return grep { $_->{event} eq $event && $_->{path} eq $path } @{$rows}; };
+    my ( $rc, $rows ) = registered_hooks();
+    return ( $rc, $rows ) if $rc != RETURN_OK;
+    my ($here) = $has->($rows);
+    my %done = ( take => [ $here // { event => $event, path => $path } ], committed => 0, warnings => [] );
+    return ( RETURN_OK, \%done ) if $here && $here->{mode} eq $LOCAL_MODE;
+    my $file = team_registry_file() // return ( RETURN_FAIL, "The .agents worktree is not mounted, so the team's registry cannot be written. Run 'aapp init'." );
+    ( $rc, $rows ) = registry_read($file);
+    return ( $rc, $rows ) if $rc != RETURN_OK;
+    my ($team) = $has->($rows);
+    return ( RETURN_FAIL, "No hook '$path' is registered for $event, on this machine or in $TEAM_REGISTRY; see 'aapp hooks list'." ) if !$here && !$team;
+    return ( RETURN_OK, \%done ) if !$team;
+    ( $rc, my $why ) = team_change( { take => [$team] }, 'rules(agents): remove hook ' . File::Basename::basename($path) . " for $event" );
+    return ( $rc, $why ) if $rc != RETURN_OK;
+    return ( RETURN_OK, { %done, committed => 1, again => command_text( 'remove', $path, 'event', $event ) } );
+}
+
+# Usage     : my $state = _state($hook)
+# Purpose   : What 'hooks list' says of a registered hook's script.
+# Returns   : 'inert_sample', 'missing', 'not_executable', 'sha_mismatch' or 'valid'.
 sub _state
 {
-    my ( $root, $path ) = @_;
-    return 'inert_sample' if $path =~ /\.sample$/;
-    my $full = _full( $root, $path );
-    return 'missing'        if !-f $full;
-    return 'not_executable' if !-x $full;
-    return 'valid';
+    my ($hook) = @_;
+    return 'inert_sample' if $hook->{path} =~ /\.sample$/;
+    my $file = script_file( $hook->{path} );
+    return 'missing'        if !-f $file;
+    return 'not_executable' if !-x $file;
+    return ( AAPP::HookDispatcher::compute_file_sha256($file) // '' ) eq $hook->{hash} ? 'valid' : 'sha_mismatch';
 }
 
 # Usage     : my $root = _root()
@@ -345,11 +777,6 @@ sub _base
     return $ENV{AAPP_BASE} if ( $ENV{AAPP_BASE} // '' ) ne '';
     return File::Basename::dirname( File::Basename::dirname( File::Basename::dirname( $INC{'AAPP/Hook.pm'} ) ) );
 }
-
-# Usage     : my $full = _full($root, $path)
-# Purpose   : A path made absolute against the repository root.
-# Returns   : The path.
-sub _full { my ( $root, $path ) = @_; return $path =~ m{^/} ? $path : "$root/$path"; }
 
 # Usage     : my $rel = _rel($root, $path)
 # Purpose   : A path below the root written relative to it.

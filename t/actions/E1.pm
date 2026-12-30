@@ -253,16 +253,13 @@ AAPP::Tests::register_action(
                 $r{unreadable} = $call;
                 my %f = ( unreadable => { id => $id0, next => next_id($self), plans => scalar( () = glob('.plans/current/P*-no-checklist.md') ), scratch => scratch_text($id0) } );
 
-                my $handler  = "$self->{scratch}/rf-refuse.sh";
-                my $registry = '.agents/skills/aapp-hooks/registry.tsv';
+                my $handler = "$self->{scratch}/rf-refuse.sh";
                 AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > /dev/null\nexit 1\n" );
                 chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
-                my $hash = $self->verb_call( 'hooks', 'hash', $handler, 'event', 'on-refine', 'timeout', '10', 'mode', 'gate' )->{out};
-                my $prev = -f $registry ? AAPP::Tests::read_text($registry) : undef;
-                File::Path::make_path('.agents/skills/aapp-hooks');
-                AAPP::Tests::write_text( $registry, join( '', map {"$_\n"} grep {/^on-refine\t/} split( /\n/, $hash ) ) );
+                my $prev = AAPP::Tests::registry_text();
+                AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'on-refine', $handler, 10, 'gate' ) );
                 my $p = drafted( $self, 'refused-draft' );
-                defined $prev ? AAPP::Tests::write_text( $registry, $prev ) : unlink($registry);
+                AAPP::Tests::write_registry($prev);
                 $r{refused} = $p->{call};
                 $f{refused} = { id => $p->{id}, file => $p->{file}, scratch => $p->{scratch} };
                 return { results => \%r, facts => \%f };

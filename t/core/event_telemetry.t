@@ -19,11 +19,10 @@ use AAPP::Tests     ();
 our @EVENTS = qw(post-freeze post-start post-refine post-done post-abort post-active post-tdd
     post-commit post-issue post-pause post-resume post-sync post-implemented post-reopened);
 
-our $LOGGER   = '.agents/hooks/event-logger';
-our $REGISTRY = '.agents/skills/aapp-hooks/registry.tsv';
+our $LOGGER = '.agents/hooks/event-logger';
 
 # Usage     : fixture($self)
-# Purpose   : An initialized project whose sample event logger is registered for every post-* event.
+# Purpose   : An initialized project with the sample event logger, not registered yet (posted does).
 # Returns   : 1
 sub fixture
 {
@@ -31,17 +30,11 @@ sub fixture
     $self->init_project();
     $self->ok_cmd( 'git', 'add', '-A' );
     $self->ok_cmd( 'git', 'commit', '-qm', 'init project', '--no-verify' );
-    File::Path::make_path( '.agents/hooks', '.agents/skills/aapp-hooks' );
+    File::Path::make_path('.agents/hooks');
     File::Copy::copy( "$self->{kit}/examples/hooks/event-logger.sample", $LOGGER ) or die "cannot copy the event logger: $!\n";
     chmod( 0755, $LOGGER ) or die "cannot chmod $LOGGER: $!\n";
-    my $lines = AAPP::Tests::read_text($REGISTRY);
-    foreach my $event (@EVENTS) {
-        my $out = $self->ok_cmd( 'aapp', 'hooks', 'hash', $LOGGER, 'event', $event, 'timeout', '10', 'mode', 'notify' )->{out};
-        $lines .= join( '', map {"$_\n"} grep {/^\Q$event\E\t/} split( /\n/, $out ) );
-    }
-    AAPP::Tests::write_text( $REGISTRY, $lines );
     $self->ok_cmd( 'git', '-C', '.agents', 'add', '-A' );
-    $self->ok_cmd( 'git', '-C', '.agents', 'commit', '-qm', 'chore: register test hooks', '--no-verify' );
+    $self->ok_cmd( 'git', '-C', '.agents', 'commit', '-qm', 'chore: add the event logger', '--no-verify' );
     return 1;
 }
 
@@ -98,12 +91,15 @@ sub ready_to_freeze
 }
 
 # Usage     : my $r = posted($self, $step, @verb_args)
-# Purpose   : Runs a verb that must succeed and dispatch the step to the logger: its hook.dispatch event
-#             names the logger, the step and an ok status.
+# Purpose   : Runs a verb that must succeed and dispatch the step to the logger, registered here for
+#             every post-* event: its hook.dispatch event names the logger, the step and an ok status.
 # Returns   : The call result; dies naming the verb and its output when it fails.
 sub posted
 {
     my ( $self, $step, @args ) = @_;
+    if ( AAPP::Tests::registry_text() eq '' ) {
+        AAPP::Tests::write_registry( join( '', map { AAPP::Tests::registry_line( $_, $LOGGER, 10, 'notify' ) } @EVENTS ) );
+    }
     AAPP::Tests::tasks_ticked( $args[1] ) if $args[0] eq 'done';
     $self->enable_log( Cwd::getcwd() ) if !@{ $self->{logs} // [] };
     my $r = $self->verb_call(@args);
@@ -249,6 +245,53 @@ sub test_sync_event
     $self->ok_cmd( 'git', 'push', '-q', '-u', 'origin', 'HEAD' );
     posted( $self, 'post-sync', 'sync', 'origin' );
     last_has( $self, 'sync', '"event": "post-sync"', '"command": "sync"', '"event": "sync"' );
+    return 1;
+}
+
+sub test_hook_event_mode_and_reason
+{
+    my ($self) = @_;
+    $self->enable_log( Cwd::getcwd() );
+    require AAPP::Hook;
+    my $script = sub {
+        my ( $name, $exit ) = @_;
+        my $path = "$self->{scratch}/$name.$$.sh";
+        AAPP::Tests::write_text( $path, "#!/bin/sh\necho said >&2\nexit $exit\n" );
+        chmod( 0755, $path ) or die "cannot chmod $path: $!\n";
+        return $path;
+    };
+    my $dispatch = sub { return $self->verb_call( 'hooks', 'test', 'post-done' ); };
+    my ( $ok, $bad ) = ( $script->( 'ok', 0 ), $script->( 'bad', 3 ) );
+    my $line = sub { return AAPP::Tests::registry_line( 'post-done', $_[0], 10, $_[1] ); };
+
+    AAPP::Tests::write_registry( $line->( $ok, 'gate' ) . $line->( $script->( 'quiet', 0 ), 'notify' ) . $line->( $bad, 'local' ) );
+    my $r = $dispatch->();
+    $self->event_or_die( $r, 'hook', 'dispatch', name => $ok, mode => 'gate', called => 1, exit => 0, status => 'ok' );
+    $self->event_or_die( $r, 'hook', 'dispatch', mode => 'notify', called => 1, exit => 0, status => 'ok' );
+    $self->event_or_die( $r, 'hook', 'dispatch', name => $bad, mode => 'local', called => 1, exit => 3, status => 'failed', stderr => "said\n" );
+
+    foreach my $mode (qw(gate notify local)) {
+        AAPP::Tests::write_registry( $line->( $bad, $mode ) );
+        my %why = (
+            sha_mismatch   => sub { AAPP::Tests::write_text( $bad, "#!/bin/sh\nexit 0\n" ); },
+            not_executable => sub { chmod( 0644, $bad ); },
+            missing        => sub { unlink($bad); },
+        );
+        foreach my $reason (qw(sha_mismatch not_executable missing)) {
+            $why{$reason}->();
+            my $data = $self->event_or_die( $dispatch->(), 'hook', 'dispatch', name => $bad, mode => $mode, called => 0, skip_reason => $reason, status => 'failed' );
+            $self->true_or_die( !exists $data->{exit}, "$mode, $reason: no exit code, as it did not run" );
+        }
+        $script->( 'bad', 3 );
+    }
+
+    $self->ok_cmd( 'git', 'config', 'aapp.allowLocalHooks', 'false' );
+    $self->event_or_die( $dispatch->(), 'hook', 'dispatch', name => $bad, mode => 'local', called => 0, skip_reason => 'local_disabled' );
+    AAPP::Tests::write_registry('');
+    AAPP::Tests::write_text( $AAPP::Hook::TEAM_REGISTRY, $line->( $ok, 'notify' ) );
+    $self->event_or_die( $dispatch->(), 'hook', 'dispatch', name => $ok, mode => 'notify', called => 0, skip_reason => 'not_registered' );
+    unlink($AAPP::Hook::TEAM_REGISTRY);
+    $self->event_or_die( $dispatch->(), 'hook', 'dispatch', name => '', called => 0, skip_reason => 'none_registered' );
     return 1;
 }
 

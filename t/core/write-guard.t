@@ -268,6 +268,34 @@ sub test_home_kit_refused
     return 1;
 }
 
+sub test_settings_folders_refused
+{
+    my ($self) = @_;
+    simple_plan();
+    my $user   = "$ENV{XDG_CONFIG_HOME}/aapp";
+    my $system = $ENV{AAPP_SYS_CONF_DIR};
+    File::Path::make_path( "$user/hooks", "$system/hooks", "$self->{scratch}/plain" );
+    $self->ok_cmd( 'git', 'config', '--add', 'aapp.allowPath', $system );
+    link_to( "$ENV{XDG_CONFIG_HOME}/other", $user );
+    my @rows = (
+        [ "the user's hook registry",        'DENY',  "$user/hooks/project.0a1b2c.tsv", 'self_protection' ],
+        [ "the user's main.conf",            'DENY',  "$user/main.conf",                'self_protection' ],
+        [ "the system's hook registry",      'DENY',  "$system/hooks/project.0a1b2c.tsv", 'self_protection' ],
+        [ 'through a link',                  'DENY',  "$ENV{XDG_CONFIG_HOME}/other/main.conf", 'self_protection' ],
+        [ "another program's settings",      'ALLOW', "$ENV{XDG_CONFIG_HOME}/tool/main.conf", 'external_allow' ],
+        [ 'a folder only named like it',     'ALLOW', "$ENV{XDG_CONFIG_HOME}/aapp-notes/a.md", 'external_allow' ],
+    );
+    decisions( $self, @rows );
+    # Without a repository no test log is watched: the exit code decides
+    $self->in_dir( "$self->{scratch}/plain", sub {
+        foreach my $row (@rows) {
+            my $r = $self->run_cmd( guard_path($self), $row->[2] );
+            $self->eq_or_die( $r->{exit}, $row->[1] eq 'DENY' ? 2 : 0, "outside a repository: $row->[0]: $r->{err}" );
+        }
+    } );
+    return 1;
+}
+
 sub test_active_buffer_picks_the_plan
 {
     my ($self) = @_;

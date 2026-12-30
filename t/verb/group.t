@@ -477,11 +477,7 @@ sub register
     my $handler = "$self->{scratch}/$event.sh";
     AAPP::Tests::write_text( $handler, "#!/bin/sh\ncat > '$kept'\nexit " . ( $exit // 0 ) . "\n" );
     chmod( 0755, $handler ) or die "cannot chmod $handler: $!\n";
-    my $out = $self->verb_call( 'hooks', 'hash', $handler, 'event', $event, 'timeout', '10', 'mode', $mode )->{out};
-    File::Path::make_path('.agents/skills/aapp-hooks');
-    my $registry = '.agents/skills/aapp-hooks/registry.tsv';
-    my $lines    = -f $registry ? AAPP::Tests::read_text($registry) : '';
-    AAPP::Tests::write_text( $registry, $lines . join( '', map {"$_\n"} grep {/^\Q$event\E\t/} split( /\n/, $out ) ) );
+    AAPP::Tests::write_registry( AAPP::Tests::registry_text() . AAPP::Tests::registry_line( $event, $handler, 10, $mode ) );
     return $kept;
 }
 
@@ -679,7 +675,7 @@ sub test_noun_events_and_log
     my $r      = group( $self, 'add', 'P-10', 'P-1', 'last', 'vetoed' );
     $self->eq_or_die( $r->{exit}, 1, 'a pre-group veto refuses', $r->{all} );
     $self->eq_or_die( plans_head($self), $before, 'and writes nothing' );
-    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', '' );
+    AAPP::Tests::write_registry('');
     my $post = register( $self, 'post-group', 'notify' );
     foreach my $word ( [ 'info', 'P-10' ], [ 'next', 'P-10' ], [ 'list' ] ) {
         my $call = group( $self, @$word );
@@ -810,7 +806,7 @@ sub test_landing_fires_noun_events
     $self->eq_or_die( group( $self, 'landing', 'P-12', 'parent' )->{exit}, 1, 'a pre-group veto refuses' );
     $self->eq_or_die( plans_head($self), $before, 'and writes nothing' );
     $self->true_or_die( AAPP::Tests::read_text('.plans/current/P12-review.md') =~ /\* \*\*Landing:\*\* feature\n/, 'the field unchanged' );
-    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', '' );
+    AAPP::Tests::write_registry('');
     my $post = register( $self, 'post-group', 'notify' );
     my $call = group( $self, 'landing', 'P-12', 'parent' );
     $self->eq_or_die( $call->{exit}, 0, 'set', $call->{all} );

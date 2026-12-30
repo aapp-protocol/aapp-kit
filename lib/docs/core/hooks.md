@@ -4,8 +4,10 @@
 Run: `aapp test hooks`
 
 - `t/core/hooks.t::test_group_noun_events_in_catalog` -> `pre-group` and `post-group` are lifecycle events, listed in the catalog (P-153)
-- `t/core/hooks.t::test_post_amend_in_catalog` -> `post-amend` is a lifecycle event, listed in the catalog, and `aapp hooks hash` registers a handler for it
-- `t/core/hooks.t::test_hook_hash_formats_registry_line` -> `compute_file_sha256` gives a 64-character hash, and `aapp hooks hash test_script.sh event pre-freeze timeout 25 mode gate` prints the five-column registry line with it
+- `t/core/hooks.t::test_post_amend_in_catalog` -> `post-amend` is a lifecycle event, listed in the catalog
+- `t/core/hooks.t::test_file_hash` -> `compute_file_sha256` gives a file's SHA-256 as 64 hex characters
+- `t/core/hooks.t::test_registry_place` -> `registry_file` is `hooks/<repository>.tsv` below the user's settings folder, or below the system's when a system kit is there, whichever `aapp` runs; the same from a linked worktree; two projects of one name have different files
+- `t/core/hooks.t::test_registry_readers` -> a registered `on-sync` and `on-integrate` handler is found by sync and by `done`; a line without a hash is refused
 - `t/core/hooks.t::test_gate_hook_receives_envelope_and_environment` -> a gate hook exiting 0 lets the step proceed and receives the JSON envelope on stdin and the event in its environment
 - `t/core/hooks.t::test_tampered_hook_aborts` -> a hook whose file no longer matches its registered hash aborts the step with an integrity violation
 - `t/core/hooks.t::test_gate_hook_failure_halts` -> a gate hook exiting 1 halts the step and shows its stderr
@@ -15,7 +17,8 @@ Run: `aapp test hooks`
 - `t/core/hooks.t::test_exit_two_warns_in_gate_mode` -> a gate hook exiting 2 warns and the step proceeds
 - `t/core/hooks.t::test_watchdog_timeout` -> a hook past its timeout halts the step in gate mode and warns in notify mode
 - `t/core/hooks.t::test_malformed_registry_line_refused` -> a registry line with a sixth field is refused
-- `t/core/hooks.t::test_local_config_hooks` -> hooks from local git config run in notify mode and cannot gate; `aapp.allowLocalHooks false` turns them off
+- `t/core/hooks.t::test_local_hooks` -> a `local` hook runs and its failure stops nothing; a changed or missing script does not run, gives a warning and stops nothing; with `aapp.allowLocalHooks` `false` it does not run, `hooks list` says so, and the team's hooks run
+- `t/core/hooks.t::test_team_hook_not_registered` -> a hook in the team's registry that this machine has not registered never runs: a `pre-*` and an `on-*` step refuse, naming `aapp hooks add`, a `post-*` warns; a `local` line does not stand for it; a registered hook the team's registry lacks runs, and one with another mode runs as registered here
 - `t/core/hooks.t::test_hooks_inspector_audits_hashes` -> `aapp hooks list` lists registered hooks with their hash check
 - `t/core/hooks.t::test_plugins_inspector_discovers_plugins` -> `aapp plugins list` finds extensionless and any-language action plugins
 - `t/core/hooks.t::test_action_plugin_fallthrough` -> `aapp <plugin>` runs an action plugin with `AAPP_REPO_ROOT`, and one in another language runs
@@ -32,7 +35,7 @@ Run: `aapp test hooks`
 - `t/core/hooks.t::test_draft_runs_refine_hooks` -> `aapp draft` dispatches `pre-refine`, `on-refine` and `post-refine` with kind `draft` and its arguments as given; `post-refine` names the drafted file and the draft's commit
 - `t/core/hooks.t::test_draft_on_refine_shapes_plan` -> an `on-refine` handler's edit of the new plan lands in the draft's commit
 - `t/core/hooks.t::test_draft_pre_refine_refusal_writes_nothing` -> a vetoing `pre-refine` stops a draft: no plan file, no commit
-- `t/core/hooks.t::test_event_logger_sample` -> the event logger registers by `hooks hash`; under `hooks test` it prints the line it would write and writes no file; on a real lifecycle event it writes one JSON line to a file of its own, `aapp_events.jsonl` in the common git dir, or to `AAPP_LOG_FILE`, and none to the kit's log
+- `t/core/hooks.t::test_event_logger_sample` -> the event logger, registered: under `hooks test` it prints the line it would write and writes no file; on a real lifecycle event it writes one JSON line to a file of its own, `aapp_events.jsonl` in the common git dir, or to `AAPP_LOG_FILE`, and none to the kit's log
 - `t/core/hooks.t::test_hook_run_logged` -> each handler run is one `hook dispatch` log line with its `exit`; a failed run adds `stderr`, its error output as one string cut to the last 500 characters; a run that passed has no `stderr`
 - `t/core/hooks.t::test_log_file_set_on_first_run` -> the first handler run with `aapp.logFile` unset sets it to `aapp.log` with one notice; a dry run sets nothing; a key set to empty stays off
 - `t/core/hooks.t::test_dry_run_only_from_hooks_test` -> a real lifecycle event carries neither `dry_run` in its payload nor `AAPP_DRY_RUN` in the handler's environment, even when the caller has it set

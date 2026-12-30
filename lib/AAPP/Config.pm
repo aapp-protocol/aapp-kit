@@ -40,20 +40,17 @@ our %UPPER_ALLOWLIST = map { canonical_key($_) => 1 } (
     'aapp.logFile',
     'aapp.allowPath',
     'aapp.requireGpgSigning',
+    'aapp.allowLocalHooks',
 );
 
 # Usage     : my $ok = is_allowed_upper_key('aapp.governance')
 # Purpose   : Checks if a key is permitted in upper-level main.conf files.
 #             Administrative policies and safety limits are allowed; local state counters are refused.
-#             Any key starting with 'aapp.hook.' is also allowed.
 # Returns   : 1 if allowed, 0 otherwise.
 sub is_allowed_upper_key
 {
     my ($key) = @_;
-    my $ckey = canonical_key($key);
-    return 1 if $UPPER_ALLOWLIST{$ckey};
-    return 1 if $ckey =~ /^aapp\.hook\./;
-    return 0;
+    return $UPPER_ALLOWLIST{ canonical_key($key) } ? 1 : 0;
 }
 
 my @DEFAULT_STATES = (
@@ -562,7 +559,7 @@ sub git_get
     return @all ? $all[-1] : undef;
 }
 
-# Usage     : my @v = AAPP::Config::git_get_all('aapp.hook.post-done')
+# Usage     : my @v = AAPP::Config::git_get_all('remote.origin.url')
 # Purpose   : Every value git holds for a key (git config --get-all), in config order, no main.conf.
 # Returns   : List of values; empty when unset.
 sub git_get_all

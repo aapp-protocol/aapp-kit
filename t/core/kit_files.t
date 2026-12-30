@@ -12,7 +12,7 @@ use AAPP::Tests ();
 # A path of each kind the kit keeps for itself.
 our @KIT_PATHS = qw(
     .claude/settings.json .claude/settings.local.json .agents/claude/settings.json
-    .agents/skills/aapp/SKILL.md .agents/skills/aapp-freeze/SKILL.md .agents/skills/aapp-hooks/registry.tsv
+    .agents/skills/aapp/SKILL.md .agents/skills/aapp-freeze/SKILL.md .agents/skills/aapp-tracker/run
     .agents/skills/plan/SKILL.md .claude/skills/aapp/SKILL.md .claude/skills/aapp-done/SKILL.md .claude/skills/plan/SKILL.md
     .githooks/pre-commit .githooks/aapp-pre-commit .githooks/blast-radius-guard .git/hooks/pre-commit .git/config
     .cursor/rules/aapp.mdc

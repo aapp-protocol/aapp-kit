@@ -9,7 +9,7 @@ use Cwd            ();
 use Fcntl          ();
 use File::Basename ();
 use POSIX          ();
-use AAPP::Constants qw(RETURN_OK RETURN_FAIL SYSTEM_USER SYSTEM_GROUP SYSTEM_LOG_FILE DATA_HOME_DEFAULT BIN_HOME_DEFAULT KIT_DIR_NAME);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL SYSTEM_USER SYSTEM_GROUP SYSTEM_LOG_FILE DATA_HOME_DEFAULT BIN_HOME_DEFAULT KIT_DIR_NAME);
 use AAPP::Config   ();
 use AAPP::KitFiles ();
 use AAPP::Logger   ();
@@ -45,6 +45,12 @@ our $FREEBSD_PW     = '/usr/sbin/pw';
 # The commands that may run under sudo, by their canonical names.
 our @ROOT_COMMANDS = qw(install upgrade uninstall version help);
 
+# The commands with their first word that root runs on a system install: they change the machine's hooks.
+our @ROOT_HOOK_COMMANDS = ( 'hooks add', 'hooks remove' );
+
+# The commands that root without sudo runs with the word 'system'.
+our @SYSTEM_WORD_COMMANDS = qw(install upgrade uninstall);
+
 # The user a changed owner is tried with where no user called sudo.
 our $NOBODY_UID = 65534;
 
@@ -68,16 +74,18 @@ sub sudo_caller
     return $user->{uid} == 0 ? undef : $user;
 }
 
-# Usage     : my $why = root_run('plan start')
-# Purpose   : Asked by the entry before a command runs as root: under sudo only the commands of
-#             @ROOT_COMMANDS may, so no hook, plugin or test of a project runs as root. Those, and a refusal,
-#             read the system main.conf only, no repository, and write no log ($AAPP::Config::system_only).
+# Usage     : my $why = root_run( 'hooks', 'list' )
+# Purpose   : Asked by the entry, with a command and its first word, before it runs as root: under sudo only
+#             @ROOT_COMMANDS and, on a system install, @ROOT_HOOK_COMMANDS may, so no hook, plugin or test of
+#             a project runs as root. Those, and a refusal, read the system main.conf only, no repository,
+#             and write no log ($AAPP::Config::system_only).
 # Returns   : Why the command is refused, or undef when it may run (always for a user that is not root).
 sub root_run
 {
-    my ($command) = @_;
+    my ( $command, $word ) = @_;
     return if $SYS{euid}->() != 0;
     my $allowed = grep { $_ eq $command } @ROOT_COMMANDS;
+    $allowed ||= AAPP::Paths::system_installed() && grep { $_ eq "$command " . ( $word // '' ) } @ROOT_HOOK_COMMANDS;
     my $caller  = sudo_caller();
     return if !$allowed && !$caller;
     $AAPP::Config::system_only = 1;
@@ -105,14 +113,15 @@ sub target
 }
 
 # Usage     : my $line = command_line('upgrade')
-# Purpose   : The command that changes the system's kit, as this user must type it, with the full path of
-#             aapp: not every sudo looks in the system's bin folder. An install starts from this aapp.
+# Purpose   : A command of root, as this user must type it, with the full path of aapp: not every sudo
+#             looks in the system's bin folder. An install starts from this aapp.
 # Returns   : The line.
 sub command_line
 {
     my ($verb) = @_;
     my $aapp = ( $verb eq 'install' ? $ENV{AAPP_SCRIPT_DIR} // '.' : AAPP::Paths::system_bin_dir() ) . '/aapp';
-    return $SYS{euid}->() == 0 ? "$aapp $verb system" : "sudo $aapp $verb";
+    return "sudo $aapp $verb" if $SYS{euid}->() != 0;
+    return "$aapp $verb" . ( ( grep { $_ eq $verb } @SYSTEM_WORD_COMMANDS ) ? ' system' : '' );
 }
 
 # Usage     : my @paths = home_install($caller)
@@ -321,7 +330,8 @@ sub switch_user
 # Usage     : my ($rc, $why) = install({ caller => $user, as => 'caller' | 'aapp' | 'root', fill => sub { … } })
 # Purpose   : The three steps: a new folder beside the installed kit; 'fill' puts the kit into it, in a
 #             process of the caller, of the kit's user, or here as root; then the folder is checked, given
-#             to the kit's user and put in place. A failure leaves the installed kit as it was.
+#             to the kit's user and put in place. A failure leaves the installed kit as it was. Then the
+#             folder of the hook registries is made (hooks_folder); without it the kit still works.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
 sub install
 {
@@ -344,8 +354,13 @@ sub install
     $why = "The kit could not be copied as user $worker->{name}; the installed kit is as it was." if $rc != RETURN_OK && $worker;
     ( $rc, $why ) = _take( $new, $owner ) if $rc == RETURN_OK;
     ( $rc, $why ) = _put_in_place( $new, $kit ) if $rc == RETURN_OK;
-    AAPP::KitFiles::remove($new) if $rc != RETURN_OK;
-    return ( $rc, $why );
+    if ( $rc != RETURN_OK ) {
+        AAPP::KitFiles::remove($new);
+        return ( $rc, $why );
+    }
+    my ( $h_rc, $h_why ) = hooks_folder();
+    AAPP::Logger::print_msg( RETURN_WARN, $h_why, 1 ) if $h_rc != RETURN_OK;
+    return ( RETURN_OK, '' );
 }
 
 # Usage     : my ($rc, $why) = _make_folder($dir)
@@ -360,17 +375,19 @@ sub _make_folder
     return mkdir($dir) && chmod( 0755, $dir ) ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "Cannot create $dir: $!" );
 }
 
-# Usage     : my ($rc, $why) = run_as($user, sub { … })
+# Usage     : my ($rc, $why) = run_as($user, sub { … } [, { root => 1 }])
 # Purpose   : Runs code in a process of its own that is another user's for good, with that user's home
-#             (the kit's user has none: a temporary folder) and none of root's settings folders.
+#             (the kit's user has none: a temporary folder) and none of root's settings folders. With
+#             'root' the user may be root itself; else that is refused.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) when the code returns or dies of a failure; the
 #             process has said why.
 sub run_as
 {
-    my ( $user, $code ) = @_;
+    my ( $user, $code, $opt ) = @_;
     my $pid = fork() // return ( RETURN_FAIL, "Cannot start a process: $!" );
     if ( !$pid ) {
-        my ( $rc, $why ) = switch_user( $user->{uid}, $user->{gid} );
+        my $stays = $opt->{root} && $user->{uid} == 0;
+        my ( $rc, $why ) = $stays ? ( RETURN_OK, '' ) : switch_user( $user->{uid}, $user->{gid} );
         if ( $rc == RETURN_OK ) {
             require File::Temp;
             my $temp = $user->{name} eq SYSTEM_USER ? File::Temp::tempdir( 'aapp-home-XXXXXX', TMPDIR => 1, CLEANUP => 0 ) : undef;
@@ -386,6 +403,119 @@ sub run_as
     }
     waitpid( $pid, 0 );
     return $? == 0 ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "A step of user $user->{name} failed." );
+}
+
+# Usage     : my ($rc, $text) = hooks_folder()
+# Purpose   : Makes the folder of the machine's hook registries below the system's settings folder: owned by
+#             the kit's user, readable by all. The registries in it stay.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, why hooks cannot be registered).
+sub hooks_folder
+{
+    my $dir   = _hooks_dir();
+    my $owner = _user( $SYS{user_by_name}->(SYSTEM_USER) );
+    return ( RETURN_FAIL, "The user '" . SYSTEM_USER . "' does not exist, so no hook can be registered." ) if !$owner;
+    my ( $rc, $why ) = _make_folder( File::Basename::dirname($dir) );
+    return ( $rc, $why ) if $rc != RETURN_OK;
+    mkdir( $dir, 0755 );
+    my ($mode) = $SYS{file}->($dir);
+    if ( !defined $mode || !Fcntl::S_ISDIR($mode) || !$SYS{chown}->( $owner->{uid}, $owner->{gid}, $dir ) || !chmod( 0755, $dir ) ) {
+        return ( RETURN_FAIL, "$dir cannot be made a folder of the user '" . SYSTEM_USER . "'; no hook can be registered." );
+    }
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my $dir = _hooks_dir()
+# Purpose   : The folder of the machine's hook registries on a system install.
+# Returns   : The path.
+sub _hooks_dir
+{
+    require AAPP::Hook;
+    return AAPP::Paths::sys_conf_dir() . "/$AAPP::Hook::REGISTRY_FOLDER";
+}
+
+# Usage     : my ($rc, $user) = project_owner()
+# Purpose   : Who the project of the current folder belongs to: the owner of the nearest .git, from the
+#             file system. No git runs.
+# Returns   : (RETURN_OK, { name, uid, gid, home }), or (RETURN_FAIL, $message).
+sub project_owner
+{
+    my $dir = Cwd::getcwd() // '/';
+    while (1) {
+        my @entry = $SYS{file}->( $dir eq '/' ? '/.git' : "$dir/.git" );
+        if (@entry) {
+            my $user = _user( $SYS{user_by_id}->( $entry[2] ) );
+            return $user ? ( RETURN_OK, $user ) : ( RETURN_FAIL, "The project's owner (user $entry[2]) is not known on this system." );
+        }
+        last if $dir eq '/';
+        $dir = File::Basename::dirname($dir);
+    }
+    return ( RETURN_FAIL, "'aapp hooks' must be run inside a Git repository." );
+}
+
+# Usage     : my ($rc, $done) = register_hooks($code)
+# Purpose   : AAPP::Hook::register on a system install, for root: 'code' runs in a process of the project's
+#             owner, its answer comes back as text, and a process of the kit's user changes the machine's
+#             registry. Root itself only starts the two.
+# Returns   : (RETURN_OK, what 'code' answered), or (RETURN_FAIL, $message).
+sub register_hooks
+{
+    my ($code) = @_;
+    my $dir   = _hooks_dir();
+    my $aapp  = _user( $SYS{user_by_name}->(SYSTEM_USER) );
+    my @there = $SYS{file}->($dir);
+    if ( !$aapp || !@there || !Fcntl::S_ISDIR( $there[0] ) || $there[2] != $aapp->{uid} ) {
+        return ( RETURN_FAIL, "$dir is missing or is not the folder of the user '" . SYSTEM_USER . "'. Make it with: " . command_line('upgrade') );
+    }
+    my ( $rc, $owner ) = project_owner();
+    return ( $rc, $owner ) if $rc != RETURN_OK;
+    ( $rc, my $answer ) = _answer_of( $owner, sub { return _project_part($code); } );
+    return ( $rc, $answer ) if $rc != RETURN_OK;
+    return ( RETURN_FAIL, $answer->{refusal} ) if defined $answer->{refusal};
+    my ( $name, $head, $done ) = @{$answer}{qw(name head done)};
+    if ( ( $name // '' ) !~ /\A[A-Za-z0-9._-]+\.[0-9a-f]{12}\z/ || ( $head // '' ) !~ /\A# [^\r\n]*\z/ || ref($done) ne 'HASH' ) {
+        return ( RETURN_FAIL, "The process of user $owner->{name} gave no usable answer; this machine's registry is as it was." );
+    }
+    ($rc) = run_as( $aapp, sub { return AAPP::Hook::registry_change( "$dir/$name.tsv", $head, $done ); } );
+    return $rc == RETURN_OK ? ( RETURN_OK, $done ) : ( RETURN_FAIL, AAPP::Hook::unfinished( "This machine's registry could not be written.", $done ) );
+}
+
+# Usage     : my ($rc, \%answer) = _project_part($code)
+# Purpose   : In the process of the project's owner: looks for the repository and reads the settings as
+#             any command of that user does, then runs the project's part.
+# Returns   : (RETURN_OK, { refusal }) or (RETURN_OK, { name, head, done }).
+sub _project_part
+{
+    my ($code) = @_;
+    $AAPP::Config::system_only = 0;
+    %AAPP::Paths::paths        = ();
+    AAPP::Config::reset();
+    my $name = AAPP::Paths::repository_name();
+    return ( RETURN_OK, { refusal => "'aapp hooks' must be run inside a Git repository." } ) if $name eq '-';
+    my ( $rc, $done ) = $code->();
+    return ( RETURN_OK, $rc == RETURN_OK ? { name => $name, head => AAPP::Hook::machine_head(), done => $done } : { refusal => $done } );
+}
+
+# Usage     : my ($rc, \%answer) = _answer_of($user, sub { … })
+# Purpose   : Runs code as another user (run_as; root itself where the project is root's) and brings back
+#             the hash it answers, as JSON through an unnamed file both processes hold open.
+# Returns   : (RETURN_OK, hash ref), or (RETURN_FAIL, $message).
+sub _answer_of
+{
+    my ( $user, $code ) = @_;
+    require AAPP::JSON;
+    open( my $fh, '+>', undef ) or return ( RETURN_FAIL, "Cannot open a temporary file: $!" );
+    binmode( $fh, ':encoding(UTF-8)' );
+    my $write = sub {
+        my ( $rc, $answer ) = $code->();
+        return ( $rc, $answer ) if $rc != RETURN_OK;
+        return ( print {$fh} AAPP::JSON::encode($answer) ) && $fh->flush() ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "Cannot hand over the answer: $!" );
+    };
+    my ( $rc, $why ) = run_as( $user, $write, { root => 1 } );
+    return ( $rc, $why ) if $rc != RETURN_OK;
+    seek( $fh, 0, 0 );
+    my $text = do { local $/; <$fh> } // '';
+    ( $rc, my $answer ) = AAPP::JSON::decode($text);
+    return $rc == RETURN_OK && ref($answer) eq 'HASH' ? ( RETURN_OK, $answer ) : ( RETURN_FAIL, "The process of user $user->{name} gave no usable answer." );
 }
 
 # Usage     : my ($rc, $removed_or_message) = uninstall($caller)

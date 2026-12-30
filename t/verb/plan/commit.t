@@ -208,15 +208,10 @@ sub test_commit_refuses_vetoing_pre_refine
     my ($self) = @_;
     my $pf = seed_plan( $self, 'P1-demo.md' );
     edited($pf);
-    File::Path::make_path( '.agents/hooks', '.agents/skills/aapp-hooks' );
-    my $script = "#!/bin/sh\necho vetoed >&2\nexit 1\n";
-    AAPP::Tests::write_text( '.agents/hooks/pre-refine.sh', $script );
+    File::Path::make_path('.agents/hooks');
+    AAPP::Tests::write_text( '.agents/hooks/pre-refine.sh', "#!/bin/sh\necho vetoed >&2\nexit 1\n" );
     chmod( 0755, '.agents/hooks/pre-refine.sh' );
-    require Digest::SHA;
-    AAPP::Tests::write_text(
-        '.agents/skills/aapp-hooks/registry.tsv',
-        "pre-refine\t.agents/hooks/pre-refine.sh\t" . Digest::SHA::sha256_hex($script) . "\t\tgate\n"
-    );
+    AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'pre-refine', '.agents/hooks/pre-refine.sh', '', 'gate' ) );
 
     my ( undef, $before ) = AAPP::Git::Refs::rev( 'HEAD', { dir => '.plans' } );
     my $r = $self->verb_call( 'plan', 'commit', 'P-1', 'blocked by hook' );

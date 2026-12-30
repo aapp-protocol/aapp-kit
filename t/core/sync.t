@@ -6,7 +6,6 @@ use utf8;
 use 5.026;
 
 use Cwd ();
-use Digest::SHA ();
 use File::Path ();
 use AAPP::JSON  ();
 use AAPP::Tests ();
@@ -79,9 +78,7 @@ sub on_sync_hook
     AAPP::Tests::write_text( $hook,
         "#!/usr/bin/env bash\nINPUT=\"\$(cat)\"\necho \"HOOK_INVOKED: action=\$AAPP_ACTION remote=\$AAPP_REMOTE event=\$AAPP_EVENT\"\necho \"HOOK_PAYLOAD: \$INPUT\"\n" );
     chmod( 0755, $hook ) or die "cannot chmod the hook: $!\n";
-    File::Path::make_path('.agents/skills/aapp-hooks');
-    my $sha = Digest::SHA->new(256)->addfile( $hook, 'b' )->hexdigest;
-    AAPP::Tests::write_text( '.agents/skills/aapp-hooks/registry.tsv', "on-sync\t$hook\tsha256:$sha\t10\tgate\n" );
+    AAPP::Tests::write_registry( AAPP::Tests::registry_line( 'on-sync', $hook, 10, 'gate' ) );
     return $hook;
 }
 
@@ -153,7 +150,7 @@ sub test_hook_strategy_and_precedence
     remotes($self);
     $self->true_or_die(
         index( aapp_all( $self, 0, 'push', 'hook' ),
-            'aapp.syncStrategy=hook but no executable handler is registered for on-sync in .agents/skills/aapp-hooks/registry.tsv or git config.' ) >= 0,
+            'aapp.syncStrategy=hook but this machine has no executable handler registered for on-sync. Register one: aapp hooks add <path> event on-sync' ) >= 0,
         'the hook strategy without a handler is refused'
     );
     my $hook = on_sync_hook($self);
@@ -203,6 +200,146 @@ sub test_sync_unknown_remote_refused
     my ($self) = @_;
     my ($origin) = remotes($self);
     refused_before_transfer( $self, 'sync', $origin );
+    return 1;
+}
+
+# Usage     : script($path [, $body])
+# Purpose   : Writes an executable script.
+# Returns   : The path.
+sub script
+{
+    my ( $path, $body ) = @_;
+    File::Path::make_path( $path =~ s{/[^/]+\z}{}r );
+    AAPP::Tests::write_text( $path, $body // "#!/bin/sh\nexit 0\n" );
+    chmod( 0755, $path ) or die "cannot chmod $path: $!\n";
+    return $path;
+}
+
+# Usage     : hooks_ok($self, @args)
+# Purpose   : Runs 'aapp hooks …', which must succeed.
+# Returns   : 1
+sub hooks_ok
+{
+    my ( $self, @args ) = @_;
+    my $r = $self->verb_call( 'hooks', @args );
+    return $self->eq_or_die( $r->{exit}, 0, "hooks @args exits 0: $r->{out}$r->{err}" );
+}
+
+# Usage     : team_edit($self, $remote_path, sub { ... })
+# Purpose   : A teammate's change: in a fresh clone of the remote's agents branch, 'code' gets the text of
+#             the team's registry and returns the new one; everything there is committed and pushed.
+# Returns   : 1
+sub team_edit
+{
+    my ( $self, $remote, $code ) = @_;
+    my $clone = Cwd::getcwd() . '/.git/teammate';
+    File::Path::remove_tree($clone);
+    $self->ok_cmd( 'git', 'clone', '-q', $remote, '-b', 'agents', $clone );
+    my $file = "$clone/hooks/registry.tsv";
+    my $text = $self->in_dir( $clone, sub { return $code->( AAPP::Tests::read_text($file) ); } );
+    AAPP::Tests::write_text( $file, $text );
+    $self->ok_cmd( 'git', '-C', $clone, 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', $clone, 'commit', '-qm', 'the team changes its hooks' );
+    $self->ok_cmd( 'git', '-C', $clone, 'push', '-q', 'origin', 'agents' );
+    return 1;
+}
+
+# Usage     : my @lines = said($all, qr/After the pull/)
+# Purpose   : The lines of an output that match.
+# Returns   : The lines.
+sub said { my ( $all, $what ) = @_; return grep { $_ =~ $what } split( /\n/, $all ); }
+
+sub test_pull_names_registry_changes
+{
+    my ($self) = @_;
+    my ( $origin, $upstream ) = remotes($self);
+    my $pulled = qr/After the pull/;
+    hooks_ok( $self, 'add', script('.agents/hooks/gate.sh'), 'event', 'pre-done' );
+    hooks_ok( $self, 'add', script('.agents/hooks/old.sh'),  'event', 'post-done' );
+    aapp_all( $self, 1, 'push' );
+    aapp_all( $self, 1, 'push', 'upstream' );
+    $self->eq_or_die( scalar( said( aapp_all( $self, 1, 'pull' ), $pulled ) ), 0, 'nothing is named when the registries agree' );
+
+    my $add_line = sub {
+        my ( $text, $event, $name ) = @_;
+        script("hooks/$name");
+        return $text . AAPP::Tests::registry_line( $event, "hooks/$name", 10, 'gate' ) =~ s{\thooks/}{\t.agents/hooks/}r;
+    };
+    team_edit( $self, $origin, sub {
+        my ($text) = @_;
+        $text =~ s/^(pre-done\t.*\t)10\tgate$/${1}900\tgate/m or die "no gate line\n";
+        $text =~ s/^post-done\t.*\n//m or die "no old line\n";
+        return $add_line->( $text, 'pre-start', 'new.sh' );
+    } );
+    my $before = AAPP::Tests::registry_text();
+    foreach my $verb (qw(pull sync)) {
+        my @lines = said( aapp_all( $self, 1, $verb ), $pulled );
+        my $all   = join( "\n", @lines );
+        $self->eq_or_die( scalar(@lines), 3, "$verb names each difference once: $all" );
+        $self->match_or_die( $all, qr{'origin'.*not registered: pre-start \.agents/hooks/new\.sh\. .*: aapp hooks add$}m,  "$verb: the new hook and its command" );
+        $self->match_or_die( $all, qr{'origin'.*another hash, timeout or mode.*: pre-done \.agents/hooks/gate\.sh\. .*: aapp hooks add$}m, "$verb: the changed one" );
+        $self->match_or_die( $all, qr{'origin'.*still runs here: post-done \.agents/hooks/old\.sh\. .*: aapp hooks remove \.agents/hooks/old\.sh event post-done$}m, "$verb: the removed one" );
+    }
+    $self->eq_or_die( AAPP::Tests::registry_text(), $before, "the machine's registry is as it was" );
+
+    hooks_ok( $self, 'add' );
+    hooks_ok( $self, 'remove', '.agents/hooks/old.sh', 'event', 'post-done' );
+    hooks_ok( $self, 'add', script("$self->{scratch}/own.sh"), 'event', 'post-done', 'local' );
+    $self->eq_or_die( scalar( said( aapp_all( $self, 1, 'pull' ), $pulled ) ), 0, 'nothing once they agree, a local hook apart' );
+
+    aapp_all( $self, 1, 'push', 'upstream' );
+    team_edit( $self, $upstream, sub { return $add_line->( $_[0], 'pre-freeze', 'second.sh' ); } );
+    my @lines = said( aapp_all( $self, 1, 'pull', 'upstream' ), $pulled );
+    $self->true_or_die( @lines == 1 && $lines[0] =~ /'upstream'.*pre-freeze/, 'a second remote is named', "@lines" );
+    hooks_ok( $self, 'add' );
+
+    my $carrier = "#!/bin/sh\ncat >/dev/null\n[ \"\$AAPP_ACTION\" = push ] || git -C .agents pull -q --ff-only \"\$AAPP_REMOTE\" agents\n";
+    hooks_ok( $self, 'add', script( '.agents/hooks/carry.sh', $carrier ), 'event', 'on-sync' );
+    aapp_all( $self, 1, 'push', 'origin', 'builtin' );
+    team_edit( $self, $origin, sub { return $add_line->( $_[0], 'pre-refine', 'third.sh' ); } );
+    @lines = said( aapp_all( $self, 1, 'pull', 'hook' ), $pulled );
+    $self->true_or_die( @lines == 1 && $lines[0] =~ /pre-refine/, 'the same when an on-sync handler moves the files', "@lines" );
+
+    $self->ok_cmd( 'git', 'config', 'aapp.syncWorktrees', 'plans' );
+    $self->eq_or_die( scalar( said( aapp_all( $self, 1, 'pull', 'origin', 'builtin' ), $pulled ) ), 0, 'nothing when .agents is not synced' );
+    return 1;
+}
+
+sub test_push_names_changed_hooks
+{
+    my ($self) = @_;
+    my ($origin) = remotes($self);
+    my $named = qr/The push to|The script of a hook/;
+    my $gate  = script('.agents/hooks/gate.sh');
+    hooks_ok( $self, 'add', $gate, 'event', 'pre-done', 'timeout', '900' );
+    hooks_ok( $self, 'add', script('.agents/hooks/note.sh'), 'event', 'post-done' );
+    my @lines = said( aapp_all( $self, 1, 'push' ), $named );
+    $self->true_or_die( @lines == 2 && !( grep { !/The push to 'origin' adds a hook to the team's registry/ } @lines ), 'a first push names every hook', "@lines" );
+    $self->eq_or_die( scalar( said( aapp_all( $self, 1, 'push' ), $named ) ), 0, 'nothing when no hook changed' );
+
+    script( $gate, "#!/bin/sh\n# changed\nexit 0\n" );
+    $self->ok_cmd( 'git', '-C', '.agents', 'commit', '-qam', 'change the gate' );
+    @lines = said( aapp_all( $self, 1, 'push' ), $named );
+    $self->true_or_die( @lines == 1 && $lines[0] =~ m{pre-done \Q$gate\E.*: aapp hooks add \Q$gate\E event pre-done timeout 900$}, 'a script not registered again is named with its command, and the push succeeds', "@lines" );
+
+    hooks_ok( $self, 'add', $gate, 'event', 'pre-done', 'timeout', '900' );
+    hooks_ok( $self, 'remove', '.agents/hooks/note.sh', 'event', 'post-done' );
+    hooks_ok( $self, 'add', script('.agents/hooks/start.sh'), 'event', 'pre-start' );
+    my $all = join( "\n", said( aapp_all( $self, 1, 'push' ), $named ) );
+    $self->match_or_die( $all, qr/changes a hook in the team's registry: pre-done/,       'a changed line of the commits to be pushed' );
+    $self->match_or_die( $all, qr/removes a hook from the team's registry: post-done/, 'a removed one' );
+    $self->match_or_die( $all, qr/adds a hook to the team's registry: pre-start/,         'an added one' );
+
+    team_edit( $self, $origin, sub { return $_[0] =~ s/^(pre-start\t.*\t)10\tgate$/${1}20\tgate/mr; } );
+    $self->eq_or_die( scalar( said( aapp_all( $self, 1, 'sync' ), $named ) ), 0, 'nothing for a hook sync has just pulled' );
+
+    hooks_ok( $self, 'add', script('.agents/hooks/last.sh'), 'event', 'pre-freeze' );
+    $self->ok_cmd( 'git', 'config', 'aapp.syncWorktrees', 'plans' );
+    $self->eq_or_die( scalar( said( aapp_all( $self, 1, 'push' ), $named ) ), 0, 'nothing when .agents is not synced' );
+    $self->ok_cmd( 'git', 'config', 'aapp.syncWorktrees', 'plans agents githooks' );
+    hooks_ok( $self, 'add', script( '.agents/hooks/carry.sh', "#!/bin/sh\ncat >/dev/null\n" ), 'event', 'on-sync' );
+    @lines = said( aapp_all( $self, 1, 'push', 'hook' ), $named );
+    $self->true_or_die( ( grep {/adds a hook to .*: pre-freeze/} @lines ) == 1, 'named too when an on-sync handler pushes', "@lines" );
     return 1;
 }
 

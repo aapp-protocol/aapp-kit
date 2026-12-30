@@ -229,43 +229,36 @@ sub resolve_plugin_entrypoint
     return undef;
 }
 
-# Usage     : my ($rc, $status) = dispatch_single_handler($event, $handler, $hash, $timeout, $mode, $source,
-#                                                         $payload, $root [, { dry_run => 1 }])
-# Purpose   : Dispatches a single lifecycle hook handler with integrity verification; a dry run
+# Usage     : my ($rc, $status, $run) = dispatch_single_handler($event, $hook, $payload, $root [, { dry_run => 1 }])
+# Purpose   : Runs one registered hook (a row of AAPP::Hook::registry_read) when its script still has the
+#             registered hash; a changed one refuses the step, a 'local' one only warns. A dry run
 #             ('aapp hooks test') sets AAPP_DRY_RUN=1 in its environment, any other run takes it away.
-# Returns   : ($exit_code, $status, $run) where $exit_code is 0 (pass) or 1 (refusal), status is
-#             ok/veto/timeout/failed, and $run, for a handler that ran, is { exit, stderr }.
+# Returns   : ($exit_code, $status, $run): 0 (pass) or 1 (refusal); ok, veto, timeout or failed; and
+#             { exit, stderr } of a handler that ran, or { skipped } with why it did not.
 sub dispatch_single_handler
 {
-    my ( $event, $handler_rel, $expected_hash, $timeout, $mode, $source_type, $payload, $root, $opt ) = @_;
-    $root //= AAPP::Paths::resolve()->{root};
-    return ( 1, 'failed' ) if !defined $root || $root eq '';
-
-    my $handler_path = $handler_rel =~ m{^/} ? $handler_rel : "$root/$handler_rel";
+    my ( $event, $hook, $payload, $root, $opt ) = @_;
+    my ( $handler_rel, $timeout, $mode ) = @{$hook}{qw(path timeout mode)};
+    require AAPP::Hook;
+    my $handler_path = AAPP::Hook::script_file( $handler_rel, $root );
 
     if ( !-f $handler_path || !-x $handler_path ) {
+        my $run = { skipped => -f $handler_path ? 'not_executable' : 'missing' };
         if ( $mode eq 'gate' ) {
             AAPP::Logger::print_msg( RETURN_FAIL, "[Hook] Handler '$handler_rel' for event '$event' does not exist or is not executable.", 1 );
-            return ( 1, 'failed' );
-        } else {
-            AAPP::Logger::print_msg( RETURN_WARN, "[Hook] Handler '$handler_rel' for event '$event' is missing or not executable (skipping).", 1 );
-            return ( 0, 'failed' );
+            return ( 1, 'failed', $run );
         }
+        AAPP::Logger::print_msg( RETURN_WARN, "[Hook] Handler '$handler_rel' for event '$event' is missing or not executable (skipping).", 1 );
+        return ( 0, 'failed', $run );
     }
 
-    if ( $source_type eq 'registry' && defined $expected_hash && $expected_hash ne '' ) {
-        my $clean_expected = $expected_hash =~ s/^sha256://r;
-        my $actual_hash    = compute_file_sha256($handler_path);
-        if ( !defined $actual_hash ) {
-            AAPP::Logger::print_msg( RETURN_FAIL, "[Hook Integrity] Failed to compute SHA256 for handler '$handler_rel'.", 1 );
-            return ( 1, 'failed' );
-        }
-        if ( lc($clean_expected) ne lc($actual_hash) ) {
-            AAPP::Logger::print_msg( RETURN_FAIL, join( "\n   ", "[Hook Integrity] SHA256 mismatch for handler '$handler_rel' (event: $event)!",
-                "Expected : sha256:$clean_expected", "Computed : sha256:$actual_hash",
-                'Tamper-evident gate: Handler script cannot be altered without updating registry.tsv.' ), 1 );
-            return ( 1, 'failed' );
-        }
+    my $actual_hash = compute_file_sha256($handler_path) // 'unreadable';
+    if ( $actual_hash ne $hook->{hash} ) {
+        my $own = $mode eq $AAPP::Hook::LOCAL_MODE;
+        AAPP::Logger::print_msg( $own ? RETURN_WARN : RETURN_FAIL, join( "\n   ", "[Hook Integrity] SHA256 mismatch for handler '$handler_rel' (event: $event): it does not run.",
+            "Registered : sha256:$hook->{hash}", "Computed   : sha256:$actual_hash",
+            'After reading the change, register it again: ' . AAPP::Hook::add_command($hook) ), 1 );
+        return ( $own ? 0 : 1, 'failed', { skipped => 'sha_mismatch' } );
     }
 
     my %env = (
@@ -342,14 +335,15 @@ sub _log_default
 }
 
 # Usage     : my %fields = _run_fields($status, $run)
-# Purpose   : What a handler run adds to its log line: its exit code, and on a failure, veto or timeout
-#             its error output as one string, cut to its last $LOG_STDERR_MAX characters.
-# Returns   : A list of key/value pairs; empty for a handler that did not run.
+# Purpose   : What a handler adds to its log line: why it did not run; or that it ran, its exit code, and
+#             on a failure, veto or timeout its error output as one string, cut to its last
+#             $LOG_STDERR_MAX characters.
+# Returns   : A list of key/value pairs.
 sub _run_fields
 {
     my ( $status, $run ) = @_;
-    return () if !$run;
-    my @fields = ( exit => $run->{exit} );
+    return ( called => 0, skip_reason => $run->{skipped} ) if defined $run->{skipped};
+    my @fields = ( called => 1, exit => $run->{exit} );
     if ( $status ne 'ok' ) {
         my $err = $run->{stderr};
         push @fields, stderr => length($err) > $LOG_STDERR_MAX ? substr( $err, -$LOG_STDERR_MAX ) : $err;
@@ -384,106 +378,47 @@ sub dispatch_hook
     return 1 if !defined $root || $root eq '';
     $data_json = '{}' if !defined $data_json || $data_json eq '';
 
-    my $payload  = build_event_envelope( $event, $data_json, $root );
-    my $reg_file = "$root/.agents/skills/aapp-hooks/registry.tsv";
-    my $handlers = 0;
-
+    my $payload = build_event_envelope( $event, $data_json, $root );
     my ( $d_rc, $dec_data ) = AAPP::JSON::decode($data_json);
     my $payload_keys = ( $d_rc && ref($dec_data) eq 'HASH' ) ? [ sort keys %$dec_data ] : [];
     my $opt          = { dry_run => ( $d_rc && ref($dec_data) eq 'HASH' && $dec_data->{dry_run} ) ? 1 : 0 };
+    my $log          = sub {
+        my (%fields) = @_;
+        return AAPP::Logger::log_event( 'hook', 'dispatch',
+            { kind => 'hook', step => $event, called => 0, skip_reason => '', payload_keys => $payload_keys, response => {}, %fields } );
+    };
 
-    if ( -f $reg_file ) {
-        open( my $fh, '<:encoding(UTF-8)', $reg_file );
-        if ($fh) {
-            while ( my $line = <$fh> ) {
-                $line =~ s/\r?\n\z//;
-                next if $line =~ /^\s*$/ || $line =~ /^\s*#/;
-                my @cols = split( /\t/, $line, -1 );
-                if ( scalar(@cols) > 5 ) {
-                    AAPP::Logger::print_msg( RETURN_FAIL, "Malformed registry line in $reg_file: unexpected 6th field", 1 );
-                    close($fh);
-                    AAPP::Logger::log_event( 'hook', 'dispatch', {
-                        kind         => 'hook',
-                        name         => 'registry',
-                        step         => $event,
-                        called       => 0,
-                        skip_reason  => '',
-                        status       => 'failed',
-                        payload_keys => $payload_keys,
-                        response     => { error => 'malformed registry line' },
-                    } );
-                    return 1;
-                }
-                my ( $ev, $hp, $expected_hash, $to, $md ) = @cols;
-                if ( defined $ev && $ev eq $event ) {
-                    $to = DEFAULT_HOOK_TIMEOUT if !defined $to || $to eq '';
-                    if ( !defined $md || $md eq '' ) {
-                        require AAPP::Hook;
-                        $md = AAPP::Hook::default_mode($ev);
-                    }
-                    $handlers++;
-                    my ( $h_rc, $status, $run ) = dispatch_single_handler( $event, $hp, $expected_hash, $to, $md, 'registry', $payload, $root, $opt );
-                    push @{$report}, { handler => $hp, source => 'registry', mode => $md, status => $status };
-                    AAPP::Logger::log_event( 'hook', 'dispatch', {
-                        kind         => 'hook',
-                        name         => $hp,
-                        step         => $event,
-                        called       => 1,
-                        skip_reason  => '',
-                        status       => $status,
-                        payload_keys => $payload_keys,
-                        response     => {},
-                        _run_fields( $status, $run ),
-                    } );
-                    if ( $h_rc != 0 ) {
-                        close($fh);
-                        return 1;
-                    }
-                }
-            }
-            close($fh);
-        }
+    require AAPP::Hook;
+    my ( $r_rc, $hooks ) = AAPP::Hook::registered_hooks($event);
+    my ( $t_rc, $missing ) = $r_rc == RETURN_OK ? AAPP::Hook::team_unregistered($event) : ( $r_rc, $hooks );
+    if ( $t_rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_FAIL, $missing, 1 );
+        $log->( name => 'registry', status => 'failed', response => { error => 'malformed registry line' } );
+        return 1;
+    }
+    foreach my $hook ( @{$missing} ) {
+        my $refuses = $event !~ /^post-/;
+        AAPP::Logger::print_msg( $refuses ? RETURN_FAIL : RETURN_WARN,
+            "[Hook] The team's hook '$hook->{path}' for event '$event' is not registered on this machine. Run: " . AAPP::Hook::command_text('add'), 1 );
+        $log->( name => $hook->{path}, mode => $hook->{mode}, status => 'failed', skip_reason => 'not_registered' );
+        return 1 if $refuses;
     }
 
-    # Local overrides via git config aapp.hook.<event>
-    my $allow_local = AAPP::Config::get('aapp.allowLocalHooks') // 'true';
-    $allow_local = 'true' if $allow_local eq '';
-    if ( $allow_local ne 'false' ) {
-        my $local_raw = join( "\n", AAPP::Config::git_get_all("aapp.hook.$event") );
-        my $timeout = AAPP::Config::get('aapp.hookTimeout') // DEFAULT_HOOK_TIMEOUT;
-        $timeout = DEFAULT_HOOK_TIMEOUT if $timeout !~ /^[0-9]+$/;
-
-        foreach my $hp ( split( /\n/, $local_raw ) ) {
-            $hp =~ s/^\s+|\s+$//g;
-            next if $hp eq '';
-            $handlers++;
-            my ( undef, $status, $run ) = dispatch_single_handler( $event, $hp, '', $timeout, 'notify', 'local_config', $payload, $root, $opt );
-            push @{$report}, { handler => $hp, source => 'local_config', mode => 'notify', status => $status };
-            AAPP::Logger::log_event( 'hook', 'dispatch', {
-                kind         => 'hook',
-                name         => $hp,
-                step         => $event,
-                called       => 1,
-                skip_reason  => '',
-                status       => $status,
-                payload_keys => $payload_keys,
-                response     => {},
-                _run_fields( $status, $run ),
-            } );
+    my $local_allowed = AAPP::Hook::local_allowed();
+    foreach my $hook ( @{$hooks} ) {
+        my %named = ( name => $hook->{path}, mode => $hook->{mode} );
+        if ( $hook->{mode} eq $AAPP::Hook::LOCAL_MODE && !$local_allowed ) {
+            $log->( %named, status => 'ok', skip_reason => 'local_disabled' );
+            next;
         }
+        my ( $h_rc, $status, $run ) = dispatch_single_handler( $event, $hook, $payload, $root, $opt );
+        push @{$report}, { handler => $hook->{path}, source => 'registry', mode => $hook->{mode}, status => $status };
+        $log->( %named, status => $status, _run_fields( $status, $run ) );
+        return 1 if $h_rc != 0;
     }
 
-    if ( $handlers == 0 ) {
-        AAPP::Logger::log_event( 'hook', 'dispatch', {
-            kind         => 'hook',
-            name         => '',
-            step         => $event,
-            called       => 0,
-            skip_reason  => 'none_registered',
-            status       => 'ok',
-            payload_keys => $payload_keys,
-            response     => {},
-        } );
+    if ( !@{$hooks} && !@{$missing} ) {
+        $log->( name => '', status => 'ok', skip_reason => 'none_registered' );
     }
 
     return 0;

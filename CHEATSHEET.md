@@ -141,10 +141,12 @@ Centralizes hook triggers and plugin contracts structured around execution timin
 
 | Command | Role & Purpose |
 | :--- | :--- |
-| `aapp hooks list` | Audit registered lifecycle hooks and verify SHA256 integrity |
+| `aapp hooks list` | The hooks registered on this machine, each script checked against its SHA-256 |
 | `aapp hooks events` | The lifecycle events catalog: gates, delegates, observers |
 | `aapp hooks test <event> [ <plan-id> ]` | Dry run of an event's handlers: `"dry_run": true` in the payload, `AAPP_DRY_RUN=1` in the environment; a handler that ignores it acts for real |
-| `aapp hooks hash <path> [ event <e> ] [ timeout <s> ] [ mode gate\|notify ]` | The handler's five-column `registry.tsv` line; append it with `>> .agents/skills/aapp-hooks/registry.tsv` |
+| `aapp hooks add <path> event <e> [ timeout <s> ] [ mode gate\|notify \| local ]` | Register a script, or again after a change: commits its line in `.agents/hooks/registry.tsv`, then writes this machine's registry; `local`: for yourself, on this machine only. Machine install: with `sudo` |
+| `aapp hooks add` | Register the team's hooks this machine lacks or has otherwise (new clone, CI, after a pull) |
+| `aapp hooks remove <path> event <e>` | Take a hook out of both registries |
 | Test gate | `examples/hooks/test-gate.sh.sample` on `pre-done`: `done` refuses unless `TEST_CMD` passes; with `DOCS_PATHS` set, a plan that changed only those files runs `DOCS_TEST_CMD` instead |
 | `aapp plugins list` | List kit-reserved plugins (`lib/plugins.tsv`, installed or not), then your own from `.agents/skills/` |
 
@@ -181,7 +183,7 @@ Every setting, with its default and every value it accepts, is in the [Configura
 | [Integration](docs/reference/03-configuration-matrix.md#integration) | `integrate`, `integrateCleanup`, `lockWait`, `autoRebase`, `quarantineIgnored` |
 | [Branches, Remote & Sync](docs/reference/03-configuration-matrix.md#branches-remote--sync) | `devBranch`, `protectedBranches`, `protectStable`, `remote`, `syncWorktrees`, `syncStrategy`, `pullStrategy` |
 | [Write Guard](docs/reference/03-configuration-matrix.md#write-guard) | `allowPath` |
-| [Hooks & Plugins](docs/reference/03-configuration-matrix.md#hooks--plugins) | `hook.<event>`, `allowLocalHooks`, `hookTimeout`, `pluginTimeout` |
+| [Hooks & Plugins](docs/reference/03-configuration-matrix.md#hooks--plugins) | `allowLocalHooks`, `pluginTimeout` |
 | [Offline](docs/reference/03-configuration-matrix.md#offline) | `offlineEnabled`, `offlineOnly`, `offlineIdOffset` |
 | [Status & Output](docs/reference/03-configuration-matrix.md#status--output) | `statusOutputWidth`, `statusItemsMax`, `statusTextMax`, `jsonLocalPath` |
 | [Release & Templates](docs/reference/03-configuration-matrix.md#release--templates) | `tagPrefix`, `initialVersion`, `releaseBranch`, `testCommand` |

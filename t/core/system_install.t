@@ -206,8 +206,8 @@ sub test_steps_and_failure
     $self->eq_or_die( $rc, RETURN_OK, 'the first install', $why );
     my $record = record($m);
     $self->match_or_die( $record,
-        qr{\Achown 1000:1000 share/aapp-kit\.new\ngroups 1000\ngid 1000\nuid 1000\nrun fill as (\d+) home /home/lorand\nchown 0:0 share/aapp-kit\.new\n(?:chown 990:980 share/aapp-kit\.new/.*\n)+chown 990:980 share/aapp-kit\.new\n\z},
-        'the folder given to the caller, filled as the caller, taken by root, given to aapp' );
+        qr{\Achown 1000:1000 share/aapp-kit\.new\ngroups 1000\ngid 1000\nuid 1000\nrun fill as (\d+) home /home/lorand\nchown 0:0 share/aapp-kit\.new\n(?:chown 990:980 share/aapp-kit\.new/.*\n)+chown 990:980 share/aapp-kit\.new\nchown 990:980 \S+/hooks\n\z},
+        'the folder given to the caller, filled as the caller, taken by root, given to aapp; then the hooks folder' );
     $self->true_or_die( $record !~ /fill as $$ /, 'the filling runs in a process of its own' );
     $self->eq_or_die( AAPP::Tests::read_text("$m->{kit}/aapp"), "one\n", 'the kit is in place' );
     $self->eq_or_die( readlink("$m->{prefix}/bin/aapp"), "$m->{kit}/aapp", 'the link names its aapp' );
@@ -240,6 +240,39 @@ sub test_steps_and_failure
         $self->eq_or_die( join( ',', leftovers($m) ), '', "$what leaves nothing beside it" );
         $self->true_or_die( !-e $touched, "$what: nothing is copied as root" );
     }
+    return 1;
+}
+
+sub test_system_hooks_folder
+{
+    my ($self) = @_;
+    my $m   = machine('hooks');
+    my $etc = Cwd::getcwd() . '/hooks/etc/aapp';
+    local $ENV{AAPP_SYS_CONF_DIR} = $etc;
+    my $install = sub { my ( $as, $mark ) = @_; return on( $m, sub { return AAPP::SystemInstall::install( { caller => caller_user(), as => $as, fill => sub { return fill( $_[0], $mark ); } } ); } ); };
+    my $owned   = sub { return record($m) =~ m{^chown 990:980 \Q$etc\E/hooks$}m ? 1 : 0; };
+    my $mask    = umask(077);
+    my ( $rc, $why ) = $install->( 'root', 'one' );
+    umask($mask);
+    $self->eq_or_die( $rc, RETURN_OK, 'install', $why );
+    $self->eq_or_die( mode_of($etc) . ' ' . mode_of("$etc/hooks"), '0755 0755', 'the folder is made, readable by all whatever the umask' );
+    $self->true_or_die( $owned->(), "and given to 'aapp'", record($m) );
+
+    AAPP::Tests::write_text( "$etc/hooks/app.0123456789ab.tsv", "# /srv/app\n" );
+    chmod( 0700, "$etc/hooks" ) or die "cannot chmod: $!\n";
+    AAPP::Tests::write_text( $m->{record}, '' );
+    ( $rc, $why ) = $install->( 'caller', 'two' );
+    $self->true_or_die( $rc == RETURN_OK && mode_of("$etc/hooks") eq '0755' && $owned->(), 'an upgrade sets its owner and mode right', record($m) );
+    $self->eq_or_die( AAPP::Tests::read_text("$etc/hooks/app.0123456789ab.tsv"), "# /srv/app\n", 'a registry in it is kept' );
+
+    my $outside = Cwd::getcwd() . '/hooks/outside';
+    File::Path::make_path($outside);
+    chmod( 0700, $outside ) or die "cannot chmod: $!\n";
+    rename( "$etc/hooks", "$etc/hooks.old" ) or die "cannot rename: $!\n";
+    symlink( $outside, "$etc/hooks" ) or die "cannot link: $!\n";
+    AAPP::Tests::write_text( $m->{record}, '' );
+    my $r = on( $m, sub { return $self->perl_call( {}, 'AAPP::SystemInstall', 'hooks_folder' ); } );
+    $self->true_or_die( $r->{ret}[0] == RETURN_FAIL && !$owned->() && mode_of($outside) eq '0700', 'a link in its place refuses, the folder behind it untouched', $r->{ret}[1] );
     return 1;
 }
 

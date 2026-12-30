@@ -1,4 +1,7 @@
-# event	handler_path	expected_sha256	timeout	mode
-# pre-freeze	examples/hooks/fallback-ratchet.sh	sha256:0000000000000000000000000000000000000000000000000000000000000000	10	gate
+# An example of the team's registry, .agents/hooks/registry.tsv.
+# The team's hooks. This file runs nothing: 'aapp hooks add' registers them on a machine.
+# Written by 'aapp hooks add <path> event <event>' and 'aapp hooks remove <path> event <event>'.
+# event<TAB>path<TAB>sha256:<hash><TAB>timeout<TAB>mode
+# pre-freeze	.agents/hooks/fallback-ratchet.sh	sha256:0000000000000000000000000000000000000000000000000000000000000000	15	gate
 # pre-done	.agents/hooks/test-gate.sh	sha256:0000000000000000000000000000000000000000000000000000000000000000	900	gate
-# post-done	examples/hooks/on-done-sync.sh	sha256:0000000000000000000000000000000000000000000000000000000000000000	15	notify
+# post-done	.agents/hooks/on-done-sync.sh	sha256:0000000000000000000000000000000000000000000000000000000000000000	30	notify

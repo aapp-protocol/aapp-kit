@@ -74,7 +74,7 @@
 │       ├── Plan.pm        # Plan lifecycle, worktree (wt_*), squash (sq_*) & integration (ig_*)
 │       ├── Rebase.pm      # Named stash set-aside/put-back (refs/aapp/stash/<id>) & rebase onto a parent: undone or kept, resumed, given up
 │       ├── Sync.pm        # Kit worktree push, pull & sync (core git or the on-sync handler)
-│       ├── Hook.pm        # Lifecycle events catalog, hook registry & plugin audit, hooks test, hooks hash
+│       ├── Hook.pm        # Lifecycle events catalog, the machine's & the team's hook registry, plugin audit, hooks test, add & remove
 │       ├── Signing.pm     # aapp.requireGpgSigning: effective commit.gpgsign, signed check, unsigned local scan
 │       ├── Pause.pm       # Emergency brake: snapshot, work set aside through Rebase, status & resume
 │       ├── TestRepo.pm    # Single prepared mock repository builder (setup_shared_repo, pools L, S, C, G, I, D)
@@ -125,7 +125,7 @@ Resolve repository root via `git rev-parse --show-toplevel` or git common direct
 The `aapp` entry asserts Git repository membership once, before dispatch, and exports the active worktree's root as `REPO_ROOT` / `AAPP_REPO_ROOT` for the run and for the hooks and plugins it starts. Operational verbs invoked outside a repository exit 1 with a stderr diagnostic; only the commands in `@OUTSIDE_REPO` (`version`, `help`, `install`, `upgrade`, `update`, `uninstall`, `develop`) are exempt. `init` requires an existing repository root. No module re-derives the root with a silent fallback to the current directory: `AAPP::Paths::resolve()` is the one resolver, and a module without a root **fails closed**. `REPO_ROOT` is the *active worktree* root, so the primary root (`AAPP::Paths::resolve()->{primary_root}`, from `--git-common-dir`) is what locates `.plans` from a linked worktree.
 
 #### The Installed Kit, Its Links & the System Install
-- **Links.** A project holds no copy of the hook engines (`.githooks/aapp-*`, `blast-radius-guard`) or the kit's skills: `aapp init` links them to the installed kit (`AAPP::KitFiles`) and lists the links in the `.gitignore` of `.githooks` and `.agents`, since they differ per machine. The hook wrappers, the hook registry, the Claude settings and the project's own skills are files of the project. Where links do not work, `init` copies.
+- **Links.** A project holds no copy of the hook engines (`.githooks/aapp-*`, `blast-radius-guard`) or the kit's skills: `aapp init` links them to the installed kit (`AAPP::KitFiles`) and lists the links in the `.gitignore` of `.githooks` and `.agents`, since they differ per machine. The hook wrappers, the team's hook registry, the Claude settings and the project's own skills are files of the project. Where links do not work, `init` copies.
 - **Which kit runs.** `aapp` takes the folder it was started from, then `$AAPP_LIB`, the system kit, the home kit; the modules and the hook engines take `$AAPP_LIB`, the system kit, the home kit. `AAPP::Paths::system_installed` is the one answer to "is this a system install": a system kit is there, whichever kit is running.
 - **The system install** (`AAPP::SystemInstall`) lies in `/usr/local/share/aapp-kit` and belongs to the user `aapp`, readable by all. Its steps: root makes a new folder beside the installed kit; the calling user fetches and copies into it, in a process that has given up root for good (`switch_user`); root takes the folder, refuses links and odd files, sets owner and modes, and renames it into place. Root runs no git, no project file and no fetched code.
 - **Under `sudo`** only `install`, `upgrade`, `uninstall`, `version` and `help` run (`root_run`, asked by `aapp` before it looks for a repository); they read the system `main.conf` alone and write no log.
@@ -151,10 +151,10 @@ Worktrees mount `.githooks` symlinks (`.plans/.githooks -> ../.githooks`) and di
 Autonomous agent execution of lifecycle hooks is governed by a strict 5-layer defense-in-depth model:
 
 - **Layer 0 (OS Permissions & Binary Separation):** Hook scripts may reside outside the workspace or be owned by a separate user (`root` or CI service account) with read-only permissions (`chmod 555`) to prevent in-process tampering.
-- **Layer 1 (PreToolUse Write Interception):** `.githooks/blast-radius-guard` blocks agent edits to hook engine components and `.agents/skills/*` out-of-bounds.
+- **Layer 1 (PreToolUse Write Interception):** `.githooks/blast-radius-guard` blocks agent edits to hook engine components, the kit's skills and the kit's settings folders, which hold the hook registries.
 - **Layer 2 (Authoritative Pre-Commit Boundary):** `.githooks/aapp-pre-commit` rejects unauthorized changes staged outside active plan blast radius, and any file staged under `.plans/pickup/` but its `.gitignore` and `.gitkeep` (private material stays local; checked before `SKIP_BLAST_RADIUS=1`).
-- **Layer 3 (Cryptographic SHA-256 Pinning):** `.agents/skills/aapp-hooks/registry.tsv` pins handler SHAs. In `mode=gate`, any unpinned, missing, or altered handler causes immediate execution refusal with exit code 1.
-- **Layer 4 (Watchdog Timeout & Sandboxed Execution):** All hooks run under a deterministic process watchdog timeout (`aapp.hookTimeout`, default 10s, terminating with exit code 124) with isolated environments (`stdin` JSON envelope + exported `AAPP_*` metadata).
+- **Layer 3 (Cryptographic SHA-256 Pinning):** The machine's registry (`AAPP::Hook::registry_file`), outside the project, holds each script's SHA-256; on a system install it belongs to the user `aapp`, and `hooks add` and `hooks remove` need root. A `gate` or `notify` script that is missing or altered refuses the step; a `local` one warns. The team's registry, `.agents/hooks/registry.tsv`, runs nothing: `sync` and `status` compare the two, and a team hook not registered here refuses its step.
+- **Layer 4 (Watchdog Timeout & Sandboxed Execution):** All hooks run under a deterministic process watchdog timeout (the registered timeout, default 10s, terminating with exit code 124) with isolated environments (`stdin` JSON envelope + exported `AAPP_*` metadata).
 
 ### Documentation & Contracts
 

@@ -10,6 +10,10 @@
 - **Writing:** the file is opened for each entry, locked (`flock`) and written once; a link in its place is not
   opened. A log that cannot be written gives one warning on stderr, on a system install naming the group
   `aapp`; the command goes on.
+- **A hook's event** (`hook dispatch`) names its `mode` (`gate`, `notify`, `local`). One that ran has `called` 1
+  and its `exit`; one that did not has `called` 0 and a `skip_reason`: `sha_mismatch`, `missing`,
+  `not_executable`, `local_disabled` (`aapp.allowLocalHooks`), `not_registered` (only the team's registry has
+  it). An event without any hook is logged with `none_registered`.
 
 ## Tests
 Run: `aapp test event_telemetry`
@@ -24,4 +28,5 @@ Run: `aapp test event_telemetry`
 - `t/core/event_telemetry.t::test_log_refuses_link` -> the file a link leads to is untouched; one warning, and the command goes on
 - `t/core/event_telemetry.t::test_log_line_fields` -> a message and an event have the same first fields; a message of two lines is one entry; the event's JSON is unchanged
 - `t/core/event_telemetry.t::test_log_two_writers` -> two processes writing long entries at once: all are there, each whole
+- `t/core/event_telemetry.t::test_hook_event_mode_and_reason` -> a hook's event has its mode, `gate`, `notify` or `local`, and the exit code of a failed `local` hook; each reason of a hook that did not run is named, without an exit code
 - `t/core/event_telemetry.t::test_sync_event` -> `sync` dispatches `post-sync`

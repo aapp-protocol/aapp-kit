@@ -15,9 +15,10 @@ use AAPP::Util          ();
 our %SPEC = ( verb => 'hooks list', targets => [], texts => 0 );
 
 # Usage     : AAPP::Runner::Hooks::List->run()
-# Purpose   : 'aapp hooks list': the registered hooks and git config overrides with their states, and the
-#             hook samples; as text, the list.
-# Returns   : The result: registry, hooks, local, local_disabled, samples; a refusal for an argument.
+# Purpose   : 'aapp hooks list': the hooks registered on this machine with their states, and the hook
+#             samples; as text, the list.
+# Returns   : The result: registry, hooks, local_disabled, samples; a refusal for an argument or a
+#             registry that cannot be read.
 sub run
 {
     my ( $class, @args ) = @_;
@@ -25,7 +26,10 @@ sub run
     if ( $rc != RETURN_OK ) {
         return AAPP::Runner::refusal($parsed);
     }
-    my $data = AAPP::Hook::hook_list();
+    my ( $l_rc, $data ) = AAPP::Hook::hook_list();
+    if ( $l_rc != RETURN_OK ) {
+        return AAPP::Runner::refusal($data);
+    }
     return { rc => RETURN_OK, message => '', data => $data, view => [ AAPP::Runner::Hooks::list_view($data) ] };
 }
 

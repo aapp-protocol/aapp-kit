@@ -66,14 +66,15 @@ chmod +x .agents/hooks/compliance-gate.sh
 ```
 
 ### 2. Register the Gate for `pre-freeze` and `pre-done`
-Register the script in `.agents/skills/aapp-hooks/registry.tsv` (or local git config):
+Register the script (with a machine install: `sudo /usr/local/bin/aapp hooks add …`):
 ```bash
-# Register as pre-freeze gate with 20 second timeout
-aapp hooks hash .agents/hooks/compliance-gate.sh event pre-freeze timeout 20 mode gate >> .agents/skills/aapp-hooks/registry.tsv
+# As a pre-freeze gate with a timeout of 20 seconds
+aapp hooks add .agents/hooks/compliance-gate.sh event pre-freeze timeout 20
 
-# Register as pre-done gate with 30 second timeout
-aapp hooks hash .agents/hooks/compliance-gate.sh event pre-done timeout 30 mode gate >> .agents/skills/aapp-hooks/registry.tsv
+# As a pre-done gate with a timeout of 30 seconds
+aapp hooks add .agents/hooks/compliance-gate.sh event pre-done timeout 30
 ```
+It commits the script and its line in `.agents/hooks/registry.tsv`; after `aapp push`, each teammate registers it with `aapp hooks add` alone. After a change of the script, run the lines again.
 
 ### 3. Test Veto and Pass Behaviors
 Execute a dry run:
@@ -90,7 +91,7 @@ The gate gets `"dry_run": true` and `AAPP_DRY_RUN=1`; a check that only reads ru
   - `1`: Fatal Veto (aborts immediately in `gate` mode).
   - `2`: Non-fatal Advisory Warning (logs message and continues).
   - `124`: Watchdog timeout reached (treated as hard failure in `gate` mode).
-- **Anti-Circumvention**: The hook registry in `.agents/skills/aapp-hooks/registry.tsv` is protected by Layer 1 write-guard. Autonomous AI agents cannot disable gates or alter expected SHA256 hashes during plan implementation.
+- **Anti-Circumvention**: The registry that runs hooks lies outside the project, and the write guard refuses the edit tools there. A changed gate does not run, and the step is refused, until it is registered again. With a machine install that takes `sudo`; with an install in your home an agent's shell command could do it ([Security & Threat Model](../../concepts/04-security-and-threat-model.md#the-hook-registry)).
 
 ## 🔗 Related References
 - 📖 [Technical Manual: Pre-Mutation Quality Gates](../../../MANUAL.md#pre-mutation-quality-gates--return-code-contract)

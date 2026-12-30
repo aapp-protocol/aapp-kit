@@ -2567,7 +2567,7 @@ sub hookless
 
 # Usage     : my $path = $self->register_hook($event, $body, $mode)
 # Purpose   : Writes a shell handler (a /bin/sh script of $body) under .git and makes it the project's
-#             only registered hook, for $event in $mode (default gate), unpinned, 30 seconds.
+#             only registered hook, for $event in $mode (default gate), 30 seconds.
 # Returns   : The handler's path.
 sub register_hook
 {
@@ -2576,9 +2576,59 @@ sub register_hook
     my $path   = "$common/hook-$event.sh";
     write_text( $path, "#!/bin/sh\n$body\n" );
     chmod( 0755, $path ) or die where() . ": cannot chmod $path: $!\n";
-    File::Path::make_path('.agents/skills/aapp-hooks');
-    write_text( '.agents/skills/aapp-hooks/registry.tsv', "$event\t$path\t\t30\t" . ( $mode // 'gate' ) . "\n" );
+    write_registry( registry_line( $event, $path, 30, $mode // 'gate' ) );
     return $path;
+}
+
+# Usage     : my $line = registry_line($event, $path, $timeout, $mode [, @more])
+# Purpose   : A registry line of a script, its hash taken from the file now; a relative path is read from
+#             the current directory.
+# Returns   : The line, with its newline.
+sub registry_line
+{
+    my ( $event, $path, $timeout, $mode, @more ) = @_;
+    require AAPP::HookDispatcher;
+    my $hash = AAPP::HookDispatcher::compute_file_sha256($path) // die where() . ": registry_line: cannot read $path\n";
+    return join( "\t", $event, $path, "sha256:$hash", $timeout, $mode, @more ) . "\n";
+}
+
+# Usage     : my $file = registry_place([$dir])
+# Purpose   : The sandbox machine's hook registry of the repository at $dir (default the current one), as
+#             AAPP::Hook::registry_file gives it there.
+# Returns   : The path; dies outside a repository.
+sub registry_place
+{
+    my ($dir) = @_;
+    require AAPP::Hook;
+    my $back = Cwd::getcwd();
+    chdir( $dir // '.' ) or die where() . ": registry_place: cannot enter $dir: $!\n";
+    local %ENV = %ENV;
+    delete @ENV{qw(REPO_ROOT AAPP_REPO_ROOT)};
+    local %AAPP::Paths::paths = ();    # the repository at $dir, as a run there would see it
+    my $file = AAPP::Hook::registry_file();
+    chdir($back) or die where() . ": registry_place: cannot return to $back: $!\n";
+    return $file // die where() . ": registry_place: no repository at " . ( $dir // '.' ) . "\n";
+}
+
+# Usage     : my $text = registry_text([$dir])
+# Purpose   : What the sandbox machine's hook registry of a repository holds, to put it back later.
+# Returns   : The text; '' without a registry.
+sub registry_text
+{
+    my $file = registry_place(@_);
+    return -f $file ? read_text($file) : '';
+}
+
+# Usage     : my $file = write_registry($text [, $dir])
+# Purpose   : Makes $text the sandbox machine's hook registry of a repository; '' leaves no hook.
+# Returns   : The file's path.
+sub write_registry
+{
+    my ( $text, $dir ) = @_;
+    my $file = registry_place($dir);
+    File::Path::make_path( File::Basename::dirname($file) );
+    write_text( $file, $text );
+    return $file;
 }
 
 # Usage     : $self->fake_signer([$dir])

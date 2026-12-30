@@ -413,36 +413,16 @@ sub _chk_hook_wiring
 
 sub _chk_gate_test
 {
-    my ($root) = @_;
-    my $reg = "$root/.agents/skills/aapp-hooks/registry.tsv";
-    if ( -f $reg ) {
-        open my $fh, '<:encoding(UTF-8)', $reg or return 0;
-        while ( my $line = <$fh> ) {
-            if ( $line =~ /^pre-done[ \t]/ ) {
-                close $fh;
-                return 1;
-            }
-        }
-        close $fh;
-    }
-    return 0;
+    require AAPP::Hook;
+    my ( $rc, $hooks ) = AAPP::Hook::registered_hooks('pre-done');
+    return $rc == RETURN_OK && @{$hooks} ? 1 : 0;
 }
 
 sub _chk_event_log
 {
-    my ($root) = @_;
-    my $reg = "$root/.agents/skills/aapp-hooks/registry.tsv";
-    if ( -f $reg ) {
-        open my $fh, '<:encoding(UTF-8)', $reg or return 0;
-        while ( my $line = <$fh> ) {
-            if ( $line =~ /^[a-zA-Z0-9_-]+[ \t]+.*[ \t]+(?:notify|observer)/ ) {
-                close $fh;
-                return 1;
-            }
-        }
-        close $fh;
-    }
-    return ( grep { AAPP::Config::git_get_all($_) } AAPP::Config::keys_with_prefix('aapp.hook.') ) ? 1 : 0;
+    require AAPP::Hook;
+    my ( $rc, $hooks ) = AAPP::Hook::registered_hooks();
+    return $rc == RETURN_OK && ( grep { $_->{mode} ne 'gate' } @{$hooks} ) ? 1 : 0;
 }
 
 sub _trig_mono_nx
@@ -547,10 +527,10 @@ our @RULES = (
       "Call `.githooks/aapp-pre-commit` from your pre-commit hook." ],
     [ 'GATE-TEST', '🛡️ Hooks & Gates', 'docs/reference/04-plugin-and-hook-engine.md',
       \&_trig_always, \&_chk_gate_test,
-      "Register a pre-done test gate from examples/hooks/test-gate.sh.sample with aapp hooks hash; tick it when you do not want one." ],
+      "Register a pre-done test gate from examples/hooks/test-gate.sh.sample with aapp hooks add; tick it when you do not want one." ],
     [ 'EVENT-LOG', '🛡️ Hooks & Gates', 'docs/reference/09-event-telemetry.md',
       \&_trig_always, \&_chk_event_log,
-      "Register an observer event logger hook from examples/hooks/event-logger.sample with aapp hooks hash; tick it when you do not want one." ],
+      "Register an observer event logger hook from examples/hooks/event-logger.sample with aapp hooks add; tick it when you do not want one." ],
 
     # 🛠️ Build Tools
     [ 'MONO-NX', '🛠️ Build Tools', 'docs/concepts/01-worktree-architecture.md',

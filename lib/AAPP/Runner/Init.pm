@@ -747,8 +747,9 @@ sub _seed_settings
 {
     my ($c) = @_;
     my ($first_remote) = AAPP::Config::remotes();
-    my $registry = '.agents/skills/aapp-hooks/registry.tsv';
-    my $on_sync  = -f $registry && ( read_file($registry) // '' ) =~ /^[ \t]*on-sync(?:[ \t]|$)/m;
+    require AAPP::Hook;
+    my ( $h_rc, $hooks ) = AAPP::Hook::registered_hooks('on-sync');
+    my $on_sync = $h_rc == RETURN_OK && @{$hooks};
     my @seeds = (
         [ 'aapp.aiAttribution',       DEFAULT_AI_ATTRIBUTION ],
         [ 'aapp.aiCredits',           DEFAULT_AI_CREDITS ],
@@ -945,21 +946,14 @@ sub _load_settings
 
 # Usage     : _sync_skills($c)
 # Purpose   : Links the kit's skills into .agents/skills/, and each from .claude/skills/ (a copy where
-#             links do not work). The hook registry is seeded when absent; retired skills and the old
-#             hooks skill file are removed.
+#             links do not work). Retired skills are removed.
 # Returns   : 1, or 0 after _fail.
 sub _sync_skills
 {
     my ($c) = @_;
-    File::Path::make_path( '.agents/skills/aapp-hooks', '.claude/skills' );
+    File::Path::make_path( '.agents/skills', '.claude/skills' );
     foreach my $retired (@RETIRED_SKILLS) {
         _remove($_) foreach ( ".agents/skills/$retired", ".claude/skills/$retired" );
-    }
-    _remove('.agents/skills/aapp-hooks/SKILL.md');
-    _remove('.claude/skills/aapp-hooks');
-    my ( $seed, $registry ) = map {"$_/skills/aapp-hooks/registry.tsv"} $c->{templates}, '.agents';
-    if ( !-f $registry && -f $seed ) {
-        _copy( $seed, $registry ) or return 0;
     }
     foreach my $link ( grep { index( $_->{path}, '.agents/' ) == 0 } @{ $c->{links} } ) {
         my $name = File::Basename::basename( $link->{path} );

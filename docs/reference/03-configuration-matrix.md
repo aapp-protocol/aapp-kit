@@ -298,18 +298,13 @@ Paths, multi-valued · default none · read by the write guard, `aapp companion`
 
 Background: [04. Plugin & Hook Engine](04-plugin-and-hook-engine.md).
 
-### `aapp.hook.<event>`
-Command, multi-valued · default none · read by every verb that fires `<event>` · allowed in system and user files
-- A local handler for a lifecycle event (`git config --add aapp.hook.post-done "<command>"`). Local handlers run in `notify` mode: they observe and can never refuse a step; only handlers in the committed `registry.tsv` can gate.
+Hooks are not settings: they are registered with `aapp hooks add`, each with its timeout ([04 §2](04-plugin-and-hook-engine.md#2-the-two-hook-registries)).
 
 ### `aapp.allowLocalHooks`
-Boolean · default `true` · read by the hook dispatcher, `aapp hooks list`
-- `true`: `aapp.hook.<event>` handlers run.
-- `false`: they are ignored (CI confinement), and `aapp hooks list` says so.
-
-### `aapp.hookTimeout`
-Seconds · default `10` · read by the hook dispatcher
-- How long a local `aapp.hook.<event>` handler may run.
+Boolean · default `true` · read by the hook dispatcher, `aapp hooks list`, `aapp hooks add` · allowed in system and user files
+- `true`: the hooks a person registered for themselves (`aapp hooks add … local`) run.
+- `false`: they stay registered and do not run, `aapp hooks list` says so, and `hooks add … local` is refused. The team's hooks are not affected.
+- With a machine install only the system `main.conf` sets it.
 
 ### `aapp.pluginTimeout`
 Seconds · default `10` · read by the plugin runner
