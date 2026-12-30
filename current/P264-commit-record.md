@@ -188,7 +188,7 @@ Shares files with P-265 and P-268: not in development at the same time.
 - [ ] `templates/` -> the hook wrappers and engines stay as they are.
 
 ### Amendments
-- **R1** 2026-12-30 · P-264 · `t/actions/E6.pm` · its fixtures commit with --no-verify and then run done, which refuses a commit without a record — approved (Lorand Veres)
+- **R1** 2026-12-30 · P-264 · `t/actions/E6.pm` · its fixtures commit with --no-verify and then run done, which refuses a commit without a record — committed
 - **R2** 2026-12-30 · P-264 · `t/core/worktree_hooks.t` · A578 adopts a commit of a file outside the plan, which adopt refuses — approved (Lorand Veres)
 
 ---
