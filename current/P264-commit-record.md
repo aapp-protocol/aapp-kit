@@ -187,6 +187,9 @@ Shares files with P-265 and P-268: not in development at the same time.
 - [ ] `lib/AAPP/Git.pm` -> the git layer learns nothing of the record.
 - [ ] `templates/` -> the hook wrappers and engines stay as they are.
 
+### Amendments
+- **R1** 2026-12-30 · P-264 · `t/actions/E6.pm` · its fixtures commit with --no-verify and then run done, which refuses a commit without a record — pending
+
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
