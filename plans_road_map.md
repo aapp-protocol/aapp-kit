@@ -11,7 +11,6 @@
 ## 📋 Queued
 ### 🔺 Top
 ### Normal
-- `P-263` Kit File Integrity (queued 2026-12-29)
 - `P-264` Commit Record (queued 2026-12-29)
 - `P-265` Hook Registry (queued 2026-12-29)
 ### Low
