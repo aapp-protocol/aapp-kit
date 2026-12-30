@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use File::Basename ();
+use AAPP::CommitRecord ();
 use AAPP::Config ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
 use AAPP::Doc::Head ();
@@ -452,6 +453,8 @@ sub _land_locked
     if ( AAPP::Plan::hook( 'pre-done', $data ) != RETURN_OK ) {
         return ( RETURN_FAIL, "[Land] pre-done hook vetoed landing of $m->{label}." );
     }
+    my ( undef, $made ) = AAPP::Git::History::revs("$ref..$br");
+    my @unchecked = AAPP::CommitRecord::missing( @{$made} );
     my ( $s_rc, $old ) = squash( $m, $mp, $wt, $br, $ref, $subject, $entry );
     if ( $s_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $old );
@@ -466,6 +469,12 @@ sub _land_locked
                 . ( $back != RETURN_OK ? "\n   $m->{branch} could not be put back to $old." : '' ) );
     }
     my ( undef, $sha ) = AAPP::Git::Refs::short($fb);
+    if (@unchecked) {
+        AAPP::Logger::print_msg( RETURN_WARN, "$m->{label} lands with commits that did not pass the kit's checks: " . join( ', ', map { substr( $_, 0, 7 ) } @unchecked )
+                . "; its commit on $fb ($sha) gets no record.", 1 );
+    } elsif ( defined $old ) {
+        AAPP::CommitRecord::record_step( ( AAPP::Git::Refs::rev("refs/heads/$fb") )[1] );
+    }
     drop_worktree( $wt, $br );
     AAPP::Logger::print_msg( RETURN_OK, "$m->{label} landed on $fb ($sha).", 1 );
     return ( RETURN_OK, $sha );

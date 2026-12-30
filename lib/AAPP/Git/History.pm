@@ -11,7 +11,7 @@ use AAPP::Git ();
 
 # Log, ancestry and notes. Contract: lib/docs/core/git.md.
 
-our @EXPORT_OK = qw(merge_base is_ancestor notes_add notes_show notes_copy notes_merge show_many missing_commits commit_paths commit_object message
+our @EXPORT_OK = qw(merge_base is_ancestor notes_add notes_show notes_copy notes_merge show_many missing_commits commit_paths own_paths commit_object message
     log_lines count ahead_behind revs same_tree parse_trailers add_trailers);
 
 # Usage     : my ($rc, $sha) = merge_base('develop', 'plan/P160-git', \%opt)
@@ -101,14 +101,15 @@ sub ahead_behind
     return $code == 0 && $out =~ /(\d+)\s+(\d+)/ ? ( RETURN_OK, [ $1 + 0, $2 + 0 ] ) : ( RETURN_FAIL, [ 0, 0 ] );
 }
 
-# Usage     : my ($rc, $shas) = revs('develop..plan/P160-git', \%opt)
-# Purpose   : The commits of a range, oldest first.
+# Usage     : my ($rc, $shas) = revs('develop..plan/P160-git', { not => ['main'], dir => $wt })
+# Purpose   : The commits of a range, oldest first; 'not' leaves out what those commits hold.
 # Returns   : ($rc, array ref of full commit ids).
 sub revs
 {
     AAPP::Git::list_only();
     my ( $range, $opt ) = @_;
-    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'rev-list', '--reverse', $range, '--' );
+    my @not = @{ $opt->{not} // [] };
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'rev-list', '--reverse', $range, ( @not ? ( '--not', @not ) : () ), '--' );
     return $code == 0 ? ( RETURN_OK, [ grep { $_ ne '' } split( /\n/, $out ) ] ) : ( RETURN_FAIL, [] );
 }
 
@@ -261,6 +262,18 @@ sub commit_paths
     my ( $rev, $opt ) = @_;
     my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'log', '-1', '--no-renames', '--name-only', '-z', '--format=', $rev, '--' );
     return $code == 0 ? ( RETURN_OK, [ grep { $_ ne '' && $_ ne "\n" } map { s/\A\n//r } split( /\0/, $out ) ] ) : ( RETURN_FAIL, [] );
+}
+
+# Usage     : my ($rc, $paths) = own_paths('HEAD', \%opt)
+# Purpose   : The paths a commit changes itself: of a merge, those that differ from every parent; what it
+#             brought in is not named. A rename counts as its old and its new path.
+# Returns   : ($rc, array ref of paths); RETURN_FAIL and [] for a missing commit.
+sub own_paths
+{
+    AAPP::Git::list_only();
+    my ( $rev, $opt ) = @_;
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'diff-tree', '--cc', '--root', '-r', '--no-commit-id', '--no-renames', '--name-only', '-z', $rev, '--' );
+    return $code == 0 ? ( RETURN_OK, [ grep { $_ ne '' } split( /\0/, $out ) ] ) : ( RETURN_FAIL, [] );
 }
 
 # Usage     : my ($rc, $text) = commit_object('HEAD', \%opt)

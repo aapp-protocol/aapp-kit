@@ -12,7 +12,7 @@ use AAPP::Git ();
 # The work tree and the index: file states, staging and commits. Contract: lib/docs/core/git.md.
 
 our @EXPORT_OK = qw(status staged_paths changed_paths changed_lines diff_text diff_paths hash_file has_changes has_staged is_tracked is_ignored stage unstage
-    untrack restore_head commit commit_tree);
+    untrack restore_head commit commit_tree write_tree);
 
 # What 'untracked' may ask of git status.
 my %UNTRACKED = ( all => 'all', normal => 'normal', no => 'no', 0 => 'no' );
@@ -234,6 +234,17 @@ sub diff_paths
     my ( $from, $to, $opt ) = @_;
     my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'diff', '--name-only', '-z', $from, $to, '--' );
     return $code == 0 ? ( RETURN_OK, [ nul_list($out) ] ) : ( RETURN_FAIL, [] );
+}
+
+# Usage     : my ($rc, $sha) = write_tree(\%opt)
+# Purpose   : The tree object of the index as it is; in a hook, of the index git commits.
+# Returns   : ($rc, string); RETURN_FAIL and '' for an index with unmerged files.
+sub write_tree
+{
+    AAPP::Git::list_only();
+    my ($opt) = @_;
+    my ( $code, $out ) = AAPP::Git::run_git( { dir => $opt->{dir} }, 'write-tree' );
+    return $code == 0 ? ( RETURN_OK, $out =~ s/\s+\z//r ) : ( RETURN_FAIL, '' );
 }
 
 # Usage     : my ($rc, $sha) = commit_tree("$tip^{tree}", [$base], $message, { sign => 1, dir => $wt })

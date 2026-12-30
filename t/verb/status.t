@@ -690,6 +690,31 @@ sub test_status_warns_unsigned_local
     return 1;
 }
 
+sub test_status_names_unrecorded
+{
+    my ($self) = @_;
+    $self->fresh_repo('status-unrecorded');
+    my %sha;
+    foreach my $case ( [ 'P-31', '⚡ In Development' ], [ 'P-32', '🏁 Implemented' ], [ 'P-33', '🔷 Frozen' ] ) {
+        my ( $id, $status ) = @{$case};
+        $sha{$id} = $self->commit_in( '.', "$id.txt", "text\n", "feat: $id" );
+        AAPP::Tests::plan_write( '.plans/current/' . ( $id =~ s/-//r ) . '-demo.md',
+            AAPP::Tests::plan_fixture( "Plan $id: Demo", [ 'Plan ID' => $id, Status => $status, Base => 'none', Commits => '`' . substr( $sha{$id}, 0, 8 ) . '`' ] ) );
+    }
+    $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: plans' );
+    $self->true_or_die( index( $self->verb_call('status')->{out}, 'did not pass' ) < 0, 'without a record: no line' );
+    AAPP::Tests::write_text( '.git/aapp-commits', "started 1000000000\n" );
+    my $r = $self->verb_call('status');
+    my ( $dev, $implemented ) = map { substr( $sha{$_}, 0, 7 ) } 'P-31', 'P-32';
+    $self->eq_or_die( $r->{exit}, 0, 'the briefing runs' );
+    $self->match_or_die( flat( $r->{out} ), qr/Commits that did not pass the kit's checks: P-31 \($dev\); P-32 \($implemented\)\. 'aapp done' refuses them; check and record them: aapp commit adopt <sha>\.\.\. plan <id>/,
+        'one line for both, none for the frozen plan' );
+    AAPP::Tests::write_text( '.git/aapp-commits', join( '', map {"$_\n"} 'started 1000000000', values %sha ) );
+    $self->true_or_die( index( $self->verb_call('status')->{out}, 'did not pass' ) < 0, 'recorded: no line' );
+    return 1;
+}
+
 sub test_status_names_wrong_links
 {
     my ($self) = @_;

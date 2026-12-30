@@ -101,6 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - slim the test suites to verb behaviour and core wrappers, fold `#nnn` regressions into behaviour tests, and add `lib/docs/core/` contracts (P-113) (`P-113`)
 
 ### Added
+- the kit records the hash of every commit that passed its checks; `aapp done` checks the plan's hashes and the landing hash, so a commit made with `--no-verify` or other hooks is found (`P-264`)
 - `sudo aapp install` puts the kit in a system folder owned by an `aapp` user, with one log in `/var/log/aapp/`; projects link to the kit's hooks and skills instead of holding copies (`P-263`)
 - `aapp.issueAutoClose` (default `false`), which tells an unattended runner whether it may close a reviewed issue fix itself (`P-258`)
 - `aapp.requireGpgSigning` refuses commits that would not be signed and reports unsigned ones (`P-148`)

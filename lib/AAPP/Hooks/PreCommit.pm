@@ -14,6 +14,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL RETURN_NOT
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Amend ();
+use AAPP::CommitRecord ();
 use AAPP::Doc::Head ();
 use AAPP::Doc::Plan ();
 use AAPP::Doc::Group ();
@@ -311,7 +312,8 @@ sub decide_boundary
 }
 
 # Usage     : my $rc = AAPP::Hooks::PreCommit->run()
-# Purpose   : Authoritative pre-commit hook enforcing blast radius, circuit breakers, and commit rules.
+# Purpose   : Authoritative pre-commit hook enforcing blast radius, circuit breakers, and commit rules; a
+#             commit that passes them is marked for its record (AAPP::CommitRecord), a skipped check is not.
 # Returns   : 0 on success; non-zero exit code on refusal or failure.
 sub run
 {
@@ -320,6 +322,17 @@ sub run
     binmode( STDERR, ':utf8' );
     AAPP::Logger::hook_start('pre-commit');
     AAPP::Signals::install();
+    AAPP::CommitRecord::mark_clear();
+    my $rc = _checks();
+    AAPP::CommitRecord::mark_checked() if $rc == 0 && ( $ENV{SKIP_BLAST_RADIUS} // '0' ) ne '1';
+    return $rc;
+}
+
+# Usage     : my $rc = _checks()
+# Purpose   : The checks of run, in their order; the first that fails refuses the commit.
+# Returns   : 0 when all pass; else the hook's exit code.
+sub _checks
+{
 
     # 0. Pre-Flight: Runtime Reachability
     my $system_bin = AAPP::Paths::system_bin_dir();

@@ -110,6 +110,23 @@ With `git config aapp.planWorktrees on`, `aapp start` (and `freeze-start`) creat
 - **Detached Session**: Runs an optional session command (`aapp.planSession`, e.g. `tmux new-window -c {path} claude`) without blocking the CLI.
 - **Fail-Closed Isolation**: Symlinks `.githooks`, `.agents`, and `.plans` into the worktree; refuses startup if links fail.
 
+## The Commit Record
+
+Git keeps no trace of a commit made with `--no-verify`. The kit keeps the other side: `.git/aapp-commits` holds the hash of every code commit that passed its checks in this clone, one file for all worktrees.
+
+| Git runs | The kit |
+| :--- | :--- |
+| `pre-commit`, `commit-msg` | check the commit and leave a mark with the tree they passed |
+| `post-commit` | records the commit when its tree is the marked one; if not, prints `aapp commit adopt <sha>` |
+| `post-rewrite` (a rebase) | records a new commit when the commits it was made of were recorded and it changes no other file |
+
+- **Recorded:** a normal commit, an amend, a cherry-pick committed after a conflict, a rebase, and the commits the kit makes itself (the squash, its merges, the landing of a fix).
+- **Not recorded:** `--no-verify`, `SKIP_BLAST_RADIUS=1`, a cherry-pick or revert without a conflict (Git runs no `pre-commit` for them), a commit made while `core.hooksPath` led elsewhere.
+- **What it does:** `aapp done` refuses a plan or group with such a commit, `aapp status` names it, `aapp issue close` warns. `aapp commit adopt <sha>… [ plan <id> ]` checks the commit against the plan's Target Files and records it.
+- **It belongs to one clone** and is never pushed. A commit pulled from another clone onto a plan's branch has no record here: adopt it. Other people's commits on the parent branch are not asked for.
+- **It starts with the first commit** made after the kit is in place; everything older counts as recorded. Deleting the file starts it anew.
+- `.plans`, `.agents` and `.githooks` are not recorded.
+
 **Settings on this page:** [Attribution & Notes](03-configuration-matrix.md#attribution--notes) · [Plans & Worktrees](03-configuration-matrix.md#plans--worktrees) · [Branches, Remote & Sync](03-configuration-matrix.md#branches-remote--sync)
 
 ## 🧭 Continuous Navigation

@@ -34,7 +34,7 @@ Every refusal comes before any change (exit 1):
 - `merge`: a group neither in development nor implemented, a `parent` group, the feature branch or parent missing, the feature branch checked out elsewhere (naming the `git switch` there), uncommitted changes in `.workspace/P<n>` -> nothing changed; a conflict -> the merge stays in `.workspace/P<n>`, the files named with the next steps; a run while files are still unmerged, or staged with conflict markers left (P-266) -> names them
 - `refresh`: before start -> names `aapp plan commit`; a checkout not bound to the group; the ledger lock held; an uncommitted change outside the entries stale in the committed plan -> its place named, nothing written
 - `refresh`, waiting (exit 1, nothing committed, the merged texts left in the group plan): conflict markers; a section gone from the file, or a `new` one there now; an unreachable base commit; a changed section of a `### Remove` line -> each named with what to do. Deleting an entry's base line settles it by hand, deleting the entry drops it
-- `done`: an open refresh line or a stale section -> names `aapp group refresh <gid>`; uncommitted changes of `.agents/CODEMAP.md`
+- `done`: an open refresh line or a stale section -> names `aapp group refresh <gid>`; uncommitted changes of `.agents/CODEMAP.md`; a commit on the feature branch that did not pass the kit's checks (`AAPP::CommitRecord`) -> named with `aapp commit adopt <sha>... plan <gid>`, which checks it against the members' Target Files
 - a vetoing `pre-group` handler (the words without events of their own)
 
 ## Effects (happy path)
@@ -132,6 +132,7 @@ Run: `aapp test verb group`
 - `t/verb/group.t::test_done_failed_leaves_no_refresh_line` -> a `done` refused by its `pre-done` gate writes no line into another group (P-175)
 - `t/verb/group.t::test_done_refused_while_refresh_open` -> a group's `done` refuses while it has an open `U<n>` line or a stale section, naming `aapp group refresh <gid>` (P-175)
 - `t/verb/group.t::test_done_refused_on_uncommitted_codemap` -> uncommitted changes of `.agents/CODEMAP.md` refuse the `done`, nothing landed (P-175)
+- `t/verb/group.t::test_group_done_refuses_unrecorded` -> a feature branch, alone or in a worktree, with a commit without a record: `done` refuses, naming it; after the `adopt` command named it passes
 - `t/verb/group.t::test_done_codemap_nothing_to_commit` -> a CODEMAP removal already gone lands without a commit and without an error (P-175)
 - `t/verb/group.t::test_refresh_clean_merge` -> with the kit's hooks installed, `group refresh` merges a cleanly changed section, writes its new base line and Decisions line and closes the `U<n>` line, in one plans commit (P-175)
 - `t/verb/group.t::test_refresh_without_line` -> a stale section no landing announced is refreshed the same way, its Decisions line naming the branch and commit (P-175)

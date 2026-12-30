@@ -27,6 +27,7 @@ use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT
     DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
     DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN);
 use AAPP::Cache  ();
+use AAPP::CommitRecord ();
 use AAPP::JSON   ();
 use AAPP::Logger ();
 use AAPP::Paths  ();
@@ -3474,6 +3475,7 @@ sub sq_run
                 . ( $why ne '' ? "\n   git: $why" : '' ) );
     }
     $sq->{new} = short_sha($new);
+    AAPP::CommitRecord::record_step($new);
     carry_notes( $sq->{old}, $sq->{base}, $new );
     AAPP::Logger::print_msg( RETURN_OK, "[Squash] $sq->{br} is one commit now ($sq->{new}, on " . short_sha( $sq->{base} ) . ').', 1 );
     return ( RETURN_OK, '' );
@@ -3539,8 +3541,9 @@ sub sq_correct_records
 }
 
 # Usage     : my ( $rc, $message ) = ig_land_ref($ig)
-# Purpose   : Fast-forwards the parent to the plan branch as a compare-and-swap: in the checkout that
-#             holds it, else on the ref alone; a parent that moved meanwhile is refused.
+# Purpose   : Fast-forwards the parent to the plan branch as a compare-and-swap, in its checkout or on the
+#             ref alone; a parent that moved meanwhile is refused, and one that did not land what was
+#             checked (_landing_check) is put back.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
 sub ig_land_ref
 {
@@ -3559,8 +3562,65 @@ sub ig_land_ref
     } elsif ( ( AAPP::Git::Refs::update_ref( "refs/heads/$t", $new, { old => $ig->{parent_old} } ) )[0] != RETURN_OK ) {
         return ( RETURN_FAIL, $moved );
     }
+    my ( $c_rc, $c_why ) = _landing_check( $ig, $new );
+    if ( $c_rc != RETURN_OK ) {
+        ig_rollback_ref($ig);
+        return ( RETURN_FAIL, $c_why );
+    }
     $ig->{already} = 1;
     return ( RETURN_OK, '' );
+}
+
+# Usage     : my ( $rc, $message ) = _landing_check($ig, $landed)
+# Purpose   : What landed is what 'done' checked ($ig->{tip}): that commit itself, or one commit of its
+#             tree on the parent's old tip; the parent branch is at it, and it has its record.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message).
+sub _landing_check
+{
+    my ( $ig, $landed ) = @_;
+    my ( $t, $tip ) = @{$ig}{qw(target_br tip)};
+    my $refused = "[Integrate] The landing on '$t' is refused and undone:";
+    if ( ( full_sha("refs/heads/$t") // '' ) ne $landed ) {
+        return ( RETURN_FAIL, "$refused the branch is not at " . substr( $landed, 0, 7 ) . '.' );
+    }
+    if ( $landed ne ( $tip // '' ) ) {
+        my ( $o_rc, $object ) = AAPP::Git::History::commit_object($landed);
+        my ($tree)  = $object =~ /^tree (\S+)$/m;
+        my @parents = ( $object =~ s/\n\n.*//sr ) =~ /^parent (\S+)$/mg;
+        my $checked = defined $tip ? full_sha("$tip^{tree}") : undef;
+        if ( $o_rc != RETURN_OK || !defined $checked || $tree ne $checked || "@parents" ne $ig->{parent_old} ) {
+            return ( RETURN_FAIL, "$refused " . substr( $landed, 0, 7 ) . ' is not the change that was checked' . ( defined $tip ? ' (' . substr( $tip, 0, 7 ) . ')' : '' ) . '.' );
+        }
+    }
+    my ( $a_rc, $a_why ) = AAPP::CommitRecord::add($landed);
+    if ( $a_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, "$refused $a_why" );
+    }
+    return ( RETURN_OK, '' );
+}
+
+# Usage     : my @hashes = unrecorded_commits($plan_file, $target)
+# Purpose   : A plan's commits without a record (AAPP::CommitRecord): those its Commits value lists, and
+#             those on its own branch (a group's: its feature branch) that neither its base nor the
+#             branch it lands on holds.
+# Returns   : Full hashes, a listed one git does not know as it is written; empty without a record.
+sub unrecorded_commits
+{
+    my ( $pf, $target ) = @_;
+    my $doc     = AAPP::Doc::Head->plan_doc($pf);
+    my @commits = $doc->commits();
+    my $br      = ( worktree_abs($pf) )[1] // $doc->header('Feature Branch') // '';
+    my ( $base, $parent ) = $doc->base();
+    my @held = map {"refs/heads/$_"} grep { defined && $_ ne '' && $_ ne $br && _ref_exists("refs/heads/$_") } ( $parent, $target );
+    push @held, $base if defined $base && defined full_sha("$base^{commit}");
+    if ( $br ne '' && @held && _ref_exists("refs/heads/$br") ) {
+        my ( $rc, $own ) = AAPP::Git::History::revs( "refs/heads/$br", { not => \@held } );
+        if ( $rc != RETURN_OK ) {
+            die "System: git cannot list the commits of $br: " . AAPP::Git::last_error() . "\n";
+        }
+        push @commits, @{$own};
+    }
+    return AAPP::CommitRecord::missing(@commits);
 }
 
 # Usage     : ig_rollback_ref($ig)
@@ -4021,11 +4081,18 @@ sub _aborted_drop
 
 # Usage     : my ( $rc, $conflicts ) = _merge_in($worktree, $ref, { keep => 1 })
 # Purpose   : Merges a ref in a worktree, no hooks, no editor; a conflict is aborted, or kept with 'keep'.
+#             The merge commit gets its record; a merge that only moved the branch forward made none.
 # Returns   : (RETURN_OK, []), or (RETURN_FAIL, the conflicting paths).
 sub _merge_in
 {
     my ( $wt, $ref, $opt ) = @_;
-    return AAPP::Git::Tree::merge( $ref, { hooks => 0, dir => $wt, keep => $opt->{keep} } );
+    my $before = full_sha( 'HEAD', $wt ) // '';
+    my ( $rc, $conflicts ) = AAPP::Git::Tree::merge( $ref, { hooks => 0, dir => $wt, keep => $opt->{keep} } );
+    if ( $rc == RETURN_OK ) {
+        my $head = full_sha( 'HEAD', $wt ) // '';
+        AAPP::CommitRecord::record_step($head) if $head ne $before && $head ne ( full_sha("$ref^{commit}") // '' );
+    }
+    return ( $rc, $conflicts );
 }
 
 1;

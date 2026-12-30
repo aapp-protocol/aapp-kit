@@ -1,11 +1,11 @@
-# commit [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>" | commit request <n> [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>" | commit amend [ msg "<msg>" ] [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ] | commit adopt <sha> [ <sha> ]... | commit record ( <sha> [ <sha> ]... | none )
+# commit [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>" | commit request <n> [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>" | commit amend [ msg "<msg>" ] [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ] | commit adopt <sha> [ <sha> ]... [ plan <id> ] | commit record ( <sha> [ <sha> ]... | none )
 
 ## Ingress
 - forms (P-211): a first argument `request`, `amend`, `adopt` or `record` runs that word's module (`AAPP::Runner::Commit::<Word>`); any other first argument is the commit of the staged change; a message equal to one of those words is that word. A bare `aapp commit` answers `aapp commit <word>: request, amend, adopt, record; see 'aapp help commit'`
     - `[ options ] "<msg>"`: commits the staged files in the current worktree, attributes the commit, and records its hash in the active plan; the message is the one text, last
     - `request <n> [ options ] "<msg>"` (P-130): the one commit of approved request R<n> of the active plan's ledger (its group plan's `## 📋 Amendments Ledger`, or its own `### Amendments` when in no group), made by its requester (the active plan); the staged files are R<n>'s file (and `CHANGELOG.md`, the requester's entry); the commit carries `Amendment: R<n>`. `with done` (the default): it stays on the requester's branch and lands with its `done`. `land-now` (set at approval): made in R<n>'s amendment mini plan (`.workspace/amend-P<ledger>-R<n>`, bound there), it lands at once on the parent. In a correction's mini plan (P-208) `<n>` is the correction C<n>. Takes no `changelog`
     - `amend [ msg "<msg>" ] [ options ]`: amends the last commit, its message kept unless `msg` gives one, and replaces its recorded hash in the active plan
-    - `adopt <sha> [ <sha> ]...`: records existing commit(s) in the active plan without a code commit (repair path)
+    - `adopt <sha> [ <sha> ]... [ plan <id> ]`: checks commits that did not pass the kit's checks against the plan's Target Files, records them (`AAPP::CommitRecord`), and lists them in the active plan; no code commit (repair path). With `plan <id>`: the check and the record only, for the plan named, whatever its status and wherever it is bound, archived too; no active plan is needed and its file stays as it is. It is the command a refused `done` names
     - `record ( <sha> [ <sha> ]... | none )`: replaces the active plan's `* **Commits:**` with the given hashes or `none` (post-rewrite repair path)
 - keywords, in any order before the message; the help writes them as `changelog`, `note`, then the attribution:
     - `changelog "<text>"` (issue fixes only, P-66): the fix's changelog entry, written into its mini plan's empty `Changelog: Fixed:` line at its first commit; what the fix changed, in one line
@@ -40,6 +40,8 @@
 - the plan commit waits for another command committing in `.plans` (the `.plans index lock`, up to `aapp.lockWait`), and retries up to 5 times while git's own `index.lock` exists; at either limit -> exit non-zero naming the `aapp commit adopt <sha>` repair command
 - `strict` mode without identity -> exit 1 during pre-flight before code commit
 - `adopt` or `record` with unknown or branchless SHA -> exit 1, active plan header untouched; `record none` with a hash -> exit 1
+- `adopt` of a commit without a record that changes a file outside the plan's Target Files and granted requests -> exit 1, `Outside the Target Files of <id>; nothing is recorded:` with each commit and file; none of the commits given is recorded or listed. Of a merge only the files it changes itself count. For a group every member's Target Files count
+- `adopt … plan <id>` of a plan neither in `current/` nor archived -> exit 3
 - `plan` mode, the plan's rendered changelog bullet exceeds `aapp.changelogMaxLen` -> exit 1 before committing
 - `plan` mode, `CHANGELOG.md` has no `## [Unreleased]` heading, or has unstaged edits -> exit 1 before committing
 - `plan` mode, the plan declares no `**Changelog:**` entry (or there is no `CHANGELOG.md`) -> no failure: a step line says so, `CHANGELOG.md` left to the author (P-48)
@@ -61,7 +63,9 @@
 - for `amend`:
     - old recorded SHA is replaced with new SHA in `* **Commits:**` header line
 - for `adopt`:
+    - the commits without a record are checked and recorded in `<common git dir>/aapp-commits`, those listed already too
     - existing SHAs not already in header are appended with their containing branch; a warning step says the commits did not pass through the helper
+    - with `plan <id>`: the record only; no plan file is written or committed
 - for `request <n>` (P-130):
     - the commit is not recorded in the requester's `* **Commits:**`; the requester's `CHANGELOG.md` entry is written as on its own commits; the pre-commit hook reads `AAPP_AMENDMENT` (`R<n>`)
     - `with done`: the commit stays on the requester's branch; R<n> becomes `committed` in one plans commit `plan(record): R<n> committed for <id>`; the requester's `done` closes it and records it in the requester, its owner (lib/docs/verbs/plan.md)
@@ -132,5 +136,7 @@ Run: `aapp test verb commit`
 - `t/verb/commit.t::test_request_number_then_message` -> `request <n>` before the message; a message before the number, the word `amendment` and `changelog` are refused before any write (P-211)
 - `t/verb/commit.t::test_amend_keeps_message` -> `amend` without `msg` keeps the amended commit's message (P-211)
 - `t/verb/commit.t::test_amend_msg_keyword` -> `amend msg "<msg>"` replaces it; a bare text is refused; `note` and the attribution are taken (P-211)
+- `t/verb/commit.t::test_adopt_checks_unrecorded` -> a commit inside the plan is adopted and recorded; one outside refuses, naming commit and file, and of several none is recorded or listed; a listed commit without a record is checked; a merge with a file of its own outside refuses, a clean one from the parent passes
+- `t/verb/commit.t::test_adopt_for_any_plan` -> `plan <id>` records for an implemented plan, one bound in another worktree, an archived one and a group, the plan's file unchanged; a file outside refuses; an unknown plan refuses
 - `t/verb/commit.t::test_adopt_one_or_more` -> one hash and several are recorded in order, `commits` in the document; none is refused (P-211)
 - `t/verb/commit.t::test_hints_name_message_last` -> a land retry without a waiting commit names `aapp commit request <n> "<msg>"`; a fix without an entry names `aapp commit changelog "<what the fix changed>" "<msg>"` (P-211)

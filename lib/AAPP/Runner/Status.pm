@@ -15,8 +15,10 @@ use AAPP::Doc::Head ();
 use AAPP::Implemented ();
 use AAPP::KitFiles ();
 use AAPP::Logger ();
+use AAPP::MiniPlan ();
 use AAPP::Paths ();
 use AAPP::Pause ();
+use AAPP::Plan ();
 use AAPP::Output ();
 use AAPP::Text ();
 use AAPP::State ();
@@ -168,6 +170,7 @@ sub run
         my ( $s_rc, $s_why ) = _collect_signing( $ctx, \@notices );
         return AAPP::Runner::refusal($s_why) if $s_rc != RETURN_OK;
         _collect_kit_links( \@notices );
+        _collect_unrecorded( $ctx, \@notices );
     }
 
     # Linked repositories (the full briefing and json)
@@ -282,6 +285,27 @@ sub _collect_kit_links
     if (@wrong) {
         push @{$notices}, { section => 'issues', place => 'after', level => 'warning', icon => '⚠️',
             text => "Kit files: " . join( '; ', @wrong ) . ". Run 'aapp init': it links them again, and prints the line to add to a hook setup of your own." };
+    }
+    return 1;
+}
+
+# Usage     : _collect_unrecorded($ctx, \@notices)
+# Purpose   : One warning naming the plans in development or implemented that have commits without a record
+#             of the kit's checks (plans section, before the board); 'done' refuses them.
+# Returns   : 1
+sub _collect_unrecorded
+{
+    my ( $ctx, $notices ) = @_;
+    my @plans;
+    foreach my $pf ( sort glob("\Q$ctx->{plans_dir}\E/current/*.md") ) {
+        next if File::Basename::basename($pf) =~ /^000-/ || AAPP::MiniPlan::is_mini( File::Basename::basename( $pf, '.md' ) );
+        next if !AAPP::Implemented::holds_targets( AAPP::Doc::Head->plan_doc($pf)->status_slug() // '' );
+        my @hashes = AAPP::Plan::unrecorded_commits($pf) or next;
+        push @plans, AAPP::Plan::id_of($pf) . ' (' . join( ', ', map { substr( $_, 0, 7 ) } @hashes ) . ')';
+    }
+    if (@plans) {
+        push @{$notices}, { section => 'plans', place => 'before', level => 'warning', icon => '⚠️',
+            text => "Commits that did not pass the kit's checks: " . join( '; ', @plans ) . ". 'aapp done' refuses them; check and record them: aapp commit adopt <sha>... plan <id>" };
     }
     return 1;
 }

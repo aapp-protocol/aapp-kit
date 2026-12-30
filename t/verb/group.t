@@ -1567,6 +1567,45 @@ sub test_done_codemap_nothing_to_commit
     return 1;
 }
 
+sub test_group_done_refuses_unrecorded
+{
+    my ($self) = @_;
+    docs_files($self);
+    my $dev = branch_here($self);
+    foreach my $case ( [ 'branch', 'P-901', '.git/tmp-wt' ], [ 'worktree', 'P-902', '' ] ) {
+        my ( $where, $member, $wt ) = @{$case};
+        my ( $gid, $file ) = $self->group_drafted("unrecorded-$where");
+        my $r = group( $self, 'start', $gid, 'base', $dev );
+        $self->eq_or_die( $r->{exit}, 0, "$where: started: $r->{all}" );
+        $wt = '.workspace/' . ( $gid =~ s/-//r ) if $wt eq '';
+        $self->ok_cmd( 'git', 'worktree', 'add', '-q', $wt, AAPP::Tests::plan_value( $file, 'Feature Branch' ) =~ s/`//gr );
+        my $sha = $self->commit_in( $wt, 'feature.txt', "$where\n", "feat: $where" );
+        $self->ok_cmd( 'git', 'worktree', 'remove', '--force', $wt ) if $where eq 'branch';
+
+        # The change is a member's, archived.
+        my $targets = [ 'Blast Radius', $AAPP::Doc::Targets::TARGETS_HEADING, AAPP::Doc::Targets::target_render( { path => 'feature.txt', why => 'demo' } ) ];
+        AAPP::Tests::plan_write( '.plans/done/' . ( $member =~ s/-//r ) . '-member.md',
+            AAPP::Tests::plan_fixture( "Plan $member: Member", [ 'Plan ID' => $member, Status => '✅ Done', Group => $gid ], $targets ) );
+        AAPP::Tests::plan_set( $file, Members => $member );
+        $self->ok_cmd( 'git', '-C', '.plans', 'add', '-A' );
+        $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: a member', '--no-verify' );
+
+        AAPP::Tests::write_text( '.git/aapp-commits', "started 1000000000\n" . $self->ok_cmd( 'git', 'rev-list', $dev )->{out} );
+        $r = group( $self, 'done', $gid );
+        $self->eq_or_die( $r->{exit}, 1, "$where: refused: $r->{all}" );
+        my $short = $self->ok_cmd( 'git', 'rev-parse', '--short', $sha )->{out} =~ s/\s+\z//r;
+        my ($line) = $r->{all} =~ /Check and record them: aapp (commit adopt [^\n]*)/;
+        $self->eq_or_die( $line, "commit adopt $short plan $gid", "$where: the command names it: $r->{all}" );
+        $self->true_or_die( -f $file, "$where: not archived" );
+        $r = $self->verb_call( split( / /, $line ) );
+        $self->eq_or_die( $r->{exit}, 0, "$where: recorded: " . AAPP::Tests::output_text($r) );
+        $r = group( $self, 'done', $gid );
+        $self->eq_or_die( $r->{exit}, 0, "$where: then done passes: $r->{all}" );
+        $self->true_or_die( !-f $file, "$where: archived" );
+    }
+    return 1;
+}
+
 # Usage     : my $text = arch_part('Shared Part', 'line one' => 'line one, ours', ...)
 # Purpose   : A level-2 section of $ARCH with whole lines replaced.
 # Returns   : The section's text.

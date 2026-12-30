@@ -242,8 +242,8 @@ AAPP::Tests::register_action(
         my $pw   = plan_info($self);
         my $root = $pw->{root};
         $self->ok_cmd( 'git', '-C', $root, 'checkout', '-q', '-b', 'side/adopted', 'develop' );
-        AAPP::Tests::write_text( "$root/side.py", "s = 1\n" );
-        $self->ok_cmd( 'git', '-C', $root, 'add', 'side.py' );
+        AAPP::Tests::write_text( "$root/$SECOND", "side = 1\n" );
+        $self->ok_cmd( 'git', '-C', $root, 'add', $SECOND );
         $self->ok_cmd( 'git', '-C', $root, 'commit', '-qm', 'side commit', '--no-verify' );
         my $side = head_short( $self, $root );
         $self->ok_cmd( 'git', '-C', $root, 'checkout', '-q', $pw->{primary} );

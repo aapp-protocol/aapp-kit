@@ -159,6 +159,33 @@ sub test_local_only
     return 1;
 }
 
+sub test_merge_own_files
+{
+    my ($self) = @_;
+    require AAPP::Git::History;
+    my $own = sub { my ( $rc, $paths ) = AAPP::Git::History::own_paths( $_[0] ); return "$rc " . join( ',', sort @{$paths} ); };
+    $self->eq_or_die( $own->('HEAD'), RETURN_OK . ' a.txt', 'a first commit: its files' );
+    $self->ok_cmd( 'git', 'checkout', '-q', '-b', 'side' );
+    $self->ok_cmd( 'git', 'mv', 'a.txt', 'new b.txt' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'renamed' );
+    $self->eq_or_die( $own->('HEAD'), RETURN_OK . ' a.txt,new b.txt', 'a rename: both paths' );
+    $self->ok_cmd( 'git', 'checkout', '-q', '-' );
+    my $before = $self->commit_in( '.', 'c.txt', "c\n", 'on the parent' );
+    $self->ok_cmd( 'git', 'merge', '-q', '-m', 'clean', 'side' );
+    $self->eq_or_die( $own->('HEAD'), RETURN_OK . ' ', 'a clean merge: none' );
+    $self->ok_cmd( 'git', 'reset', '-q', '--hard', $before );
+    $self->ok_cmd( 'git', 'merge', '-q', '--no-commit', 'side' );
+    AAPP::Tests::write_text( 'c.txt', "changed in the merge\n" );
+    AAPP::Tests::write_text( 'd.txt', "new in the merge\n" );
+    $self->ok_cmd( 'git', 'add', 'c.txt', 'd.txt' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'with changes of its own' );
+    $self->eq_or_die( $own->('HEAD'), RETURN_OK . ' c.txt,d.txt', 'a merge with changes of its own: those' );
+    $self->eq_or_die( $own->( 'dead' x 10 ), RETURN_FAIL . ' ', 'a missing commit is a failure' );
+    my ( $rc, $shas ) = AAPP::Git::History::revs( 'HEAD', { not => ['side'] } );
+    $self->eq_or_die( "$rc " . scalar( @{$shas} ), RETURN_OK . ' 2', "revs with 'not' leaves out what the side holds" );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

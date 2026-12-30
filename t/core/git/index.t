@@ -219,6 +219,28 @@ sub test_index_reads_and_writes
     return 1;
 }
 
+sub test_write_tree
+{
+    my ($self) = @_;
+    require AAPP::Git::Index;
+    my ( $rc, $tree ) = AAPP::Git::Index::write_tree();
+    $self->eq_or_die( "$rc $tree", RETURN_OK . ' ' . ( $self->ok_cmd( 'git', 'rev-parse', 'HEAD^{tree}' )->{out} =~ s/\s+\z//r ), "HEAD's tree with nothing staged" );
+    AAPP::Tests::write_text( 'a.txt', "staged\n" );
+    $self->ok_cmd( 'git', 'add', 'a.txt' );
+    AAPP::Tests::write_text( 'b.txt', "not staged\n" );
+    ( $rc, $tree ) = AAPP::Git::Index::write_tree();
+    $self->eq_or_die( $rc, RETURN_OK, 'the tree is written' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'show', "$tree:a.txt" )->{out}, "staged\n", 'with what is staged' );
+    $self->eq_or_die( $self->ok_cmd( 'git', 'show', "$tree:b.txt" )->{out}, "b\n",      'and nothing else' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'ours' );
+    $self->ok_cmd( 'git', 'checkout', '-q', '-f', '-b', 'other', 'HEAD~1' );
+    $self->commit_in( '.', 'a.txt', "theirs\n", 'theirs' );
+    $self->fail_cmd( 'git', 'merge', '-q', '-' );
+    ( $rc, $tree ) = AAPP::Git::Index::write_tree();
+    $self->eq_or_die( "$rc '$tree'", RETURN_FAIL . " ''", 'an index with unmerged files has none' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

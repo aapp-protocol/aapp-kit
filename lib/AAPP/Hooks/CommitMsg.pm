@@ -15,6 +15,7 @@ use AAPP::Text ();
 use AAPP::Logger ();
 use AAPP::Signals ();
 use AAPP::Attribution ();
+use AAPP::CommitRecord ();
 
 # Usage     : my $max = _limit('aapp.bodyMaxLen', DEFAULT_BODY_MAX_LEN)
 # Purpose   : One length limit of the message; a wrong value is said as a step's warning and the default taken.
@@ -32,7 +33,8 @@ sub _limit
 
 # Usage     : my $rc = AAPP::Hooks::CommitMsg->run($msg_file)
 # Purpose   : Master entrypoint for commit-msg hook enforcing subject and body limits,
-#             blank separator lines, and required semantic AI attribution trailers.
+#             blank separator lines, and required semantic AI attribution trailers. When it passes,
+#             the tree to be committed joins pre-commit's mark (AAPP::CommitRecord).
 # Returns   : 0 on valid commit message, 1 on refusal.
 sub run
 {
@@ -40,6 +42,17 @@ sub run
     my $msg_file = defined $maybe_file ? $maybe_file : $class_or_file;
     AAPP::Logger::hook_start('commit-msg');
     AAPP::Signals::install();
+    my $rc = _checks($msg_file);
+    AAPP::CommitRecord::mark_tree() if $rc == 0;
+    return $rc;
+}
+
+# Usage     : my $rc = _checks($msg_file)
+# Purpose   : The checks of run, in their order; a revert's message and an empty one pass.
+# Returns   : 0 on valid commit message, 1 on refusal.
+sub _checks
+{
+    my ($msg_file) = @_;
     return 0 unless defined $msg_file && -f $msg_file && -s $msg_file;
 
     # Revert Exemption: standard git reverts paste prior commit details

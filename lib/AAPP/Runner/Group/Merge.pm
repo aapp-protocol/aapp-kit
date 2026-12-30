@@ -6,6 +6,7 @@ use utf8;
 use 5.026;
 
 use AAPP::Constants qw(RETURN_OK);
+use AAPP::CommitRecord ();
 use AAPP::Config ();
 use AAPP::Git ();
 use AAPP::Git::History ();
@@ -104,7 +105,7 @@ sub run
 
 # Usage     : return _conclude($gid, $wt, $wt_rel, \%data, $gdoc)
 # Purpose   : A merge left in progress: refused while files are unmerged or staged with conflict markers,
-#             else committed (no hooks).
+#             else committed (no hooks) and recorded.
 # Returns   : The result, or a refusal.
 sub _conclude
 {
@@ -128,6 +129,7 @@ sub _conclude
     if ( $c_rc != RETURN_OK ) {
         return AAPP::Runner::refusal( "The merge in $wt_rel could not be committed: " . AAPP::Git::last_error() );
     }
+    AAPP::CommitRecord::record_step( ( AAPP::Git::Refs::rev( 'HEAD', { dir => $wt } ) )[1] );
     return _merged( $gid, $data->{feature}, $data->{parent}, $data, $gdoc );
 }
 

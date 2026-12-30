@@ -1221,6 +1221,98 @@ sub test_adopt_one_or_more
     return 1;
 }
 
+# Usage     : record_all($self)  /  my $n = in_record($self, @hashes)
+# Purpose   : A commit record begun in 2001 with every commit made so far; how many of the hashes it holds.
+# Returns   : 1 / the count.
+sub record_all { my ($self) = @_; AAPP::Tests::write_text( '.git/aapp-commits', "started 1000000000\n" . $self->ok_cmd( 'git', 'rev-list', '--all' )->{out} ); return 1; }
+
+sub in_record
+{
+    my ( $self, @hashes ) = @_;
+    my %has = map { ( $_ => 1 ) } split( /\n/, AAPP::Tests::read_text('.git/aapp-commits') );
+    return scalar( grep { $has{$_} } @hashes );
+}
+
+sub test_adopt_checks_unrecorded
+{
+    my ($self) = @_;
+    my $pf = seed_plan( $self, 'P1-demo.md', 'P-1' );
+    bind_plan( $self, 'P-1' );
+    File::Path::make_path('src');
+    record_all($self);
+    my $adopt = sub { my $r = $self->verb_call( 'commit', 'adopt', @_ ); return { %{$r}, all => AAPP::Tests::output_text($r) }; };
+
+    my $in = $self->commit_in( '.', 'src/a.py', "a=1\n", 'inside' );
+    my $r  = $adopt->($in);
+    $self->eq_or_die( "$r->{exit} " . in_record( $self, $in ), '0 1', "inside the plan: adopted and recorded: $r->{all}" );
+    $self->eq_or_die( scalar( my @c = commits_of($pf) ), 1, 'and listed' );
+    my $good  = $self->commit_in( '.', 'src/b.py', "b=1\n", 'inside too' );
+    my $bad   = $self->commit_in( '.', 'src/x.py', "x=1\n", 'outside' );
+    my $short = $self->ok_cmd( 'git', 'rev-parse', '--short', $bad )->{out} =~ s/\s+\z//r;
+    $r = $adopt->( $good, $bad );
+    $self->eq_or_die( "$r->{exit} " . in_record( $self, $good, $bad ), '1 0', 'one outside of several: refused, none recorded' );
+    $self->match_or_die( $r->{all}, qr/Outside the Target Files of P-1; nothing is recorded:\n\s+\Q$short\E: src\/x\.py/, 'naming the commit and the file' );
+    $self->eq_or_die( scalar( @c = commits_of($pf) ), 1, 'nor listed' );
+
+    # Listed already, but without a record: checked all the same.
+    $self->perl_call( {}, 'AAPP::Plan', 'write_plan_commits', $pf, $short );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qam', 'fixture: the outside commit listed' );
+    $self->eq_or_die( $adopt->($bad)->{exit}, 1, 'a listed commit is checked too' );
+
+    # Of a merge, what it changes itself counts.
+    my $main = $self->ok_cmd( 'git', 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r;
+    $self->ok_cmd( 'git', 'checkout', '-qb', 'work' );
+    my $work = $self->commit_in( '.', 'src/a.py', "a=2\n", 'on the branch' );
+    $self->ok_cmd( 'git', 'checkout', '-q', $main );
+    $self->commit_in( '.', 'theirs.txt', "t\n", "the parent's" );
+    $self->ok_cmd( 'git', 'checkout', '-q', 'work' );
+    $self->ok_cmd( 'git', 'merge', '-q', '-m', 'clean', $main );
+    $r = $adopt->( $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r );
+    $self->eq_or_die( $r->{exit}, 0, "a clean merge from the parent passes: $r->{all}" );
+    $self->ok_cmd( 'git', 'reset', '-q', '--hard', $work );
+    $self->ok_cmd( 'git', 'merge', '-q', '--no-commit', $main );
+    AAPP::Tests::write_text( 'extra.txt', "e\n" );
+    $self->ok_cmd( 'git', 'add', 'extra.txt' );
+    $self->ok_cmd( 'git', 'commit', '-qm', 'with a change of its own' );
+    $r = $adopt->( $self->ok_cmd( 'git', 'rev-parse', '--short', 'HEAD' )->{out} =~ s/\s+\z//r );
+    $self->eq_or_die( $r->{exit}, 1, 'a merge with a file of its own outside refuses' );
+    $self->match_or_die( $r->{all}, qr/: extra\.txt$/m, 'naming that file' );
+    $self->true_or_die( index( $r->{all}, 'theirs.txt' ) < 0, "not the parent's", $r->{all} );
+    return 1;
+}
+
+sub test_adopt_for_any_plan
+{
+    my ($self) = @_;
+    File::Path::make_path('src');
+    record_all($self);
+    my %plan = (
+        'P-21' => seed_plan( $self, 'P21-implemented.md', 'P-21', status => '🏁 Implemented' ),
+        'P-22' => seed_plan( $self, 'P22-bound.md',       'P-22' ),
+        'P-23' => seed_plan( $self, 'P23-archived.md',    'P-23', status => '✅ Done' ),
+        'P-24' => seed_plan( $self, 'P24-group.md',       'P-24', is_group => 1, fields => [ Members => 'P-22' ] ),
+    );
+    $self->ok_cmd( 'git', '-C', '.plans', 'mv', 'current/P23-archived.md', 'done/P23-archived.md' );
+    $self->ok_cmd( 'git', '-C', '.plans', 'commit', '-qm', 'fixture: archived' );
+    $plan{'P-23'} = '.plans/done/P23-archived.md';
+    $self->ok_cmd( 'git', 'worktree', 'add', '-q', '--detach', '.workspace/P22' );
+    bind_plan( $self, 'P-22', '.workspace/P22' );
+    foreach my $id ( sort keys %plan ) {
+        my $text    = AAPP::Tests::read_text( $plan{$id} );
+        my $inside  = $self->commit_in( '.', 'src/a.py', "for $id\n", "inside $id" );
+        my $outside = $self->commit_in( '.', 'src/x.py', "for $id\n", "outside $id" );
+        my $r       = $self->verb_call( 'commit', 'adopt', $inside, 'plan', $id );
+        $self->eq_or_die( "$r->{exit} " . in_record( $self, $inside ), '0 1', "$id: recorded: " . AAPP::Tests::output_text($r) );
+        $r = $self->verb_call( 'commit', 'adopt', $outside, 'plan', $id );
+        $self->eq_or_die( "$r->{exit} " . in_record( $self, $outside ), '1 0', "$id: a file outside refuses" );
+        $self->eq_or_die( AAPP::Tests::read_text( $plan{$id} ), $text, "$id: its file is unchanged" );
+    }
+    my $r = $self->verb_call( 'commit', 'adopt', 'HEAD~1', 'plan', 'P-99' );
+    $self->eq_or_die( $r->{exit}, 3, 'an unknown plan is not found' );
+    $self->match_or_die( AAPP::Tests::output_text($r), qr/P-99/, 'naming it' );
+    return 1;
+}
+
 sub test_hints_name_message_last
 {
     my ($self) = @_;

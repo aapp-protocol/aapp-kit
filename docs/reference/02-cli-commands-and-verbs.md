@@ -217,7 +217,8 @@ aapp done <id> [ squash | ff | hook | no-integrate ] [ target <branch> ] [ no-cl
 - One landing word at most (`squash`, `ff`, `hook` or `no-integrate`), and `no-integrate` without `target`: anything else is refused before any check.
 - Archives an implemented plan: moves it to `.plans/done/`, appends the archive ledger, removes it from `.plans/plans_road_map.md` and `.plans/pickup/scratch/`, closes its Target Issue and the issues it lists under `Also Closes`, and fires `pre-done` (a gate, e.g. green tests) and `post-done`.
 - For a plan with its own worktree, lands its branch in the parent its `Base:` names: by `aapp.integrate`, or the strategy named (`squash`, `ff`, `hook`); `no-integrate` archives only. Under `manual` it asks how to land on a terminal and refuses without one, naming the words.
-- On an archived plan, `done <id>` retries its landing.
+- Refuses a plan or group with a commit that did not pass the kit's checks in this clone, naming it and the command that checks and records it: `aapp commit adopt <sha>... plan <id>`.
+- On an archived plan, `done <id>` retries its landing, with the same check.
 - `target <branch>` lands a plan in no group elsewhere when the branch it was cut from is gone (the plan branch must contain `<branch>`); refused for a group and for a member.
 - `no-cleanup` keeps the worktree and branch; `force-cleanup` removes them even with ignored files inside; `override-hotfix-cap` is a person's sign-off past `aapp.maxEmergencyHotfixes`.
 - A group id runs `aapp group done <gid>`: its feature branch fast-forwarded into its parent once every member is archived. A mini plan is refused, naming the command that lands it (`aapp issue close <num>`, an amendment's commit).
@@ -229,7 +230,7 @@ Settings: [Integration](03-configuration-matrix.md#integration). Background: [10
 aapp commit [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>"
 aapp commit request <n> [ note "<text>" ] [ agent <A> vendor <V> model <M> ] "<msg>"
 aapp commit amend [ msg "<msg>" ] [ changelog "<text>" ] [ note "<text>" ] [ agent <A> vendor <V> model <M> ]
-aapp commit adopt <sha> [ <sha> ]...
+aapp commit adopt <sha> [ <sha> ]... [ plan <id> ]
 aapp commit record ( <sha> [ <sha> ]... | none )
 ```
 - The message is the one text, last; the keywords come before it, in any order.
@@ -239,7 +240,7 @@ aapp commit record ( <sha> [ <sha> ]... | none )
 - `note "<text>"`: attaches a Git note to the commit.
 - `changelog "<text>"`: the entry for a fix's mini plan.
 - `amend`: folds staged changes into the plan's last commit and replaces the recorded hash (the way to change an `atomic` plan after its first commit); its message is kept unless `msg` gives one.
-- `adopt <sha>…`: records commits made with raw `git commit`.
+- `adopt <sha>…`: checks commits that did not pass the kit's checks (`--no-verify`, a clean `git cherry-pick` or `git revert`) against the plan's Target Files, records them ([the commit record](12-git-plumbing.md#the-commit-record)) and lists them in the plan's `Commits:`. A file outside refuses, and none of the commits given is recorded. With `plan <id>` it checks and records only, for any plan, archived too, and leaves the plan's file as it is.
 - `record`: replaces the plan's `Commits:` with the given hashes, or `none` (after a history rewrite).
 - `request <n>`: the one commit of an approved group amendment request, or, in its mini plan, of an approved correction to an archived plan ([16](16-group-amendments.md)).
 - `amend` in an amendment's mini plan (a correction, or a `land-now` request) whose commit did not land (a `pre-done` veto): folds the staged fix into that one commit and lands it again.

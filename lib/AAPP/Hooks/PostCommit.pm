@@ -11,9 +11,12 @@ use File::Basename ();
 
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL DEFAULT_NOTE_TTL);
 use AAPP::Paths ();
+use AAPP::CommitRecord ();
 use AAPP::Config ();
 use AAPP::Logger ();
+use AAPP::Rebase ();
 use AAPP::Signals ();
+use AAPP::State ();
 use AAPP::Git::Refs ();
 use AAPP::Git::History ();
 
@@ -35,8 +38,37 @@ sub _report_unsigned
     return 1;
 }
 
+# Usage     : _record()
+# Purpose   : On a code branch: starts the commit record when there is none, and records HEAD when its
+#             tree is the one the checks passed for; else says that they did not run, and how to check it.
+#             A rebase makes its commits without them: silent, post-rewrite carries the record.
+# Returns   : 1
+sub _record
+{
+    return 1 if !AAPP::CommitRecord::on_code_branch();
+    my $checked = AAPP::CommitRecord::mark_take();
+    my ( $l_rc, $l_why ) = AAPP::Git::History::log_lines( { max => 1, format => '%H %T %h' } );
+    if ( $l_rc != RETURN_OK || !@{$l_why} ) {
+        return 1;
+    }
+    my ( $head, $tree, $short ) = split( / /, $l_why->[0] );
+    my ( $rc, $why ) = AAPP::CommitRecord::start();
+    if ( $rc == RETURN_OK && $checked eq $tree ) {
+        ( $rc, $why ) = AAPP::CommitRecord::add($head);
+    }
+    if ( $rc != RETURN_OK ) {
+        AAPP::Logger::print_msg( RETURN_WARN, $why, 1 );
+        return 1;
+    }
+    return 1 if $checked eq $tree || AAPP::Rebase::in_progress('.');
+    my $plan = defined AAPP::State::active_plan_id() ? '' : ' plan <id>';
+    AAPP::Logger::print_msg( RETURN_WARN, "$short did not pass the kit's checks. Check it and record it: aapp commit adopt $short$plan", 1 );
+    return 1;
+}
+
 # Usage     : my $rc = AAPP::Hooks::PostCommit->run()
-# Purpose   : Master entrypoint for post-commit hook; attaches pending git notes to HEAD.
+# Purpose   : Master entrypoint for post-commit hook; records the checked commit and attaches pending git
+#             notes to HEAD.
 # Returns   : 0 on success, non-zero on failure.
 sub run
 {
@@ -48,6 +80,7 @@ sub run
 
     # P-148: first, before the return taken when no note is pending.
     _report_unsigned();
+    _record();
 
     my @pending = glob("$git_dir/aapp_pending_note.*");
     my $pending_count = scalar(@pending);

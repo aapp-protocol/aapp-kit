@@ -10,6 +10,7 @@ use File::Spec ();
 
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL);
 use AAPP::Paths ();
+use AAPP::CommitRecord ();
 use AAPP::Config ();
 use AAPP::Doc::Head ();
 use AAPP::Logger ();
@@ -22,7 +23,8 @@ use AAPP::Git::History ();
 use AAPP::Git::Index ();
 
 # Usage     : my $rc = AAPP::Hooks::PostRewrite->run($mode)
-# Purpose   : Master entrypoint for post-rewrite hook; remaps active plan commit SHAs after rebase/amend.
+# Purpose   : Master entrypoint for post-rewrite hook; after a rebase carries the commit record to the new
+#             commits, and remaps active plan commit SHAs after rebase/amend.
 # Returns   : 0 on success, non-zero on failure.
 sub run
 {
@@ -30,7 +32,9 @@ sub run
     my $mode = defined $maybe_mode ? $maybe_mode : ( $class_or_mode // 'rebase' );
     $mode = 'rebase' if $mode eq __PACKAGE__ || $mode eq '';
 
-    return 0 if defined $ENV{AAPP_COMMIT_HELPER} && $ENV{AAPP_COMMIT_HELPER} eq '1';
+    # After an amend the hooks of the amend decide on its record.
+    my $helper = ( $ENV{AAPP_COMMIT_HELPER} // '' ) eq '1';
+    return 0 if $helper && $mode ne 'rebase';
     AAPP::Logger::hook_start('post-rewrite');
     AAPP::Signals::install();
 
@@ -38,16 +42,22 @@ sub run
     my @map_lines = <STDIN>;
     return 0 unless @map_lines;
 
-    my %sha_map;
+    my ( %sha_map, @pairs );
     foreach my $l (@map_lines) {
         $l =~ s/^\s+|\s+$//g;
         next if $l eq '';
         my ( $old, $new ) = split( /\s+/, $l );
         if ( defined $old && defined $new ) {
             $sha_map{$old} = $new;
+            push @pairs, [ $old, $new ];
         }
     }
     return 0 unless %sha_map;
+    if ( $mode eq 'rebase' && AAPP::CommitRecord::on_code_branch() ) {
+        my ( $c_rc, $c_why ) = AAPP::CommitRecord::carry(@pairs);
+        AAPP::Logger::print_msg( RETURN_WARN, $c_why, 1 ) if $c_rc != RETURN_OK;
+    }
+    return 0 if $helper;
 
     my $buf_path = AAPP::Paths::resolve()->{git_dir};
     return 0 unless defined $buf_path && -d $buf_path;

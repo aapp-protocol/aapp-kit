@@ -141,7 +141,7 @@ sub done_steps
         my $left = $w_rc == RETURN_OK ? AAPP::Implemented::work_text( $pf, 'done leaves these files as they are', @work ) : $work[0];
         AAPP::Logger::print_msg( RETURN_WARN, $left, 1 );
     }
-    foreach my $gate ( \&tdd_gate, \&tasks_gate, \&commits_gate ) {
+    foreach my $gate ( \&tdd_gate, \&tasks_gate, \&commits_gate, \&record_gate ) {
         my ( $t_rc, $t_why ) = $gate->( \%d );
         if ( $t_rc != RETURN_OK ) {
             return ( RETURN_FAIL, $t_why );
@@ -162,6 +162,12 @@ sub done_steps
         if ( $ig->{auto_rebased} ) {
             AAPP::Cache::forget($pf);
             read_commits( \%d );
+        }
+        # Again under the parent's lock: the branch may have been rebased, or have moved.
+        $ig->{tip} = AAPP::Plan::full_sha("refs/heads/$ig->{plan_br}");
+        my ( $n_rc, $n_why ) = record_gate( \%d );
+        if ( $n_rc != RETURN_OK ) {
+            return AAPP::Plan::ig_release( $ig, RETURN_FAIL, $n_why );
         }
     }
     if ( $kind->{prepare} ) {
@@ -324,6 +330,22 @@ sub commits_gate
     return ( RETURN_OK, '' );
 }
 
+# Usage     : my ( $rc, $message ) = record_gate(\%d)
+# Purpose   : Every commit of the plan has its record: it passed the kit's checks (AAPP::CommitRecord).
+#             Reads pf, pid and ig of %d.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, message) naming the commits and the command that checks them.
+sub record_gate
+{
+    my ($d) = @_;
+    my @missing = AAPP::Plan::unrecorded_commits( $d->{pf}, $d->{ig}{target_br} // $d->{ig}{target} );
+    return ( RETURN_OK, '' ) if !@missing;
+    my ( $l_rc, $lines ) = AAPP::Git::History::log_lines( { revs => \@missing, no_walk => 1, format => '%h %s' } );
+    my @shown = $l_rc == RETURN_OK ? @{$lines} : @missing;
+    my $shas  = join( ' ', map { ( split( / /, $_ ) )[0] } @shown );
+    return ( RETURN_FAIL, join( "\n", "$d->{pid} has commits that did not pass the kit's checks in this clone:", ( map {"     $_"} @shown ),
+            "   Check and record them: aapp commit adopt $shas plan $d->{pid}" ) );
+}
+
 # Usage     : my ( $rc, $message ) = archive(\%d)
 # Purpose   : From pre-done on: the group's docs commit, the squash and the parent's fast-forward, the
 #             move to done/ with its ledger row and closed issues in one commit (a failure puts it all
@@ -358,6 +380,7 @@ sub archive
         if ( $k_rc != RETURN_OK ) {
             return ( RETURN_FAIL, $k_why );
         }
+        $ig->{tip} = AAPP::Plan::full_sha("refs/heads/$ig->{plan_br}");
     }
     my $bname = File::Basename::basename($pf);
     my $done  = "$plans/done/$bname";
@@ -605,9 +628,19 @@ sub standalone
     if ( $ig->{no} ) {
         return ( RETURN_OK, "$pid stays archived; nothing landed." );
     }
+    # Before the preflight, which may rebase: afterwards no branch holds a refused commit to adopt.
+    my ( $n_rc, $n_why ) = record_gate( { pf => $pf, pid => $pid, ig => $ig } );
+    if ( $n_rc != RETURN_OK ) {
+        return ( RETURN_FAIL, $n_why );
+    }
     my ( $f_rc, $f_why ) = AAPP::Plan::ig_preflight( $pf, $pid, $ig );
     if ( $f_rc != RETURN_OK ) {
         return ( RETURN_FAIL, $f_why );
+    }
+    $ig->{tip} = AAPP::Plan::full_sha("refs/heads/$ig->{plan_br}");
+    ( $n_rc, $n_why ) = record_gate( { pf => $pf, pid => $pid, ig => $ig } );
+    if ( $n_rc != RETURN_OK ) {
+        return AAPP::Plan::ig_release( $ig, RETURN_FAIL, $n_why );
     }
     if ( $ig->{auto_rebased} ) {
         my ( undef, $tip )   = AAPP::Git::Refs::short( $ig->{plan_br}, { len => 7 } );

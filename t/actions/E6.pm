@@ -77,7 +77,7 @@ sub started_plan
 }
 
 # Usage     : my $sha = code_commit($self, 'src/rec.py' [, @git_options])
-# Purpose   : A raw commit of one file in the checkout (no hooks before it).
+# Purpose   : A raw commit of one file in the checkout (no hooks before it), recorded as checked.
 # Returns   : Its short SHA.
 sub code_commit
 {
@@ -86,6 +86,7 @@ sub code_commit
     AAPP::Tests::write_text( $path, "# $path\n" ) if !-f $path;
     $self->ok_cmd( 'git', 'add', $path );
     $self->ok_cmd( 'git', @opt, 'commit', '-qm', "code: $path", '--no-verify' );
+    $self->perl_call( {}, 'AAPP::CommitRecord', 'add', git_out( $self, 'rev-parse', 'HEAD' ) );
     return git_out( $self, 'rev-parse', '--short', 'HEAD' );
 }
 

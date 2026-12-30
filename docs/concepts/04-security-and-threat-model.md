@@ -43,7 +43,7 @@ A project links to the installed kit's hook engines and skills in place of holdi
 
 **What it does not stop:**
 - **Moving a link.** The project's folders are yours: a shell command can replace a link or change `core.hooksPath`. `aapp status` prints a warning that names `aapp init`: it sets the links again, and leaves a `core.hooksPath` that names another folder alone, printing the line to add there.
-- **`git commit --no-verify`** skips every hook.
+- **`git commit --no-verify`** skips the checks, but not unseen: the commit is missing from [the commit record](../reference/12-git-plumbing.md#the-commit-record), so `aapp done` refuses the plan and `aapp status` names the commit until `aapp commit adopt` has checked it. The record is a file you can write: it catches a skipped check, not someone who edits the record.
 - **Writing the log.** `/var/log/aapp/kit.log` is written with the rights of whoever runs `aapp`, so a member of the group `aapp` can write it by hand too ([rotation and `chattr +a`](../reference/09-event-telemetry.md#on-a-machine-install)).
 - **A malicious or prompt-injected agent.** That needs a container or a user of its own for the agent, and a check it cannot reach, such as CI.
 

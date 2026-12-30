@@ -265,6 +265,150 @@ sub done_ready
     return ( $id, AAPP::T::Actions::E0::plan_file($id) );
 }
 
+# Usage     : record_all($self, @leave_out)
+# Purpose   : A commit record begun in 2001 that holds every commit of the repository but the ones given.
+# Returns   : 1
+sub record_all
+{
+    my ( $self, @not ) = @_;
+    my %not = map { ( $_ => 1 ) } @not;
+    my @all = grep { !$not{$_} } split( /\n/, $self->ok_cmd( 'git', 'rev-list', '--all' )->{out} );
+    AAPP::Tests::write_text( '.git/aapp-commits', join( '', map {"$_\n"} 'started 1000000000', @all ) );
+    return 1;
+}
+
+# Usage     : my $sha = hash_of($self, 'develop' [, 'short'])
+# Purpose   : The hash of a revision, in full or as git shortens it.
+# Returns   : The hash.
+sub hash_of { my ( $self, $rev, $short ) = @_; return $self->ok_cmd( 'git', 'rev-parse', ( $short ? '--short' : () ), $rev )->{out} =~ s/\s+\z//r; }
+
+# Usage     : my $wt = wt_dir($id)  /  my $branch = plan_branch($self, $id)
+# Purpose   : A plan's worktree, and the branch it holds.
+# Returns   : The path / the name.
+sub wt_dir { my ($id) = @_; return '.workspace/P' . ( $id =~ s/^P-//r ); }
+sub plan_branch { my ( $self, $id ) = @_; return $self->ok_cmd( 'git', '-C', wt_dir($id), 'rev-parse', '--abbrev-ref', 'HEAD' )->{out} =~ s/\s+\z//r; }
+
+# Usage     : refused_then_adopted($self, $id, $sha, 'what' [, @done_arguments])
+# Purpose   : 'done' is refused, naming that commit alone, with plans and develop unchanged; the command
+#             it names then records the commit.
+# Returns   : 1
+sub refused_then_adopted
+{
+    my ( $self, $id, $sha, $what, @args ) = @_;
+    my $short  = hash_of( $self, $sha, 'short' );
+    my $now    = sub { return $self->ok_cmd( 'git', '-C', '.plans', 'rev-parse', 'HEAD' )->{out} . hash_of( $self, 'develop' ); };
+    my $before = $now->();
+    my $r      = $self->verb_call( 'plan', 'done', $id, @args );
+    my $all    = AAPP::Tests::output_text($r);
+    $self->eq_or_die( $r->{exit}, 1, "$what: refused: $all" );
+    my ($line) = $all =~ /Check and record them: aapp (commit adopt [^\n]*)/;
+    $self->eq_or_die( $line, "commit adopt $short plan $id", "$what: the command names the commit alone: $all" );
+    $self->true_or_die( has( $all, "$id has commits that did not pass the kit's checks in this clone:" ), "$what: says why", $all );
+    $self->eq_or_die( $now->(), $before, "$what: nothing changed" );
+    $r = $self->verb_call( split( / /, $line ) );
+    $self->eq_or_die( $r->{exit}, 0, "$what: the command it names passes: " . AAPP::Tests::output_text($r) );
+    return 1;
+}
+
+sub test_done_refuses_unrecorded
+{
+    my ($self) = @_;
+    my ( $id, $pf ) = done_ready( $self, 'unrecorded' );
+    my $wt     = wt_dir($id);
+    my $listed = hash_of( $self, plan_branch( $self, $id ) );
+    record_all( $self, $listed );
+    refused_then_adopted( $self, $id, $listed, 'a listed commit', 'squash' );
+    my $own = $self->commit_in( $wt, 'src/unrecorded.sh', "v=2\n", 'feat: not listed' );
+    refused_then_adopted( $self, $id, $own, "an unlisted commit on the plan's branch", 'squash' );
+
+    # A side branch merged into the plan's brings its commit; the parent's commits are not the plan's.
+    $self->ok_cmd( 'git', '-C', $wt, 'checkout', '-qb', 'side' );
+    my $side = $self->commit_in( $wt, 'src/unrecorded.sh', "v=3\n", 'feat: on a side branch' );
+    $self->ok_cmd( 'git', '-C', $wt, 'checkout', '-q', '-' );
+    $self->ok_cmd( 'git', '-C', $wt, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side' );
+    record_all( $self, $side );
+    refused_then_adopted( $self, $id, $side, 'a commit of a side branch merged in', 'squash' );
+    $self->ok_cmd( 'git', 'checkout', '-q', 'develop' );
+    $self->commit_in( '.', 'other.txt', "theirs\n", 'docs: by another' );
+    $self->ok_cmd( 'git', '-C', $wt, 'merge', '-q', '-m', 'merge develop', 'develop' );
+    refused_then_adopted( $self, $id, hash_of( $self, plan_branch( $self, $id ) ), "a merge of the parent, the parent's own commit not named", 'squash' );
+    my $r = $self->verb_call( 'plan', 'done', $id, 'squash' );
+    $self->eq_or_die( $r->{exit}, 0, 'then done passes: ' . AAPP::Tests::output_text($r) );
+    $self->true_or_die( !-f $pf, 'the plan is archived' );
+    return 1;
+}
+
+sub test_done_checks_landing
+{
+    my ($self) = @_;
+    foreach my $mode (qw(squash ff)) {
+        my ($id) = done_ready( $self, "land-$mode" );
+        $self->commit_in( wt_dir($id), "src/land-$mode.sh", "v=2\n", 'feat: second' );
+        record_all($self);
+        my $r = $self->verb_call( 'plan', 'done', $id, $mode );
+        $self->eq_or_die( $r->{exit}, 0, "$mode lands: " . AAPP::Tests::output_text($r) );
+        $self->eq_or_die( $self->ok_cmd( 'git', 'show', "develop:src/land-$mode.sh" )->{out}, "v=2\n", "$mode: the change is on develop" );
+        my $tip = hash_of( $self, 'develop' );
+        $self->match_or_die( AAPP::Tests::read_text('.git/aapp-commits'), qr/^$tip$/m, "$mode: what landed is recorded" );
+    }
+
+    # Another change than the one checked is on the branch when it lands: develop free, then checked out.
+    my ($id) = done_ready( $self, 'land-other' );
+    my $br   = plan_branch( $self, $id );
+    my $tip  = hash_of( $self, $br );
+    my $old  = hash_of( $self, 'develop' );
+    my $land = sub {
+        my ( $what, $checked ) = @_;
+        my $at = hash_of( $self, $br );
+        my $r  = $self->perl_call( {}, 'AAPP::Plan', 'ig_land_ref', { target_br => 'develop', plan_br => $br, parent_old => $old, tip => $checked } );
+        $self->match_or_die( $r->{ret}[1], qr/The landing on 'develop' is refused and undone: [0-9a-f]{7} is not the change that was checked/, "$what is refused" );
+        $self->eq_or_die( hash_of( $self, 'develop' ) . ' ' . hash_of( $self, $br ), "$old $at", "$what: both branches where they were" );
+        return 1;
+    };
+    $land->( 'another tree', $old );
+    my $onto = $self->ok_cmd( 'git', 'commit-tree', "$tip^{tree}", '-p', $tip, '-m', 'another parent' )->{out} =~ s/\s+\z//r;
+    $self->ok_cmd( 'git', '-C', wt_dir($id), 'reset', '-q', '--soft', $onto );
+    $self->ok_cmd( 'git', 'checkout', '-q', 'develop' );
+    $land->( 'another parent', $tip );
+    $self->true_or_die( !-e 'src/land-other.sh', "develop's checkout is back too" );
+    return 1;
+}
+
+sub test_done_checks_later_landing
+{
+    my ($self) = @_;
+    my ($id) = done_ready( $self, 'later' );
+    AAPP::T::Actions::E0::verb_ok( $self, 'done', $id, 'no-integrate' );
+    my $br  = plan_branch( $self, $id );
+    my $tip = hash_of( $self, $br );
+    record_all( $self, $tip );
+
+    # The parent moved: the branch is checked before it is rebased, and after.
+    $self->ok_cmd( 'git', 'config', 'aapp.autoRebase', 'true' );
+    $self->ok_cmd( 'git', 'checkout', '-q', 'develop' );
+    $self->commit_in( '.', 'other.txt', "theirs\n", 'docs: by another' );
+    refused_then_adopted( $self, $id, $tip, 'an archived plan landed later', 'ff' );
+    $self->eq_or_die( hash_of( $self, $br ), $tip, 'not rebased while a commit is refused' );
+
+    # Rebased here without the hooks that carry the record.
+    my $r  = $self->verb_call( 'plan', 'done', $id, 'ff' );
+    my $new = hash_of( $self, $br );
+    $self->true_or_die( $r->{exit} == 1 && $new ne $tip, 'rebased, then refused', AAPP::Tests::output_text($r) );
+    refused_then_adopted( $self, $id, $new, 'after the rebase, no lock left', 'ff' );
+
+    # It lands; its cleanup is refused for an ignored file, and the retry passes.
+    AAPP::Tests::write_text( '.git/info/exclude', AAPP::Tests::read_text('.git/info/exclude') . "/.env\n" );
+    AAPP::Tests::write_text( wt_dir($id) . '/.env', "KEY=1\n" );
+    $r = $self->verb_call( 'plan', 'done', $id, 'ff' );
+    $self->eq_or_die( $r->{exit}, 0, 'then it lands: ' . AAPP::Tests::output_text($r) );
+    $self->eq_or_die( hash_of( $self, 'develop' ), $new, 'on develop' );
+    $self->true_or_die( -d wt_dir($id), 'its worktree is kept' );
+    $r = $self->verb_call( 'plan', 'done', $id, 'ff', 'force-cleanup' );
+    $self->eq_or_die( $r->{exit}, 0, 'the retry passes: ' . AAPP::Tests::output_text($r) );
+    $self->true_or_die( !-d wt_dir($id), 'and cleans up' );
+    return 1;
+}
+
 sub test_on_done_refusal_restores_archive
 {
     my ($self) = @_;

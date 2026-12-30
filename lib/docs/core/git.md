@@ -34,10 +34,10 @@
 - `merge_base($a, $b, \%opt)` -> string; `is_ancestor($a, $b, \%opt)` -> `1`/`0`.
 - `notes_add($ref, $commit, $text, \%opt)` (`force` replaces a note, `append` adds to it) -> `''`; `notes_show($ref, $commit, \%opt)` -> string, `''` when the commit has no note.
 - `show_many(\@names, \%opt)` -> hash ref: each `<rev>:<path>` (`:<path>` for the index) => its text as UTF-8, through one `cat-file --batch`; a name git cannot find is left out. `missing_commits(\@shas, \%opt)` -> array ref: the hashes that name no commit, in the order given, through one `cat-file --batch-check`.
-- `commit_paths($rev, \%opt)` -> array ref: the paths a commit changes. `commit_object($rev, \%opt)` -> string: the commit as git stores it (headers, a blank line, the message).
+- `commit_paths($rev, \%opt)` -> array ref: the paths a commit changes. `own_paths($rev, \%opt)` -> array ref: the paths a commit changes itself; of a merge those that differ from every parent, so a clean one has none; a rename counts as its old and its new path. `commit_object($rev, \%opt)` -> string: the commit as git stores it (headers, a blank line, the message).
 - `message($rev, \%opt)` -> string: a commit's full message. `log_lines(\%opt)` -> array ref: one line per commit in `format` (default `%H`), over `range` or every ref (`all`), with `grep`, `reverse`, `first_parent`, `max` and `paths`, or of the commits in `revs` alone, in their order, with `no_walk`; `patch` adds each commit's changed lines (no context, merges against each parent), `date` the format of `%ad`.
 - `ahead_behind($mine, $theirs, \%opt)` -> array ref `[ahead, behind]`.
-- `count($range, \%opt)` -> number; `revs($range, \%opt)` -> array ref of commit ids, oldest first; `same_tree($a, $b, \%opt)` -> `1`/`0` (`paths`: those paths only).
+- `count($range, \%opt)` -> number; `revs($range, \%opt)` -> array ref of commit ids, oldest first (`not`: a list of revisions whose commits are left out); `same_tree($a, $b, \%opt)` -> `1`/`0` (`paths`: those paths only).
 - `parse_trailers($message)` -> array ref of `Key: value` lines, as `interpret-trailers --parse` reads them. `add_trailers($message, \@trailers)` -> string: the message with the trailers added to its trailer block. `notes_copy($ref, $from, $to, \%opt)` (`force`) -> `''`. `notes_merge($ref, $theirs, \%opt)` (`strategy`, `show`) -> `''`; a conflict fails.
 
 ## AAPP::Git::Index
@@ -52,7 +52,7 @@
 - `hash_file($path, \%opt)` -> string: the blob id of a file's content, nothing written (a fingerprint).
 - `has_staged(\%opt)` -> `1`/`0`; `is_tracked($path, \%opt)` -> `1`/`0`; `is_ignored($path, \%opt)` -> `1`/`0` (`check-ignore`; failure outside a repository); `diff_paths($from, $to, \%opt)` -> array ref of the paths between two commits.
 - `unstage(\@paths, \%opt)` -> `''`: the index back to `HEAD` for the paths (all without), work tree kept; `restore_head(\@paths, \%opt)` -> `''`: index and work tree as `HEAD` holds them; `untrack(\@paths, \%opt)` -> `''`: no longer tracked, the files kept on disk; `recursive` takes a folder, which else fails; `missing_ok` passes over a path git does not track.
-- `commit_tree($tree, \@parents, $message, \%opt)` (`sign`) -> string: a new commit object; no branch moves.
+- `commit_tree($tree, \@parents, $message, \%opt)` (`sign`) -> string: a new commit object; no branch moves. `write_tree(\%opt)` -> string: the tree of the index as it is (in a hook, of the index git commits); an index with unmerged files fails.
 
 ## AAPP::Git::Tree
 - `stash_push($message, \%opt)` -> string: the stash commit id, the newest entry when it carries the message; `''` when there was nothing to set aside, even if an older entry carries the message. `paths` limits it; untracked files go too.
@@ -103,6 +103,8 @@ Run: `aapp test git`
 - `t/core/git/tree.t::test_resets_and_conflicts` -> soft and hard resets; checkout of a commit, and a forced one putting the work tree back; conflicted paths none, then those a conflicting stash apply leaves
 - `t/core/git/refs.t::test_branch_create_and_delete` -> a branch name checked; a branch is created at the given base and deleted
 - `t/core/git/history.t::test_notes_add` -> a note is written to the given ref and read back
+- `t/core/git/history.t::test_merge_own_files` -> a first commit's files, a rename's two paths; a clean merge has none, one with changes of its own names those; a missing commit fails; `revs` with `not`
+- `t/core/git/index.t::test_write_tree` -> `HEAD`'s tree with nothing staged; what is staged and nothing else; an index with unmerged files fails
 - `t/core/git/history.t::test_local_only` -> a branch's commits no remote-tracking ref holds, newest first; a missing branch is a failure
 - `t/core/git/index.t::test_commit_lands_paths_and_message` -> a commit holds exactly the given paths and message, and returns its SHA
 - `t/core/git/index.t::test_commit_without_hooks` -> a commit with hooks off runs no hook; with hooks on, the hook sees `env` and its refusal on stdout reaches `last_error`; `short` returns the short id; `sign => 0` commits where signing is on but cannot work; nothing to commit fails, or is done with `nothing_ok`; `nothing_ok` with `show` dies; `id => 0` returns no id
