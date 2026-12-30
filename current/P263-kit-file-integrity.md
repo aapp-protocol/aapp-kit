@@ -1,6 +1,6 @@
 # 🗺️ Plan P-263: Kit File Integrity
 * **Created:** 2026-12-28
-* **Last Refined:** 2026-12-29
+* **Last Refined:** 2026-12-30
 * **Target Issue:** #143
 * **Plan ID:** P-263
 * **Changelog:** Added: `sudo aapp install` puts the kit in a system folder owned by an `aapp` user, with one log in `/var/log/aapp/`; projects link to the kit's hooks and skills instead of holding copies
@@ -113,7 +113,7 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
     - the repository is `<name>.<hash>`: the main checkout's folder name, any character but a letter, digit, `.`, `_` or `-` written as `-`, and the first 12 characters of the SHA-256 of its real path; `-` outside a repository. A copy in another path has another hash; linked worktrees share one. One sub in `AAPP::Paths`, which P-265 uses too
     - one entry is one line: a line break in a message is written as `\n`
     - an event is its JSON, unchanged, behind the tag `[ EVENT  ]`
-- **Writing:** the file is opened for each entry and gets it in one append under a lock; a link in its place is not opened.
+- **Writing:** the file is opened for each entry and gets it in one append under `flock` on that open file, with no lock file beside it (only root can create one there); a link in its place is not opened.
 - `AAPP::Paths::sys_log_dir` names the folder; `AAPP_SYS_LOG_DIR` replaces it, for tests.
 - `event-logger.sample` writes to a file of its own, so every line of the kit's log has this form.
 - The documents show `logrotate` with `create 0660 root aapp`, and `chattr +a` for a log that can only grow.
@@ -290,6 +290,7 @@ Shares files with P-164, P-264, P-265 and P-268: not in development at the same 
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-30:** The log is locked by `flock` on the file itself.
 * **2026-12-29:** Added: the log of a system install and its line (Tasks 3.4 to 3.6).
 * **2026-12-29:** Second review carried in: the word `system`, the `aapp` user by OS, file modes, `doas`, what root reads, who copies on an upgrade.
 * **2026-12-28:** Review carried in: root's part, the kit's search order, the swap on upgrade, the home kit in the write guard.
