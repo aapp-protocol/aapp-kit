@@ -1,9 +1,9 @@
-# 🗺️ Plan P-269: Posix Sh Hooks
+# 🗺️ Plan P-269: POSIX sh Hooks
 * **Created:** 2026-12-30
 * **Last Refined:** 2026-12-30
-* **Target Issue:** #[Issue ID] *(`aapp draft <slug> issue <num>` writes the issue ID here and links this plan in the issue's `Target Plan / Fix` cell — the issue stays open until the fix ships)*
+* **Target Issue:** none
 * **Plan ID:** P-269
-* **Changelog:** Changed: Posix Sh Hooks
+* **Changelog:** Changed: the git hooks and the write guard run on plain `/bin/sh`; Bash is no longer required. Your own checks in `.githooks/pre-commit` run on `sh` too: move what needs Bash into a script of its own
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** 🟣 Under Review
@@ -15,39 +15,71 @@
 ---
 
 ## 1. Context & Architectural Goal
-*Provide a concise summary of WHAT is being built, WHY it is being designed this way, and key technical constraints.*
+The four hook wrappers and the write guard start with `#!/usr/bin/env bash`. A system without bash (FreeBSD, Alpine) cannot start them: git refuses every commit, and an agent whose write guard does not start may edit any file.
+
+**Goal:** the kit needs Git and Perl only. The five shell files run on any POSIX `/bin/sh`: dash (Debian, Ubuntu), bash as `sh` (Red Hat systems), FreeBSD's `sh`.
+
+No behaviour changes: the same refusals and texts, and a clone without the kit stays inspection-only.
 
 ---
 
 ## 2. Technical Blueprint
-*Detailed technical architecture, interfaces, data models, or algorithms written for both human and agent understanding.*
+### 2.1 The five files
+- `templates/pre-commit`, `commit-msg`, `post-commit`, `post-rewrite` and `blast-radius-guard.sh` start with `#!/bin/sh`. Their code is POSIX already.
+- Messages are printed with `printf '%s\n' "<text>" …` in place of `echo`: `sh`s differ in how `echo` treats a backslash. The text is never the format. The texts stay as they are.
+- No line may start with `git` (`test_no_git_in_bash` reads the wrappers' lines).
+
+### 2.2 A project's own checks
+- `aapp init` keeps what stands below `# 2. Project-Specific Checks` and takes the rest, the first line too, from the template. Those checks therefore run on `sh` from then on.
+- Bash syntax there does not always fail: under dash `read -d ''` prints an error, the loop ends and the commit **passes**. So a comment says: the checks below run on plain `sh`; what needs Bash goes into a script of its own, called from there. It stands above the marker line, since `init` does not replace what is below it.
+- The example in `docs/concepts/02-blast-radius-engine.md` is such a case. Its function becomes:
+  ```sh
+  staged() {
+      spec=$1; shift
+      git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMR -- "$spec" |
+          while IFS= read -r f; do "$@" "$f" || exit 1; done
+  }
+  ```
+  Spaces and accented letters work. A name with a quote, a backslash or a control character reaches the check quoted, is not found, and the commit is refused.
+
+### 2.3 Bash in the kit's Perl
+- `aapp.planSession` is started with `sh -c` in place of `bash -c` (`AAPP::Plan::session`); the check before it uses `sh` already.
+- The syntax check of `aapp develop` (`bash -n`) stays: it is for the kit's own development.
+
+### 2.4 What keeps Bash
+- `scripts/*.sh`, the samples in `examples/` and the example scripts in the recipes: each is started by its own first line.
+- Developing the kit and its test suites (`CONTRIBUTING.md`).
 
 ### 🔄 Migration & Compatibility Strategy
-- **Compatibility Mode**: `Clean Break` (Default) | `Backwards Compatible`
+- **Compatibility Mode**: `Clean Break`: `aapp init` brings the new wrappers; checks written in Bash are moved by hand, as the changelog says.
 - **Fallback Inventory**: `None (Clean Break)`
-  *If Backwards Compatible, list every legacy alias, schema shim, or fallback retained, along with its explicit deprecation/retirement date. Unlisted fallbacks are forbidden.*
 
 ---
 
 ## 🔨 3. Implementation Steps & Execution Checklist
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up. A task given up is closed by a deviation (`aapp amend deviation <id> task <n.m> "<reason>"`, written `[-]`); `aapp done` refuses open tasks.*
 
-### Phase 1: Foundation & Setup
-- [ ] Task 1.1: ...
-- [ ] Task 1.2: ...
+### Phase 1: The change
+- [ ] Task 1.1: The five files (§2.1) and the comment in `templates/pre-commit` (§2.2). Test: `test_hook_files_run_on_sh`.
+- [ ] Task 1.2: The example check (§2.2), in the document and in its test. Test: `test_project_section_check_refuses`.
+- [ ] Task 1.3: `aapp.planSession` through `sh` (§2.3). Test: `test_worktree_session_runs_detached_with_placeholders`.
 
-### Phase 2: Core Implementation
-- [ ] Task 2.1: ...
-- [ ] Task 2.2: ...
+### Phase 2: Verification & Documentation
+- [ ] Task 2.1: Update the documents in Target Files; Bash leaves the adopter's requirements.
+- [ ] Task 2.2: `checkbashisms` and `shellcheck` find nothing in the five files; the full suite passes (`aapp test`).
+- [ ] Task 2.3: On the local test machines, one at a time, each on a throwaway layer: Debian 12, AlmaLinux 10.3, AlmaLinux 9.9, FreeBSD 15.2 (which has no bash). On each, with the system install:
+    - `aapp init`, a commit inside the plan passes, one outside its Target Files is refused
+    - a commit message the `commit-msg` hook refuses
+    - the write guard allows a target file and refuses another
+    - the example check of §2.2 refuses a broken file and passes a valid one
+    - without the kit a commit is refused as inspection-only, with `SKIP_BLAST_RADIUS=1` too
+- [ ] Task 2.4: `docs/reference/19-platform-verification.md` says what ran on which system, and no more than that.
+- [ ] Task 2.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
-### Phase 3: Verification & Documentation
-- [ ] Task 3.1: Run automated test suites and verify edge cases.
-- [ ] Task 3.2: Update user-facing documentation per `.agents/PROJECT.MD` (`MANUAL.md`, `README.md`, or `docs/`) if CLI verbs, configuration, or workflows were introduced or changed.
-- [ ] Task 3.3: Update `ARCHITECTURE.md` and `.agents/CODEMAP.md` if new modules, commands, or interface contracts were introduced.
-- [ ] Task 3.4: Verify `CHANGELOG.md` updates and run syntax/build checks.
-- [ ] Task 3.5: Log every finding outside the Target Files as an issue (`aapp issue log`); none stays in chat only.
-
-*A group's last member adds `### Clean-up`: one task per leftover a member logged, naming its deviation (`P-<n>` DEV-<k>).*
+### Required Tests
+- `t/core/install.t::test_hook_files_run_on_sh` (new): each of the five starts with `#!/bin/sh` and has no `echo`. Run with `/bin/sh`: a wrapper hands its arguments to the engine; a failing engine stops `pre-commit` and `commit-msg` and not the two post hooks; without the engine the first two refuse with the inspection-only text and the other two pass; the guard refuses without the kit's library.
+- `t/core/pre-commit.t::test_project_section_check_refuses` (changed): the check of §2.2 with `sh -n`, also on a path with a space and an accented letter; one with a quote in its name is refused.
+- `t/verb/plan/start.t::test_worktree_session_runs_detached_with_placeholders` (as it is): passes with `sh`.
 
 ---
 
@@ -58,25 +90,35 @@
 > **Rule for Execution Agent:** You are strictly forbidden from modifying any files outside of this explicit list without prior human approval.
 >
 > **Authoring rule:** the **first** `backticked path` on a line is the target. Everything after it is prose — the pre-commit hook ignores it, so naming another file in a description does *not* grant access to it. To add a second file, give it its own line. (`NEW FILE` and similar markers are skipped, so the path after them is used.)
-- [ ] `src/path/to/file.ext` -> Description of specific modification.
-- [ ] `NEW FILE` -> `src/path/to/new_file.ext` -> Purpose of the new component.
+- [ ] `templates/pre-commit` -> `sh`, `printf`, the comment on a project's own checks.
+- [ ] `templates/commit-msg` -> `sh`, `printf`.
+- [ ] `templates/post-commit` -> `sh`.
+- [ ] `templates/post-rewrite` -> `sh`.
+- [ ] `templates/blast-radius-guard.sh` -> `sh`, `printf`.
+- [ ] `lib/AAPP/Plan.pm` -> `aapp.planSession` through `sh`.
+- [ ] `t/core/install.t` -> test above.
+- [ ] `t/core/pre-commit.t` -> test above.
+- [ ] `lib/docs/core/install.md` -> test contract.
+- [ ] `lib/docs/core/pre-commit.md` -> test contract.
+- [ ] `docs/concepts/02-blast-radius-engine.md` -> the example check, and that it runs on `sh`.
+- [ ] `docs/recipes/getting-started/adopt-existing-repo.md` -> the requirements without Bash.
+- [ ] `docs/reference/03-configuration-matrix.md` -> `aapp.planSession` runs through `sh`.
+- [ ] `docs/reference/19-platform-verification.md` -> what was verified on the test machines.
+- [ ] `ARCHITECTURE.md` -> the wrappers are `sh`.
+- [ ] `.agents/PROJECT.MD` -> the shell rule: POSIX `sh` for the wrappers and the guard, Bash 3.2 for `scripts/`.
 
 ### 🛑 Out of Bounds (Do Not Touch)
-- [ ] `src/core/critical_module.ext` -> Core module is frozen; do not refactor.
-- [ ] `src/auth/` -> Authentication flow must remain completely isolated.
+- [ ] `lib/AAPP/Hooks/` -> the engines' decisions stay as they are.
+- [ ] `examples/` -> the samples keep their first lines.
+- [ ] `scripts/` -> Bash, for the kit's own development.
 
 ---
 
 ## ❓ 5. Open Questions (Optional / Gate)
-*Use this section ONLY for genuine, unresolved decisions requiring human input. Write `*(None — design is fully specified)*` only when a plan has no open questions at draft time.*
-*Do NOT invent already-decided questions or answer questions yourself.*
-*Once the developer answers a question, do NOT delete it — check it off and record the decision taken (`* [x] **Question N:** ... — **Decision:** <decision taken>`) so the decision trail stays in the plan.*
-* [ ] **Question 1:** [Describe genuine ambiguity or fork in the road requiring human decision]
+*(None — design is fully specified)*
 
 ---
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
-* **2026-12-30:** Plan initialized from `pickup.md`.
-* **2026-12-30:** Refined blast radius and locked module boundaries.
-
+* **2026-12-30:** Drafted: the wrappers and the write guard on `/bin/sh`, `printf` for `echo`, the example check rewritten, tests on four systems.
