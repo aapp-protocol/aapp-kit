@@ -11,7 +11,6 @@
 ## 📋 Queued
 ### 🔺 Top
 ### Normal
-- `P-264` Commit Record (queued 2026-12-29)
 - `P-265` Hook Registry (queued 2026-12-29)
 ### Low
 - `P-256` Upgrade Release Ref (queued 2026-12-27)
