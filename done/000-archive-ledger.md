@@ -149,3 +149,4 @@ Append-only master ledger of verified, shipped, and archived architecture bluepr
 | 2026-12-29 | `P-255` | [`P255-help-terminal-formatting.md`](P255-help-terminal-formatting.md) | #233 | `09610edb` | Help Terminal Formatting |
 | 2026-12-30 | `P-263` | [`P263-kit-file-integrity.md`](P263-kit-file-integrity.md) | #143 | `e693830b` | Kit File Integrity |
 | 2026-12-30 | `P-264` | [`P264-commit-record.md`](P264-commit-record.md) | none | `1d268ee3` | Commit Record |
+| 2026-12-30 | `P-265` | [`P265-hook-registry.md`](P265-hook-registry.md) | none | `14884826` | Hook Registry |

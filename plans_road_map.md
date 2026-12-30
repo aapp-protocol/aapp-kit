@@ -11,6 +11,5 @@
 ## 📋 Queued
 ### 🔺 Top
 ### Normal
-- `P-265` Hook Registry (queued 2026-12-29)
 ### Low
 - `P-256` Upgrade Release Ref (queued 2026-12-27)
