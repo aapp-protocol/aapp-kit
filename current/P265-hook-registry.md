@@ -1,6 +1,6 @@
 # 🗺️ Plan P-265: Hook Registry
 * **Created:** 2026-12-28
-* **Last Refined:** 2026-12-29
+* **Last Refined:** 2026-12-30
 * **Target Issue:** none
 * **Plan ID:** P-265
 * **Changelog:** Changed: the hook registry left the project for a folder of the `aapp` user (a home install: the user's settings folder); `aapp hooks add` and `remove` register hooks, with `sudo` on a system install; `aapp.hook.<event>` is gone, `hooks add … local` registers a hook of your own
@@ -43,10 +43,11 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 ### 2.2 Registering
 - `aapp hooks add <path> event <event> [ timeout <seconds> ] [ mode <gate|notify> ]` takes the script's hash and writes its line, replacing the one of the same script and event.
 - `event` is mandatory with a path. A script outside the project and one that is not executable are refused.
+- **The script goes with its line:** one that lies in `.agents` is committed together with the team's registry. One on the code branch that is not committed as it is on disk is registered with a warning, since the others get the hash without the script.
 - **A hook of one's own:** `aapp hooks add <path> event <event> [ timeout <seconds> ] local`, in place of `mode`.
     - It is written to the machine's registry only, with the mode `local`; nothing is committed, and `.agents` need not be mounted.
     - The script may lie outside the project, for example in the home; its path is then absolute. It must be executable, and its hash is compared before each run like any other.
-    - It observes as `notify` does and never stops a step. `on-*` events are refused: their hook does the step's work.
+    - It observes as `notify` does and never stops a step. `on-*` events are refused, since their hook does the step's work; `on-pickup` is taken, as it blocks nothing and the ideas are private to the clone.
     - The team's registry is not compared with it, and it does not count as this machine's registration of a team hook.
 - `aapp hooks add` alone registers what the team's registry (2.3) has and this machine lacks or has otherwise, printing each: the one command for a new clone, CI, or after a sync. A script whose hash is not the team's is refused. It leaves the team's registry as it is.
 - `aapp hooks remove <path> event <event>` takes the line out of both registries; one that no longer has it is no failure. For a `local` line the team's is not touched.
@@ -124,8 +125,8 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 *The suite never runs as root: the user switch is passed in, as in P-263.*
 - `t/core/hooks.t::test_registry_place` (new): the file for a system and a home install; the same from a linked worktree and from a clone's `./aapp` beside a system kit; two projects of one name differ.
 - `t/core/hooks.t::test_registry_readers` (new): a registered `on-sync` and `on-integrate` handler is found by sync and by `done`; a line without a hash is refused.
-- `t/verb/hooks.t::test_hooks_add` (new): the line has the script's hash and the defaults; adding again replaces it; a path without an event, an unknown event, a bad mode, and a script that is missing, not executable or outside the project refuse, writing nothing; so does an unmounted `.agents`.
-- `t/verb/hooks.t::test_hooks_add_local` (new): the line is in the machine's registry only and nothing is committed, also with `.agents` unmounted; a script outside the project is taken; an `on-*` event, `mode` beside `local` and a script that is not executable refuse; with `aapp.allowLocalHooks` `false` it refuses, naming the setting.
+- `t/verb/hooks.t::test_hooks_add` (new): the line has the script's hash and the defaults; adding again replaces it; a path without an event, an unknown event, a bad mode, and a script that is missing, not executable or outside the project refuse, writing nothing; so does an unmounted `.agents`. A script in `.agents` is in the commit with the line and nothing else is; an uncommitted one on the code branch gives the warning.
+- `t/verb/hooks.t::test_hooks_add_local` (new): the line is in the machine's registry only and nothing is committed, also with `.agents` unmounted; a script outside the project is taken; `on-pickup` is taken; any other `on-*` event, `mode` beside `local` and a script that is not executable refuse; with `aapp.allowLocalHooks` `false` it refuses, naming the setting.
 - `t/verb/hooks.t::test_hooks_remove` (new): only that line goes, a `local` one without a commit, from the machine's and the team's registry; one gone from the team's already leaves the machine's without a commit; one in neither refuses.
 - `t/verb/hooks.t::test_hooks_add_from_team` (new): a missing and a changed hook are registered; a script with another hash refuses; with no team registry it refuses, naming the form with a path; no commit is made.
 - `t/verb/hooks.t::test_hooks_add_on_system_install` (new): refused for another user than root, with the full line to run; as root, with and without a caller, the hash is taken as the project's owner and the file written as `aapp`, mode 0644; root runs no git; a missing `hooks` folder refuses, naming `aapp upgrade`.
@@ -173,6 +174,7 @@ The hook registry decides which programs the kit runs. Today it is `.agents/skil
 - [ ] `examples/hooks/on-done-sync.sh.sample` -> how it is registered.
 - [ ] `examples/hooks/pickup-sync.sh.sample` -> how it is registered.
 - [ ] `examples/hooks/plan-calls-check.sample` -> how it is registered.
+- [ ] `examples/hooks/registry.tsv.sample` -> the team's registry as an example.
 - [ ] `t/core/hooks.t` -> tests above.
 - [ ] `t/verb/hooks.t` -> tests above.
 - [ ] `t/core/install.t` -> its parts on the old registry folder go.
@@ -236,6 +238,7 @@ Shares files with P-263 and P-268: not in development at the same time.
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-30:** `hooks add` commits a script in `.agents` with its line; `on-pickup` takes a `local` hook.
 * **2026-12-29:** Hooks from git config dropped on every install; `hooks add … local` for a person's own, `aapp.allowLocalHooks` in the system `main.conf`.
 * **2026-12-29:** Second review carried in: root without a caller, the project's owner, the `hooks` folder on upgrade, no hooks in `main.conf`, nothing left of the old registry.
 * **2026-12-28:** Review carried in: the write guard, the order of the two writes, which scripts, one helper for git config hooks, the checks around a sync.
