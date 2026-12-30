@@ -1,6 +1,6 @@
 # 🗺️ Plan P-264: Commit Record
 * **Created:** 2026-12-28
-* **Last Refined:** 2026-12-29
+* **Last Refined:** 2026-12-30
 * **Target Issue:** none
 * **Plan ID:** P-264
 * **Changelog:** Added: the kit records the hash of every commit that passed its checks; `aapp done` checks the plan's hashes and the landing hash, so a commit made with `--no-verify` or other hooks is found
@@ -39,8 +39,8 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 - One file, `<git common dir>/aapp-commits`, shared by all worktrees of the clone: a first line with the time it was started, then one full hash per line, only added to.
 - Code branches only; the kit's own worktrees (`.plans`, `.agents`, `.githooks`, `.offline`: `AAPP::Git::Worktree::is_kit_mount`) are not recorded.
 - `add(@hashes)`, `has($hash)`, `missing(@hashes)`. A commit whose committer date is the start second or earlier counts as recorded, so plans in development when the record starts are not stopped. While there is no record file, nothing is missing.
-- Starting the file and adding to it hold a lock, since several worktrees may commit at once.
-- The file and its lock follow `core.sharedRepository`, so in a repository shared by a group each member can add to them.
+- Starting the file and adding to it hold `flock` on the open file itself, since several worktrees may commit at once; there is no lock file beside it.
+- The file's mode follows `core.sharedRepository`, so in a repository shared by a group each member can add to them.
 - It belongs to one clone. A commit made in another clone has no record here: `aapp commit adopt` checks and records it.
 
 ### 2.2 Who writes it
@@ -51,12 +51,13 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
     - After `--amend` it carries nothing: the hooks of the amend decide, so `--amend --no-verify` of a recorded commit has no record.
 5. **Commits the kit makes without hooks** record themselves: the squash of `done`, a mini plan's landing commit, its merges. A merge that only moved the branch forward made no commit and records nothing.
     - A mini plan's landing commit is recorded only when every commit of the fix has a record. Else `aapp issue close` lands it as today and warns, naming those without.
+    - A conflict resolved by hand in `aapp group merge` is recorded with its merge: that command commits it, once no file is unmerged or holds markers.
 
 ### 2.3 `aapp done`
 - **The plan's hashes, before anything is written:** every hash in `* **Commits:**`, and every commit on the plan's own branch that is neither in its base nor on the parent branch (`rev-list <branch> --not <base> <parent-branch>`, all ancestry): what others landed on the parent is left out, what came from a side branch is not. Checked again after an automatic rebase; a refusal there releases the parent's integration lock.
-    - A hash without a record refuses, naming each commit and `aapp commit adopt <sha>`.
+    - A hash without a record refuses, naming each commit and the `aapp commit adopt` line that checks it (2.4).
 - **The landing hash, before the plan is archived:**
-    - squash: the new commit has the tree of the plan's checked tip, and its parent is the parent branch's old tip
+    - squash: the new commit has the tree of the checked tip (a group's: after the merge and the docs commit its `done` makes), and its parent is the parent branch's old tip
     - fast-forward: it is the plan's checked tip
     - the parent branch is at that hash, and the hash is recorded
     - anything else refuses and puts the branches back, as a failed archive does today
@@ -71,6 +72,10 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
     - All allowed: the hash is recorded and added to the plan.
     - Otherwise it refuses, naming the files; nothing is recorded.
 - A commit the plan already lists is checked too, when it has no record.
+- **`aapp commit adopt <sha> [ <sha> ]... plan <id>`** is for a plan that is not in development here, so that a refused `done` always has a way on:
+    - an archived plan landed later: its own Target Files decide
+    - a group: the Target Files of all its members decide
+    - only the record is written, the plan's file stays as it is
 
 ### 2.5 `aapp status`
 - One warning line for the ⚡ In Development and 🏁 Implemented plans with commits that have no record, listed or on their branch.
@@ -105,11 +110,11 @@ A commit can skip the kit's checks: `git commit --no-verify`, another `core.hook
 - `t/core/commit_record.t::test_skipped_checks_not_recorded` (new): `--no-verify`, `--amend --no-verify` of a recorded commit, a clean cherry-pick and a clean revert are not recorded and print the line; `commit-msg` without a mark leaves none; `SKIP_BLAST_RADIUS=1` is not recorded; a commit with another `core.hooksPath` is not recorded; a mark left by a refused commit does not record the next one.
 - `t/core/commit_record.t::test_rewrite_carries_record` (new): after a rebase a recorded commit's new hash is recorded, an unrecorded one's is not, nor one that touches another file after a conflict; a squash and a fixup are recorded when all their commits were, and not when one was not; nothing is printed for each step; it works with no plan bound.
 - `t/core/commit_record.t::test_kit_commits_recorded` (new): the squash, a mini plan's landing and the kit's merges; the landing of a fix with an unrecorded commit is not, and the warning names that commit; a merge that only moved forward records nothing.
-- `t/verb/commit.t::test_adopt_checks_unrecorded` (new): files inside the plan are adopted and recorded; one outside refuses, naming it, with nothing recorded; a listed commit without a record is checked; a merge with a change of its own outside the plan refuses, a clean one from the parent passes; one bad commit of several records none.
+- `t/verb/commit.t::test_adopt_checks_unrecorded` (new): files inside the plan are adopted and recorded; one outside refuses, naming it, with nothing recorded; a listed commit without a record is checked; a merge with a change of its own outside the plan refuses, a clean one from the parent passes; one bad commit of several records none. With `plan`: an archived plan's and a group's commit are recorded and the plan's file is unchanged; a file outside refuses; an unknown id refuses.
 - `t/verb/plan/done.t::test_done_refuses_unrecorded` (new): a listed commit and an unlisted one on the plan's branch each refuse before anything changes; after `adopt`, `done` passes. A commit merged from a side branch is found; others' commits merged from the parent are not named.
 - `t/verb/plan/done.t::test_done_checks_landing` (new): squash and fast-forward pass; a landing with another tree or parent refuses, and both branches are where they were.
-- `t/verb/plan/done.t::test_done_checks_later_landing` (new): an archived plan landed later refuses on a hash without a record; a refusal after an automatic rebase leaves no lock; a retry after a refused cleanup passes.
-- `t/verb/group.t::test_group_done_refuses_unrecorded` (new): with a worktree and with a feature branch alone.
+- `t/verb/plan/done.t::test_done_checks_later_landing` (new): an archived plan landed later refuses on a hash without a record, and passes after the `adopt` line it names; a refusal after an automatic rebase leaves no lock; a retry after a refused cleanup passes.
+- `t/verb/group.t::test_group_done_refuses_unrecorded` (new): with a worktree and with a feature branch alone; after the `adopt` line it names, `done` passes.
 - `t/core/git/index.t::test_write_tree` (new).
 - `t/core/git/history.t::test_merge_own_files` (new): a clean merge has none; one with a change of its own names that file.
 - `t/verb/status.t::test_status_names_unrecorded` (new): for both statuses.
@@ -176,6 +181,7 @@ Shares files with P-263 and P-268: not in development at the same time.
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-30:** `adopt … plan <id>` for archived plans and groups; `flock` on the record file.
 * **2026-12-29:** Second review carried in: nothing carried on amend, squash and fixup by new hash, a fix with unrecorded commits, shared repositories, one record per clone.
 * **2026-12-28:** Review carried in: what git runs for cherry-pick, revert and merge; merges in `adopt`; later landings and groups; the start of the record.
 * **2026-12-28:** Designed: the record of checked hashes; `done` checks the plan's hashes and the landing hash.
