@@ -6,7 +6,7 @@
 * **Changelog:** Added: `sudo aapp install` puts the kit in a system folder owned by an `aapp` user, with one log in `/var/log/aapp/`; projects link to the kit's hooks and skills instead of holding copies
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Also Closes:** #350
 * **Base:** `09610edb` (develop)
 * **Worktree:** .workspace/P263 (plan/P263-kit-file-integrity)
@@ -168,7 +168,7 @@ No agent should change the kit's own hooks (`.githooks/`) and skills (`.agents/s
 ### Phase 4: Verification & Documentation
 - [x] Task 4.1: Update the documents in Target Files.
 - [x] Task 4.2: In a throwaway container with `sudo`: install, init as the user, an edit through a link refused, a commit runs the hooks, a failed upgrade keeps the old kit, upgrade, uninstall; step 2 cannot regain root. The same with `system` as root without `sudo`. A project's `aapp.logFile` is not written by `sudo aapp upgrade`. Two users of the group log into the one file; a user outside it gets the warning.
-- [ ] Task 4.3: The full suite passes (`aapp test`).
+- [x] Task 4.3: The full suite passes (`aapp test`).
 - [x] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ### Required Tests
