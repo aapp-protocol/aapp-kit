@@ -36,9 +36,10 @@ Try to keep each rule in one place only.
 - **One implementation:** a helper used in more than one place lives in `AAPP::Util`; plan, status
   and ledger parsing in `AAPP::State` and `AAPP::Text`; JSON only through `AAPP::JSON`. Reuse them,
   never add another copy.
-- **Shell (hook wrappers, guard, `scripts/`):** keep macOS's Bash 3.2 working — no associative
-  arrays, no Bash 4+ features; no GNU-only options (e.g. `sort -z`); `shellcheck`, with
-  `# shellcheck` directives next to what they explain.
+- **Shell:** the four hook wrappers and the write guard are POSIX `sh` (`#!/bin/sh`), checked with
+  `checkbashisms`, and print with `printf`, not `echo`. `scripts/` is Bash and keeps macOS's Bash 3.2
+  working: no associative arrays, no Bash 4+ features. Both: no GNU-only options (e.g. `sort -z`);
+  `shellcheck`, with `# shellcheck` directives next to what they explain.
 - **Portability:** platforms not yet verified are listed in MANUAL §14, not logged as issues.
 - **CLI arguments:** bare tokens (`aapp commit amend`, `aapp test strict`), never new `--flags`.
 - **Clean breaks:** no compatibility aliases, shims or dual syntax unless the plan lists them under
