@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # ==============================================================================
 # Git Post-Commit Hook (Project Master Entrypoint)
 #
