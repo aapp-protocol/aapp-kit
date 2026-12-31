@@ -4,12 +4,12 @@
 * **Target Issue:** none
 * **Plan ID:** P-268
 * **Changelog:** Added: `aapp config` shows and writes settings; on a system install the settings that decide approvals, the test command, branch protection, the write guard's allowlist, the log and limits count from the system `main.conf` only
-* **Commit Mode:** atomic
+* **Commit Mode:** microcommits
 * **Changelog Mode:** plan
 * **Status:** ⚡ In Development
 * **Base:** `14884826` (develop)
 * **Worktree:** .workspace/P268 (plan/P268-config-writer)
-* **Commits:** none
+* **Commits:** `6ed296e0`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
@@ -281,6 +281,7 @@ Shares files with P-256 and P-269: not in development at the same time.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-31:** Commit Mode switched to microcommits (config) for 6ed296e0.
 * **2026-12-31:** Plan activated into ⚡ In Development via start.
 * **2026-12-31:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
