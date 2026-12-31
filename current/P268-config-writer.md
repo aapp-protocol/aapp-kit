@@ -265,7 +265,7 @@ Shares files with P-256 and P-269: not in development at the same time.
 - [ ] `lib/AAPP/Logger.pm` -> the log is P-263's.
 
 ### Amendments
-- **R1** 2026-12-31 · P-268 · `lib/AAPP/Runner/Companion/Remove.pm` · calls unregister, which no longer takes the path — pending
+- **R1** 2026-12-31 · P-268 · `lib/AAPP/Runner/Companion/Remove.pm` · calls unregister, which no longer takes the path — approved (Lorand Veres)
 
 ---
 
