@@ -132,7 +132,7 @@ No behaviour changes: the same refusals and texts, and a clone without the kit s
 - [ ] `scripts/` -> Bash, for the kit's own development.
 
 ### Amendments
-- **R1** 2026-12-31 · P-269 · `README.md` · says the BSDs are untested; the hooks and the machine install were checked on FreeBSD 15.2 — pending
+- **R1** 2026-12-31 · P-269 · `README.md` · says the BSDs are untested; the hooks and the machine install were checked on FreeBSD 15.2 — approved (Lorand Veres)
 
 ---
 
