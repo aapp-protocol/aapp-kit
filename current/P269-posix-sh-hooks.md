@@ -1,6 +1,6 @@
 # 🗺️ Plan P-269: POSIX sh Hooks
 * **Created:** 2026-12-30
-* **Last Refined:** 2026-12-30
+* **Last Refined:** 2026-12-31
 * **Target Issue:** none
 * **Plan ID:** P-269
 * **Changelog:** Changed: the git hooks and the write guard run on plain `/bin/sh`; Bash is no longer required. Your own checks in `.githooks/pre-commit` run on `sh` too: move what needs Bash into a script of its own
@@ -37,10 +37,12 @@ No behaviour changes: the same refusals and texts, and a clone without the kit s
   staged() {
       spec=$1; shift
       git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMR -- "$spec" |
-          while IFS= read -r f; do "$@" "$f" || exit 1; done
+          while IFS= read -r f; do "$@" "$f" </dev/null || exit 1; done
   }
   ```
   Spaces and accented letters work. A name with a quote, a backslash or a control character reaches the check quoted, is not found, and the commit is refused.
+- `</dev/null` stays: a check that reads its input would otherwise take the remaining file names, and a broken file after it would pass.
+- The page's line for shell files becomes `staged '*.sh' sh -n || exit 1`, with a note: a project whose scripts are Bash writes `bash -n` there, since `sh -n` refuses valid Bash on some systems.
 
 ### 2.3 Bash in the kit's Perl
 - `aapp.planSession` is started with `sh -c` in place of `bash -c` (`AAPP::Plan::session`); the check before it uses `sh` already.
@@ -52,6 +54,7 @@ No behaviour changes: the same refusals and texts, and a clone without the kit s
 
 ### 🔄 Migration & Compatibility Strategy
 - **Compatibility Mode**: `Clean Break`: `aapp init` brings the new wrappers; checks written in Bash are moved by hand, as the changelog says.
+- **After landing:** the four wrappers in `.githooks/` are files of the project, not links, so each project, this repository too, keeps the old ones until `aapp init` is run there.
 - **Fallback Inventory**: `None (Clean Break)`
 
 ---
@@ -78,7 +81,7 @@ No behaviour changes: the same refusals and texts, and a clone without the kit s
 
 ### Required Tests
 - `t/core/install.t::test_hook_files_run_on_sh` (new): each of the five starts with `#!/bin/sh` and has no `echo`. Run with `/bin/sh`: a wrapper hands its arguments to the engine; a failing engine stops `pre-commit` and `commit-msg` and not the two post hooks; without the engine the first two refuse with the inspection-only text and the other two pass; the guard refuses without the kit's library.
-- `t/core/pre-commit.t::test_project_section_check_refuses` (changed): the check of §2.2 with `sh -n`, also on a path with a space and an accented letter; one with a quote in its name is refused.
+- `t/core/pre-commit.t::test_project_section_check_refuses` (changed): the check of §2.2 with `sh -n`, also on a path with a space and an accented letter; one with a quote in its name is refused; with a check that reads its input, a broken file after a valid one is still refused.
 - `t/verb/plan/start.t::test_worktree_session_runs_detached_with_placeholders` (as it is): passes with `sh`.
 
 ---
@@ -122,3 +125,4 @@ No behaviour changes: the same refusals and texts, and a clone without the kit s
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
 * **2026-12-30:** Drafted: the wrappers and the write guard on `/bin/sh`, `printf` for `echo`, the example check rewritten, tests on four systems.
+* **2026-12-31:** Checked against the code after P-268: the example check closes its input, which shell checks which script, `aapp init` after landing.
