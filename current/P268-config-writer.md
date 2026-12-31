@@ -6,7 +6,7 @@
 * **Changelog:** Added: `aapp config` shows and writes settings; on a system install the settings that decide approvals, the test command, branch protection, the write guard's allowlist, the log and limits count from the system `main.conf` only
 * **Commit Mode:** atomic
 * **Changelog Mode:** plan
-* **Status:** 🟣 Under Review
+* **Status:** 🔷 Frozen
 * **Base:** none
 * **Commits:** none
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
@@ -260,6 +260,7 @@ Shares files with P-256 and P-269: not in development at the same time.
 ---
 
 ## 📦 6. Change Log & Refinement History
+* **2026-12-31:** Plan locked and frozen into 🔷 Frozen via freeze.
 *Tracks how the plan evolved across sessions.*
 * **2026-12-31:** `planSession` guarded; the rules of `Hook` and `Signing` go into the table; the root commands, the rules file and the virtual machine named.
 * **2026-12-29:** `allowLocalHooks` is a guarded key.
