@@ -16,7 +16,7 @@ Run: `aapp test pre-commit`
 - `t/core/pre-commit.t::test_pre_start_blocked_restricts_nothing` -> a plan blocked before starting (`was 🟣 Under Review`) restricts no unbound commits
 - `t/core/pre-commit.t::test_hook_follows_adopter_statuses` -> adopter statuses from `aapp.planState.*` block or grant as the kit's do
 - `t/core/pre-commit.t::test_project_files_not_parsed` -> a project's broken `.sh`, `.py`, `.php` and `schema/*.json` files commit: the hook checks no language
-- `t/core/pre-commit.t::test_project_section_check_refuses` -> a `bash -n` check in the project section of `.githooks/pre-commit` refuses a broken script in a spaced path and lets a valid one commit
+- `t/core/pre-commit.t::test_project_section_check_refuses` -> the check of `docs/concepts/02-blast-radius-engine.md` with `sh -n`, in the project section of `.githooks/pre-commit`, refuses a broken script and lets a valid one commit, in a path with a space or an accented letter too; a script with a quote in its name is refused; a check that reads its input does not hide a bad file after a good one
 - `t/core/pre-commit.t::test_develop_hook_checks_shell` -> the develop hook refuses a staged `.sh` or `.bash` file that `bash -n` refuses, naming it, spaced paths included, and passes a valid one
 - `t/core/pre-commit.t::test_deleting_out_of_bounds_file_refused` -> deleting an Out of Bounds file is refused
 - `t/core/pre-commit.t::test_skip_blast_radius_escape` -> `SKIP_BLAST_RADIUS=1` commits code without a changelog line

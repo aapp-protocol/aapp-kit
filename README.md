@@ -125,7 +125,7 @@ Run `aapp init` in a fresh clone: it automatically finds the remote `plans`, `ag
 
 ## 🧪 Platform Support (Help Wanted)
 
-The kit is developed and tested on **Linux** with Claude Code and Antigravity. macOS, Windows (Git Bash), WSL, the BSDs and other agents are untested. A test run report, pass or fail, helps: see [Platform Verification](docs/reference/19-platform-verification.md).
+The kit is developed and tested on **Linux** with Claude Code and Antigravity. On FreeBSD 15.2 the machine install and the hooks were checked, not the test suites. macOS, Windows (Git Bash), WSL, the other BSDs and other agents are untested. A test run report, pass or fail, helps: see [Platform Verification](docs/reference/19-platform-verification.md).
 
 Known risk on Windows: the kit passes Git Bash paths (`/c/Users/…`) to Perl. Git for Windows' own Perl reads them; a native Perl first on `PATH` (Strawberry, ActiveState) does not, and the write guard then refuses every write ("Perl core missing").
 

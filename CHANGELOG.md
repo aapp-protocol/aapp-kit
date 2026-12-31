@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- the git hooks and the write guard run on plain `/bin/sh`; Bash is no longer required. Your own checks in `.githooks/pre-commit` run on `sh` too: move what needs Bash into a script of its own (`P-269`)
 - the hook registry left the project for a folder of the `aapp` user (a home install: the user's settings folder); `aapp hooks add` and `remove` register hooks, with `sudo` on a system install; `aapp.hook.<event>` is gone, `hooks add … local` registers a hook of your own (`P-265`)
 - `aapp help <verb>` prints each form of the verb once, on its own, in place of all forms on one line; forms and the catalog's descriptions are wrapped to `aapp.statusOutputWidth` (`P-255`)
 - the pre-commit hook no longer checks the syntax of a project's shell, Python, PHP and `schema/` JSON files; such checks go in the project section of `.githooks/pre-commit` (`P-253`)

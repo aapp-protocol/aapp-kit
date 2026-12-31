@@ -19,7 +19,7 @@
 * **Core Language Runtime:** Perl (5.26+, `use 5.026; use strict; use warnings; use utf8;`) and Git (2.20+).
 * **Dependencies:** Zero external CPAN, npm, pip, or Python packages. Core Perl modules only (`Digest::SHA`, `File::Spec`, `File::Path`, `File::Basename`, `File::Copy`, `POSIX`, `Time::HiRes`, `Cwd`).
 * **Attribution Engine:** Git semantic commit trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`) and native git notes across two fixed namespaces: `refs/notes/commits` (developer notes) and `refs/notes/ai` (AI traces).
-* **Git Access:** Git is started only by the `AAPP::Git` family: one runner (fork, pipes, non-blocking stdin), every sub returning `($rc, $value)`. The only kit bash is the four hook wrappers (no git), `templates/blast-radius-guard.sh`, and the maintenance scripts in `scripts/`.
+* **Git Access:** Git is started only by the `AAPP::Git` family: one runner (fork, pipes, non-blocking stdin), every sub returning `($rc, $value)`. The only shell code of the kit is the four hook wrappers (no git) and `templates/blast-radius-guard.sh`, all POSIX `sh`, and the maintenance scripts in `scripts/`, which are Bash.
 
 ---
 ## 📂 3. Global Structural Mapping

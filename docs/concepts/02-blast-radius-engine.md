@@ -122,19 +122,23 @@ In the kit's own development clone, `aapp develop` adds a third engine, `aapp-pr
 
 ### Adding your project's language checks
 The kit's hook checks the protocol, never whether your files parse. Checks for your languages go in `.githooks/pre-commit`, below the line `# 2. Project-Specific Checks`; `aapp init` keeps what you write there. Copy this and keep only the lines your project needs:
-```bash
+```sh
 # Runs a command on each staged file that matches a pattern; stops at the first failure.
 staged() {
-    local spec="$1"; shift
-    git diff --cached --name-only -z --diff-filter=ACMR -- "$spec" |
-        while IFS= read -r -d '' f; do "$@" "$f" || exit 1; done
+    spec=$1; shift
+    git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMR -- "$spec" |
+        while IFS= read -r f; do "$@" "$f" </dev/null || exit 1; done
 }
-staged '*.sh'  bash -n || exit 1
+staged '*.sh'  sh -n || exit 1
 staged '*.php' php -l  || exit 1
 staged '*.py'  python3 -c 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")' || exit 1
 staged 'schema/*.json' python3 -m json.tool >/dev/null || exit 1
 ```
-A failing check refuses the commit. The patterns match in every folder, paths with spaces included, and the script runs in macOS's Bash 3.2. A check whose program is not installed fails too, so list only what every contributor has.
+A failing check refuses the commit. The patterns match in every folder, paths with spaces and accented letters included; a file with a quote, a backslash or a control character in its name is refused. A check whose program is not installed fails too, so list only what every contributor has.
+
+- **These checks run on plain `sh`**, as the hook does. Bash syntax there may print an error and still let the commit pass: put what needs Bash into a script of its own, with its own first line, and call that.
+- **Scripts written in Bash** are checked with `bash -n`: on some systems `sh -n` refuses valid Bash.
+- **Keep `</dev/null`:** a check that reads its input would otherwise take the names of the files still to be checked.
 
 ### Hooks in linked worktrees
 The planning worktrees (`.plans/`, `.agents/`) and plan worktrees (`.workspace/<id>`) are linked worktrees of one repository, so one set of hooks serves them all:

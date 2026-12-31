@@ -2414,7 +2414,7 @@ sub session
         open( STDOUT, '>>', $log );
         open( STDERR, '>&', \*STDOUT );
         POSIX::setsid();
-        exec( 'bash', '-c', $cmd ) or POSIX::_exit(127);
+        exec( 'sh', '-c', $cmd ) or POSIX::_exit(127);
     }
     waitpid( $child, 0 );
     return ( RETURN_OK, "   Session      : opened via aapp.planSession in $wt (log: $log)" );

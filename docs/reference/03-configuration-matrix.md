@@ -137,7 +137,7 @@ Template · default `.workspace/{id}` · read by `aapp start`, `AAPP::Adoption`
 ### `aapp.planSession`
 Command template · default none (personal) · read by `aapp start` · place: guarded
 - Unset: `start` prints the worktree to `cd` into.
-- `<command>`: run, detached, in a new plan worktree to open a session there (an agent CLI, a terminal, an editor). Placeholders: `{path}`, `{id}`, `{branch}`, `{slug}`, `{plan_file}`; the same values are exported as `AAPP_WORKTREE`, `AAPP_PLAN_ID`, `AAPP_BRANCH`, `AAPP_SLUG`, `AAPP_PLAN_FILE`. Its output goes to a log file; a command that cannot start is reported and the plan stays started.
+- `<command>`: run with `sh`, detached, in a new plan worktree to open a session there (an agent CLI, a terminal, an editor). Placeholders: `{path}`, `{id}`, `{branch}`, `{slug}`, `{plan_file}`; the same values are exported as `AAPP_WORKTREE`, `AAPP_PLAN_ID`, `AAPP_BRANCH`, `AAPP_SLUG`, `AAPP_PLAN_FILE`. Its output goes to a log file; a command that cannot start is reported and the plan stays started.
 
 ### `aapp.planState.<slug>`
 Text, one key per status · default the kit's statuses · read by `aapp matrix`, `aapp status` and every verb that reads a plan's Status

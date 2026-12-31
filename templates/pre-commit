@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # ==============================================================================
 # Git Pre-Commit Hook (Project Master Entrypoint)
 #
@@ -17,14 +17,13 @@ for d in "$SELF_DIR" "$SELF_DIR/../../.githooks" "$PWD/.githooks"; do
 done
 # The hooks are links to the installed kit: without it the clone is inspection-only, whatever is set.
 if [ -z "$HOOK_DIR" ]; then
-    {
-        echo "[ ERROR  ] [ pre-commit ] The hook 'aapp-pre-commit' was not found: the AAPP kit is not installed, or its link leads nowhere."
-        echo "   This repository is governed by the Asymmetric Agent Planning Protocol."
-        echo "   Without the 'aapp' toolchain installed, this clone is in INSPECTION-ONLY mode."
-        echo "   Commits are locked to prevent un-guarded code and plan desynchronization."
-        echo "   To enable development and commits, install AAPP globally, then run 'aapp init' here:"
-        echo "     git clone https://github.com/aapp-protocol/aapp-kit.git && ./aapp-kit/aapp install"
-    } >&2
+    printf '%s\n' \
+        "[ ERROR  ] [ pre-commit ] The hook 'aapp-pre-commit' was not found: the AAPP kit is not installed, or its link leads nowhere." \
+        "   This repository is governed by the Asymmetric Agent Planning Protocol." \
+        "   Without the 'aapp' toolchain installed, this clone is in INSPECTION-ONLY mode." \
+        "   Commits are locked to prevent un-guarded code and plan desynchronization." \
+        "   To enable development and commits, install AAPP globally, then run 'aapp init' here:" \
+        "     git clone https://github.com/aapp-protocol/aapp-kit.git && ./aapp-kit/aapp install" >&2
     exit 1
 fi
 
@@ -48,6 +47,8 @@ if [ -f "$AAPP_DEV_HOOK" ]; then
 fi
 # <<< aapp-pre-commit-develop (P-34) <<<
 
+# The checks below run on plain sh, not Bash. Bash syntax there may print an error and still let the
+# commit pass: put what needs Bash into a script of its own and call it from here.
 # 2. Project-Specific Checks (Add your linters, tests, or scripts below)
 # e.g., perl "$SELF_DIR/lint.pl" || exit 1
 # e.g., npm test || exit 1

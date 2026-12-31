@@ -488,28 +488,42 @@ sub test_project_section_check_refuses
 {
     my ($self) = @_;
     $self->git_or_die( 'unset hooksPath', AAPP::Git::Config::config_unset('core.hooksPath') );
-    simple_plan('src/my dir/run.sh');
+    my @files = ( 'src/my dir/run.sh', 'src/café.sh', 'src/a.sh', 'src/z.sh', 'src/a "b".sh' );
+    simple_plan('src/**');
     foreach my $hook (qw(aapp-pre-commit pre-commit)) {
         File::Copy::copy( "$self->{kit}/templates/$hook", ".git/hooks/$hook" ) or die "cannot copy $hook: $!\n";
         chmod( 0755, ".git/hooks/$hook" ) or die "cannot chmod $hook: $!\n";
     }
     append( '.git/hooks/pre-commit', <<'EOF' );
 staged() {
-    local spec="$1"; shift
-    git diff --cached --name-only -z --diff-filter=ACMR -- "$spec" |
-        while IFS= read -r -d '' f; do "$@" "$f" || exit 1; done
+    spec=$1; shift
+    git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMR -- "$spec" |
+        while IFS= read -r f; do "$@" "$f" </dev/null || exit 1; done
 }
-staged '*.sh'  bash -n || exit 1
+staged '*.sh' sh -n || exit 1
+staged '*.sh' sh -c 'cat >/dev/null; ! grep -q BAD "$1"' check || exit 1
 EOF
-    foreach my $case ( [ 'broken', "if then\n", 1 ], [ 'valid', "echo ok\n", 0 ] ) {
-        my ( $label, $text, $refused ) = @{$case};
+    # Each case: what it shows, the files it stages with their texts, and the refusal (undef: it commits)
+    my ( $spaced, $accent, $first, $last, $quoted ) = @files;
+    foreach my $case (
+        [ 'a broken script in a spaced path',               { $spaced => "if then\n" },                       qr{src/my dir/run\.sh.*syntax error}i ],
+        [ 'a valid one',                                    { $spaced => "echo ok\n" },                       undef ],
+        [ 'a broken script with an accented letter',        { $accent => "if then\n" },                       qr{src/café\.sh.*syntax error}i ],
+        [ 'a valid one with an accented letter',            { $accent => "echo ok\n" },                       undef ],
+        [ 'a bad file after one whose check reads input',   { $first => "echo ok\n", $last => "echo BAD\n" }, qr{\A} ],
+        [ 'both good',                                      { $first => "echo ok\n", $last => "echo ok\n" },  undef ],
+        [ 'a valid script with a quote in its name',        { $quoted => "echo ok\n" },                       qr{a \\"b\\"\.sh} ],
+        )
+    {
+        my ( $label, $texts, $refusal ) = @{$case};
         File::Path::make_path('src/my dir');
-        AAPP::Tests::write_text( 'src/my dir/run.sh', $text );
+        AAPP::Tests::write_text( $_, $texts->{$_} ) foreach sort keys %{$texts};
         bump();
-        $self->ok_cmd( 'git', 'add', 'src/my dir/run.sh', 'CHANGELOG.md' );
-        my $r = $self->run_cmd( 'git', 'commit', '-m', "$label script" );
-        $self->eq_or_die( $r->{exit} == 0 ? 0 : 1, $refused, "a $label script in a spaced path, checked by the project section" );
-        $self->match_or_die( $r->{err}, qr{src/my dir/run\.sh.*syntax error}, 'the refusal is the project check' ) if $refused;
+        $self->ok_cmd( 'git', 'add', 'CHANGELOG.md', sort keys %{$texts} );
+        my $r = $self->run_cmd( 'git', 'commit', '-m', 'a script' );
+        $self->eq_or_die( $r->{exit} == 0 ? 0 : 1, defined $refusal ? 1 : 0, "$label: $r->{out}$r->{err}" );
+        $self->match_or_die( $r->{err}, $refusal, "$label: the refusal is the project check" ) if defined $refusal;
+        $self->match_or_die( $r->{out} . $r->{err}, qr/Pre-commit checks passed/, "$label: the kit's own checks passed" );
     }
     return 1;
 }

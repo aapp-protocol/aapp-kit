@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # ==============================================================================
 # Blast Radius Guard - PreToolUse Hook Entrypoint
 # ==============================================================================
@@ -12,7 +12,7 @@ if [ -z "$AAPP_PERL_LIB" ]; then
 fi
 
 if ! command -v perl >/dev/null 2>&1 || [ ! -r "$AAPP_PERL_LIB/AAPP/JSON.pm" ]; then
-    echo "❌ [Blast Radius Guard Violation] Perl core missing: perl and ${AAPP_PERL_LIB}/AAPP/JSON.pm are required. Install the kit: aapp install." >&2
+    printf '%s\n' "❌ [Blast Radius Guard Violation] Perl core missing: perl and ${AAPP_PERL_LIB}/AAPP/JSON.pm are required. Install the kit: aapp install." >&2
     exit 2
 fi
 

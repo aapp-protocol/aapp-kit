@@ -474,6 +474,55 @@ sub test_commit_refuses_without_kit
     return 1;
 }
 
+sub test_hook_files_run_on_sh
+{
+    my ($self) = @_;
+    my $templates = "$self->{kit}/templates";
+    my $guard     = 'blast-radius-guard.sh';
+    # Each wrapper, and whether its engine's failure and absence stop git
+    my %stops = ( 'pre-commit' => 1, 'commit-msg' => 1, 'post-commit' => 0, 'post-rewrite' => 0 );
+    foreach my $name ( sort( keys %stops ), $guard ) {
+        my $text = text("$templates/$name");
+        $self->match_or_die( $text, qr{\A#!/bin/sh\n}, "$name starts with sh" );
+        $self->true_or_die( $text !~ /\becho\b/, "$name prints with printf" );
+    }
+
+    my $dir = here('sh hooks');
+    File::Path::make_path($dir);
+    foreach my $name ( sort keys %stops ) {
+        File::Copy::copy( "$templates/$name", "$dir/$name" ) or die "cannot copy $name: $!\n";
+        my $engine = "$dir/aapp-$name";
+        my $run    = sub {
+            my $r = $self->run_cmd( '/bin/sh', "$dir/$name", 'a b', '', '*' );
+            $r->{all} = $r->{out} . $r->{err};
+            return $r;
+        };
+        AAPP::Tests::write_text( $engine, qq{#!/bin/sh\nprintf '<%s>' "\$@"\n} );
+        chmod( 0755, $engine ) or die "cannot chmod $engine: $!\n";
+        my $r = $run->();
+        $self->eq_or_die( "$r->{exit} $r->{all}", '0 <a b><><*>', "$name hands its arguments to the engine" );
+
+        AAPP::Tests::write_text( $engine, "#!/bin/sh\nexit 3\n" );
+        $r = $run->();
+        $self->eq_or_die( $r->{exit}, $stops{$name}, "$name with a failing engine" );
+
+        unlink($engine) or die "cannot remove $engine: $!\n";
+        $r = $run->();
+        $self->eq_or_die( $r->{exit}, $stops{$name}, "$name without its engine" );
+        if ( $stops{$name} ) {
+            $self->match_or_die( $r->{err}, qr/\A\[ ERROR  \] \[ \Q$name\E \] The hook 'aapp-\Q$name\E' was not found.*\n.*\n.*INSPECTION-ONLY mode\.\n.*\n.*'aapp init' here:\n     git clone .*aapp install\n\z/, "$name says why, a line each" );
+        } else {
+            $self->eq_or_die( $r->{all}, '', "$name says nothing" );
+        }
+    }
+
+    local $ENV{AAPP_LIB} = "$dir/no\\new lib";
+    my $r = $self->run_cmd( '/bin/sh', "$templates/$guard", "$dir/x" );
+    $self->eq_or_die( $r->{exit}, 2, 'the guard refuses without the library' );
+    $self->true_or_die( index( $r->{err}, "Perl core missing: perl and $dir/no\\new lib/AAPP/JSON.pm are required." ) >= 0, 'naming the path as it is', $r->{err} );
+    return 1;
+}
+
 # Usage     : my $m = root_machine($self, $name [, $sudo])
 # Purpose   : The machine of t/core/system_install.t (root is faked, 'aapp' exists) with a home of its own
 #             in ./<name>/home; with 'sudo', user lorand of that home called through it.
