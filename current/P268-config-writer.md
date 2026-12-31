@@ -1,6 +1,6 @@
 # 🗺️ Plan P-268: Config Writer
 * **Created:** 2026-12-29
-* **Last Refined:** 2026-12-29
+* **Last Refined:** 2026-12-31
 * **Target Issue:** none
 * **Plan ID:** P-268
 * **Changelog:** Added: `aapp config` shows and writes settings; on a system install the settings that decide approvals, the test command, branch protection, the write guard's allowlist, the log and limits count from the system `main.conf` only
@@ -30,7 +30,7 @@ Every `aapp.*` setting can stand in the project's `.git/config`, which anyone wo
 
 **Limit:** git itself runs programs named in `.git/config` (`core.fsmonitor`, `core.hooksPath`). Guarded settings do not make a git folder the agent can write safe for another user who runs git there.
 
-**Needs P-263** (the system install, the user switch, what root may read) **and P-265** (hooks leave `main.conf`): it starts after both are done.
+**Builds on P-263** (the system install, the user switch, what root may read) **and P-265** (hooks leave `main.conf`).
 
 ---
 
@@ -40,10 +40,11 @@ One table names every `aapp.*` key with its type and its place. It replaces `%UP
 
 | Place | Keys | System install | Home install |
 | :--- | :--- | :--- | :--- |
-| **guarded** | `governance`, `governanceHandler`, `governanceTimeout`, `amendmentApprovalRequired`, `issueAutoClose`, `integrate`, `testCommand`, `protectStable`, `protectedBranches`, `devBranch`, `requireGpgSigning`, `fixMaxFiles`, `fixMaxLines`, `maxEmergencyHotfixes`, `allowPath`, `logFile`, `allowLocalHooks` | the system `main.conf`, else the default | system, user, git config, as today |
+| **guarded** | `governance`, `governanceHandler`, `governanceTimeout`, `amendmentApprovalRequired`, `issueAutoClose`, `integrate`, `testCommand`, `planSession`, `protectStable`, `protectedBranches`, `devBranch`, `requireGpgSigning`, `fixMaxFiles`, `fixMaxLines`, `maxEmergencyHotfixes`, `allowPath`, `logFile`, `allowLocalHooks` | the system `main.conf`, else the default | system, user, git config, as today |
 | **either** | `aiAttribution`, `aiNotes`, `subjectMaxLen`, `commitLineMaxLen`, `bodyMaxLen`, `quarantineIgnored` | system, user, git config, as today | the same |
 | **project** | every other key (counters, `companion.*`, `planState.*`, ways of working) | git config | the same |
 
+- `planSession` is guarded as `testCommand` is: `aapp start` runs it as a shell command of the user who starts the plan.
 - `devBranch` is guarded because branch protection holds only while that branch exists: a name that does not exist turns it off.
 - `requireGpgSigning`: `true` at any level turns it on; a lower level never turns it off.
 - `issueAutoClose` was a repository setting only (P-258); it moves because it decides whether a fix lands without a person.
@@ -52,13 +53,13 @@ One table names every `aapp.*` key with its type and its place. It replaces `%UP
     - That key is a project setting. On a system install a companion without the kit's own guard is therefore open only when its folder is in the system `allowPath`; one with the guard is decided by that guard, as today.
     - The report of `init` counts the entries in effect.
 - `logFile`: the table takes over P-263's rule that on a system install only the system `main.conf` names the log. The default there is `kit.log`; on a home install P-263's check of a git config path stays.
-- `allowLocalHooks`: the table takes over P-265's rule for it.
+- `allowLocalHooks`: the table takes over P-265's rule for it; `AAPP::Hook::local_allowed` keeps none of its own.
 - **Types:** boolean, whole number, words, text (one line). The words of `governance` and `integrate` move to `AAPP::Constants`, where their readers take them too. Another setting with fixed words is checked by its reader, as today.
 - Whether this is a system install is answered by `AAPP::Paths` (P-263), whichever kit is running.
 
 ### 2.2 Reading (`AAPP::Config`)
 - On a system install `load` takes a guarded key from the system file only. A value it leaves out is kept with its origin, for `list` and `status`.
-- The user's `main.conf` does not count for guarded keys there: it belongs to the same user as the agent. `requireGpgSigning` is the exception: `load` itself takes `true` from any level, since it only makes the rule stricter.
+- The user's `main.conf` does not count for guarded keys there: it belongs to the same user as the agent. `requireGpgSigning` is the exception: `load` itself takes `true` from any level, since it only makes the rule stricter. `AAPP::Signing::required` keeps no rule of its own.
 - **Quoted values:** one scan of the line finds the comment and takes the escapes `\"` and `\\` out. Another escape or an open quote is an error with file and line. The writer escapes the same two.
 - `AAPP::Config::set` and `add` refuse a guarded key on a system install, so no command of the kit writes a value nobody reads.
 - `init` does not seed guarded keys there (`integrate` and `maxEmergencyHotfixes` today).
@@ -98,7 +99,7 @@ aapp config list [ all ]
 - **As root** the command asks git for no repository: `repo <path>` or `all` is given, else it refuses naming both. The user's `main.conf` and git config need `repo <path>`, which says whose they are.
 - When the module refuses because of the user, the command prints the whole line to run, the path filled in: `sudo /usr/local/bin/aapp config set integrate squash repo /srv/projects/shop`. It never starts `sudo` itself.
 - `get` prints the value, where it comes from, and a value that is set but not read. `list` prints the settings that are set; `all` adds the defaults.
-- `set`, `add` and `unset` join the commands allowed under `sudo` (P-263 §2.3). `get` and `list` are reads a plugin step may run; the others are not.
+- `set`, `add` and `unset` join the commands allowed under `sudo` (`AAPP::SystemInstall::root_run`). `get` and `list` are reads a plugin step may run; the others are not.
 
 ### 2.5 Status
 - One line in `aapp status` while the project's git config or the user's file sets a guarded key that is not read and differs from the value in effect, naming the keys, `aapp config set`, and `aapp config unset <key> project` to clear the value (`user` for the user's file).
@@ -131,11 +132,11 @@ aapp config list [ all ]
 - [ ] Task 3.1: `config set`, `add` and `unset`; allowed under `sudo`. Tests: `test_config_set_places`, `test_config_unset_project`, `test_config_set_prints_sudo_line`, `test_config_as_root`.
 - [ ] Task 3.2: `config get` and `list`. Test: `test_config_get_and_list`.
 - [ ] Task 3.3: The status line. Test: `test_status_names_unread_settings`.
-- [ ] Task 3.4: Messages that tell a person to set a guarded key name `aapp config set`: the adoption tasks and the branch protection refusal.
+- [ ] Task 3.4: Messages that tell a person to set a guarded key name `aapp config set`: the adoption tasks, the branch protection refusal and the rules file.
 
 ### Phase 4: Verification & Documentation
 - [ ] Task 4.1: Update the documents in Target Files.
-- [ ] Task 4.2: In a throwaway container with `sudo`: a guarded key refused as the user with the line to run; that line works; a script running as root calls the module; root sets a git config value and the file still belongs to the user; an agent's value in `.git/config` does not count, `allowPath` and `logFile` included.
+- [ ] Task 4.2: In the local Debian 12 virtual machine, on a throwaway layer: a guarded key refused as the user with the line to run; that line works; a script running as root calls the module; root sets a git config value and the file still belongs to the user; an agent's value in `.git/config` does not count, `allowPath` and `logFile` included.
 - [ ] Task 4.3: The full suite passes (`aapp test`).
 - [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
@@ -146,6 +147,9 @@ aapp config list [ all ]
 - `t/core/config.t::test_quoted_values` (new): `\"` and `\\` are taken out, a `#` or `;` in quotes is no comment; another escape and an open quote refuse with file and line.
 - `t/core/config.t::test_guarded_keys_on_system_install` (new): git config and the user's file do not count, for `allowPath` and `logFile` too, the default stands; the system file counts, its section for this repository first; `set` refuses; on a home install all as today.
 - `t/core/config.t::test_signing_only_turned_on` (new): `true` at any level holds, on a system install in the user's file and git config too; a lower `false` changes nothing.
+- `t/core/signing.t::test_required_from_upper_level` (changed): one reading of the setting gives the answer, on both installs.
+- `t/core/config.t::test_allow_local_hooks_place` (checked): the rule holds as it did, from the table.
+- `t/core/install.t::test_commands_refuse_under_sudo` (changed): `config set`, `add` and `unset` run as root; `config get` and `list` under `sudo` refuse.
 - `t/core/config.t::test_disallowed_key_refusal` (checked): a counter in a `main.conf` is still refused with file, line and key.
 - `t/core/config.t::test_issue_auto_close` (checked): unchanged on a home install.
 - `t/core/install.t::test_init_seeds_no_guarded_key` (new): on a system install only.
@@ -191,6 +195,9 @@ aapp config list [ all ]
 - [ ] `lib/AAPP/Constants.pm` -> the words of `governance` and `integrate`.
 - [ ] `lib/AAPP/Governance.pm` -> its words from `AAPP::Constants`.
 - [ ] `lib/AAPP/Plan.pm` -> the words of `integrate` from `AAPP::Constants`.
+- [ ] `lib/AAPP/SystemInstall.pm` -> `config` among the commands of root; the project's owner by a path.
+- [ ] `lib/AAPP/Hook.pm` -> `local_allowed` without a rule of its own.
+- [ ] `lib/AAPP/Signing.pm` -> `required` without a rule of its own.
 - [ ] `lib/AAPP/Runner/Companion.pm` -> `allowPath` stays as it is.
 - [ ] `lib/AAPP/Runner/Companion/Add.pm` -> writes no `allowPath`.
 - [ ] `lib/AAPP/Hooks/WriteGuard.pm` -> a companion without a guard on a system install.
@@ -201,7 +208,9 @@ aapp config list [ all ]
 - [ ] `aapp` -> `config` under `sudo`, outside a repository, and as a plugin step's read.
 - [ ] `lib/verbs.tsv` -> `config`.
 - [ ] `t/core/config.t` -> tests above.
-- [ ] `t/core/install.t` -> test above.
+- [ ] `t/core/install.t` -> tests above.
+- [ ] `t/core/system_install.t` -> the owner by a path.
+- [ ] `t/core/signing.t` -> test above.
 - [ ] `t/core/write-guard.t` -> test above.
 - [ ] `t/verb/companion.t` -> test above; the checks of `allowPath` go.
 - [ ] `t/core/pre-commit.t` -> the refusal's text, where a test reads it.
@@ -209,6 +218,8 @@ aapp config list [ all ]
 - [ ] `t/verb/status.t` -> test above.
 - [ ] `lib/docs/core/config.md` -> guarded keys, `issue_auto_close`, test contract.
 - [ ] `lib/docs/core/install.md` -> test contract.
+- [ ] `lib/docs/core/system_install.md` -> what root may run, test contract.
+- [ ] `lib/docs/core/signing.md` -> where the setting counts, test contract.
 - [ ] `lib/docs/core/write-guard.md` -> test contract.
 - [ ] `lib/docs/verbs/companion.md` -> no `allowPath`, test contract.
 - [ ] `lib/docs/verbs/status.md` -> the line, test contract.
@@ -227,9 +238,10 @@ aapp config list [ all ]
 - [ ] `docs/reference/20-lifecycle-governance.md` -> where governance is set.
 - [ ] `docs/recipes/getting-started/adopt-existing-repo.md` -> the settings to agree on.
 - [ ] `docs/recipes/troubleshooting/blast-radius-recovery.md` -> how a path is allowed.
+- [ ] `templates/seeds/AGENTS.md` -> how a path is allowed.
 - [ ] `templates/skills/aapp-release/SKILL.md` -> where `testCommand` is set.
 
-Shares files with P-263, P-264 and P-265: not in development at the same time.
+Shares files with P-256 and P-269: not in development at the same time.
 
 ### 🛑 Out of Bounds (Do Not Touch)
 - [ ] `lib/AAPP/Git/Config.pm` -> git's own layer knows nothing of places.
@@ -249,6 +261,7 @@ Shares files with P-263, P-264 and P-265: not in development at the same time.
 
 ## 📦 6. Change Log & Refinement History
 *Tracks how the plan evolved across sessions.*
+* **2026-12-31:** `planSession` guarded; the rules of `Hook` and `Signing` go into the table; the root commands, the rules file and the virtual machine named.
 * **2026-12-29:** `allowLocalHooks` is a guarded key.
 * **2026-12-29:** Review carried in: `allowPath` and `logFile` guarded, companions without `allowPath`, escapes in quoted values, the place `project`, the limit of git's own settings.
 * **2026-12-29:** Designed: the settings table, guarded keys on a system install, the writer and `aapp config`.
