@@ -136,23 +136,23 @@ aapp config list [ all ]
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up. A task given up is closed by a deviation (`aapp amend deviation <id> task <n.m> "<reason>"`, written `[-]`); `aapp done` refuses open tasks.*
 
 ### Phase 1: The table and reading
-- [ ] Task 1.1: `AAPP::Settings` with every key, type and place; `AAPP::Config` uses it in place of its own list; the two word lists in `AAPP::Constants`; the escapes in quoted values. Tests: `test_table_covers_every_key`, `test_value_types`, `test_quoted_values`.
-- [ ] Task 1.2: Guarded keys on a system install in `load`, `set` and `add`; `init` seeds none. Tests: `test_guarded_keys_on_system_install`, `test_signing_only_turned_on`, `test_init_seeds_no_guarded_key`.
+- [x] Task 1.1: `AAPP::Settings` with every key, type and place; `AAPP::Config` uses it in place of its own list; the two word lists in `AAPP::Constants`; the escapes in quoted values. Tests: `test_table_covers_every_key`, `test_value_types`, `test_quoted_values`.
+- [x] Task 1.2: Guarded keys on a system install in `load`, `set` and `add`; `init` seeds none. Tests: `test_guarded_keys_on_system_install`, `test_signing_only_turned_on`, `test_init_seeds_no_guarded_key`.
 - [ ] Task 1.3: `allowPath`: companions without it, and the write guard on a system install. Tests: `test_companion_writes_no_allow_path`, `test_companion_without_guard`.
 
 ### Phase 2: The writer
-- [ ] Task 2.1: `AAPP::ConfigWriter` for a `main.conf`. Tests: `test_write_keeps_the_rest`, `test_write_reads_back`, `test_write_refusals`, `test_two_writers`.
-- [ ] Task 2.2: Who may write what, and git config as the project's owner. Tests: `test_effective_user`, `test_git_config_as_owner`.
+- [x] Task 2.1: `AAPP::ConfigWriter` for a `main.conf`. Tests: `test_write_keeps_the_rest`, `test_write_reads_back`, `test_write_refusals`, `test_two_writers`.
+- [x] Task 2.2: Who may write what, and git config as the project's owner. Tests: `test_effective_user`, `test_git_config_as_owner`.
 
 ### Phase 3: The command
-- [ ] Task 3.1: `config set`, `add` and `unset`; allowed under `sudo`. Tests: `test_config_set_places`, `test_config_unset_project`, `test_config_set_prints_sudo_line`, `test_config_as_root`.
-- [ ] Task 3.2: `config get` and `list`. Test: `test_config_get_and_list`.
-- [ ] Task 3.3: The status line. Test: `test_status_names_unread_settings`.
-- [ ] Task 3.4: Messages that tell a person to set a guarded key name `aapp config set`: the adoption tasks, the branch protection refusal and the rules file.
+- [x] Task 3.1: `config set`, `add` and `unset`; allowed under `sudo`. Tests: `test_config_set_places`, `test_config_unset_project`, `test_config_set_prints_sudo_line`, `test_config_as_root`.
+- [x] Task 3.2: `config get` and `list`. Test: `test_config_get_and_list`.
+- [x] Task 3.3: The status line. Test: `test_status_names_unread_settings`.
+- [x] Task 3.4: Messages that tell a person to set a guarded key name `aapp config set`: the adoption tasks, the branch protection refusal and the rules file.
 
 ### Phase 4: Verification & Documentation
-- [ ] Task 4.1: Update the documents in Target Files.
-- [ ] Task 4.2: In the local Debian 12 virtual machine, on a throwaway layer: a guarded key refused as the user with the line to run; that line works; a script running as root calls the module; root sets a git config value and the file still belongs to the user; an agent's value in `.git/config` does not count, `allowPath` and `logFile` included.
+- [x] Task 4.1: Update the documents in Target Files.
+- [x] Task 4.2: In the local Debian 12 virtual machine, on a throwaway layer: a guarded key refused as the user with the line to run; that line works; a script running as root calls the module; root sets a git config value and the file still belongs to the user; an agent's value in `.git/config` does not count, `allowPath` and `logFile` included.
 - [ ] Task 4.3: The full suite passes (`aapp test`).
 - [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
