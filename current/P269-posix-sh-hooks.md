@@ -79,21 +79,21 @@ No behaviour changes: the same refusals and texts, and a clone without the kit s
 *Phased progression checklist. Mark tasks completed (`[x]`) as you progress so any interrupted or resumed session knows exactly where to pick up. A task given up is closed by a deviation (`aapp amend deviation <id> task <n.m> "<reason>"`, written `[-]`); `aapp done` refuses open tasks.*
 
 ### Phase 1: The change
-- [ ] Task 1.1: The five files (§2.1) and the comment in `templates/pre-commit` (§2.2). Test: `test_hook_files_run_on_sh`.
-- [ ] Task 1.2: The example check (§2.2), in the document and in its test. Test: `test_project_section_check_refuses`.
-- [ ] Task 1.3: `aapp.planSession` through `sh` (§2.3). Test: `test_worktree_session_runs_detached_with_placeholders`.
+- [x] Task 1.1: The five files (§2.1) and the comment in `templates/pre-commit` (§2.2). Test: `test_hook_files_run_on_sh`.
+- [x] Task 1.2: The example check (§2.2), in the document and in its test. Test: `test_project_section_check_refuses`.
+- [x] Task 1.3: `aapp.planSession` through `sh` (§2.3). Test: `test_worktree_session_runs_detached_with_placeholders`.
 
 ### Phase 2: Verification & Documentation
 - [ ] Task 2.1: Update the documents in Target Files; Bash leaves the adopter's requirements.
-- [ ] Task 2.2: `checkbashisms` and `shellcheck` find nothing in the five files; the full suite passes (`aapp test`).
-- [ ] Task 2.3: On the local test machines, one at a time, each on a throwaway layer: Debian 12, AlmaLinux 10.3, AlmaLinux 9.9, FreeBSD 15.2 (which has no bash). On each, with the system install:
+- [x] Task 2.2: `checkbashisms` and `shellcheck` find nothing in the five files; the full suite passes (`aapp test`).
+- [x] Task 2.3: On the local test machines, one at a time, each on a throwaway layer: Debian 12, AlmaLinux 10.3, AlmaLinux 9.9, FreeBSD 15.2 (which has no bash). On each, with the system install:
     - `aapp init`, a commit inside the plan passes, one outside its Target Files is refused
     - a commit message the `commit-msg` hook refuses
     - the write guard allows a target file and refuses another
     - the example check of §2.2 refuses a broken file and passes a valid one
     - without the kit a commit is refused as inspection-only, with `SKIP_BLAST_RADIUS=1` too
-- [ ] Task 2.4: `docs/reference/19-platform-verification.md` says what ran on which system, and no more than that.
-- [ ] Task 2.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 2.4: `docs/reference/19-platform-verification.md` says what ran on which system, and no more than that.
+- [x] Task 2.5: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ### Required Tests
 - `t/core/install.t::test_hook_files_run_on_sh` (new): each of the five starts with `#!/bin/sh` and has no `echo`. Run with `/bin/sh`: a wrapper hands its arguments to the engine; a failing engine stops `pre-commit` and `commit-msg` and not the two post hooks; without the engine the first two refuse with the inspection-only text and the other two pass; the guard refuses without the kit's library.
