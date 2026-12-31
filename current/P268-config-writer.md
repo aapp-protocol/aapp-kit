@@ -6,7 +6,7 @@
 * **Changelog:** Added: `aapp config` shows and writes settings; on a system install the settings that decide approvals, the test command, branch protection, the write guard's allowlist, the log and limits count from the system `main.conf` only
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `14884826` (develop)
 * **Worktree:** .workspace/P268 (plan/P268-config-writer)
 * **Commits:** `27e3161a`
@@ -138,7 +138,7 @@ aapp config list [ all ]
 ### Phase 1: The table and reading
 - [x] Task 1.1: `AAPP::Settings` with every key, type and place; `AAPP::Config` uses it in place of its own list; the two word lists in `AAPP::Constants`; the escapes in quoted values. Tests: `test_table_covers_every_key`, `test_value_types`, `test_quoted_values`.
 - [x] Task 1.2: Guarded keys on a system install in `load`, `set` and `add`; `init` seeds none. Tests: `test_guarded_keys_on_system_install`, `test_signing_only_turned_on`, `test_init_seeds_no_guarded_key`.
-- [ ] Task 1.3: `allowPath`: companions without it, and the write guard on a system install. Tests: `test_companion_writes_no_allow_path`, `test_companion_without_guard`.
+- [x] Task 1.3: `allowPath`: companions without it, and the write guard on a system install. Tests: `test_companion_writes_no_allow_path`, `test_companion_without_guard`.
 
 ### Phase 2: The writer
 - [x] Task 2.1: `AAPP::ConfigWriter` for a `main.conf`. Tests: `test_write_keeps_the_rest`, `test_write_reads_back`, `test_write_refusals`, `test_two_writers`.
@@ -153,8 +153,8 @@ aapp config list [ all ]
 ### Phase 4: Verification & Documentation
 - [x] Task 4.1: Update the documents in Target Files.
 - [x] Task 4.2: In the local Debian 12 virtual machine, on a throwaway layer: a guarded key refused as the user with the line to run; that line works; a script running as root calls the module; root sets a git config value and the file still belongs to the user; an agent's value in `.git/config` does not count, `allowPath` and `logFile` included.
-- [ ] Task 4.3: The full suite passes (`aapp test`).
-- [ ] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
+- [x] Task 4.3: The full suite passes (`aapp test`).
+- [x] Task 4.4: Log every finding outside the Target Files as an issue (`aapp issue log`).
 
 ### Required Tests
 *The suite never runs as root: the effective user and the user switch are passed in, as in P-263. A system install is `AAPP_SYSTEM_PREFIX` and `AAPP_SYS_CONF_DIR` in the sandbox.*
