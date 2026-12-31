@@ -6,7 +6,7 @@
 * **Changelog:** Changed: the git hooks and the write guard run on plain `/bin/sh`; Bash is no longer required. Your own checks in `.githooks/pre-commit` run on `sh` too: move what needs Bash into a script of its own
 * **Commit Mode:** microcommits
 * **Changelog Mode:** plan
-* **Status:** ⚡ In Development
+* **Status:** 🏁 Implemented
 * **Base:** `1f8585a6` (develop)
 * **Worktree:** .workspace/P269 (plan/P269-posix-sh-hooks)
 * **Commits:** `a344a43c`, `707efcdd`
@@ -84,7 +84,7 @@ No behaviour changes: the same refusals and texts, and a clone without the kit s
 - [x] Task 1.3: `aapp.planSession` through `sh` (§2.3). Test: `test_worktree_session_runs_detached_with_placeholders`.
 
 ### Phase 2: Verification & Documentation
-- [ ] Task 2.1: Update the documents in Target Files; Bash leaves the adopter's requirements.
+- [x] Task 2.1: Update the documents in Target Files; Bash leaves the adopter's requirements.
 - [x] Task 2.2: `checkbashisms` and `shellcheck` find nothing in the five files; the full suite passes (`aapp test`).
 - [x] Task 2.3: On the local test machines, one at a time, each on a throwaway layer: Debian 12, AlmaLinux 10.3, AlmaLinux 9.9, FreeBSD 15.2 (which has no bash). On each, with the system install:
     - `aapp init`, a commit inside the plan passes, one outside its Target Files is refused
