@@ -9,7 +9,7 @@
 * **Status:** ⚡ In Development
 * **Base:** `1f8585a6` (develop)
 * **Worktree:** .workspace/P269 (plan/P269-posix-sh-hooks)
-* **Commits:** none
+* **Commits:** `a344a43c`
 <!-- AAPP-PROTOCOL:START v0.9.0 -->
 <!-- AAPP-INVARIANTS v0.9.0 -->
 > ### ⚡ Critical Execution Invariants (Read Before Writing Code)
