@@ -266,6 +266,7 @@ Shares files with P-256 and P-269: not in development at the same time.
 
 ### Amendments
 - **R1** 2026-12-31 · P-268 · `lib/AAPP/Runner/Companion/Remove.pm` · calls unregister, which no longer takes the path — approved (Lorand Veres)
+- **DEV-1** 2026-12-31 · The settings git holds per worktree (aiAgent, aiVendor, aiModel) are refused by 'aapp config set', naming 'git config --worktree': a value in the shared git config would not be read.
 
 ---
 
