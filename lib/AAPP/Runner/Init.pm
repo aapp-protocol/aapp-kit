@@ -21,6 +21,7 @@ use AAPP::KitFiles ();
 use AAPP::Logger   ();
 use AAPP::Paths    ();
 use AAPP::Runner   ();
+use AAPP::Settings ();
 use AAPP::Util     ();
 use AAPP::Git           ();
 use AAPP::Git::Refs     ();
@@ -740,8 +741,9 @@ sub _git_config
 }
 
 # Usage     : _seed_settings($c)
-# Purpose   : Seeds each repository setting that is absent (an existing value is never changed),
-#             /.workspace in info/exclude, the changelog union merge line, and the plan counter.
+# Purpose   : Seeds each repository setting that is absent, an existing value kept and no guarded one on
+#             a system install, where it would not count; /.workspace in info/exclude, the changelog union
+#             merge line, and the plan counter.
 # Returns   : 1
 sub _seed_settings
 {
@@ -768,8 +770,10 @@ sub _seed_settings
         [ 'aapp.integrateCleanup',    DEFAULT_INTEGRATE_CLEANUP ],
         [ 'aapp.quarantineIgnored',   DEFAULT_QUARANTINE_IGNORED ],
     );
+    my $system = AAPP::Paths::system_installed();
     foreach my $seed (@seeds) {
         my ( $key, $value ) = @{$seed};
+        next if $system && AAPP::Settings::is_guarded($key);
         next if ( _git_config($key) // '' ) ne '';
         my ( $set_rc, $set_msg ) = AAPP::Config::set( $key, $value );
         _warn($set_msg) if $set_rc != RETURN_OK;
@@ -997,7 +1001,7 @@ sub report_view
         push @lines, '   Git config was left untouched. To wire AAPP blast-radius checks into your existing hook,',
             '   add this subprocess call to your pre-commit script:', '', "     $WIRING_HINT", '';
     }
-    my @allow = grep { $_ ne '' } AAPP::Config::git_get_all('aapp.allowPath');
+    my @allow = grep { $_ ne '' } AAPP::Config::get_all('aapp.allowPath');
     push @lines, '', '✨ Multi-Orphan Worktree Setup Complete!',
         "➡️  Planning workspace:   .plans/    (branch: 'plans')",
         "➡️  Agent rules & ctx:    .agents/   (branch: 'agents')",
@@ -1007,7 +1011,7 @@ sub report_view
         '➡️  Release Runbooks:     .plans/release/',
         '➡️  Write-time guard:    .githooks/blast-radius-guard',
         '➡️  Universal Skills:     .agents/skills/ (bridged to .claude/skills/)',
-        '➡️  Guard allowlist:      7 built-in + ' . scalar(@allow) . ' from git config (aapp.allowPath)',
+        '➡️  Guard allowlist:      7 built-in + ' . scalar(@allow) . ' from aapp.allowPath',
         '➡️  AI Attribution:     ' . ( _git_config('aapp.aiAttribution') // DEFAULT_AI_ATTRIBUTION )
         . " (switch via 'aapp ai lax', 'aapp ai strict', 'aapp ai notes', or 'aapp ai none')",
         '➡️  Remote sync:        remote=' . ( _git_config('aapp.remote') // DEFAULT_REMOTE ) . ', strategy=' . ( _git_config('aapp.syncStrategy') // DEFAULT_SYNC_STRATEGY )

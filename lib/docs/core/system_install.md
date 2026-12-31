@@ -19,20 +19,24 @@
 - **`hooks_folder()`:** the folder `hooks` of the machine's hook registries below the system's settings folder
   (`aapp`, 0755), made by `install` once the kit is in place, so by an upgrade too; registries in it stay.
 - **`register_hooks($code)`:** `aapp hooks add` and `remove` on a system install, for root: `$code`, the project's
-  part, runs as the owner of the nearest `.git` (`project_owner`, from the file system; root itself where the
-  project is root's), its answer comes back as JSON, and a process of `aapp` changes the registry. Root runs no
+  part, runs as the owner of the nearest `.git` (`project_owner`; root itself where the project is root's), and a process of `aapp` changes the registry. Root runs no
   git and takes from the answer only a repository name and registry lines, each checked.
+- **`project_owner($dir)`:** the owner of the nearest `.git` above a folder, from the file system, with the group of
+  that `.git`; no git runs.
+- **`answer_of($user, $code)`:** `run_as` with an answer: the hash `$code` gives comes back as JSON. The process reads
+  paths and settings as any command of that user does.
 - **`make_log($caller)`:** the log's folder (root, 0755) and file (root, group `aapp`, 0660), and the caller made
   a member of that group by the system's tool (`group_command`), or what to do by hand. `uninstall` leaves both.
 - **`run_as($user, $code)`:** runs code in a process of its own that is another user's for good, with that user's
   home (`aapp` has none: a temporary one).
 - **`uninstall($caller)`:** removes the kit and its link; the user `aapp` stays. It refuses where the caller can
-  write a folder above them (`open_folder`).
+  write a folder above them (`open_folder($caller, @paths)`, which other writers of root ask too).
 - **`target($verb, $word)`:** the system's kit or the home's: the system's under `sudo`, or as root with the word
   `system`; refused without the rights, with the command that has them (`command_line($verb)`, `aapp` by its
   full path).
 - **`root_run($command, $word)`:** asked by `aapp` before a command runs as root: under `sudo` all but
-  `@ROOT_COMMANDS` and, with a system kit there, `@ROOT_HOOK_COMMANDS` (`hooks add`, `hooks remove`) refuse;
+  `@ROOT_COMMANDS` and, with a system kit there, `@ROOT_WORD_COMMANDS` (`hooks add` and `remove`, `config set`,
+  `add` and `unset`) refuse;
   those, and the refusal, read the system's settings only and ask no git.
 - **`home_install($caller)`:** what is left of a home install beside a system kit.
 - **`%SYS`:** the questions to the system and the changes of owner and user, so a test puts its own in their place.
@@ -48,3 +52,4 @@ Run: `aapp test system_install`
 - `t/core/system_install.t::test_system_hooks_folder` -> made on `install` and set right on an upgrade: owned by `aapp`, 0755 whatever the umask; an existing registry is kept; a link in its place refuses, the folder behind it untouched
 - `t/core/system_install.t::test_system_log_made` -> the folder is 0755, the file root's with group `aapp` and 0660, whatever the umask; an existing log keeps its lines, its mode set right; the caller joins the group, a member is not added again; without a caller the command is printed, without a tool what to do; without the group, or with a link in the file's place, no log
 - `t/core/system_install.t::test_new_folder_checked` -> a link or a second name of a file in the new folder refuses, the file outside untouched; write and setuid bits are gone, files made under `umask 077` end as 0755 and 0644; a failed second rename brings the old kit back
+- `t/core/system_install.t::test_project_owner` -> the owner and the group of the nearest `.git`, from the folder given or the current one; the user's own group where the `.git` has root's; an unknown user and a folder in no repository refuse

@@ -48,7 +48,7 @@ our $NAME = { name => 'name', count => 'one', check => \&name_ok };
 # Usage     : AAPP::Runner::Companion->run( ( add | list | status | push | remove ) …)
 # Purpose   : The companion noun: reads its first parameter and runs AAPP::Runner::Companion::<Word>; a
 #             bare noun answers the advisory. Companions come in three topologies (checkout, worktree,
-#             clone), each allowed to the write guard.
+#             clone); the write guard finds each by its path setting.
 # Returns   : The word's result; a refusal for an unknown word.
 sub run
 {
@@ -124,18 +124,12 @@ sub observed
     return RETURN_OK;
 }
 
-# Usage     : unregister($name, $path)
-# Purpose   : Removes a companion's settings and its path from aapp.allowPath, keeping the other paths.
+# Usage     : unregister($name)
+# Purpose   : Removes a companion's settings.
 # Returns   : 1
 sub unregister
 {
-    my ( $name, $path ) = @_;
-    my @keep = grep { $_ ne '' && $_ ne $path } AAPP::Config::git_get_all('aapp.allowPath');
-    AAPP::Config::unset('aapp.allowPath');
-    foreach my $path_kept (@keep) {
-        my ( $rc, $message ) = AAPP::Config::add( 'aapp.allowPath', $path_kept );
-        AAPP::Logger::print_msg( $rc, $message, 1 ) if $rc != RETURN_OK;
-    }
+    my ($name) = @_;
     AAPP::Config::unset("aapp.companion.$name.$_") foreach qw(path mode root);
     return 1;
 }
@@ -220,7 +214,7 @@ sub release
             return ( RETURN_FAIL, "Cannot remove aapp.companionParent.$parent.path in $root." ) if $unset != RETURN_OK;
         }
     }
-    unregister( $name, $path );
+    unregister($name);
     return ( RETURN_OK, '' );
 }
 

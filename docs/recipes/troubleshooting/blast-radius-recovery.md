@@ -51,10 +51,11 @@ If you attempted to edit Section 2 (Technical Blueprint) or Section 4 (Blast Rad
 
 #### Scenario C: External Tool Scratchpad / Memory Write Refused
 If an AI agent needs to write scratch files outside the repository (e.g. `~/.claude/`, `/tmp/`):
-Configure the path authorization key in Git:
+Allow the folder:
 ```bash
-git config aapp.allowPath "$HOME/.custom-scratch"
+aapp config add allowPath "$HOME/.custom-scratch"
 ```
+With a machine install the command prints the `sudo` line to run.
 
 #### Scenario D: The Refused File Is a Link
 The message names two paths: `'<link>' (a link to '<file>')`. The write would change `<file>`, so that is the file the plan must allow:

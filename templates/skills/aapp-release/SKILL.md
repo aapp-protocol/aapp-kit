@@ -41,7 +41,7 @@ aapp release <version-or-bump> yes json
 
 ### Phase A: Mandatory Read-Only Pre-Flight Gate & Simulation
 1. **Clean Worktree Verification**: Ensures working trees across primary checkout and kit worktrees (`.plans`, `.agents`, `.githooks`) are clean (exempting in-flight plan worktrees).
-2. **Test Suite Gate**: Runs project test suite (`git config aapp.testCommand` or kit runner).
+2. **Test Suite Gate**: Runs project test suite (`aapp.testCommand`, set with `aapp config set testCommand '<command>'`, or kit runner).
 3. **Pre-Release Gate Hook**: Dispatches `pre-release` lifecycle quality gate hook.
 4. **Tag Signing Capability**: Inspects native Git signing (`tag.gpgSign` and `user.signingkey`).
 5. **Changelog Existence Gate**: Validates root `CHANGELOG.md` exists (bypassable with `no-changelog`).

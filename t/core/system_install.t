@@ -354,6 +354,25 @@ sub test_system_log_made
     return 1;
 }
 
+sub test_project_owner
+{
+    my ($self) = @_;
+    my $top = Cwd::getcwd() . '/owned';
+    File::Path::make_path( "$top/shop/.git", "$top/shop/src/deep", "$top/none" );
+    my $ask = sub {
+        my ( $uid, $gid, @dir ) = @_;
+        my $m = machine( 'owned/machine', file => sub { return $_[0] eq "$top/shop/.git" ? ( 040755, 2, $uid, $gid ) : (); } );
+        my ( $rc, $user ) = on( $m, sub { return AAPP::SystemInstall::project_owner(@dir); } );
+        return $rc == RETURN_OK ? "$user->{name} $user->{gid} $user->{git_gid}" : $user;
+    };
+    $self->eq_or_die( $ask->( 1000, 1200, "$top/shop/src/deep" ), 'lorand 1000 1200', 'the owner and the group of the nearest .git' );
+    $self->eq_or_die( $ask->( 1000, 0,    "$top/shop" ),          'lorand 1000 1000', "the user's own group in place of root's" );
+    $self->eq_or_die( $self->in_dir( "$top/shop/src", sub { return $ask->( 1000, 1200 ); } ), 'lorand 1000 1200', 'from the current folder' );
+    $self->match_or_die( $ask->( 4711, 4711, "$top/shop" ), qr/user 4711\) is not known/, 'an unknown user refuses' );
+    $self->eq_or_die( $ask->( 1000, 1000, "$top/none" ), "$top/none is in no Git repository.", 'and a folder in no repository' );
+    return 1;
+}
+
 AAPP::Tests::run_file(__FILE__) unless caller;
 
 1;

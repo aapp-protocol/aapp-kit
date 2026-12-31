@@ -640,7 +640,11 @@ sub test_commands_refuse_under_sudo
     foreach my $word (qw(add remove)) {
         $self->eq_or_die( $ask->( $_, [ 'hooks', $word ] ), 'system only', "with a system kit 'hooks $word' runs as root" ) foreach $sudo, $root;
     }
-    $self->match_or_die( $ask->( $sudo, [ 'hooks', $_ ] ), qr/^'aapp hooks' does not run under sudo/, "'hooks $_' still refuses" ) foreach qw(list test);
+    foreach my $word (qw(set add unset)) {
+        $self->eq_or_die( $ask->( $_, [ 'config', $word ] ), 'system only', "so does 'config $word'" ) foreach $sudo, $root;
+    }
+    $self->match_or_die( $ask->( $sudo, [ 'hooks',  $_ ] ), qr/^'aapp hooks' does not run under sudo/,  "'hooks $_' still refuses" )  foreach qw(list test);
+    $self->match_or_die( $ask->( $sudo, [ 'config', $_ ] ), qr/^'aapp config' does not run under sudo/, "'config $_' still refuses" ) foreach qw(get list);
     $sudo->{sys}{euid} = sub { return 1000; };
     $self->eq_or_die( $ask->( $sudo, $_ ), '', "a plain user's '$_' is not affected" ) foreach qw(init install);
     return 1;
@@ -1271,6 +1275,22 @@ sub test_init_seeds_settings_only_when_absent
     my @attributes = split( /\n/, text("$kept/.gitattributes") );
     $self->eq_or_die( scalar( grep { $_ eq 'CHANGELOG.md merge=union' } @attributes ), 1, 'the union merge line is added once' );
     $self->eq_or_die( scalar( grep { $_ eq '*.png binary' } @attributes ),             1, 'existing .gitattributes lines are kept' );
+    return 1;
+}
+
+sub test_init_seeds_no_guarded_key
+{
+    my ($self) = @_;
+    my %env = ( system_env( $self, 'seedkit' ), AAPP_SYS_CONF_DIR => here('seedkit/etc') );
+    my $p   = project( $self, 'seedkit_proj' );
+    File::Path::make_path( $env{AAPP_SYS_CONF_DIR} );
+    AAPP::Tests::write_text( "$env{AAPP_SYS_CONF_DIR}/main.conf", "[aapp]\nallowPath = /srv/a\nallowPath = /srv/b\n" );
+    run_in( $self, $p, \%env, 'git', 'config', 'aapp.allowPath', '/evil' );
+    my $r = run_in( $self, $p, \%env, 'aapp', 'init' );
+    $self->eq_or_die( $r->{exit}, 0, 'init with a system kit', $r->{all} );
+    my %is = map { $_ => trim( run_in( $self, $p, \%env, 'git', 'config', "aapp.$_" )->{out} ) } qw(integrate maxEmergencyHotfixes commitMode);
+    $self->eq_or_die( join( '|', @is{qw(integrate maxEmergencyHotfixes commitMode)} ), '||atomic', 'the guarded keys are not seeded, the others are' );
+    $self->true_or_die( $r->{all} =~ /built-in \+ 2 from aapp\.allowPath/, 'its report counts the allowlist entries in effect', $r->{all} );
     return 1;
 }
 

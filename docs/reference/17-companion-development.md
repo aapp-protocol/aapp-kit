@@ -23,7 +23,7 @@ aapp companion remove <name> [ force ]       # unregister it
 
 `add` takes two more words: `track` ([section 4](#4-naming-the-link-in-the-project-rules)) and, for an AAPP repository, `parent <parent-name>` ([section 3](#3-an-aapp-repository-as-a-companion)). A bare `aapp companion` answers one line: its words and `see 'aapp help companion'`.
 
-`<name>` is lowercase letters, digits, `-` and `_`, and unique. Each companion is recorded in `.git/config` (`aapp.companion.<name>.path` and `.mode`, [settings](03-configuration-matrix.md#companion)) and its path is added to `aapp.allowPath`.
+`<name>` is lowercase letters, digits, `-` and `_`, and unique. Each companion is recorded in `.git/config` (`aapp.companion.<name>.path` and `.mode`, [settings](03-configuration-matrix.md#companion)).
 
 ---
 
@@ -83,7 +83,7 @@ A teammate whose clone lacks the companion sees it in `aapp status`, with the co
 When an agent writes to a file inside a companion:
 
 - **The companion is an AAPP repository** (it has `.githooks/blast-radius-guard`): the decision is handed to the companion's own guard, which applies the plan active there. A write outside that plan's Target Files is refused as it would be in the companion itself. This covers the hosted folder, the companion's primary checkout and its plan worktrees.
-- **The companion is not an AAPP repository:** the write is allowed, as for any path in `aapp.allowPath`.
+- **The companion is not an AAPP repository:** with an install in your home the write is allowed. With a machine install it is allowed only when the folder is in the system's `aapp.allowPath`, since the project's own settings cannot open one: `aapp config add allowPath <folder>`.
 - **Links are followed first:** a link in your repository that leads into a companion is decided by the companion, and a link in a companion that leads out of it is not covered by the companion's plan.
 
 Commits stay separate: a commit in your repository stages only its own files, and the companion's commits go through the companion's own hooks.

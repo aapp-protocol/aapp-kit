@@ -15,14 +15,14 @@ use File::Basename ();
 use File::Spec     ();
 
 # The commands that run outside a repository, by their canonical names (an alias resolves first):
-# terminal output or machine-level installers.
-our @OUTSIDE_REPO = qw(version help install upgrade uninstall develop);
+# terminal output, machine-level installers, and the settings, which a main.conf holds for every repository.
+our @OUTSIDE_REPO = qw(version help install upgrade uninstall develop config);
 
 # The commands a plugin step may run, by their canonical names: they only read (P-77). A pattern
 # matches "<command> <word>"; 'hooks test' runs handlers, so it is no read.
 our @PLUGIN_STEP_READS = (
     qr/^(?:status|version|help) /,
-    qr/^(?:hooks list|hooks events|plugins list)$/,
+    qr/^(?:hooks list|hooks events|plugins list|config get|config list)$/,
     qr/^(?:plan status|plan list|issue list|note show|companion list|companion status)$/,
 );
 

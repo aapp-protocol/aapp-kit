@@ -14,7 +14,7 @@
 - `<name>` (target) and `<parent-name>`: lowercase letters, digits, `-` and `_` (`^[a-z0-9_-]+$`), refused otherwise; `<path>` and `<url>` (target) refuse only an empty argument
 - `aapp companion` alone answers `aapp companion <word>: <its words>; see 'aapp help companion'` and changes nothing; an unknown word is refused, naming the words
 - `json` and `quiet` are read from the end; any other argument refuses the command before any write
-- reads config: `aapp.companion.<name>.path`, `.mode` and `.root`, `aapp.allowPath`; in the companion `aapp.companionParent.<parent-name>.path` and `aapp.devBranch`
+- reads config: `aapp.companion.<name>.path`, `.mode` and `.root`; in the companion `aapp.companionParent.<parent-name>.path` and `aapp.devBranch`
 - reads: companion git directory, refs, and working trees
 
 ## Preconditions
@@ -44,21 +44,22 @@
 - remove a hosted AAPP repository's folder when its primary checkout is gone, without force -> exit 1 (its work cannot be checked)
 
 ## Effects (happy path)
-- `add` checkout: records path and mode in `.git/config`, adds path to `aapp.allowPath`
+- `add` checkout: records path and mode in `.git/config`
 - `add` of an AAPP repository (mode `worktree`):
     - its branch `companion/<parent-name>` is cut from its development branch, never from what is checked out there; an existing one is fast-forwarded when it is behind, kept when it holds work of its own
     - `.plans`, `.agents`, `.githooks` and `.claude` of its primary checkout are linked into the worktree, so its own hooks and guard run there
-    - here: `aapp.companion.<name>.path`, `.mode`, `.root` (its primary checkout) and `aapp.allowPath`; there: `aapp.companionParent.<parent-name>.path`
+    - here: `aapp.companion.<name>.path`, `.mode`, `.root` (its primary checkout); there: `aapp.companionParent.<parent-name>.path`
     - with `track`: `* **Companion:** <name>` here and `* **Companion Parent:** <parent-name>` there, one commit `rules(agents): …` of `PROJECT.MD` alone in each `.agents`; no path, remote or plan is written
-- `add` worktree of another repository: creates `.workspace/companion/<name>` via `git worktree add`, records path/mode, adds to `aapp.allowPath`
-- `add` clone: clones into `.workspace/companion/<name>`, records path/mode, adds to `aapp.allowPath`. Result of `add`: `name`, `mode`, `path`
+- `add` worktree of another repository: creates `.workspace/companion/<name>` via `git worktree add`, records path/mode
+- `add` clone: clones into `.workspace/companion/<name>`, records path/mode. Result of `add`: `name`, `mode`, `path`
+- `add` and `remove` leave `aapp.allowPath` as it is: the write guard finds a companion by its path and asks the companion's own guard. One without a guard is open on a home install; on a system install only when its folder is in the system's `aapp.allowPath`
 - `list`: one line per companion. Result: `companions` (each `name`, `mode`, `branch`, `path`)
 - `status`: reports metrics without network access, one line per companion; ahead and behind count against the upstream, for a hosted AAPP repository against its development branch. Result: `companions` (each `name`, `mode`, `path`, `missing`, `branch`, `ahead`, `behind`, `dirty`, `fetched`)
 - `push`: executes `git -C <path> push` to upstream. Result: `name`, `mode`, `path`
 - `remove`: a companion's line in this repository's `.agents/PROJECT.MD`, and for a hosted one the parent's line in the companion's, is removed and committed; an empty `## Companions` section goes with it
 - `remove` of a hosted AAPP repository: the worktree and the settings on both sides go; its branch `companion/<parent-name>` is deleted when its development branch holds all of it, else (`force`) kept and named. It works when the folder is already gone
-- `remove` checkout: unlinks git config and allowlist; preserves directory contents
-- `remove` worktree/clone: prunes worktree or deletes clone directory, unlinks config and allowlist. Result of `remove`: `name`, `mode`, `path`, `kept`
+- `remove` checkout: unlinks git config; preserves directory contents
+- `remove` worktree/clone: prunes worktree or deletes clone directory, unlinks config. Result of `remove`: `name`, `mode`, `path`, `kept`
 - `post-companion-<word>` hooks (observers) after the change; events `companion.<word>`
 
 ## Exit
@@ -68,15 +69,16 @@
 ## Tests
 Run: `aapp test verb companion`
 
-- `t/verb/companion.t::test_companion_add_checkout_validates_repo` -> registers existing repo and adds to allowlist
+- `t/verb/companion.t::test_companion_add_checkout_validates_repo` -> registers existing repo
 - `t/verb/companion.t::test_companion_add_worktree_non_aapp` -> worktree mode creates worktree for non-AAPP repo
+- `t/verb/companion.t::test_companion_writes_no_allow_path` -> `add` and `remove` leave `aapp.allowPath` as it is; a companion's guard decides an edit in it, and one without a guard is open
 - `t/verb/companion.t::test_companion_add_hosts_aapp_repo` -> a plain `add` of an AAPP repository, run from a subfolder, hosts it under the primary checkout on `companion/<parent-name>` cut from its development branch, the kit linked, both work trees clean, both repositories' settings written; a second `add` of it is refused
 - `t/verb/companion.t::test_companion_hosted_branch_reused` -> an existing `companion/<parent-name>` behind the development branch is fast-forwarded; a diverged one is refused with nothing made or recorded and the branch as it was
 - `t/verb/companion.t::test_companion_parent_name_collision` -> the parent's name is its folder's, normalized; a name another parent holds is refused, `parent <parent-name>` gives another; `parent` with a repository without the kit is refused
 - `t/verb/companion.t::test_companion_add_rolls_back` -> a kit link that cannot be made leaves no worktree, branch or setting on either side
 - `t/verb/companion.t::test_companion_track_project_md` -> `track` writes and commits the names in both `PROJECT.MD` files, a plain repository's in the parent's alone; uncommitted edits there refuse `add` and `remove`; `remove` restores both files
 - `t/verb/companion.t::test_companion_remove_hosted_unlanded` -> commits the development branch does not hold are counted alone and refuse `remove`; `force` keeps the branch and names it
-- `t/verb/companion.t::test_companion_missing_folder_recovers` -> with the hosted folder gone `add` takes the registration over, its path allowed once, and `remove` cleans both sides; a project that was moved takes its companion back under the same name
+- `t/verb/companion.t::test_companion_missing_folder_recovers` -> with the hosted folder gone `add` takes the registration over, and `remove` cleans both sides; a project that was moved takes its companion back under the same name
 - `t/verb/companion.t::test_companion_user_flow` -> `add`, `freeze-start` in the hosted folder (a plan worktree under the companion's primary checkout with `aapp.planWorktrees off`), the companion's guard deciding a write there asked from the parent, `commit`, `done` on its development branch, `remove` without `force`
 - `t/verb/companion.t::test_companion_status_offline_metrics` -> status reports dirty count, ahead/behind without network access
 - `t/verb/companion.t::test_companion_push_bounded` -> push delegates to git -C push, refusing dirty copy or unconfigured upstream

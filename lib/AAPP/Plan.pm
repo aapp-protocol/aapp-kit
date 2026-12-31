@@ -25,7 +25,7 @@ use AAPP::Doc::Targets ();
 use AAPP::Implemented ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR RETURN_NOT_FOUND
     DEFAULT_CHANGELOG_MAX_LEN DEFAULT_MAX_EMERGENCY_HOTFIXES DEFAULT_INTEGRATE DEFAULT_PLAN_BRANCH
-    DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN);
+    DEFAULT_PLAN_WORKTREE DEFAULT_SUBJECT_MAX_LEN INTEGRATE_MODES);
 use AAPP::Cache  ();
 use AAPP::CommitRecord ();
 use AAPP::JSON   ();
@@ -52,7 +52,7 @@ our $KIT_WORKTREE_RE = qr{/(?:\.plans|\.agents|\.githooks)$};
 our @SENSITIVE_IGNORED = ( qr/^\.env/, qr/\.pem$/, qr/\.key$/, qr/secret/ );
 
 # The values aapp.integrate takes.
-our %INTEGRATE_MODES = ( squash => 1, ff => 1, hook => 1, manual => 1 );
+our %INTEGRATE_MODES = map { $_ => 1 } INTEGRATE_MODES;
 
 # The plan resolver's scopes: current/ by its files, the ledger scopes by their rows; 'all' searches
 # current/ and then each ledger scope, in this order.

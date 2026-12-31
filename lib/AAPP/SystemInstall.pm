@@ -45,8 +45,9 @@ our $FREEBSD_PW     = '/usr/sbin/pw';
 # The commands that may run under sudo, by their canonical names.
 our @ROOT_COMMANDS = qw(install upgrade uninstall version help);
 
-# The commands with their first word that root runs on a system install: they change the machine's hooks.
-our @ROOT_HOOK_COMMANDS = ( 'hooks add', 'hooks remove' );
+# The commands with their first word that root runs on a system install: they change the machine's hooks
+# and settings.
+our @ROOT_WORD_COMMANDS = ( 'hooks add', 'hooks remove', 'config set', 'config add', 'config unset' );
 
 # The commands that root without sudo runs with the word 'system'.
 our @SYSTEM_WORD_COMMANDS = qw(install upgrade uninstall);
@@ -76,7 +77,7 @@ sub sudo_caller
 
 # Usage     : my $why = root_run( 'hooks', 'list' )
 # Purpose   : Asked by the entry, with a command and its first word, before it runs as root: under sudo only
-#             @ROOT_COMMANDS and, on a system install, @ROOT_HOOK_COMMANDS may, so no hook, plugin or test of
+#             @ROOT_COMMANDS and, on a system install, @ROOT_WORD_COMMANDS may, so no hook, plugin or test of
 #             a project runs as root. Those, and a refusal, read the system main.conf only, no repository,
 #             and write no log ($AAPP::Config::system_only).
 # Returns   : Why the command is refused, or undef when it may run (always for a user that is not root).
@@ -85,7 +86,7 @@ sub root_run
     my ( $command, $word ) = @_;
     return if $SYS{euid}->() != 0;
     my $allowed = grep { $_ eq $command } @ROOT_COMMANDS;
-    $allowed ||= AAPP::Paths::system_installed() && grep { $_ eq "$command " . ( $word // '' ) } @ROOT_HOOK_COMMANDS;
+    $allowed ||= AAPP::Paths::system_installed() && grep { $_ eq "$command " . ( $word // '' ) } @ROOT_WORD_COMMANDS;
     my $caller  = sudo_caller();
     return if !$allowed && !$caller;
     $AAPP::Config::system_only = 1;
@@ -196,15 +197,16 @@ sub place_refusal
     return;
 }
 
-# Usage     : my $open = open_folder($caller)
-# Purpose   : The first folder above the system kit or its link that the caller (without one: anyone but
-#             root) can write: root must not work there.
+# Usage     : my $open = open_folder($caller [, @paths])
+# Purpose   : The first folder above the paths (the system kit and its link when left out) that the caller
+#             (without one: anyone but root) can write: root must not work there.
 # Returns   : Words for a message ('User lorand can write /usr/local/share'), or undef when there is none.
 sub open_folder
 {
-    my ($caller) = @_;
+    my ( $caller, @paths ) = @_;
+    @paths = ( AAPP::Paths::system_kit_dir(), AAPP::Paths::system_bin_dir() . '/aapp' ) if !@paths;
     my %seen;
-    foreach my $dir ( grep { !$seen{$_}++ } map { _above($_) } AAPP::Paths::system_kit_dir(), AAPP::Paths::system_bin_dir() . '/aapp' ) {
+    foreach my $dir ( grep { !$seen{$_}++ } map { _above($_) } @paths ) {
         my $who = _writer( $dir, $caller );
         return "$who can write $dir" if defined $who;
     }
@@ -341,7 +343,7 @@ sub install
     return ( RETURN_FAIL, $owner ) if $u_rc != RETURN_OK;
     my $worker = $opt->{as} eq 'caller' ? $opt->{caller} : $opt->{as} eq 'aapp' ? $owner : undef;
     foreach my $dir ( File::Basename::dirname($kit), AAPP::Paths::system_bin_dir() ) {
-        my ( $rc, $why ) = _make_folder($dir);
+        my ( $rc, $why ) = make_folder($dir);
         return ( $rc, $why ) if $rc != RETURN_OK;
     }
     my $new = "$kit.new.$$";
@@ -363,14 +365,14 @@ sub install
     return ( RETURN_OK, '' );
 }
 
-# Usage     : my ($rc, $why) = _make_folder($dir)
+# Usage     : my ($rc, $why) = make_folder($dir)
 # Purpose   : Makes a missing folder and those above it, writable by its owner only whatever the umask.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
-sub _make_folder
+sub make_folder
 {
     my ($dir) = @_;
     return ( RETURN_OK, '' ) if -d $dir;
-    my ( $rc, $why ) = _make_folder( File::Basename::dirname($dir) );
+    my ( $rc, $why ) = make_folder( File::Basename::dirname($dir) );
     return ( $rc, $why ) if $rc != RETURN_OK;
     return mkdir($dir) && chmod( 0755, $dir ) ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "Cannot create $dir: $!" );
 }
@@ -414,7 +416,7 @@ sub hooks_folder
     my $dir   = _hooks_dir();
     my $owner = _user( $SYS{user_by_name}->(SYSTEM_USER) );
     return ( RETURN_FAIL, "The user '" . SYSTEM_USER . "' does not exist, so no hook can be registered." ) if !$owner;
-    my ( $rc, $why ) = _make_folder( File::Basename::dirname($dir) );
+    my ( $rc, $why ) = make_folder( File::Basename::dirname($dir) );
     return ( $rc, $why ) if $rc != RETURN_OK;
     mkdir( $dir, 0755 );
     my ($mode) = $SYS{file}->($dir);
@@ -433,23 +435,26 @@ sub _hooks_dir
     return AAPP::Paths::sys_conf_dir() . "/$AAPP::Hook::REGISTRY_FOLDER";
 }
 
-# Usage     : my ($rc, $user) = project_owner()
-# Purpose   : Who the project of the current folder belongs to: the owner of the nearest .git, from the
-#             file system. No git runs.
-# Returns   : (RETURN_OK, { name, uid, gid, home }), or (RETURN_FAIL, $message).
+# Usage     : my ($rc, $user) = project_owner([$dir])
+# Purpose   : Who the project of a folder (the current one when left out) belongs to: the owner of the
+#             nearest .git, from the file system. No git runs.
+# Returns   : (RETURN_OK, { name, uid, gid, home, git_gid }), git_gid the group of the .git (the user's own
+#             where that is root's); or (RETURN_FAIL, $message).
 sub project_owner
 {
-    my $dir = Cwd::getcwd() // '/';
+    my ($given) = @_;
+    my $dir = $given // Cwd::getcwd() // '/';
     while (1) {
         my @entry = $SYS{file}->( $dir eq '/' ? '/.git' : "$dir/.git" );
         if (@entry) {
             my $user = _user( $SYS{user_by_id}->( $entry[2] ) );
+            $user->{git_gid} = $entry[3] || $user->{gid} if $user;
             return $user ? ( RETURN_OK, $user ) : ( RETURN_FAIL, "The project's owner (user $entry[2]) is not known on this system." );
         }
         last if $dir eq '/';
         $dir = File::Basename::dirname($dir);
     }
-    return ( RETURN_FAIL, "'aapp hooks' must be run inside a Git repository." );
+    return ( RETURN_FAIL, defined $given ? "$given is in no Git repository." : "'aapp hooks' must be run inside a Git repository." );
 }
 
 # Usage     : my ($rc, $done) = register_hooks($code)
@@ -468,7 +473,7 @@ sub register_hooks
     }
     my ( $rc, $owner ) = project_owner();
     return ( $rc, $owner ) if $rc != RETURN_OK;
-    ( $rc, my $answer ) = _answer_of( $owner, sub { return _project_part($code); } );
+    ( $rc, my $answer ) = answer_of( $owner, sub { return _project_part($code); } );
     return ( $rc, $answer ) if $rc != RETURN_OK;
     return ( RETURN_FAIL, $answer->{refusal} ) if defined $answer->{refusal};
     my ( $name, $head, $done ) = @{$answer}{qw(name head done)};
@@ -480,32 +485,32 @@ sub register_hooks
 }
 
 # Usage     : my ($rc, \%answer) = _project_part($code)
-# Purpose   : In the process of the project's owner: looks for the repository and reads the settings as
-#             any command of that user does, then runs the project's part.
+# Purpose   : In the process of the project's owner: looks for the repository, then runs the project's part.
 # Returns   : (RETURN_OK, { refusal }) or (RETURN_OK, { name, head, done }).
 sub _project_part
 {
     my ($code) = @_;
-    $AAPP::Config::system_only = 0;
-    %AAPP::Paths::paths        = ();
-    AAPP::Config::reset();
     my $name = AAPP::Paths::repository_name();
     return ( RETURN_OK, { refusal => "'aapp hooks' must be run inside a Git repository." } ) if $name eq '-';
     my ( $rc, $done ) = $code->();
     return ( RETURN_OK, $rc == RETURN_OK ? { name => $name, head => AAPP::Hook::machine_head(), done => $done } : { refusal => $done } );
 }
 
-# Usage     : my ($rc, \%answer) = _answer_of($user, sub { … })
-# Purpose   : Runs code as another user (run_as; root itself where the project is root's) and brings back
-#             the hash it answers, as JSON through an unnamed file both processes hold open.
+# Usage     : my ($rc, \%answer) = answer_of($user, sub { … })
+# Purpose   : Runs code as another user (run_as; root itself where the project is root's), who reads paths
+#             and settings as any command of that user does, and brings back the hash it answers, as JSON
+#             through an unnamed file both processes hold open.
 # Returns   : (RETURN_OK, hash ref), or (RETURN_FAIL, $message).
-sub _answer_of
+sub answer_of
 {
     my ( $user, $code ) = @_;
     require AAPP::JSON;
     open( my $fh, '+>', undef ) or return ( RETURN_FAIL, "Cannot open a temporary file: $!" );
     binmode( $fh, ':encoding(UTF-8)' );
     my $write = sub {
+        $AAPP::Config::system_only = 0;
+        %AAPP::Paths::paths        = ();
+        AAPP::Config::reset();
         my ( $rc, $answer ) = $code->();
         return ( $rc, $answer ) if $rc != RETURN_OK;
         return ( print {$fh} AAPP::JSON::encode($answer) ) && $fh->flush() ? ( RETURN_OK, '' ) : ( RETURN_FAIL, "Cannot hand over the answer: $!" );
@@ -558,7 +563,7 @@ sub make_log
     my ( $dir, $group ) = ( AAPP::Paths::sys_log_dir(), SYSTEM_GROUP );
     my $gid = ( $SYS{group_by_name}->($group) )[2];
     return ( RETURN_FAIL, "The group '$group' does not exist, so the kit writes no log. Create it, then run 'upgrade'." ) if !defined $gid;
-    my ( $rc, $why ) = _make_folder($dir);
+    my ( $rc, $why ) = make_folder($dir);
     return ( $rc, $why ) if $rc != RETURN_OK;
     my ( $mode, undef, $uid ) = $SYS{file}->($dir);
     if ( !Fcntl::S_ISDIR($mode) || $uid != 0 ) {

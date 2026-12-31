@@ -5,9 +5,14 @@ description: Every aapp.* setting the kit reads, grouped by role, with its type,
 
 # ⚙️ Configuration Reference
 
-The kit's settings are Git configuration keys under `aapp.*`, set per repository with `git config aapp.<key> <value>` (`git config --add` for a key that takes several values; `git config --unset` returns a key to its default). Key names are not case-sensitive. How values from system and user files are layered over the repository's is [15. Configuration Hierarchy](15-configuration-hierarchy.md).
+The kit's settings are keys under `aapp.*`. Set one with `aapp config set <key> <value>` (`add` for a key that takes several values; `unset` returns it to its default), see it with `aapp config get <key>` ([02. CLI](02-cli-commands-and-verbs.md#aapp-config)). Key names are not case-sensitive and are written with `aapp.` or without it.
 
-`aapp init` writes some keys with their defaults so they are visible in `.git/config`; a key that is not set behaves as its default. Only the keys marked *allowed in system and user files* may be set in those files; any other key there is refused.
+`aapp init` writes some keys with their defaults so they are visible in `.git/config`; a key that is not set behaves as its default.
+
+**Where a setting may stand** ([15. Configuration Hierarchy](15-configuration-hierarchy.md)):
+- *place: guarded*: with a machine install only the system `main.conf` counts; with an install in your home, as *either*.
+- *place: either*: the system's or your own `main.conf`, else Git configuration.
+- No place named: Git configuration only; a `main.conf` that sets it is refused.
 
 **Groups:** [Attribution & Notes](#attribution--notes) · [Commits & Changelog](#commits--changelog) · [Plans & Worktrees](#plans--worktrees) · [Groups & Amendments](#groups--amendments) · [Issues & Fixes](#issues--fixes) · [Integration](#integration) · [Branches, Remote & Sync](#branches-remote--sync) · [Write Guard](#write-guard) · [Hooks & Plugins](#hooks--plugins) · [Offline](#offline) · [Status & Output](#status--output) · [Release & Templates](#release--templates) · [Companion](#companion) · [Logging](#logging) · [Environment Variables](#environment-variables)
 
@@ -18,14 +23,14 @@ The kit's settings are Git configuration keys under `aapp.*`, set per repository
 How commits record which agent wrote them. Background: [05. AI Attribution & Notes](05-ai-attribution-and-notes.md).
 
 ### `aapp.aiAttribution`
-Enum · default `none` (`DEFAULT_AI_ATTRIBUTION`, read through `AAPP::Attribution::mode_setting`) · read by `aapp commit`, the `commit-msg` hook, `aapp ai` · set by `aapp ai <mode>` · allowed in system and user files
+Enum · default `none` (`DEFAULT_AI_ATTRIBUTION`, read through `AAPP::Attribution::mode_setting`) · read by `aapp commit`, the `commit-msg` hook, `aapp ai` · set by `aapp ai <mode>` · place: either
 - `none`: human authoring only; AI trailers in a commit message are refused. Notes still work through `aapp note` and `note "<text>"`.
 - `lax`: AI trailers (`AI-Agent:`, `AI-Vendor:`, `AI-Model:`) are checked when present; commits without them pass.
 - `strict`: every commit must carry the three trailers.
 - `notes`: commit messages stay free of trailers; the identity is recorded as a Git note in `refs/notes/ai` (and `aapp.aiNotes` is set `true`).
 
 ### `aapp.aiNotes`
-Boolean · default `false` · read by `aapp commit`, `aapp ai` · set by `aapp ai notes on|off` · allowed in system and user files
+Boolean · default `false` · read by `aapp commit`, `aapp ai` · set by `aapp ai notes on|off` · place: either
 - `true`: each AI commit also gets a Git note in `refs/notes/ai`, alongside whatever `aapp.aiAttribution` writes.
 - `false`: a note is attached only when `note "<text>"` is given, or in `notes` mode.
 
@@ -79,20 +84,20 @@ Characters · default `300` · read by the `pre-commit` hook, `aapp commit`, `aa
 - The longest a changelog bullet may be.
 
 ### `aapp.subjectMaxLen`
-Characters · default `72` · read by the `commit-msg` hook, `aapp refine`, `aapp issue`, `aapp done` · allowed in system and user files · a value that is not a positive whole number counts as `72`
+Characters · default `72` · read by the `commit-msg` hook, `aapp refine`, `aapp issue`, `aapp done` · a value that is not a positive whole number counts as `72` · place: either
 - The longest a commit subject may be, for code commits and for the kit's own plans commits.
 
 ### `aapp.commitLineMaxLen`
-Characters · default `100` · read by the `commit-msg` hook · allowed in system and user files
+Characters · default `100` · read by the `commit-msg` hook · place: either
 - The longest a line of a commit body may be; a line holding an unbroken URL is exempt.
 
 ### `aapp.bodyMaxLen`
-Characters · default `1200` · read by the `commit-msg` hook · allowed in system and user files
+Characters · default `1200` · read by the `commit-msg` hook · place: either
 - The most characters a commit body may have, trailers excluded.
 
 ### `aapp.requireGpgSigning`
-Boolean · default `false` (`DEFAULT_REQUIRE_GPG_SIGNING`) · read by the `pre-commit` and `post-commit` hooks, `aapp status` · allowed in system and user files
-- Set it once where nothing in the repository can lift it: `[aapp] requireGpgSigning = true` in the user or system `main.conf` (a `[aapp "repo:<path>"]` block for one repository). A higher level wins; the repository's own `true` adds the requirement but its `false` cannot remove one set above.
+Boolean · default `false` (`DEFAULT_REQUIRE_GPG_SIGNING`) · read by the `pre-commit` and `post-commit` hooks, `aapp status` · place: guarded
+- `true` at any level turns it on, in Git configuration too; no other level turns it off again. Set it where nothing in the repository can lift it: `aapp config set requireGpgSigning true system` (with an install in your home, `user` serves too).
 - `true`: a commit git would not sign (its effective `commit.gpgsign` off, as a repository-local `false` or a `-c commit.gpgsign=false` makes it) is refused, naming the setting, its level and file, and the fix; `SKIP_BLAST_RADIUS=1` does not skip this. An unsigned commit that gets through (`--no-verify`, `--no-gpg-sign`) is reported by the `post-commit` hook with the fix (`git commit --amend -S --no-edit`) and left as made; `aapp status` lists each branch holding unsigned commits no remote has (the `offline` branch left out; branch names up to three levels deep, such as `plan/P148-x`, are scanned, a deeper one is not).
 - The signing key is git's: with `commit.gpgsign` true, git aborts a commit no key can sign. A signature counts by its presence; key trust is the deployment's concern.
 - `false`: nothing is checked. A value that is not a boolean refuses the commit and `aapp status`, naming the setting.
@@ -130,7 +135,7 @@ Template · default `.workspace/{id}` · read by `aapp start`, `AAPP::Adoption`
 - Where a plan's worktree is created, relative to the primary checkout; same placeholders as `aapp.planBranch`.
 
 ### `aapp.planSession`
-Command template · default none (personal) · read by `aapp start`
+Command template · default none (personal) · read by `aapp start` · place: guarded
 - Unset: `start` prints the worktree to `cd` into.
 - `<command>`: run, detached, in a new plan worktree to open a session there (an agent CLI, a terminal, an editor). Placeholders: `{path}`, `{id}`, `{branch}`, `{slug}`, `{plan_file}`; the same values are exported as `AAPP_WORKTREE`, `AAPP_PLAN_ID`, `AAPP_BRANCH`, `AAPP_SLUG`, `AAPP_PLAN_FILE`. Its output goes to a log file; a command that cannot start is reported and the plan stays started.
 
@@ -147,7 +152,7 @@ Characters, at least `10` · default `72` · read by `aapp refine pickup`, `aapp
 ## Groups & Amendments
 
 ### `aapp.amendmentApprovalRequired`
-Boolean · default `true` · read by `aapp refine <amend-id> request|approve|decision`
+Boolean · default `true` · read by `aapp refine <amend-id> request|approve|decision` · place: guarded
 - `true`: a member's request waits for an approver (`approve <n>` / `refuse <n> "<reason>"`), a person or a managing agent.
 - `false`: a file request is `approved (auto)` when made; a correction of the group's text is recorded with `decision "<heading>" "<reason>"`.
 - Any other value is refused, naming the key. Flow: [16. Group Amendments](16-group-amendments.md).
@@ -171,11 +176,11 @@ Minutes · default `5` · read by `aapp issue fix`, the issue lock
 - How long `fix` waits, printing each wait, while another fix is open. `0`: fail at once (for dispatch runners).
 
 ### `aapp.fixMaxFiles`
-Files · default `3` · read by `aapp issue close`, `aapp issue abort <num>` · allowed in system and user files
+Files · default `3` · read by `aapp issue close`, `aapp issue abort <num>` · place: guarded
 - The most files an issue fix may change. `0` disables the limit. A fix over it is aborted and promoted to a plan.
 
 ### `aapp.fixMaxLines`
-Lines · default `25` · read by `aapp issue close`, `aapp issue abort <num>` · allowed in system and user files
+Lines · default `25` · read by `aapp issue close`, `aapp issue abort <num>` · place: guarded
 - The most lines (added plus deleted, `CHANGELOG.md` excluded) an issue fix may change. `0` disables the limit.
 
 ### `aapp.fixCollision`
@@ -184,13 +189,13 @@ Enum · default `notice` · read by `aapp issue fix`
 - `refuse`: the fix is refused unless `force` is given.
 
 ### `aapp.issueAutoClose`
-Boolean · default `false` · read by a program that runs agents unattended, never by `aapp issue close`
+Boolean · default `false` · read by a program that runs agents unattended, never by `aapp issue close` · place: guarded
 - `false`: the runner leaves `aapp issue close <num>` to a person.
 - `true`: the runner may close a fix itself after a clean review, when `aapp.governance` permits it too.
 - Any other value is refused, naming the key. Raising `aapp.fixMaxFiles` or `aapp.fixMaxLines` does not turn it on.
 
 ### `aapp.maxEmergencyHotfixes`
-Whole number · default `2` · read by `aapp issue hotfix`, `aapp done` · allowed in system and user files
+Whole number · default `2` · read by `aapp issue hotfix`, `aapp done` · place: guarded
 - How many hotfixes a plan may take. The next one blocks the plan until a person re-scopes it, and `done` refuses to integrate a plan over the limit.
 
 ### `aapp.issueArchiveMax`
@@ -213,7 +218,7 @@ Issues · default `200` · read by `aapp issue list`, `aapp status`
 How `aapp done` lands a plan's branch. Background: [10. Integration & Rebase](10-integration-and-rebase.md).
 
 ### `aapp.integrate`
-Enum · default `manual` · read by `aapp done`
+Enum · default `manual` · read by `aapp done` · place: guarded
 - `manual`: a person decides each landing: `done` asks on a terminal (squash, ff, hook, or none to archive only) and, without one, refuses naming `aapp done <id> ( squash | ff | hook )` and `aapp done <id> no-integrate`. A strategy word lands that way, and `no-integrate` archives only, whatever this setting says.
 - `squash`: the branch lands as one commit on the target.
 - `ff`: the target fast-forwards to the branch, keeping its commits.
@@ -239,7 +244,7 @@ Boolean · default `false` · read by `aapp done`
 - `false`: such a branch is refused, naming `aapp plan rebase <id>`.
 
 ### `aapp.quarantineIgnored`
-Boolean · default `false` · read by `aapp done`, `aapp plan abort` · allowed in system and user files
+Boolean · default `false` · read by `aapp done`, `aapp plan abort` · place: either
 - `false`: when the worktree to remove holds ignored files (build output, local secrets), cleanup stops and names them; back them up, or add `force-cleanup`.
 - `true`: those files are copied to a quarantine folder in the Git directory before the worktree is removed.
 
@@ -250,15 +255,15 @@ Boolean · default `false` · read by `aapp done`, `aapp plan abort` · allowed 
 The development branch, branch protection, and how the planning worktrees travel between machines. Background: [12. Git Plumbing](12-git-plumbing.md).
 
 ### `aapp.devBranch`
-Branch names, space-separated · default `develop dev development` · read by the `pre-commit` hook, `aapp start`, `aapp release`, `aapp issue`
+Branch names, space-separated · default `develop dev development` · read by the `pre-commit` hook, `aapp start`, `aapp release`, `aapp issue` · place: guarded
 - The development branch: the first name that exists, locally or on a remote, wins. Plans branch from it, fixes land on it, and branch protection steers commits to it. No match: the repository's default branch is used.
 
 ### `aapp.protectedBranches`
-Branch names, space-separated · default `main master production` (`DEFAULT_PROTECTED_BRANCHES`, read through `AAPP::Hooks::PreCommit::protected_branches`) · read by the `pre-commit` hook, `aapp release`
+Branch names, space-separated · default `main master production` (`DEFAULT_PROTECTED_BRANCHES`, read through `AAPP::Hooks::PreCommit::protected_branches`) · read by the `pre-commit` hook, `aapp release` · place: guarded
 - Branches where direct commits are refused while a development branch exists (`aapp.protectStable`), and the candidates for the release branch.
 
 ### `aapp.protectStable`
-Boolean · default `true` · read by the `pre-commit` hook
+Boolean · default `true` · read by the `pre-commit` hook · place: guarded
 - `true`: a commit on a protected branch is refused while a development branch exists; `ALLOW_MAIN_COMMIT=1` lets one intentional commit through.
 - `false`: no branch protection (trunk-based development).
 
@@ -286,11 +291,12 @@ Git pull mode · default `ff-only` · read by `aapp pull`, `aapp sync`
 What the write guard lets an agent write outside the plan's Target Files. Background: [02. Blast Radius Engine](../concepts/02-blast-radius-engine.md).
 
 ### `aapp.allowPath`
-Paths, multi-valued · default none · read by the write guard, `aapp companion` · allowed in system and user files
+Paths, multi-valued · default none · read by the write guard, `aapp companion` · place: guarded
 - Each value is a folder outside the repository that agents may write to, added to the guard's built-in list: `~/.claude`, `~/.gemini`, `~/.codex`, `~/.cursor`, `$XDG_CONFIG_HOME` (`~/.config`), `$XDG_DATA_HOME` (`~/.local/share`), `$TMPDIR`, `/tmp` and, on macOS, `/var/folders`.
 - A link is decided by the file it leads to: a link inside an allowed folder does not open the place it points at, and a value that is itself a link allows the folder it leads to.
 - Credentials, shell start-up files and `~/.local/bin` are always refused, whatever this list says (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.gitconfig`, `~/.bashrc`, `~/.zshrc`, crontab, …).
-- `aapp companion add` adds a companion's path here and `remove` takes it off.
+- One value: `aapp config add allowPath <folder>`.
+- A companion needs no entry, but one: with a machine install, a companion without the kit's own write guard is open only when its folder is in this list ([17](17-companion-development.md#5-the-write-guard-and-a-companion)).
 
 ---
 
@@ -301,10 +307,9 @@ Background: [04. Plugin & Hook Engine](04-plugin-and-hook-engine.md).
 Hooks are not settings: they are registered with `aapp hooks add`, each with its timeout ([04 §2](04-plugin-and-hook-engine.md#2-the-two-hook-registries)).
 
 ### `aapp.allowLocalHooks`
-Boolean · default `true` · read by the hook dispatcher, `aapp hooks list`, `aapp hooks add` · allowed in system and user files
+Boolean · default `true` · read by the hook dispatcher, `aapp hooks list`, `aapp hooks add` · place: guarded
 - `true`: the hooks a person registered for themselves (`aapp hooks add … local`) run.
 - `false`: they stay registered and do not run, `aapp hooks list` says so, and `hooks add … local` is refused. The team's hooks are not affected.
-- With a machine install only the system `main.conf` sets it.
 
 ### `aapp.pluginTimeout`
 Seconds · default `10` · read by the plugin runner
@@ -381,7 +386,7 @@ Branch · default the first of `aapp.protectedBranches` that exists, else `main`
 - The branch releases are cut from.
 
 ### `aapp.testCommand`
-Command · default none · read by `aapp release`
+Command · default none · read by `aapp release` · place: guarded
 - Unset: `release` runs no tests.
 - `<command>`: run as the release's test gate; a failure refuses the release. (Tests on `aapp done` are a `pre-done` gate hook: [04](04-plugin-and-hook-engine.md).)
 
@@ -406,7 +411,7 @@ Written by `aapp companion`; set them with that verb, not by hand. Background: [
 
 ### `aapp.companion.<name>.path`, `aapp.companion.<name>.mode`, `aapp.companion.<name>.root`
 Path, enum and path · read by `aapp companion`, `aapp status`, the write guard
-- `path`: where companion `<name>` lives (also added to `aapp.allowPath`).
+- `path`: where companion `<name>` lives.
 - `mode`: `checkout` (an existing folder), `worktree` (a worktree the kit made of the companion's repository), or `clone` (a clone the kit made).
 - `root`: the primary checkout of a hosted AAPP companion; unset for every other companion.
 
@@ -419,16 +424,16 @@ Path · read by `aapp companion`, `aapp status`
 ## Logging
 
 ### `aapp.logFile`
-Path · default none · read by the kit · allowed in system and user files
-- **With a machine install** the log is `/var/log/aapp/kit.log`, one for all repositories and users. Only the system `main.conf` names another file, or none (empty); Git config and the user's `main.conf` do not count, and the kit never sets the key.
+Path · default none · read by the kit · place: guarded
+- **With a machine install** the log is `/var/log/aapp/kit.log`, one for all repositories and users. Only the system `main.conf` names another file, or none (empty), and the kit never sets the key.
 - **With an install in your home:**
   - Unset: no log file, until the first hook handler runs: the kit then sets it to `aapp.log` in the repository's config and prints one notice naming the file.
-  - Empty (`git config aapp.logFile ""`): no log file; the kit never sets it.
+  - Empty (`aapp config set logFile ""`): no log file; the kit never sets it.
   - `<path>`: the kit appends its log lines there; a relative path is taken from the repository's common Git directory. Git config may name a file inside that directory only (another is not used, with a warning); a `main.conf` names any path.
 - The form of a line: [09. Event Telemetry](09-event-telemetry.md#the-kits-log). A line is logged once, as `aapp.verbosity` lets it print. Each hook handler run adds one `[ EVENT  ]` JSON line, `hook dispatch`, with the handler, its status and `exit`; a failure, veto or timeout adds `stderr`, the handler's error output as one string, cut to its last 500 characters.
 
 ### `aapp.verbosity`
-`0` or `1` · default `1` · read by the kit · allowed in system and user files
+`0` or `1` · default `1` · read by the kit
 - `1`: every step of a command prints its message as it returns (`[ INFO ]`, `[ WARN ]`, `[ ERROR ]`), and the command's final message ends the run; all are logged.
 - `0`: only the command's final message is printed and logged.
 - The trailing `quiet` is `0` for that run, whatever this says. Any other value refuses the command, naming the setting.
@@ -440,18 +445,18 @@ Path · default none · read by the kit · allowed in system and user files
 Lifecycle transition gates and mode-aware RFC review guidance. Background: [20. Lifecycle Governance](20-lifecycle-governance.md).
 
 ### `aapp.governance`
-Word · default `hitl` · read by `aapp freeze`, `start`, `done`, `abort`, `amend`, `review draft`
+Word · default `hitl` · read by `aapp freeze`, `start`, `done`, `abort`, `amend`, `review draft` · place: guarded
 - `hitl`: human-in-the-loop pairing; queries `aapp.governanceHandler` if set, allows internal pairing when unset. Unrecognized values fall back to `hitl`.
 - `lax`: advisory; warns on non-zero handler exit and proceeds.
 - `strict`: fail-closed; requires `aapp.governanceHandler` to exit `0`.
 - `autonomous`: headless execution; auto-approves when internal invariants pass.
 
 ### `aapp.governanceHandler`
-Path or command · default none · read by `AAPP::Governance`
+Path or command · default none · read by `AAPP::Governance` · place: guarded
 - Executable invoked on lifecycle and amendment gates with JSON on `stdin`.
 
 ### `aapp.governanceTimeout`
-Seconds · default `10` · read by `AAPP::Governance`
+Seconds · default `10` · read by `AAPP::Governance` · place: guarded
 - Watchdog timeout for `aapp.governanceHandler`.
 
 ---

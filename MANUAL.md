@@ -59,7 +59,7 @@ Authoritative, exhaustive specifications, schemas, tables, and lookup dictionari
 * [12. Git Plumbing & Worktree Mechanics](docs/reference/12-git-plumbing.md): Detached orphan commits, remote synchronization, and worktree repair.
 * [13. Planning Health Engine](docs/reference/13-planning-health-engine.md): The ledger and plan integrity checks, what each refuses, and which verbs run them.
 * [14. Agent Skills & Slash Commands](docs/reference/14-agent-skills-and-slash-commands.md): The kit's skills, their slash commands and CLI actions, how they reach each agent, custom skills and context efficiency.
-* [15. Configuration Hierarchy](docs/reference/15-configuration-hierarchy.md): Where a setting comes from: Git configuration and the system and user `main.conf` policy files.
+* [15. Configuration Hierarchy](docs/reference/15-configuration-hierarchy.md): Where a setting stands, which value counts, and `aapp config`, which shows and writes them.
 * [16. Group Amendments](docs/reference/16-group-amendments.md): How a plan asks for a file or a correction outside its own plan (`aapp amend`, the ledger found from the plan named), approval, the amendment commit, request states, requests returning to their plans at a group's `done`, and small corrections to an archived plan (`aapp amend archived`).
 * [17. Companion Development](docs/reference/17-companion-development.md): Working on several repositories at once: hosted AAPP companions, the other topologies, the write guard, status and push.
 * [18. Plan ID Allocation](docs/reference/18-plan-id-allocation.md): The Plan ID counter, the `aapp-planid` provider a team needs, its contract, and what happens when it fails.
@@ -124,9 +124,10 @@ External authorities (web consoles, orchestrators, daemons) communicate with AAP
 - **Ingress**: AAPP passes a JSON payload detailing the requested transition (`action`, `plan_id`, `plan_title`, `current_status`, `target_status`, `target_files`, `unresolved_open_questions`) to the handler's STDIN.
 - **Egress**: Exit 0 signals approval. Exit non-zero signals refusal, with optional JSON on STDOUT providing structured diagnostics (`reason`, `review_url`, `prompt_instruction`).
 - **Configuration**:
-  - `git config aapp.governance <mode>`
-  - `git config aapp.governanceHandler <path-or-command>`
-  - `git config aapp.governanceTimeout <seconds>` (default: 10s)
+  - `aapp config set governance <mode>`
+  - `aapp config set governanceHandler <path-or-command>`
+  - `aapp config set governanceTimeout <seconds>` (default: 10s)
+  - With a machine install these count from the system's `main.conf` only: the command prints the `sudo` line to run.
 
 ### Group Amendment Verification Protocol (`verify_amendment`)
 

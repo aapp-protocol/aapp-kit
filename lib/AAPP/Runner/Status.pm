@@ -8,8 +8,10 @@ use 5.026;
 use File::Basename ();
 use POSIX ();
 use Time::Local ();
-use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR CONFIG_PREFIX DEFAULT_STATUS_ITEMS_MAX DEFAULT_STATUS_TEXT_MAX);
 use AAPP::Config ();
+use AAPP::Git::Config ();
+use AAPP::Settings ();
 use AAPP::Amend ();
 use AAPP::Doc::Head ();
 use AAPP::Hook ();
@@ -74,7 +76,7 @@ sub run
             if ( defined $v && $v ne '' && ( $v =~ /\D/ || $v < 1 ) ) {
                 return AAPP::Runner::refusal("aapp.statusItemsMax is '$v'; it must be a whole number of at least 1.");
             }
-            $items_max = defined $v && $v ne '' ? int($v) : 5;
+            $items_max = defined $v && $v ne '' ? int($v) : DEFAULT_STATUS_ITEMS_MAX;
 
             my $local_path = AAPP::Config::get('aapp.jsonLocalPath');
             if ( defined $local_path && $local_path ne '' && $local_path ne 'true' && $local_path ne 'false' ) {
@@ -91,13 +93,13 @@ sub run
             if ( defined $iv && $iv ne '' && ( $iv =~ /\D/ || $iv < 1 ) ) {
                 return AAPP::Runner::refusal("aapp.statusItemsMax is '$iv'; it must be a whole number of at least 1.");
             }
-            $items_max = defined $iv && $iv ne '' ? int($iv) : 5;
+            $items_max = defined $iv && $iv ne '' ? int($iv) : DEFAULT_STATUS_ITEMS_MAX;
 
             my $tv = AAPP::Config::get('aapp.statusTextMax');
             if ( defined $tv && $tv ne '' && ( $tv =~ /\D/ || $tv < 1 ) ) {
                 return AAPP::Runner::refusal("aapp.statusTextMax is '$tv'; it must be a whole number of at least 1.");
             }
-            $text_max = defined $tv && $tv ne '' ? int($tv) : 220;
+            $text_max = defined $tv && $tv ne '' ? int($tv) : DEFAULT_STATUS_TEXT_MAX;
         }
     }
 
@@ -172,6 +174,7 @@ sub run
         return AAPP::Runner::refusal($s_why) if $s_rc != RETURN_OK;
         _collect_kit_links( \@notices );
         _collect_registry( \@notices );
+        _collect_unread_settings( \@notices );
         _collect_unrecorded( $ctx, \@notices );
     }
 
@@ -309,6 +312,36 @@ sub _collect_registry
         $text = "This machine's hooks are not the team's: " . join( ', ', @hooks ) . '. Review them, then: ' . join( '; ', @commands );
     }
     push @{$notices}, { section => 'issues', place => 'after', level => 'warning', icon => '⚠️', text => $text };
+    return 1;
+}
+
+# Usage     : _collect_unread_settings(\@notices)
+# Purpose   : One warning on a system install while the project's git config or the user's main.conf sets a
+#             guarded key to another value than the one in effect (issues section, after: above Plans).
+# Returns   : 1
+sub _collect_unread_settings
+{
+    my ($notices) = @_;
+    return 1 if !AAPP::Paths::system_installed();
+    my ( @said, @clear );
+    foreach my $name ( grep { AAPP::Settings::is_guarded($_) } AAPP::Settings::names() ) {
+        my $counts = join( "\0", AAPP::Config::get_all($name) );
+        $counts = AAPP::Settings::find($name)->{default} // '' if !defined AAPP::Config::source($name);
+        my $short = substr( $name, length(CONFIG_PREFIX) );
+        foreach my $level ( AAPP::Config::unread($name) ) {
+            my ( $source, @values ) = @{$level};
+            next if $source =~ /^system:/ || join( "\0", @values ) eq $counts;
+            push @said, "$name (" . ( $source eq 'repository' ? 'git config' : "the user's main.conf" ) . ')';
+            my $from = $source eq 'repository' ? ( AAPP::Git::Config::config_origin($name) )[1]{scope} : '';
+            push @clear, $from ne '' && $from ne 'local' ? "git config --$from --unset-all $name"
+                : "aapp config unset $short " . ( $from ne '' ? 'project' : $source eq 'user:repo' ? 'user' : 'user all' );
+        }
+    }
+    if (@said) {
+        push @{$notices}, { section => 'issues', place => 'after', level => 'warning', icon => '⚠️',
+            text => 'Settings that do not count on this machine, where only the system\'s main.conf sets them: ' . join( ', ', @said )
+                . ". Set one that is meant with 'aapp config set <key> <value>'; clear these with: " . join( '; ', @clear ) };
+    }
     return 1;
 }
 

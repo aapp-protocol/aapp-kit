@@ -28,18 +28,10 @@ our @BRANCH_PATTERNS = ( 'refs/heads/*', 'refs/heads/*/*', 'refs/heads/*/*/*' );
 our @GIT_TRUE = qw(true yes on 1);
 
 # Usage     : my ($rc, $on) = AAPP::Signing::required()
-# Purpose   : The effective aapp.requireGpgSigning (a higher level wins); the repository's own true adds
-#             the requirement but cannot remove one set above it.
+# Purpose   : Whether commits must be signed (aapp.requireGpgSigning), which AAPP::Config::load takes as
+#             on when any level turns it on.
 # Returns   : (RETURN_OK, 1 or 0), or (RETURN_FAIL, $message) for a value that is not a boolean.
-sub required
-{
-    my ( $rc, $on ) = AAPP::Config::get_bool( $KEY, DEFAULT_REQUIRE_GPG_SIGNING );
-    if ( $rc != RETURN_OK ) {
-        return ( RETURN_FAIL, $on );
-    }
-    my $repo = AAPP::Config::git_get($KEY);
-    return ( RETURN_OK, ( $on || ( defined $repo && _true($repo) ) ) ? 1 : 0 );
-}
+sub required { return AAPP::Config::get_bool( $KEY, DEFAULT_REQUIRE_GPG_SIGNING ); }
 
 # Usage     : my ($rc, $will) = AAPP::Signing::will_sign($dir)
 # Purpose   : Whether a commit made in $dir would be signed: git's effective commit.gpgsign is true. The

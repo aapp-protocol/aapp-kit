@@ -51,8 +51,6 @@ sub test_companion_add_checkout_validates_repo
     my ( undef, $cfg_mode ) = AAPP::Git::Config::config_get('aapp.companion.comp_co.mode');
     $self->eq_or_die( $cfg_path, $comp,      'aapp.companion.comp_co.path set' );
     $self->eq_or_die( $cfg_mode, 'checkout', 'aapp.companion.comp_co.mode is checkout' );
-    my ( undef, $allow ) = AAPP::Git::Config::config_all('aapp.allowPath');
-    $self->true_or_die( ( grep { index( $_, $comp ) >= 0 } @$allow ), 'added to aapp.allowPath' );
 
     my $dup = $self->verb_call( 'companion', 'add', 'comp_co', $comp );
     $self->true_or_die( $dup->{exit} != 0, 'duplicate companion add refused' );
@@ -71,8 +69,39 @@ sub test_companion_add_worktree_non_aapp
     my ( undef, $cfg_mode ) = AAPP::Git::Config::config_get('aapp.companion.comp_wt.mode');
     $self->match_or_die( $cfg_path, qr{\.workspace/companion/comp_wt$}, 'aapp.companion.comp_wt.path set' );
     $self->eq_or_die( $cfg_mode, 'worktree', 'aapp.companion.comp_wt.mode is worktree' );
-    my ( undef, $allow ) = AAPP::Git::Config::config_all('aapp.allowPath');
-    $self->true_or_die( ( grep { $_ =~ m{\.workspace/companion/comp_wt$} } @$allow ), 'worktree added to aapp.allowPath' );
+    return 1;
+}
+
+sub test_companion_writes_no_allow_path
+{
+    my ($self) = @_;
+    my $plain = make_plain_repo( $self, "$self->{scratch}/no_allow.$$" );
+    my $kit   = make_aapp_repo( $self, 'no-allow-kit' );
+    enter_parent( $self, 'no_allow_parent' );
+    $self->ok_cmd( 'git', 'config', '--add', 'aapp.allowPath', $_ ) foreach '/srv/one', '/srv/two';
+    my $allowed = sub { return $self->ok_cmd( 'git', 'config', '--get-all', 'aapp.allowPath' )->{out}; };
+    my $guard   = sub { return $self->perl_call( {}, 'AAPP::Hooks::WriteGuard', 'run', 'AAPP::Hooks::WriteGuard', $_[0] )->{exit}; };
+    my $here    = Cwd::getcwd();
+
+    my $r = $self->verb_call( 'companion', 'add', 'plain', $plain );
+    $self->eq_or_die( $r->{exit}, 0, "a checkout is added: $r->{err}" );
+    $r = $self->verb_call( 'companion', 'add', 'kit', $kit );
+    $self->eq_or_die( $r->{exit}, 0, "an AAPP repository is hosted: $r->{err}" );
+    $self->eq_or_die( $allowed->(), "/srv/one\n/srv/two\n", 'add leaves aapp.allowPath as it is' );
+    $self->eq_or_die( $guard->("$plain/any.txt"), 0, 'a companion without a guard is open' );
+
+    my $wt = "$here/.workspace/companion/kit";
+    File::Path::make_path("$wt/.githooks");
+    foreach my $exit ( 0, 2 ) {
+        unlink("$wt/.githooks/blast-radius-guard");
+        AAPP::Tests::write_text( "$wt/.githooks/blast-radius-guard", "#!/bin/sh\nexit $exit\n" );
+        chmod( 0755, "$wt/.githooks/blast-radius-guard" ) or die "cannot chmod the guard: $!\n";
+        $self->eq_or_die( $guard->("$wt/any.txt"), $exit, "one with a guard is decided by it: $exit" );
+    }
+
+    $r = $self->verb_call( 'companion', 'remove', $_, 'force' ) foreach qw(plain kit);
+    $self->eq_or_die( $r->{exit}, 0, "remove: $r->{err}" );
+    $self->eq_or_die( $allowed->(), "/srv/one\n/srv/two\n", 'and so does remove' );
     return 1;
 }
 
@@ -305,8 +334,6 @@ sub test_companion_missing_folder_recovers
     my $r = $self->verb_call( 'companion', 'add', 'lost', $comp );
     $self->eq_or_die( $r->{exit}, 0, 'add takes over a registration whose folder is gone: ' . $r->{err} );
     $self->true_or_die( -f "$wt/.git", 'the folder is back' );
-    my ( undef, $allow ) = AAPP::Git::run_git( {}, 'config', '--get-all', 'aapp.allowPath' );
-    $self->eq_or_die( scalar( grep { m{/companion/lost$} } split( /\n/, $allow ) ), 1, 'its path is allowed once' );
     File::Path::remove_tree($wt);
     $r = $self->verb_call( 'companion', 'remove', 'lost' );
     $self->eq_or_die( $r->{exit}, 0, 'remove works without the folder: ' . $r->{err} );
@@ -431,8 +458,6 @@ sub test_companion_remove_checkout_unlinks_only
     AAPP::Git::forget();
     my ( undef, $cfg_after ) = AAPP::Git::Config::config_get('aapp.companion.comp_rm.path');
     $self->eq_or_die( $cfg_after // '', '', 'aapp.companion.comp_rm.path unset' );
-    my ( undef, $allow_after ) = AAPP::Git::Config::config_all('aapp.allowPath');
-    $self->true_or_die( !( grep { index( $_, $comp ) >= 0 } @$allow_after ), 'removed from aapp.allowPath' );
     return 1;
 }
 

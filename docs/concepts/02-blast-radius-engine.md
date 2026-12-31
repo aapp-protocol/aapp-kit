@@ -62,10 +62,11 @@ Located at `.githooks/blast-radius-guard`, this executable intercepts AI tool ca
      - Cursor: `$HOME/.cursor/`
      - XDG directories: `$XDG_CONFIG_HOME/`, `$XDG_DATA_HOME/`, `$HOME/.config/`, `$HOME/.local/share/`
      - Temporary scratchpads: `/tmp/`, `$TMPDIR/`, `/var/folders/`
-   - **User-configurable allowlist**: Extend via git config:
+   - **User-configurable allowlist** (`aapp.allowPath`):
      ```bash
-     git config --add aapp.allowPath "$HOME/.local/state/myagent/"
+     aapp config add allowPath "$HOME/.local/state/myagent/"
      ```
+     With a machine install only the system's `main.conf` counts, and the command prints the `sudo` line to run.
    - **Trailing-slash normalization**: All allowlisted directories enforce strict trailing slashes to prevent prefix aliasing (`~/.claude/` never matches `~/.claude_fake/*`).
 5. **Section 3 — Always-Allowed Repository Invariants**: Project architecture documents, package manifests, rules, and plans (`.plans/*`, `.agents/*`, `CHANGELOG.md`, `README.md`, `MANUAL.md`, `CHEATSHEET.md`, `COOKBOOK.md`, `docs/*`, etc.) are always permitted.
 6. **Section 4 — Blast Radius Validation**: If an active, non-blocked plan exists in `.plans/current/*.md`, any write outside the plan's `### 📂 Target Files` (or listed in `### 🛑 Out of Bounds`) is blocked immediately with exit code 2 and a structured failure message.

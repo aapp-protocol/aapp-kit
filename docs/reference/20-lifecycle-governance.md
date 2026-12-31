@@ -7,6 +7,8 @@ description: Governance modes (hitl, lax, strict, autonomous), external handler 
 
 AAPP controls how lifecycle transitions (`freeze`, `start`, `done`, `abort`, and group/plan amendments) are authorized via `aapp.governance`, `aapp.governanceHandler`, and `aapp.governanceTimeout`.
 
+Set them with `aapp config set governance strict`. With a machine install they count from the system's `main.conf` only, so neither the project nor an agent working in it can loosen them; with an install in your home they may stand in Git configuration too ([15. Configuration Hierarchy](15-configuration-hierarchy.md)).
+
 ---
 
 ## 1. Governance Modes (`aapp.governance`)

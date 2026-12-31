@@ -794,6 +794,43 @@ sub test_status_names_registry_difference
     return 1;
 }
 
+sub test_status_names_unread_settings
+{
+    my ($self) = @_;
+    $self->fresh_repo('status-settings');
+    local %ENV = %ENV;
+    my $top = "$self->{scratch}/status-machine";
+    @ENV{qw(AAPP_SYS_CONF_DIR AAPP_USER_CONF_DIR AAPP_SYSTEM_PREFIX)} = ( "$top/etc", "$top/user", "$top/usr" );
+    my $line = sub {
+        my $r = $self->verb_call( 'status', @_ );
+        my @said = flat( $r->{out} . $r->{err} ) =~ /(Settings that do not count on this machine.*?clear these with: (?:(?:aapp|git) config [^;\[\n]*?;? ?)+)(?= {2}|\n|\[|\z)/g;
+        $self->true_or_die( @said < 2, 'one line at most', "@said" );
+        return $said[0] // '';
+    };
+    $self->ok_cmd( 'git', 'config', 'aapp.integrate',     'ff' );
+    $self->ok_cmd( 'git', 'config', 'aapp.protectStable', 'true' );
+    File::Path::make_path( "$top/user", "$top/etc", "$top/usr/share/aapp-kit/lib/AAPP" );
+    AAPP::Tests::write_text( "$top/user/main.conf", "[aapp]\nfixMaxFiles = 99\naiNotes = true\n" );
+    $self->eq_or_die( $line->(), '', 'none on a home install' );
+
+    AAPP::Tests::write_text( "$top/usr/share/aapp-kit/lib/AAPP/JSON.pm", "1;\n" );
+    foreach my $how ( [], ['json'] ) {
+        my $said = $line->( @{$how} );
+        $self->match_or_die( $said, qr/aapp\.integrate \(git config\)/, "the value in git config (@{$how})" );
+        $self->match_or_die( $said, qr/aapp\.fixMaxFiles \(the user's main\.conf\)/, "the one of the user (@{$how})" );
+        $self->match_or_die( $said, qr/aapp config set <key> <value>.*aapp config unset integrate project; aapp config unset fixMaxFiles user all/, "the commands (@{$how})" );
+        $self->true_or_die( $said !~ /protectStable|aiNotes/, "none that is as the default or counts (@{$how})", $said );
+    }
+    $self->eq_or_die( $line->($_), '', "none in '$_'" ) foreach qw(short plans);
+    AAPP::Tests::write_text( "$top/etc/main.conf", "[aapp]\nintegrate = ff\nfixMaxFiles = 99\n" );
+    $self->eq_or_die( $line->(), '', "none once the system's file has the same values" );
+    $self->ok_cmd( 'git', 'config', '--unset', 'aapp.integrate' );
+    $self->ok_cmd( 'git', 'config', '--global', 'aapp.integrate', 'squash' );
+    $self->match_or_die( $line->(), qr/clear these with: git config --global --unset-all aapp\.integrate/, "one in the user's own git config is cleared there" );
+    $self->ok_cmd( 'git', 'config', '--global', '--unset', 'aapp.integrate' );
+    return 1;
+}
+
 # Usage     : my $comp = linked_pair($self, 'status-pair')
 # Purpose   : A companion repository with one plan in development, hosted by a parent project, which is
 #             entered.

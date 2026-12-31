@@ -13,6 +13,7 @@ use Cwd ();
 use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR CONFIG_FILE_NAME DEFAULT_ISSUE_TYPES ISSUE_TYPE_MAX_LEN
     DEFAULT_COMMIT_MODE DEFAULT_CHANGELOG_MODE DEFAULT_SUBJECT_MAX_LEN MIN_SUBJECT_MAX_LEN DEFAULT_ISSUE_AUTO_CLOSE);
 use AAPP::Paths ();
+use AAPP::Settings ();
 use AAPP::Util ();
 
 our %config;
@@ -20,38 +21,19 @@ our %config_source;
 our %git_config;
 our $loaded = 0;
 
+# The values of every level by its source name, highest level first; the last is %git_config.
+our @SOURCES = qw(system:repo system:global user:repo user:global repository);
+our %levels;
+
+# Set for the commands that change the machine's kit as root (AAPP::SystemInstall::root_run): only the
+# system main.conf is read, no git is asked and no log line is written, so no file a user can write names one.
+our $system_only = 0;
+
+# The one setting any level turns on and none below turns off.
+our $ONLY_ON_KEY = 'aapp.requireGpgSigning';
+
 our @PLAN_STATES;
 our $states_loaded = 0;
-
-# Upper-Level Policy Allowlist (administrative policies and safety ceilings allowed in main.conf)
-our %UPPER_ALLOWLIST = map { canonical_key($_) => 1 } (
-    'aapp.governance',
-    'aapp.governanceHandler',
-    'aapp.governanceTimeout',
-    'aapp.aiAttribution',
-    'aapp.aiNotes',
-    'aapp.fixMaxLines',
-    'aapp.fixMaxFiles',
-    'aapp.maxEmergencyHotfixes',
-    'aapp.subjectMaxLen',
-    'aapp.commitLineMaxLen',
-    'aapp.bodyMaxLen',
-    'aapp.quarantineIgnored',
-    'aapp.logFile',
-    'aapp.allowPath',
-    'aapp.requireGpgSigning',
-    'aapp.allowLocalHooks',
-);
-
-# Usage     : my $ok = is_allowed_upper_key('aapp.governance')
-# Purpose   : Checks if a key is permitted in upper-level main.conf files.
-#             Administrative policies and safety limits are allowed; local state counters are refused.
-# Returns   : 1 if allowed, 0 otherwise.
-sub is_allowed_upper_key
-{
-    my ($key) = @_;
-    return $UPPER_ALLOWLIST{ canonical_key($key) } ? 1 : 0;
-}
 
 my @DEFAULT_STATES = (
     [ 'under-review',   '🟣', 'Under Review',   '🧠 Human Thought & Refinement (The Incubator)',      10 ],
@@ -89,148 +71,132 @@ sub canonical_key
     return lc($section) . '.' . $subsection . '.' . lc($name);
 }
 
-# Usage     : my ($rc, $res) = _parse_ini_file($file, $primary_root)
-# Purpose   : Parses a system or user main.conf INI file. Supports comments, [section],
-#             [section "subsection"], [aapp "repo:<path>"], and dotted keys.
-#             Enforces Upper-Level Policy Allowlist.
-# Returns   : (RETURN_OK, { global => { key => \@vals }, repo => { key => \@vals } }), or
-#             (RETURN_FAIL, $message) naming the file and line.
-sub _parse_ini_file
+# Usage     : my $file = main_conf('system')
+# Purpose   : Where the main.conf of the 'system' or the 'user' lies.
+# Returns   : The path, whether or not the file is there; undef without a settings folder.
+sub main_conf
 {
-    my ( $file, $primary_root ) = @_;
-    my $fh;
-    if ( !open( $fh, '<:encoding(UTF-8)', $file ) ) {
-        return ( RETURN_FAIL, "Cannot open configuration file '$file': $!" );
-    }
+    my ($level) = @_;
+    my $dir = ( $level eq 'system' ? AAPP::Paths::sys_conf_dir() : AAPP::Paths::user_conf_dir() ) // '';
+    return $dir eq '' ? undef : "$dir/" . CONFIG_FILE_NAME;
+}
 
-    my %global;
-    my %repo;
-    my $cur_section    = '';
-    my $cur_subsection = '';
-    my $line_num       = 0;
+# Usage     : my $path = checkout_path('/srv/link-to-shop/')
+# Purpose   : The form a repository's path is compared and written in: its real path, no slash at the end.
+# Returns   : The path as text; as given where it does not exist, '' for none.
+sub checkout_path
+{
+    my ($path) = @_;
+    return '' if ( $path // '' ) eq '';
+    my $bytes = AAPP::Paths::path_bytes($path);
+    my $real  = ( Cwd::realpath($bytes) // $bytes ) =~ s{(?<=.)/+\z}{}r;
+    utf8::decode($real);
+    return $real;
+}
 
-    my $norm_primary = '';
-    if ( defined $primary_root && $primary_root ne '' ) {
-        $norm_primary = Cwd::abs_path($primary_root) // $primary_root;
-        $norm_primary =~ s{/+$}{};
-    }
+# Usage     : my ($rc, $parsed) = read_main_conf($file)
+# Purpose   : Reads a main.conf and checks the keys that count for the current repository.
+# Returns   : As parse_main_conf.
+sub read_main_conf
+{
+    my ($file) = @_;
+    open( my $fh, '<:encoding(UTF-8)', $file ) or return ( RETURN_FAIL, "Cannot open configuration file '$file': $!" );
+    my $text = do { local $/; <$fh> } // '';
+    close($fh);
+    return parse_main_conf( $text, $file );
+}
 
-    while ( my $raw_line = <$fh> ) {
-        $line_num++;
-        chomp($raw_line);
-        my $line = $raw_line;
-
-        # Strip unquoted comments (# and ;)
-        my $clean = '';
-        my $in_quotes = 0;
-        my $len = length($line);
-        for ( my $i = 0; $i < $len; $i++ ) {
-            my $char = substr( $line, $i, 1 );
-            if ( $char eq '"' && ( $i == 0 || substr( $line, $i - 1, 1 ) ne '\\' ) ) {
-                $in_quotes = !$in_quotes;
+# Usage     : my ($rc, $parsed) = parse_main_conf($text, $file)
+# Purpose   : The one parser of a main.conf: comments, [section], [section "subsection"],
+#             [aapp "repo:<path>"], quoted values. A key no main.conf may set is refused.
+# Returns   : (RETURN_OK, { sections => [{ line, repo }], entries => [{ line, key, name, value, repo,
+#             indent, tail }] }), 'repo' '' for a plain section and 'line' from 0; or (RETURN_FAIL,
+#             $message) naming the file and line.
+sub parse_main_conf
+{
+    my ( $text, $file ) = @_;
+    my ( @sections, @entries );
+    my ( $prefix, $repo ) = ( undef, '' );
+    my @lines = split( /\r?\n/, $text );
+    foreach my $i ( 0 .. $#lines ) {
+        my $line = $lines[$i];
+        my $at   = "$file: line " . ( $i + 1 );
+        if ( $line =~ /\A\s*\[/ ) {
+            if ( $line !~ /\A\s*\[\s*([a-zA-Z0-9_-]+)(?:\s+"([^"]*)")?\s*\]\s*(?:[#;].*)?\z/ ) {
+                return ( RETURN_FAIL, "$at: malformed section header '" . $line =~ s/\A\s+|\s+\z//gr . "'" );
             }
-            if ( !$in_quotes && ( $char eq '#' || $char eq ';' ) ) {
-                last;
-            }
-            $clean .= $char;
-        }
-
-        $clean =~ s/^\s+//;
-        $clean =~ s/\s+$//;
-        next if $clean eq '';
-
-        # Section header
-        if ( $clean =~ /^\[\s*([a-zA-Z0-9_-]+)(?:\s+"([^"]*)")?\s*\]$/ ) {
-            $cur_section    = lc($1);
-            $cur_subsection = $2 // '';
+            my ( $section, $sub ) = ( lc($1), $2 // '' );
+            $repo   = $section eq 'aapp' && $sub =~ /\Arepo:(.+)\z/ ? checkout_path($1) : '';
+            $prefix = $section . ( $sub ne '' && $repo eq '' ? ".$sub" : '' );
+            push @sections, { line => $i, repo => $prefix eq 'aapp' ? $repo : undef };
             next;
         }
-        elsif ( $clean =~ /^\[/ ) {
-            close($fh);
-            return ( RETURN_FAIL, "$file: line $line_num: malformed section header '$clean'" );
+        my ( $rc, $body, $tail ) = _scan_line($line);
+        return ( RETURN_FAIL, "$at: $body" ) if $rc != RETURN_OK;
+        next if $body !~ /\S/;
+        if ( $body !~ /\A(\s*)([a-zA-Z0-9_.-]+)\s*=\s*(.*?)(\s*)\z/ ) {
+            return ( RETURN_FAIL, "$at: malformed syntax '" . $body =~ s/\A\s+|\s+\z//gr . "'" );
         }
-
-        # Key = Value
-        if ( $clean =~ /^([a-zA-Z0-9_.-]+)\s*=\s*(.*)$/ ) {
-            my $raw_k = $1;
-            my $v     = $2;
-
-            if ( $cur_section eq '' ) {
-                close($fh);
-                return ( RETURN_FAIL, "$file: line $line_num: key '$raw_k' defined before any section" );
-            }
-
-            # Trim and unquote value
-            $v =~ s/^\s+//;
-            $v =~ s/\s+$//;
-            if ( $v =~ /^"(.*)"$/ ) {
-                $v = $1;
-            }
-
-            # Map section/subsection/raw_k to full key
-            my $full_key;
-            my $is_repo_scope = 0;
-
-            if ( $cur_section eq 'aapp' && $cur_subsection =~ /^repo:(.+)$/ ) {
-                my $target_path = $1;
-                my $norm_target = Cwd::abs_path($target_path) // $target_path;
-                $norm_target =~ s{/+$}{};
-
-                if ( $norm_primary ne '' && $norm_target eq $norm_primary ) {
-                    $is_repo_scope = 1;
-                    $full_key = canonical_key("aapp.$raw_k");
-                }
-                else {
-                    # Subsection for another repository; skip
-                    next;
-                }
-            }
-            elsif ( $cur_section eq 'aapp' && $cur_subsection eq '' ) {
-                $full_key = canonical_key("aapp.$raw_k");
-            }
-            elsif ( $cur_section eq 'aapp' && $cur_subsection ne '' ) {
-                $full_key = canonical_key("aapp.$cur_subsection.$raw_k");
-            }
-            else {
-                my $sub = $cur_subsection ne '' ? ".$cur_subsection" : '';
-                $full_key = canonical_key("$cur_section$sub.$raw_k");
-            }
-
-            # Enforce Upper-Level Policy Allowlist
-            if ( !is_allowed_upper_key($full_key) ) {
-                close($fh);
-                return ( RETURN_FAIL, "[Config] $file: line $line_num: '$full_key' is not allowed in upper-level configuration." );
-            }
-
-            if ($is_repo_scope) {
-                push @{ $repo{$full_key} }, $v;
-            }
-            else {
-                push @{ $global{$full_key} }, $v;
-            }
+        my ( $indent, $name, $value, $space ) = ( $1, $2, $3, $4 );
+        return ( RETURN_FAIL, "$at: key '$name' defined before any section" ) if !defined $prefix;
+        if ( $value =~ /\A"((?:[^"\\]|\\["\\])*)"\z/ ) {
+            $value = $1 =~ s/\\(["\\])/$1/gr;
         }
-        else {
-            close($fh);
-            return ( RETURN_FAIL, "$file: line $line_num: malformed syntax '$clean'" );
+        my $key = canonical_key("$prefix.$name");
+        if ( !AAPP::Settings::in_main_conf($key) && ( $repo eq '' || $repo eq checkout_path( _this_checkout() ) ) ) {
+            return ( RETURN_FAIL, "$at: '$key' is not allowed in upper-level configuration." );
+        }
+        push @entries, { line => $i, key => $key, name => $name, value => $value, repo => $repo, indent => $indent, tail => $tail eq '' ? '' : "$space$tail" };
+    }
+    return ( RETURN_OK, { sections => \@sections, entries => \@entries } );
+}
+
+# Usage     : my ($rc, $body, $tail) = _scan_line($line)
+# Purpose   : Splits a line of a main.conf at its comment: a '#' or ';' outside quotes. In quotes a
+#             backslash stands before a quote or a backslash only.
+# Returns   : (RETURN_OK, the text before, the comment or ''), or (RETURN_FAIL, $message).
+sub _scan_line
+{
+    my ($line) = @_;
+    my $body = '';
+    pos($line) = 0;
+    while ( pos($line) < length($line) ) {
+        if ( $line =~ /\G([^"#;]+)/gc ) {
+            $body .= $1;
+        } elsif ( $line =~ /\G([#;].*)/gcs ) {
+            return ( RETURN_OK, $body, $1 );
+        } elsif ( $line =~ /\G("(?:[^"\\]|\\["\\])*")/gc ) {
+            $body .= $1;
+        } elsif ( $line =~ /\G"(?:[^"\\]|\\["\\])*(\\.)/gc ) {
+            return ( RETURN_FAIL, "'$1' in a quoted value; a backslash stands before \" or \\ only" );
+        } else {
+            return ( RETURN_FAIL, 'a quote is not closed' );
         }
     }
+    return ( RETURN_OK, $body, '' );
+}
 
-    close($fh);
-    return ( RETURN_OK, { global => \%global, repo => \%repo } );
+# Usage     : my $path = _this_checkout()
+# Purpose   : The main checkout of the current repository, the current folder outside one.
+# Returns   : The path; '' for root's commands, which look for no repository.
+sub _this_checkout
+{
+    return '' if $system_only;
+    my $paths = eval { AAPP::Paths::resolve() };
+    return $paths && $paths->{primary_root} ? $paths->{primary_root} : Cwd::getcwd() // '';
 }
 
 our $in_load = 0;
 our $load_error;
 
-# Set for the commands that change the system kit as root (AAPP::SystemInstall::root_run): only the system
-# main.conf is read, no git is asked and no log line is written, so no file a user can write names one.
-our $system_only = 0;
+# Whether the loaded settings are those of a system install, where the system main.conf alone sets a
+# guarded key.
+our $guarded_apart = 0;
 
 # Usage     : my ($rc, $message) = AAPP::Config::load()
-# Purpose   : Reads configuration cascading with inverted precedence:
-#             System (repo > global) > User (repo > global) > Repository (.git/config).
-#             Tracks authoritative origin in %config_source. With $system_only, System alone. A main.conf
-#             that cannot be read leaves no setting loaded; every later call answers its message again.
+# Purpose   : Reads every level into %levels and decides each key (settle); with $system_only the system's
+#             file alone. A main.conf that cannot be read leaves no setting loaded; every later call answers
+#             its message again.
 # Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message) naming the file and line.
 sub load
 {
@@ -246,28 +212,27 @@ sub load
 
     local $in_load = 1;
 
-    # 1. Resolve repository primary root
-    my $paths = $system_only ? {} : eval { AAPP::Paths::resolve() };
-    my $primary_root = $system_only ? '' : ( $paths && $paths->{primary_root} ) ? $paths->{primary_root} : eval { Cwd::getcwd() };
+    # 1. The repository, and whether the guarded keys stand apart
+    my $checkout = checkout_path( _this_checkout() );
+    $guarded_apart = AAPP::Paths::system_installed();
 
     # 2. Read System main.conf, then User main.conf
-    my %data;
-    foreach my $level ( [ sys => AAPP::Paths::sys_conf_dir() ], $system_only ? () : [ user => AAPP::Paths::user_conf_dir() ] ) {
-        my ( $name, $dir ) = @{$level};
-        my $file = ( defined $dir && $dir ne '' ) ? "$dir/" . AAPP::Constants::CONFIG_FILE_NAME() : '';
-        if ( $file eq '' || !-f $file ) {
-            next;
-        }
-        my ( $rc, $parsed ) = _parse_ini_file( $file, $primary_root );
+    %levels = ();
+    foreach my $level ( 'system', $system_only ? () : 'user' ) {
+        my $file = main_conf($level) // '';
+        next if $file eq '' || !-f $file;
+        my ( $rc, $parsed ) = read_main_conf($file);
         if ( $rc != RETURN_OK ) {
             ( $loaded, $load_error ) = ( -1, $parsed );
             return ( RETURN_FAIL, $parsed );
         }
-        $data{$name} = $parsed;
+        foreach my $entry ( @{ $parsed->{entries} } ) {
+            my $scope = $entry->{repo} eq '' ? 'global' : $entry->{repo} eq $checkout ? 'repo' : next;
+            push @{ $levels{"$level:$scope"}{ $entry->{key} } }, $entry->{value};
+        }
     }
-    my ( $sys_data, $user_data ) = @data{qw(sys user)};
 
-    # 4. Read Repository Git config (git config --list -z)
+    # 3. Read Repository Git config (git config --list -z)
     my %repo_git;
     my $pairs = [];
     if ( !$system_only ) {
@@ -279,51 +244,61 @@ sub load
     }
     %git_config = map { $_ => [ @{ $repo_git{$_} } ] } keys %repo_git;
 
-    # 5. Merge with Inverted Precedence:
-    # 1. system:repo
-    # 2. system:global
-    # 3. user:repo
-    # 4. user:global
-    # 5. repository
+    # 4. Decide each key from the levels
     %config = ();
     %config_source = ();
 
-    my %all_keys;
-    if ($sys_data) {
-        $all_keys{$_} = 1 for keys %{ $sys_data->{repo} };
-        $all_keys{$_} = 1 for keys %{ $sys_data->{global} };
-    }
-    if ($user_data) {
-        $all_keys{$_} = 1 for keys %{ $user_data->{repo} };
-        $all_keys{$_} = 1 for keys %{ $user_data->{global} };
-    }
-    $all_keys{$_} = 1 for keys %repo_git;
-
-    foreach my $k ( keys %all_keys ) {
-        if ( $sys_data && exists $sys_data->{repo}{$k} ) {
-            $config{$k} = $sys_data->{repo}{$k};
-            $config_source{$k} = 'system:repo';
-        }
-        elsif ( $sys_data && exists $sys_data->{global}{$k} ) {
-            $config{$k} = $sys_data->{global}{$k};
-            $config_source{$k} = 'system:global';
-        }
-        elsif ( $user_data && exists $user_data->{repo}{$k} ) {
-            $config{$k} = $user_data->{repo}{$k};
-            $config_source{$k} = 'user:repo';
-        }
-        elsif ( $user_data && exists $user_data->{global}{$k} ) {
-            $config{$k} = $user_data->{global}{$k};
-            $config_source{$k} = 'user:global';
-        }
-        elsif ( exists $repo_git{$k} ) {
-            $config{$k} = $repo_git{$k};
-            $config_source{$k} = 'repository';
-        }
-    }
+    $levels{repository} = \%git_config;
+    my %all_keys = map { $_ => 1 } map { keys %{$_} } values %levels;
+    settle($_) foreach keys %all_keys;
 
     $loaded = 1;
     return ( RETURN_OK, '' );
+}
+
+# Usage     : settle($canonical_key)
+# Purpose   : Decides one key from the levels: the highest that has it, for a guarded key on a system
+#             install the system's alone; $ONLY_ON_KEY from any level that turns it on.
+# Returns   : 1
+sub settle
+{
+    my ($ckey) = @_;
+    my @have  = grep { $levels{$_} && exists $levels{$_}{$ckey} } @SOURCES;
+    my @count = $guarded_apart && AAPP::Settings::is_guarded($ckey) ? grep {/^system:/} @have : @have;
+    if ( $ckey eq canonical_key($ONLY_ON_KEY) ) {
+        # A value that is no boolean counts too, before a false: its reader refuses it
+        my %on = map { $_ => _bool( $levels{$_}{$ckey}[-1] ) } @have;
+        unshift @count, ( grep { $on{$_} } @have ), ( grep { !defined $on{$_} } @have );
+    }
+    delete $config{$ckey};
+    delete $config_source{$ckey};
+    if (@count) {
+        $config{$ckey}        = $levels{ $count[0] }{$ckey};
+        $config_source{$ckey} = $count[0];
+    }
+    return 1;
+}
+
+# Usage     : my @found = AAPP::Config::unread('aapp.integrate')
+# Purpose   : The levels that set a key and are not read, since a higher one decides or the key is guarded.
+# Returns   : List of [source, @values], highest level first.
+sub unread
+{
+    my ($key) = @_;
+    load();
+    my $ckey = canonical_key($key);
+    my $from = $config_source{$ckey} // '';
+    return map { [ $_, map { $_ // '' } @{ $levels{$_}{$ckey} } ] } grep { $_ ne $from && $levels{$_} && exists $levels{$_}{$ckey} } @SOURCES;
+}
+
+# Usage     : my ($rc, $why) = _guard_refusal($key)
+# Purpose   : Refuses a write of a guarded key to git config on a system install, where nobody reads it.
+# Returns   : (RETURN_OK, ''), or (RETURN_FAIL, $message).
+sub _guard_refusal
+{
+    my ($key) = @_;
+    return ( RETURN_OK, '' ) if !AAPP::Paths::system_installed() || !AAPP::Settings::is_guarded($key);
+    return ( RETURN_FAIL, "$key counts from the system's " . CONFIG_FILE_NAME . " only: 'aapp config set' writes it there." );
 }
 
 # Usage     : my ($rc, $message) = AAPP::Config::check()
@@ -360,6 +335,7 @@ sub reset
     %config        = ();
     %config_source = ();
     %git_config    = ();
+    %levels        = ();
     $loaded        = 0;
     AAPP::Git::Config::forget() if defined &AAPP::Git::Config::forget;
     @PLAN_STATES   = ();
@@ -450,21 +426,20 @@ sub get_bool
     if ( !defined $all ) {
         return ( RETURN_OK, $default );
     }
-    my $v = $all->[-1];
-    if ( !defined $v ) {
-        return ( RETURN_OK, 1 );
-    }
-    my $word = lc $v;
-    if ( $word eq 'true' || $word eq 'yes' || $word eq 'on' ) {
-        return ( RETURN_OK, 1 );
-    }
-    if ( $word eq 'false' || $word eq 'no' || $word eq 'off' || $word eq '' ) {
-        return ( RETURN_OK, 0 );
-    }
-    if ( $word =~ /^-?\d+$/ ) {
-        return ( RETURN_OK, $word != 0 ? 1 : 0 );
-    }
-    return ( RETURN_FAIL, "$key is '$v'; it must be true or false." );
+    my $on = _bool( $all->[-1] );
+    return defined $on ? ( RETURN_OK, $on ) : ( RETURN_FAIL, "$key is '$all->[-1]'; it must be true or false." );
+}
+
+# Usage     : my $on = _bool('yes')
+# Purpose   : A boolean value as git reads it; a key written without a value is on.
+# Returns   : 1 or 0; undef for any other text.
+sub _bool
+{
+    my ($value) = @_;
+    my $word = lc( $value // 'true' );
+    return 1 if $word =~ /\A(?:true|yes|on)\z/;
+    return 0 if $word =~ /\A(?:false|no|off|)\z/;
+    return $word =~ /\A-?[0-9]+\z/ ? ( $word != 0 ? 1 : 0 ) : undef;
 }
 
 # Usage     : my ($rc, $on) = AAPP::Config::issue_auto_close()
@@ -499,37 +474,42 @@ sub issue_types
 # Usage     : my ($rc, $message) = AAPP::Config::set('aapp.planId', 128)
 # Purpose   : Writes a repository setting into the repository's own config (--local, never a user or
 #             system level) and updates the values read by load.
-# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message) when git config refuses.
+# Returns   : (RETURN_OK, ''); (RETURN_FAIL, $message) for a guarded key on a system install,
+#             (RETURN_ERROR, $message) when git config refuses.
 sub set
 {
     my ( $key, $value ) = @_;
+    my ( $rc, $why ) = _guard_refusal($key);
+    return ( $rc, $why ) if $rc != RETURN_OK;
     require AAPP::Git::Config;
-    my ($rc) = AAPP::Git::Config::config_set( $key, $value );
+    ($rc) = AAPP::Git::Config::config_set( $key, $value );
     if ( $rc != RETURN_OK ) {
         return ( RETURN_ERROR, "Cannot write $key with git config." );
     }
     load();
     my $ckey = canonical_key($key);
     $git_config{$ckey} = [$value];
-    $config{$ckey}     = [$value];
+    settle($ckey);
     return ( RETURN_OK, '' );
 }
 
 # Usage     : my ($rc, $message) = AAPP::Config::add('notes.rewriteRef', 'refs/notes/ai')
 # Purpose   : Adds one more value to a multi-valued repository setting (--local) and to the values read by load.
-# Returns   : (RETURN_OK, ''), or (RETURN_ERROR, $message) when git config refuses.
+# Returns   : As set.
 sub add
 {
     my ( $key, $value ) = @_;
     load();
+    my ( $rc, $why ) = _guard_refusal($key);
+    return ( $rc, $why ) if $rc != RETURN_OK;
     require AAPP::Git::Config;
-    my ($rc) = AAPP::Git::Config::config_set( $key, $value, { add => 1 } );
+    ($rc) = AAPP::Git::Config::config_set( $key, $value, { add => 1 } );
     if ( $rc != RETURN_OK ) {
         return ( RETURN_ERROR, "Cannot add to $key with git config." );
     }
     my $ckey = canonical_key($key);
     push @{ $git_config{$ckey} }, $value;
-    $config{$ckey} = [ @{ $git_config{$ckey} } ] if ( $config_source{$ckey} // 'repository' ) eq 'repository';
+    settle($ckey);
     return ( RETURN_OK, '' );
 }
 
@@ -544,7 +524,7 @@ sub unset
     load();
     my $ckey = canonical_key($key);
     delete $git_config{$ckey};
-    delete $config{$ckey};
+    settle($ckey);
     return RETURN_OK;
 }
 

@@ -19,7 +19,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_system_word` -> root without a caller: `install` goes to its home, `install system` to the system folder, copied by root, the clone kept; `upgrade` refuses naming `upgrade system`, which copies as `aapp` with the new kit's own code; a failed fetch changes nothing; a plain user's `install system` refuses
 - `t/core/install.t::test_system_kit_needs_sudo` -> with a system kit `upgrade` and `uninstall` refuse without `sudo`, changing nothing; the hint holds the full path of `aapp`
 - `t/core/install.t::test_develop_refuses_with_system_kit` -> `develop` refuses beside a system kit, naming how to remove it; nothing is linked
-- `t/core/install.t::test_commands_refuse_under_sudo` -> under `sudo` every command but `install`, `upgrade`, `uninstall`, `version` and `help` refuses, a plugin too, and those read the system's settings only; `hooks add` and `hooks remove` are among them where a system kit is there; root without `sudo` and a plain user are not affected
+- `t/core/install.t::test_commands_refuse_under_sudo` -> under `sudo` every command but `install`, `upgrade`, `uninstall`, `version` and `help` refuses, a plugin too, and those read the system's settings only; `hooks add` and `remove`, `config set`, `add` and `unset` are among them where a system kit is there, `config get` and `list` are not; root without `sudo` and a plain user are not affected
 - `t/core/install.t::test_claude_settings_merged` -> `init` writes the guard into `.claude/settings.json`, merging into existing settings without duplicates
 - `t/core/install.t::test_hooks_path_interop` -> an unset or kit `core.hooksPath` is set quietly; a foreign hooks path or an executable `.git/hooks/pre-commit` is left alone with the wiring line printed; a custom hook with that line enforces the blast radius
 - `t/core/install.t::test_init_collisions_and_restore` -> a project's own `templates/` is kept, a plain `.plans/` folder is refused, and a clone with remote kit branches mounts them
@@ -54,6 +54,7 @@ Run: `aapp test install`
 - `t/core/install.t::test_test_verb_runs_a_named_suite` -> `aapp test <suite> quiet` runs that suite alone and reports its summary
 - `t/core/install.t::test_front_door_repository_check` -> operational verbs outside a repository exit 1 with the diagnostic; `version`, `help` and `install` work there
 - `t/core/install.t::test_init_seeds_settings_only_when_absent` -> `init` seeds attribution, changelog mode, the union merge line, fix limits, commit mode and the plan worktree keys only when absent; `aapp.planSession` never
+- `t/core/install.t::test_init_seeds_no_guarded_key` -> on a system install `init` seeds no guarded key, and its report counts the `aapp.allowPath` entries of the system's file
 - `t/core/install.t::test_init_installs_and_wires_post_rewrite` -> `init` installs the post-rewrite engine and wires an existing post-rewrite hook without overwriting it
 - `t/core/install.t::test_init_seeds_plan_counter_past_release_bundles` -> with no counter, `init` seeds the plan id past the plans in release bundles
 - `t/core/install.t::test_skills_drive_the_verbs` -> the done, freeze, start, status and digest skills call their verbs and edit no state by hand

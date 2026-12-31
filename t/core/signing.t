@@ -64,6 +64,15 @@ sub test_required_from_upper_level
     $self->ok_cmd( 'git', 'config', 'aapp.requireGpgSigning', 'true' );
     ( $rc, $req ) = signing( $self, 'required', { env => { AAPP_USER_CONF_DIR => $empty } } );
     $self->eq_or_die( $req, 1, 'the repository can add the requirement' );
+
+    my $usr = "$self->{scratch}/usr";
+    File::Path::make_path("$usr/share/aapp-kit/lib/AAPP");
+    AAPP::Tests::write_text( "$usr/share/aapp-kit/lib/AAPP/JSON.pm", "1;\n" );
+    ( $rc, $req ) = signing( $self, 'required', { env => { AAPP_USER_CONF_DIR => $empty, AAPP_SYSTEM_PREFIX => $usr } } );
+    $self->eq_or_die( $req, 1, 'on a system install too' );
+    $self->ok_cmd( 'git', 'config', 'aapp.requireGpgSigning', 'false' );
+    ( $rc, $req ) = signing( $self, 'required', { env => { AAPP_USER_CONF_DIR => $user, AAPP_SYSTEM_PREFIX => $usr } } );
+    $self->eq_or_die( $req, 1, "where the user's main.conf adds it as well" );
     return 1;
 }
 

@@ -49,7 +49,7 @@ sub run
         return remove_hosted( { name => $name, path => $path, mode => $mode, root => $root, force => $parsed->{tokens}{force}, links => \@links } );
     }
     if ( $mode eq 'checkout' ) {
-        AAPP::Runner::Companion::unregister( $name, $path );
+        AAPP::Runner::Companion::unregister($name);
         untrack(@links);
         my $answer = AAPP::Runner::Companion::observed( 'remove', $name, $mode, $path );
         return removed( $answer, "Unregistered '$name' (checkout preserved at $path).", $name, $mode, $path, 1 );
@@ -70,7 +70,7 @@ sub run
             File::Path::remove_tree($path);
         }
     }
-    AAPP::Runner::Companion::unregister( $name, $path );
+    AAPP::Runner::Companion::unregister($name);
     untrack(@links);
     my $answer = AAPP::Runner::Companion::observed( 'remove', $name, $mode, $path, $m );
     return removed( $answer, "Removed companion '$name' ($mode at $path).", $name, $mode, $path, 0 );

@@ -376,7 +376,22 @@ Settings: [Attribution & Notes](03-configuration-matrix.md#attribution--notes). 
 - **`sudo ./aapp install`** (or `doas`) installs for the whole machine: the kit in `/usr/local/share/aapp-kit/`, owned by a user `aapp` without a login (created when missing), a link in `/usr/local/bin`, and the log `/var/log/aapp/kit.log`, written by the members of the group `aapp`; you become one, from your next login. No shell file is edited. It refuses, changing nothing, where a folder above the kit can be written by you (Homebrew's `/usr/local`), where the disk keeps no owners, and where the user `aapp` cannot be created: create it by hand there.
 - **Root without `sudo`** (a container, CI) installs into its own home; `aapp install system` installs for the machine.
 - A machine install is used in place of one in your home; what is left of that is named, to be removed by hand.
-- Under `sudo` only `install`, `upgrade`, `uninstall`, `version`, `help`, `hooks add` and `hooks remove` run; any other command is refused, as it would run the project's hooks and plugins as root.
+- Under `sudo` only `install`, `upgrade`, `uninstall`, `version`, `help`, `hooks add`, `hooks remove`, `config set`, `config add` and `config unset` run; any other command is refused, as it would run the project's hooks and plugins as root.
+
+### `aapp config`
+```text
+aapp config set <key> <value> [ system | user | project ] [ repo <path> | all ]
+aapp config add <key> <value> [ system | user | project ] [ repo <path> | all ]
+aapp config unset <key> [ system | user | project ] [ repo <path> | all ]
+aapp config get <key>
+aapp config list [ all ]
+```
+- `set`: gives a setting one value, checked first; `add`: one more value of a key that takes several; `unset`: takes it out.
+- `<key>`: with `aapp.` or without it. Every key: [03. Configuration Reference](03-configuration-matrix.md).
+- `system`, `user`, `project`: the system's `main.conf`, your own, or the repository's Git configuration. Left out: the place the setting belongs in ([15. Configuration Hierarchy](15-configuration-hierarchy.md)).
+- `repo <path>`: another repository, by its main checkout; `all`: every repository, in a `main.conf` only.
+- Only root writes the system's file: otherwise the command changes nothing and prints the `sudo` line to run.
+- `get`: the value, where it comes from, and values that are set but not read; `list`: the settings that are set, with `all` the defaults too.
 
 ### `aapp upgrade`
 - Fetches the latest kit (`AAPP_UPSTREAM_URL`, default the public repository) and installs it; then run `aapp init` in each project. `aapp update` is the same command.

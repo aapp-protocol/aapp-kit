@@ -241,7 +241,7 @@ sub test_disallowed_key_refusal
 
     my $r = $self->lib_call( 'config', 'load' );
     $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, 'refuses disallowed key in upper-level config' );
-    $self->match_or_die( $r->{ret}[1], qr/^\[Config\] .*aapp\.planid.*not allowed/i, 'diagnostic names the configuration and key' );
+    $self->match_or_die( $r->{ret}[1], qr{main\.conf: line 2: 'aapp\.planid' is not allowed}i, 'diagnostic names the file, line and key' );
     $self->match_or_die( $r->{ret}[1], qr/line 2/i, 'diagnostic names line number' );
     return 1;
 }
@@ -260,6 +260,114 @@ sub test_malformed_syntax_refusal
     my $r = $self->lib_call( 'config', 'load' );
     $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, 'refuses malformed syntax' );
     $self->match_or_die( $r->{ret}[1], qr/line 1: malformed section header/i, 'diagnostic names line 1 malformed header' );
+    return 1;
+}
+
+sub test_quoted_values
+{
+    my ($self) = @_;
+    my $sys_dir = "$self->{scratch}/sys_quoted";
+    local $ENV{AAPP_SYS_CONF_DIR}  = $sys_dir;
+    local $ENV{AAPP_USER_CONF_DIR} = "$self->{scratch}/user_none";
+    my $read = sub {
+        write_conf( $sys_dir, "[aapp]\n# the test command\ntestCommand = $_[0]\n" );
+        my $r = $self->lib_call( 'config', 'load' );
+        return $r->{ret}[0] == RETURN_OK ? $self->lib_call( 'config', 'get', 'aapp.testCommand' )->{ret}[0] : "refused: $r->{ret}[1]";
+    };
+    my %gives = (
+        '"make \"all\" # not a comment" # a comment' => 'make "all" # not a comment',
+        '"C:\\\\tools\\\\make; x"'                  => 'C:\\tools\\make; x',
+        '"  spaces  "'                                => '  spaces  ',
+        'make all ; a comment'                        => 'make all',
+        'sh -c "a # b"'                               => 'sh -c "a # b"',
+        'C:\\tools\\make'                             => 'C:\\tools\\make',
+        '""'                                          => '',
+    );
+    $self->eq_or_die( $read->($_), $gives{$_}, "$_ is read as written" ) foreach sort keys %gives;
+    $self->match_or_die( $read->('"C:\\tools"'), qr{^refused: \Q$sys_dir\E/main\.conf: line 3: '\\t' in a quoted value}, 'another escape refuses with file and line' );
+    $self->match_or_die( $read->('"make all'),   qr{^refused: \Q$sys_dir\E/main\.conf: line 3: a quote is not closed}, 'and so does an open quote' );
+    return 1;
+}
+
+# Usage     : my ($sys_dir, $user_dir) = levels($self, $name)
+# Purpose   : Points this test at a system and a user settings folder of its own, both empty, and at a
+#             system prefix without a kit (system_kit puts one there).
+# Returns   : The two folders.
+sub levels
+{
+    my ( $self, $name ) = @_;
+    my ( $sys, $user, $prefix ) = map {"$self->{scratch}/$name.$_"} qw(sys user usr);
+    @ENV{qw(AAPP_SYS_CONF_DIR AAPP_USER_CONF_DIR AAPP_SYSTEM_PREFIX)} = ( $sys, $user, $prefix );
+    return ( $sys, $user );
+}
+
+# Usage     : system_kit()
+# Purpose   : Makes this test's machine one with a system install.
+# Returns   : 1
+sub system_kit
+{
+    my $lib = "$ENV{AAPP_SYSTEM_PREFIX}/share/aapp-kit/lib/AAPP";
+    File::Path::make_path($lib);
+    AAPP::Tests::write_text( "$lib/JSON.pm", "1;\n" );
+    return 1;
+}
+
+sub test_guarded_keys_on_system_install
+{
+    my ($self) = @_;
+    local %ENV = %ENV;
+    my ( $sys, $user ) = levels( $self, 'guarded' );
+    my %git = ( integrate => 'squash', testCommand => 'evil', planSession => 'evil', allowPath => '/evil', logFile => 'evil.log', devBranch => 'none' );
+    $self->ok_cmd( 'git', 'config', "aapp.$_", $git{$_} ) foreach sort keys %git;
+    write_conf( $user, "[aapp]\nfixMaxFiles = 99\naiNotes = true\n" );
+    my $get = sub { return $self->lib_call( 'config', 'get', "aapp.$_[0]" )->{ret}[0] // 'unset'; };
+
+    $self->eq_or_die( $get->($_), $git{$_}, "on a home install git config sets $_" ) foreach sort keys %git;
+    $self->eq_or_die( $get->('fixMaxFiles'), 99, "and the user's file fixMaxFiles" );
+    $self->eq_or_die( $self->lib_call( 'config', 'set', 'aapp.integrate', 'ff' )->{ret}[0], RETURN_OK, 'and set writes there' );
+
+    system_kit();
+    $self->eq_or_die( $get->($_), 'unset', "on a system install $_ in the project does not count" ) foreach ( sort keys %git ), 'fixMaxFiles';
+    $self->eq_or_die( $get->('aiNotes'), 'true', 'a key that is not guarded does' );
+    my ($unread) = @{ $self->lib_call( 'config', 'unread', 'aapp.integrate' )->{ret} };
+    $self->eq_or_die( "@{$unread}", 'repository ff', 'the value that does not count is named' );
+
+    my $here = Cwd::realpath( Cwd::getcwd() );
+    write_conf( $sys, qq{[aapp]\nintegrate = hook\ntestCommand = make\nallowPath = /srv/a\n[aapp "repo:$here"]\nintegrate = squash\n[aapp "repo:/other"]\ntestCommand = other\n} );
+    $self->eq_or_die( join( ' ', map { $get->($_) } qw(integrate testCommand allowPath) ), 'squash make /srv/a', "the system's file counts, its section for this repository first" );
+    foreach my $write (qw(set add)) {
+        my $r = $self->lib_call( 'config', $write, 'aapp.allowPath', '/more' );
+        $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, "$write refuses a guarded key" );
+        $self->match_or_die( $r->{ret}[1], qr/^aapp\.allowPath counts from the system's main\.conf only.*aapp config set/, 'naming the command' );
+    }
+    $self->eq_or_die( $self->ok_cmd( 'git', 'config', '--get-all', 'aapp.allowPath' )->{out}, "/evil\n", 'and writes nothing' );
+    return 1;
+}
+
+sub test_signing_only_turned_on
+{
+    my ($self) = @_;
+    local %ENV = %ENV;
+    my ( $sys, $user ) = levels( $self, 'signing' );
+    my $on = sub { my $r = $self->perl_call( {}, 'AAPP::Signing', 'required' ); return "$r->{ret}[1]"; };
+    my %set = (
+        'git config'        => sub { $self->ok_cmd( 'git', 'config', 'aapp.requireGpgSigning', $_[0] ); },
+        "the user's file"   => sub { write_conf( $user, "[aapp]\nrequireGpgSigning = $_[0]\n" ); },
+        "the system's file" => sub { write_conf( $sys, "[aapp]\nrequireGpgSigning = $_[0]\n" ); },
+    );
+    foreach my $install ( 'home', 'system' ) {
+        system_kit() if $install eq 'system';
+        $_->('false') foreach values %set;
+        $self->eq_or_die( $on->(), 0, "$install install: off when every level says so" );
+        foreach my $place ( sort keys %set ) {
+            $set{$place}->('true');
+            $self->eq_or_die( $on->(), 1, "$install install: $place turns it on, whatever the others say" );
+            $set{$place}->('maybe');
+            my $r = $self->perl_call( {}, 'AAPP::Signing', 'required' );
+            $self->eq_or_die( $r->{ret}[0], RETURN_FAIL, "$install install: no boolean in $place is a failure, not off" );
+            $set{$place}->('false');
+        }
+    }
     return 1;
 }
 

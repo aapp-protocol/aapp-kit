@@ -11,6 +11,8 @@
 - **Links:** a link is decided as the file it leads to: another file of the repository by the plan, a
   companion's file by the companion's guard, anything else by the allowlist. Listing the link as a
   Target File grants nothing. A loop is denied. A denial names both paths when they differ.
+- **Companions:** the project names them (`aapp.companion.<name>.path`), so on a system install one without a
+  guard of its own is open only through the system's `aapp.allowPath`; on a home install it is open.
 
 ## Tests
 Run: `aapp test write-guard`
@@ -31,6 +33,7 @@ Run: `aapp test write-guard`
 - `t/core/write-guard.t::test_large_payload_denied` -> a payload over 300 KB is still denied with exit 2
 - `t/core/write-guard.t::test_latin1_byte_payload_decides` -> a payload holding a bare Latin-1 byte (not UTF-8) is read and decided, not a crash
 - `t/core/write-guard.t::test_external_paths_and_precedence` -> agent memory, scratch and `aapp.allowPath` paths are allowed; other external paths are denied; self-protection and the hard-deny list win over the allowlist; traversal is closed; MultiEdit is enforced
+- `t/core/write-guard.t::test_companion_without_guard` -> on a home install it is open; on a system install denied, though the project's `aapp.allowPath` names it, and allowed once the system's file does
 - `t/core/write-guard.t::test_glob_targets` -> `*`, `**`, `?`, bracket classes and directory prefixes match as globs, in targets and Out of Bounds
 - `t/core/write-guard.t::test_parser_boundaries` -> quoted and foreign-section paths are denied; Required Test Files are allowed
 - `t/core/write-guard.t::test_only_in_development_plans_grant` -> a frozen plan restricts nothing on its own and grants nothing beside a plan in development; a retired status grants nothing

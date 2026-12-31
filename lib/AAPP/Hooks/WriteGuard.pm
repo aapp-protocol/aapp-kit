@@ -309,8 +309,9 @@ sub run
             my $canon_c = _real_folder($c_path);
             if ( $real eq $canon_c || index( $real, "$canon_c/" ) == 0 ) {
                 my $c_guard = "$canon_c/.githooks/blast-radius-guard";
-                # A primary checkout is open only through its own guard
-                next if $k =~ /\.root$/ && !-x $c_guard;
+                # A primary checkout is open only through its own guard; on a system install so is a
+                # companion, since the project names it: without a guard the allowlist decides
+                next if !-x $c_guard && ( $k =~ /\.root$/ || AAPP::Paths::system_installed() );
                 if ( -x $c_guard ) {
                     my $rc;
                     if ( $raw_input ne '' ) {

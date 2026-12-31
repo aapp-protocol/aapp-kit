@@ -116,6 +116,9 @@ Plans are `P-[num]`, issues are `#[num]`. `aapp freeze P-9`, `aapp freeze 9`, an
 | `aapp uninstall` | Remove global AAPP binaries and shared directories |
 | `sudo /usr/local/bin/aapp uninstall` | Remove the machine's kit; its log and the user `aapp` stay |
 | `aapp install system`, `upgrade system`, `uninstall system` | The same as root without `sudo` (container, CI) |
+| `aapp config set <key> <value> [ system \| user \| project ] [ repo <path> \| all ]` | Set a setting where it belongs, its value checked; one that only root may write: prints the `sudo` line |
+| `aapp config add <key> <value> …` / `aapp config unset <key> …` | One more value of a key that takes several / take a setting out |
+| `aapp config get <key>` / `aapp config list [ all ]` | A setting, where it comes from and values that are not read / the settings that are set, with `all` the defaults too |
 | `aapp version` | Show installed AAPP version (`-v`, `--version`) |
 | `aapp help` | Show the notation legend and the grouped command catalog (`-h`, `--help`) |
 | `aapp help <verb>` | Print each of that verb's forms and its arguments, wrapped, from its installed contract |
@@ -156,7 +159,7 @@ Action plugin entrypoints reside at `.agents/skills/{name}/run` (extension-agnos
 
 ## 🤖 Attribution & Metadata (AI Switchboard)
 
-Attribution mode is governed by repository configuration (`git config aapp.aiAttribution`):
+Attribution mode is the setting `aapp.aiAttribution`:
 
 | Command | Mode / Role | Purpose & Behavior |
 | :--- | :--- | :--- |
@@ -169,9 +172,9 @@ Attribution mode is governed by repository configuration (`git config aapp.aiAtt
 
 ---
 
-## ⚙️ Settings (`git config aapp.*`)
+## ⚙️ Settings (`aapp config`)
 
-Every setting, with its default and every value it accepts, is in the [Configuration Reference](docs/reference/03-configuration-matrix.md); how system and user `main.conf` files layer over it, in the [Configuration Hierarchy](docs/reference/15-configuration-hierarchy.md). By group:
+Every setting, with its default and every value it accepts, is in the [Configuration Reference](docs/reference/03-configuration-matrix.md); where it may stand and which value counts, in the [Configuration Hierarchy](docs/reference/15-configuration-hierarchy.md). By group:
 
 | Group | Keys |
 | :--- | :--- |
@@ -190,7 +193,7 @@ Every setting, with its default and every value it accepts, is in the [Configura
 | [Companion](docs/reference/03-configuration-matrix.md#companion) | `companion.<name>.path`, `companion.<name>.mode`, `companion.<name>.root`, `companionParent.<name>.path` (written by `aapp companion`) |
 | [Logging](docs/reference/03-configuration-matrix.md#logging) | `logFile` |
 
-All keys take the `aapp.` prefix: `git config aapp.planWorktrees on`.
+Set one with `aapp config set planWorktrees on`. **Guarded** keys count, with a machine install, from the system's `main.conf` only: `governance`, `governanceHandler`, `governanceTimeout`, `amendmentApprovalRequired`, `issueAutoClose`, `integrate`, `testCommand`, `planSession`, `allowLocalHooks`, `protectStable`, `protectedBranches`, `devBranch`, `requireGpgSigning`, `fixMaxFiles`, `fixMaxLines`, `maxEmergencyHotfixes`, `allowPath`, `logFile`.
 
 ---
 

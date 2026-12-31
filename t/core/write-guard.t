@@ -524,6 +524,28 @@ EOF
     return 1;
 }
 
+sub test_companion_without_guard
+{
+    my ($self) = @_;
+    simple_plan();
+    my $comp = '/var/data/companion';    # no folder below /tmp, which the allowlist holds
+    my $repo = Cwd::realpath( Cwd::getcwd() );
+    local $ENV{AAPP_SYS_CONF_DIR}  = "$self->{scratch}/etc";
+    local $ENV{AAPP_SYSTEM_PREFIX} = "$self->{scratch}/usr";
+    $self->ok_cmd( 'git', 'config', 'aapp.companion.other.path', $comp );
+    decision( $self, 'on a home install', 'ALLOW', "$comp/a.txt", 'companion' );
+
+    File::Path::make_path( "$ENV{AAPP_SYSTEM_PREFIX}/share/aapp-kit/lib/AAPP", $ENV{AAPP_SYS_CONF_DIR} );
+    AAPP::Tests::write_text( "$ENV{AAPP_SYSTEM_PREFIX}/share/aapp-kit/lib/AAPP/JSON.pm", "1;\n" );
+    my $settings = "[aapp]\nlogFile = $self->{logs}[0]\n";
+    AAPP::Tests::write_text( "$ENV{AAPP_SYS_CONF_DIR}/main.conf", $settings );
+    $self->ok_cmd( 'git', 'config', 'aapp.allowPath', $comp );
+    decision( $self, 'on a system install, whatever the project allows', 'DENY', "$comp/a.txt", 'out_of_bounds' );
+    AAPP::Tests::write_text( "$ENV{AAPP_SYS_CONF_DIR}/main.conf", $settings . "[aapp \"repo:$repo\"]\nallowPath = $comp\n" );
+    decision( $self, "once the system's file allows its folder", 'ALLOW', "$comp/a.txt", 'external_allow' );
+    return 1;
+}
+
 sub test_glob_targets
 {
     my ($self) = @_;

@@ -5,7 +5,7 @@ use warnings;
 use utf8;
 use 5.026;
 
-use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_GOVERNANCE_MODE DEFAULT_GOVERNANCE_TIMEOUT);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_FAIL RETURN_ERROR DEFAULT_GOVERNANCE_MODE DEFAULT_GOVERNANCE_TIMEOUT GOVERNANCE_MODES);
 use AAPP::Doc::Head ();
 use AAPP::Doc::Targets ();
 use AAPP::Config ();
@@ -20,18 +20,12 @@ use AAPP::State ();
 our $PROTOCOL_VERSION = '1.0';
 
 # Usage     : my $mode = governance_mode()
-# Purpose   : Returns configured governance mode ('hitl', 'strict', 'lax', 'autonomous'). Default: 'hitl'.
+# Purpose   : The governance mode (aapp.governance), one of GOVERNANCE_MODES in any case.
+# Returns   : The mode; DEFAULT_GOVERNANCE_MODE when unset or another word.
 sub governance_mode
 {
-    my $mode = AAPP::Config::get('aapp.governance');
-    if ( !defined $mode || $mode eq '' ) {
-        $mode = DEFAULT_GOVERNANCE_MODE;
-    }
-    $mode = lc($mode);
-    if ( $mode !~ /^(?:hitl|strict|lax|autonomous)$/ ) {
-        return DEFAULT_GOVERNANCE_MODE;
-    }
-    return $mode;
+    my $mode = lc( AAPP::Config::get('aapp.governance') // '' );
+    return ( grep { $_ eq $mode } GOVERNANCE_MODES ) ? $mode : DEFAULT_GOVERNANCE_MODE;
 }
 
 # Usage     : my $handler = governance_handler()

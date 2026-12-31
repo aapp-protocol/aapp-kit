@@ -49,7 +49,7 @@ A project links to the installed kit's hook engines and skills in place of holdi
 
 **When the kit is gone** (removed, or its links lead nowhere), the checkout is **inspection-only**: the hook wrappers, files of the project, refuse every commit with the install command. `SKIP_BLAST_RADIUS=1` does not lift this.
 
-**What root does:** makes and checks folders, sets owners, renames. The kit is fetched and copied as you; root runs no Git, no project file and no fetched code, and only `install`, `upgrade`, `uninstall`, `version`, `help`, `hooks add` and `hooks remove` run under `sudo`. The first `sudo ./aapp install` runs the clone as root: look at what you cloned.
+**What root does:** makes and checks folders, sets owners, renames, and writes the system's settings and hook registry. The kit is fetched and copied as you; root runs no Git, no project file and no fetched code, and only `install`, `upgrade`, `uninstall`, `version`, `help`, `hooks add`, `hooks remove`, `config set`, `config add` and `config unset` run under `sudo`. The first `sudo ./aapp install` runs the clone as root: look at what you cloned.
 
 ---
 
@@ -61,6 +61,18 @@ The registry decides which programs the kit runs, so it lies outside the project
 - **With an install in your home** it is in `~/.config/aapp/hooks/`. The write guard refuses the edit tools there, but a shell command can still write it.
 - **`sudo` without a password**, or one still remembered from a moment ago, gives an agent's shell the same right as you. Ask for the password every time (`Defaults timestamp_timeout=0`) where that matters.
 - **A change that arrives from Git** runs nothing: `.agents/hooks/registry.tsv` only tells people what to register. Read the script before you run `aapp hooks add`.
+
+---
+
+## Settings a Project Cannot Loosen
+
+Some settings decide approvals, run programs, protect branches, open folders to the write guard, name the log or set limits. An agent running as you can write the project's `.git/config`, so with a machine install these **guarded** settings count from `/etc/aapp/main.conf` only, which root writes ([the list](../reference/15-configuration-hierarchy.md#1-three-places)):
+
+- A guarded value in `.git/config` or in your own `main.conf` does not count, and `aapp status` names it.
+- `aapp config set` prints the `sudo` line for such a setting and never starts `sudo` itself.
+- With an install in your home, the project's own values count.
+
+**What it does not stop:** Git runs programs named in `.git/config` itself (`core.fsmonitor`, `core.hooksPath`). Guarded settings do not make a Git folder the agent can write safe for another user who runs Git there.
 
 ---
 

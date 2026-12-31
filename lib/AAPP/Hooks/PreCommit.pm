@@ -10,7 +10,8 @@ use File::Spec ();
 use File::Temp ();
 use Cwd ();
 
-use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_CHANGELOG_MAX_LEN DEFAULT_PROTECTED_BRANCHES);
+use AAPP::Constants qw(RETURN_OK RETURN_WARN RETURN_ERROR RETURN_FAIL RETURN_NOT_FOUND DEFAULT_CHANGELOG_MAX_LEN DEFAULT_PROTECTED_BRANCHES
+    DEFAULT_PROTECT_STABLE DEFAULT_DEV_BRANCHES);
 use AAPP::Paths ();
 use AAPP::Config ();
 use AAPP::Amend ();
@@ -388,11 +389,11 @@ sub _checks
 
     # Adaptive branch protection
     if ( ( $ENV{ALLOW_MAIN_COMMIT} // '0' ) ne '1' ) {
-        my $protect_stable = AAPP::Config::get('aapp.protectStable') // 'true';
+        my $protect_stable = AAPP::Config::get('aapp.protectStable') // DEFAULT_PROTECT_STABLE;
         if ( $protect_stable ne 'false' && $cur_branch ne '' ) {
             my %protected = map { $_ => 1 } protected_branches();
             if ( $protected{$cur_branch} ) {
-                my @dev_candidates = grep { $_ ne '' } split( /\s+/, AAPP::Config::get('aapp.devBranch') // 'develop dev development' );
+                my @dev_candidates = grep { $_ ne '' } split( /\s+/, AAPP::Config::get('aapp.devBranch') // DEFAULT_DEV_BRANCHES );
                 my ( undef, $found ) = AAPP::Git::Refs::refs_present( [ map { ( "refs/heads/$_", "refs/remotes/*/$_" ) } @dev_candidates ] );
                 my ($dev_found) = grep { $found->{"refs/heads/$_"} || @{ $found->{"refs/remotes/*/$_"} // [] } } @dev_candidates;
                 $dev_found //= '';
@@ -401,7 +402,7 @@ sub _checks
                         "A development branch ('$dev_found') exists for active engineering.",
                         'Switch to your development branch before committing:', "   git checkout $dev_found",
                         "If this is an intentional release or hotfix commit on '$cur_branch':", '   ALLOW_MAIN_COMMIT=1 git commit -m "..."',
-                        "To permanently allow commits on '$cur_branch':", '   git config aapp.protectStable false' );
+                        "To permanently allow commits on '$cur_branch':", '   aapp config set protectStable false' );
                 }
             }
         }

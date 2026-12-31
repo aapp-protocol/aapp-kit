@@ -1,7 +1,7 @@
 # signing
 
 ## Purpose
-- With `aapp.requireGpgSigning` on (user or system `main.conf`; the repository level can add it but not lift it), commits must be signed: the pre-commit hook refuses a commit git would not sign, the post-commit hook reports an unsigned one that got through, and `aapp status` lists unsigned local commits. Off: no check runs.
+- With `aapp.requireGpgSigning` on (`true` in the system's or the user's `main.conf` or the repository's git config turns it on, on every install; no other level turns it off), commits must be signed: the pre-commit hook refuses a commit git would not sign, the post-commit hook reports an unsigned one that got through, and `aapp status` lists unsigned local commits. Off: no check runs.
 
 ## Interface
 - `required()` -> `(RETURN_OK, 1|0)`, or `(RETURN_FAIL, $message)` for a value that is not a boolean
@@ -17,7 +17,7 @@
 ## Tests
 Run: `aapp test signing`
 
-- `t/core/signing.t::test_required_from_upper_level` -> a user `main.conf` true requires signing and a repository false cannot lift it; with nothing above, the repository's true adds the requirement and its false leaves it off
+- `t/core/signing.t::test_required_from_upper_level` -> a user `main.conf` true requires signing and a repository false cannot lift it; with nothing above, the repository's true adds the requirement and its false leaves it off; on a system install the repository's and the user's true add it too
 - `t/core/signing.t::test_will_sign_local_false_under_global_true` -> a global `commit.gpgsign` true signs; a local false beats it, answered with its value, level `local` and file
 - `t/core/signing.t::test_will_sign_config_parameter` -> a `-c commit.gpgsign=false` of the process counts, level `command`
 - `t/core/signing.t::test_required_invalid_value_refuses` -> a value that is not a boolean is a failure naming the setting, never off

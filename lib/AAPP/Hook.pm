@@ -292,14 +292,11 @@ sub team_unregistered
 }
 
 # Usage     : if ( local_allowed() ) { ... }
-# Purpose   : Whether 'local' hooks run (aapp.allowLocalHooks). On a system install only the system
-#             main.conf decides it.
+# Purpose   : Whether 'local' hooks run (aapp.allowLocalHooks).
 # Returns   : 1 or 0.
 sub local_allowed
 {
     my $value = AAPP::Config::get($ALLOW_LOCAL_KEY) // '';
-    my $level = AAPP::Config::source($ALLOW_LOCAL_KEY) // '';
-    $value = '' if AAPP::Paths::system_installed() && $level !~ /^system:/;
     return ( $value eq '' ? DEFAULT_ALLOW_LOCAL_HOOKS : $value ) eq 'false' ? 0 : 1;
 }
 

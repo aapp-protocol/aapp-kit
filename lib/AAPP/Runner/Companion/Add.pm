@@ -158,10 +158,11 @@ sub make
     my ( $p_rc, $p_why ) = $job->{hosted} ? host( $job, $undo ) : place( $job, $undo );
     return ( $p_rc, $p_why ) if $p_rc != RETURN_OK;
 
-    push @{$undo}, sub { AAPP::Runner::Companion::unregister( $name, $job->{path} ) };
+    push @{$undo}, sub { AAPP::Runner::Companion::unregister($name) };
     my @settings = ( [ path => $job->{path} ], [ mode => $job->{mode} ], $job->{hosted} ? [ root => $job->{hosted}{primary_root} ] : () );
-    foreach my $said ( ( map { [ AAPP::Config::set( "aapp.companion.$name.$_->[0]", $_->[1] ) ] } @settings ), [ AAPP::Config::add( 'aapp.allowPath', $job->{path} ) ] ) {
-        return ( RETURN_FAIL, $said->[1] ) if $said->[0] != RETURN_OK;
+    foreach my $setting (@settings) {
+        my ( $rc, $why ) = AAPP::Config::set( "aapp.companion.$name.$setting->[0]", $setting->[1] );
+        return ( RETURN_FAIL, $why ) if $rc != RETURN_OK;
     }
     if ( $job->{hosted} ) {
         my ( $key, %git ) = ( "aapp.companionParent.$job->{parent}.path", dir => $job->{hosted}{primary_root} );

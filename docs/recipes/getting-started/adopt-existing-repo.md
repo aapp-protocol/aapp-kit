@@ -38,7 +38,7 @@ aapp init
 2. It seeds `.agents/AGENTS.md`, `.agents/PROJECT.MD`, `.agents/CODEMAP.md` and `ARCHITECTURE.md` with starter text. An existing `AGENTS.md` keeps your rules: the kit adds its protocol block between `<!-- AAPP-PROTOCOL:START -->` and `<!-- AAPP-PROTOCOL:END -->` and only ever rewrites that block. A root-level `AGENTS.md` is moved into `.agents/`.
 3. It links the write guard and the commit hooks in `.githooks/` to the installed kit, writes the small wrappers Git runs, and sets `core.hooksPath` to `.githooks`, unless you already use a hook manager (step 5).
 4. It wires Claude Code: skills linked into `.claude/skills/`, and the guard merged into `.claude/settings.json` without removing your own settings or hooks.
-5. It writes the defaults of the main settings into `.git/config` (`aapp.commitMode`, `aapp.changelogMode`, `aapp.integrate`, …) and seeds the Plan ID counter from any plans already there.
+5. It writes the defaults of the main settings into `.git/config` (`aapp.commitMode`, `aapp.changelogMode`, …) and seeds the Plan ID counter from any plans already there.
 
 Commit the files `init` wrote on your code branch (`.gitignore` entries, `ARCHITECTURE.md`): plan worktrees are cut from that branch.
 
@@ -58,12 +58,13 @@ In your agent's chat:
 
 Settings to review first ([Configuration Reference](../../reference/03-configuration-matrix.md)):
 ```bash
-git config aapp.aiAttribution lax        # record which agent wrote a commit
-git config aapp.planWorktrees on         # one branch and worktree per plan
-git config aapp.integrate squash         # how done lands a plan's branch
-git config aapp.devBranch develop        # your development branch
-git config aapp.initialVersion 0.1.0     # first release, when there are no tags yet
+aapp config set aiAttribution lax        # record which agent wrote a commit
+aapp config set planWorktrees on         # one branch and worktree per plan
+aapp config set integrate squash         # how done lands a plan's branch
+aapp config set devBranch develop        # your development branch
+aapp config set initialVersion 0.1.0     # first release, when there are no tags yet
 ```
+With a machine install `integrate` and `devBranch` belong in the system's file: the command prints the `sudo` line to run.
 
 ### 5. Existing hook managers (Husky, Lefthook, a native hook)
 When `core.hooksPath` already points elsewhere, or `.git/hooks/pre-commit` exists, `init` leaves your hook configuration alone and prints one line to add to your pre-commit script:
@@ -80,7 +81,7 @@ aapp init     # mounts .plans, .agents and .githooks from the remote's branches
 - **Until `aapp init` has run,** a fresh clone has no AAPP hooks: Git configuration is not cloned. Run it before the first commit.
 - **A checkout whose kit was later removed** is **inspection-only**: code and plans can be read, and the pre-commit hook refuses every commit with the install command, so nothing unguarded enters the history. Installing the kit again unlocks it.
 
-Settings live in `.git/config` and are never pushed: agree the team's values and set them in every clone, or put the policy keys in a user or system `main.conf` ([Configuration Hierarchy](../../reference/15-configuration-hierarchy.md)). A team also needs a shared Plan ID provider ([Plan ID Allocation](../../reference/18-plan-id-allocation.md)).
+Settings live in `.git/config` and are never pushed: agree the team's values and set them in every clone, or put those that may stand there in a user or system `main.conf` ([Configuration Hierarchy](../../reference/15-configuration-hierarchy.md)). A team also needs a shared Plan ID provider ([Plan ID Allocation](../../reference/18-plan-id-allocation.md)).
 
 ## 🔄 Upgrading
 ```bash
